@@ -1,0 +1,7 @@
+{
+  "name": "tradescore",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ]
+}

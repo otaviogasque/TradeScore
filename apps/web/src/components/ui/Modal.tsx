@@ -1,0 +1,126 @@
+'use client';
+
+import { ReactNode, useEffect } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/Button';
+
+interface ModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    title: string;
+    children: ReactNode;
+    size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+    footer?: ReactNode;
+    closeOnOverlay?: boolean;
+}
+
+export function Modal({
+    isOpen,
+    onClose,
+    title,
+    children,
+    size = 'md',
+    footer,
+    closeOnOverlay = true,
+}: ModalProps) {
+    useEffect(() => {
+        if (isOpen) {
+            document.body.style.overflow = 'hidden';
+        } else {
+            document.body.style.overflow = 'unset';
+        }
+        return () => {
+            document.body.style.overflow = 'unset';
+        };
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
+    const sizeClasses = {
+        sm: 'max-w-md',
+        md: 'max-w-2xl',
+        lg: 'max-w-4xl',
+        xl: 'max-w-6xl',
+        full: 'max-w-[95vw]',
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4">
+            {/* Overlay */}
+            <div
+                className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
+                onClick={closeOnOverlay ? onClose : undefined}
+            />
+            {/* Modal */}
+            <div
+                className={`
+          relative bg-white md:rounded-xl shadow-2xl w-full ${sizeClasses[size]}
+          h-full md:h-auto md:max-h-[90vh] flex flex-col
+          animate-in fade-in zoom-in-95 duration-200
+        `}
+                onClick={(e) => e.stopPropagation()}
+            >
+                {/* Header */}
+                <div className="flex items-center justify-between px-4 md:px-6 py-4 border-b border-gray-200">
+                    <h2 className="text-gray-900 text-base md:text-lg">{title}</h2>
+                    <button
+                        onClick={onClose}
+                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+                {/* Content */}
+                <div className="flex-1 overflow-y-auto px-4 md:px-6 py-4 md:py-6">
+                    {children}
+                </div>
+                {/* Footer */}
+                {footer && (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 px-4 md:px-6 py-4 border-t border-gray-200 bg-gray-50">
+                        {footer}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+interface ModalFooterProps {
+    onCancel?: () => void;
+    onConfirm?: () => void;
+    cancelLabel?: string;
+    confirmLabel?: string;
+    confirmVariant?: 'primary' | 'danger' | 'success';
+    confirmLoading?: boolean;
+    confirmDisabled?: boolean;
+}
+
+export function ModalFooter({
+    onCancel,
+    onConfirm,
+    cancelLabel = 'Cancelar',
+    confirmLabel = 'Confirmar',
+    confirmVariant = 'primary',
+    confirmLoading = false,
+    confirmDisabled = false,
+}: ModalFooterProps) {
+    return (
+        <>
+            {onCancel && (
+                <Button variant="ghost" onClick={onCancel}>
+                    {cancelLabel}
+                </Button>
+            )}
+            {onConfirm && (
+                <Button
+                    variant={confirmVariant}
+                    onClick={onConfirm}
+                    loading={confirmLoading}
+                    disabled={confirmDisabled}
+                >
+                    {confirmLabel}
+                </Button>
+            )}
+        </>
+    );
+}

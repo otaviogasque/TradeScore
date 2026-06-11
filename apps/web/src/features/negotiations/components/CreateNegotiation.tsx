@@ -1,0 +1,437 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { User, Debtor, Negotiation, SalePaymentMethod, PaymentMethod } from '@/types';
+import { getNegotiations, setNegotiations, addActivityLog, getPaymentMethods } from '@/utils/storage';
+import { formatCurrency, formatDate } from '@/utils/formatters';
+import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } from 'lucide-react';
+import { Button } from '@/components/Button';
+import { FloatingLabelSelect } from '@/components/FloatingLabelInput';
+
+interface CreateNegotiationProps {
+  debtor: Debtor;
+  currentUser: User;
+  onBack: () => void;
+  onNavigateToLinks?: (negotiationId: string) => void;
+}
+
+interface PaymentSimulation {
+  id: string;
+  paymentMethodId: string;
+  paymentMethodName: string;
+  isInstant: boolean;
+  minEntrance: number;
+  totalValue: number;
+  installments: number;
+  installmentValue: number;
+  firstInstallmentDate: string;
+  maxInstallments: number;
+  discountPercent: number;
+  originalValue: number;
+}
+
+const CurrencyFormattedInput = ({
+  value,
+  onChange,
+  className = '',
+  placeholder = '0,00'
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  className?: string;
+  placeholder?: string;
+}) => {
+  const [displayValue, setDisplayValue] = useState('');
+
+  const formatToBrazilian = (num: number): string => {
+    if (num === 0) return '';
+    return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+
+  const formatAsUserTypes = (input: string): string => {
+    const numbersOnly = input.replace(/\D/g, '');
+    if (!numbersOnly) return '';
+    const numValue = parseInt(numbersOnly, 10) / 100;
+    return numValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+
+  const parseToNumber = (formatted: string): number => {
+    if (!formatted) return 0;
+    const normalized = formatted.replace(/\./g, '').replace(',', '.');
+    const parsed = parseFloat(normalized);
+    return isNaN(parsed) ? 0 : parsed;
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const numbersOnly = e.target.value.replace(/\D/g, '');
+    const formatted = formatAsUserTypes(numbersOnly);
+    setDisplayValue(formatted);
+    onChange(parseToNumber(formatted));
+  };
+
+  const currentDisplay = displayValue || (value > 0 ? formatToBrazilian(value) : '');
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={currentDisplay}
+      onChange={handleChange}
+      className={className}
+      placeholder={placeholder}
+    />
+  );
+};
+
+export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
+  const currentDebt = useMemo(() => {
+    if (!debtor.installments || debtor.installments.length === 0) return debtor.debtAmount;
+    const totalFees = debtor.installments.reduce((sum, i) => sum + i.juros, 0);
+    const totalFines = debtor.installments.reduce((sum, i) => sum + i.multa, 0);
+    return debtor.debtAmount + totalFees + totalFines;
+  }, [debtor]);
+
+  const isAdmin = currentUser.role === 'admin';
+  const maxDiscountPercent = isAdmin ? 100 : 10;
+
+  const [paymentSimulations, setPaymentSimulations] = useState<PaymentSimulation[]>([]);
+  const [showAddPaymentMethodModal, setShowAddPaymentMethodModal] = useState(false);
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState('');
+  const [savedNegotiationId, setSavedNegotiationId] = useState<string | null>(null);
+  const [discountPercent, setDiscountPercent] = useState<number>(0);
+
+  const allPaymentMethods = useMemo(() => getPaymentMethods().filter((pm: PaymentMethod) => pm.enabled), []);
+
+  const availablePaymentMethods = useMemo(() => {
+    const selectedIds = paymentSimulations.map(ps => ps.paymentMethodId);
+    return allPaymentMethods.filter((pm: PaymentMethod) => !selectedIds.includes(pm.id));
+  }, [allPaymentMethods, paymentSimulations]);
+
+  const totalNegociado = useMemo(() => {
+    return paymentSimulations.reduce((sum, sim) => sum + sim.totalValue, 0);
+  }, [paymentSimulations]);
+
+  const descontoAplicado = currentDebt - totalNegociado;
+  const descontoPercentual = currentDebt > 0 ? (descontoAplicado / currentDebt) * 100 : 0;
+
+  const handleAddPaymentMethod = () => {
+    if (!selectedPaymentMethodId) { alert('Por favor, selecione uma forma de pagamento.'); return; }
+    const paymentMethod = allPaymentMethods.find((pm: PaymentMethod) => pm.id === selectedPaymentMethodId);
+    if (!paymentMethod) return;
+
+    const newSimulation: PaymentSimulation = {
+      id: `sim-${Date.now()}`,
+      paymentMethodId: paymentMethod.id,
+      paymentMethodName: paymentMethod.name,
+      isInstant: paymentMethod.isInstantPayment,
+      minEntrance: 0,
+      totalValue: 0,
+      installments: 1,
+      installmentValue: 0,
+      firstInstallmentDate: '',
+      maxInstallments: paymentMethod.maxInstallments,
+      discountPercent: 0,
+      originalValue: 0,
+    };
+
+    setPaymentSimulations([...paymentSimulations, newSimulation]);
+    setSelectedPaymentMethodId('');
+    setShowAddPaymentMethodModal(false);
+  };
+
+  const handleRemoveSimulation = (id: string) => {
+    setPaymentSimulations(paymentSimulations.filter(sim => sim.id !== id));
+  };
+
+  const handleUpdateSimulation = (id: string, field: keyof PaymentSimulation, value: any) => {
+    setPaymentSimulations(paymentSimulations.map(sim => {
+      if (sim.id !== id) return sim;
+      const updated = { ...sim, [field]: value };
+      if (field === 'totalValue' || field === 'installments') {
+        const total = field === 'totalValue' ? value : sim.totalValue;
+        const installments = field === 'installments' ? value : sim.installments;
+        updated.installmentValue = installments > 0 ? total / installments : 0;
+      }
+      return updated;
+    }));
+  };
+
+  const handleSaveDraft = () => {
+    if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento.'); return; }
+
+    for (const sim of paymentSimulations) {
+      if (sim.totalValue <= 0) { alert(`A forma de pagamento "${sim.paymentMethodName}" deve ter um valor total maior que zero.`); return; }
+      if (!sim.firstInstallmentDate) { alert(`A forma de pagamento "${sim.paymentMethodName}" deve ter uma data da primeira parcela.`); return; }
+    }
+
+    const salePaymentMethods: SalePaymentMethod[] = paymentSimulations.map(sim => ({
+      id: sim.id,
+      paymentMethodId: sim.paymentMethodId,
+      paymentMethodName: sim.paymentMethodName,
+      isInstant: sim.isInstant,
+      minEntrance: sim.minEntrance,
+      totalValue: sim.totalValue,
+      installments: sim.installments,
+      installmentValue: sim.installmentValue,
+      firstInstallmentDate: sim.firstInstallmentDate,
+    }));
+
+    const newNegotiation: Negotiation = {
+      id: `neg-${Date.now()}`,
+      debtorId: debtor.id,
+      originalAmount: currentDebt,
+      proposedAmount: totalNegociado,
+      discountPercent: descontoPercentual,
+      discountAmount: descontoAplicado,
+      status: 'rascunho',
+      installments: paymentSimulations.reduce((sum, sim) => sum + sim.installments, 0),
+      amountRecovered: 0,
+      remainingBalance: totalNegociado,
+      negotiationInstallments: [],
+      salePaymentMethods,
+      createdBy: currentUser.id,
+      createdByName: currentUser.name,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const negotiations = getNegotiations();
+    setNegotiations([...negotiations, newNegotiation]);
+
+    addActivityLog({
+      userId: currentUser.id,
+      userName: currentUser.name,
+      action: 'Criar Rascunho de Negociação',
+      module: 'negociacoes',
+      entityId: newNegotiation.id,
+      details: `Rascunho criado para ${debtor.name} - ${formatCurrency(totalNegociado)}`,
+    });
+
+    setSavedNegotiationId(newNegotiation.id);
+    alert('Rascunho salvo com sucesso!');
+  };
+
+  const handleGeneratePaymentLinks = () => {
+    if (!savedNegotiationId) { alert('Por favor, salve a negociação como rascunho primeiro.'); return; }
+    if (onNavigateToLinks) onNavigateToLinks(savedNegotiationId);
+  };
+
+  const handleApplyDiscountToSimulation = (id: string) => {
+    setPaymentSimulations(paymentSimulations.map(sim => {
+      if (sim.id !== id) return sim;
+      if (sim.discountPercent < 0 || sim.discountPercent > maxDiscountPercent) {
+        alert(`A porcentagem de desconto deve estar entre 0% e ${maxDiscountPercent}%.`);
+        return sim;
+      }
+      const originalValue = sim.originalValue > 0 ? sim.originalValue : sim.totalValue;
+      const newTotalValue = originalValue * (1 - sim.discountPercent / 100);
+      return {
+        ...sim,
+        originalValue,
+        totalValue: Math.round(newTotalValue * 100) / 100,
+        installmentValue: sim.installments > 0 ? Math.round((newTotalValue / sim.installments) * 100) / 100 : 0,
+      };
+    }));
+  };
+
+  const handleCopyNegotiationSummary = () => {
+    if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento primeiro.'); return; }
+
+    const now = new Date();
+    const hour = now.getHours();
+    let greeting = 'bom dia';
+    if (hour >= 12 && hour < 18) greeting = 'boa tarde';
+    else if (hour >= 18) greeting = 'boa noite';
+
+    const nl = String.fromCharCode(10);
+    const validityDate = new Date();
+    validityDate.setDate(validityDate.getDate() + 30);
+
+    let summary = `Prezado ${debtor.name}, ${greeting}! 👋${nl}${nl}`;
+    summary += `💰 O valor em aberto atualizado hoje é ${formatCurrency(currentDebt)}.${nl}${nl}`;
+    summary += `🎯 Condições oferecidas:${nl}${nl}`;
+
+    paymentSimulations.forEach((sim, index) => {
+      summary += `${index + 1} - 💳 ${sim.installments}x de ${formatCurrency(sim.installmentValue)} via ${sim.paymentMethodName}${nl}${nl}`;
+    });
+
+    summary += `⏰ Condições válidas até ${formatDate(validityDate.toISOString())}.${nl}${nl}`;
+    summary += `Att,${nl}${currentUser.name}`;
+
+    navigator.clipboard.writeText(summary).then(() => {
+      alert('Resumo copiado!');
+    }).catch(() => {
+      const textarea = document.createElement('textarea');
+      textarea.value = summary;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      alert('Resumo copiado!');
+    });
+  };
+
+  return (
+    <div className="p-8 bg-gray-50 min-h-screen">
+      <div className="mb-6">
+        <div className="flex items-center gap-3 mb-4">
+          <button onClick={onBack} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div>
+            <h1 className="text-gray-900 text-[24px] font-semibold">Criar Negociação</h1>
+            <p className="text-gray-600 text-lg mt-1">Aluno: <span className="font-semibold text-gray-900">{debtor.name}</span></p>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-6 mb-6">
+        <h2 className="text-gray-900 mb-4">Resumo da Dívida Atual</h2>
+        <div className="grid grid-cols-4 gap-6">
+          <div>
+            <p className="text-gray-500 text-sm mb-1">Valor Total da Dívida</p>
+            <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>
+          </div>
+          <div>
+            <p className="text-gray-500 text-sm mb-1">Desconto Aplicado</p>
+            <p className="text-green-600 text-2xl">{formatCurrency(descontoAplicado)}</p>
+          </div>
+          <div>
+            <p className="text-gray-500 text-sm mb-1">Valor para Pagamento</p>
+            <p className="text-blue-600 text-2xl">{formatCurrency(totalNegociado)}</p>
+          </div>
+          <div>
+            <p className="text-gray-500 text-sm mb-1">Total de Parcelas</p>
+            <p className="text-gray-900 text-2xl">{paymentSimulations.reduce((sum, sim) => sum + sim.installments, 0)}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-6 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-gray-900">Formas de Pagamento</h2>
+          <Button variant="primary" icon={Plus} onClick={() => setShowAddPaymentMethodModal(true)} disabled={availablePaymentMethods.length === 0}>
+            Adicionar Forma de Pagamento
+          </Button>
+        </div>
+
+        {paymentSimulations.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Forma de Pagamento</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">À vista</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Mín. Entrada (R$)</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor Total (R$)</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Parcelas</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor Parcela (R$)</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Primeira Parcela</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Desconto (%)</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {paymentSimulations.map((sim) => (
+                  <tr key={sim.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-1 rounded text-xs ${sim.isInstant ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
+                        {sim.isInstant ? 'SIM' : 'NÃO'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <CurrencyFormattedInput value={sim.minEntrance} onChange={(value) => handleUpdateSimulation(sim.id, 'minEntrance', value)} className="w-24 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <CurrencyFormattedInput value={sim.totalValue} onChange={(value) => handleUpdateSimulation(sim.id, 'totalValue', value)} className="w-28 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <select value={sim.installments} onChange={(e) => handleUpdateSimulation(sim.id, 'installments', parseInt(e.target.value))} className="w-16 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]">
+                        {Array.from({ length: sim.maxInstallments }, (_, i) => i + 1).map(num => (
+                          <option key={num} value={num}>{num}x</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-4 py-3 text-gray-900">{formatCurrency(sim.installmentValue)}</td>
+                    <td className="px-4 py-3">
+                      <input
+                        type="date"
+                        value={sim.firstInstallmentDate}
+                        onChange={(e) => handleUpdateSimulation(sim.id, 'firstInstallmentDate', e.target.value)}
+                        className="px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]"
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-1 items-center">
+                        <input
+                          type="number"
+                          min={0}
+                          max={maxDiscountPercent}
+                          step={1}
+                          value={sim.discountPercent || ''}
+                          onChange={(e) => handleUpdateSimulation(sim.id, 'discountPercent', Math.min(parseFloat(e.target.value) || 0, maxDiscountPercent))}
+                          className="w-16 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]"
+                          placeholder="0"
+                        />
+                        <button onClick={() => handleApplyDiscountToSimulation(sim.id)} className="p-1 text-[#0066ff] hover:bg-blue-50 rounded transition-colors">
+                          <Calculator className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button onClick={() => handleRemoveSimulation(sim.id)} className="text-red-600 hover:text-red-700 transition-colors">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="text-center py-12 text-gray-500">
+            <p>Nenhuma forma de pagamento adicionada ainda.</p>
+            <p className="text-sm mt-2">Clique em "Adicionar Forma de Pagamento" para começar.</p>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-6">
+        <div className="flex justify-between items-center">
+          <Button variant="outline" icon={Copy} onClick={handleCopyNegotiationSummary} disabled={paymentSimulations.length === 0}>
+            Copiar Resumo
+          </Button>
+          <div className="flex gap-3">
+            <Button variant="outline" icon={X} onClick={onBack}>Cancelar</Button>
+            <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={savedNegotiationId !== null || paymentSimulations.length === 0}>
+              {savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
+            </Button>
+            <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId}>
+              Gerar Links de Pagamento
+            </Button>
+          </div>
+        </div>
+        {savedNegotiationId && <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>}
+      </div>
+
+      {showAddPaymentMethodModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+            <h2 className="text-gray-900 mb-6">Adicionar Forma de Pagamento</h2>
+            <FloatingLabelSelect label="Forma de Pagamento" value={selectedPaymentMethodId} onChange={(e) => setSelectedPaymentMethodId(e.target.value)}>
+              <option value=""></option>
+              {availablePaymentMethods.map((pm: PaymentMethod) => (
+                <option key={pm.id} value={pm.id}>{pm.name} (até {pm.maxInstallments}x)</option>
+              ))}
+            </FloatingLabelSelect>
+            <div className="flex gap-3 mt-6">
+              <Button variant="outline" icon={X} onClick={() => { setShowAddPaymentMethodModal(false); setSelectedPaymentMethodId(''); }} className="flex-1">Cancelar</Button>
+              <Button variant="primary" onClick={handleAddPaymentMethod} className="flex-1" disabled={!selectedPaymentMethodId}>Selecionar</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,117 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "noImplicitAny": false,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@/components/Badge": [
+        "./src/components/ui/Badge"
+      ],
+      "@/components/Button": [
+        "./src/components/ui/Button"
+      ],
+      "@/components/Card": [
+        "./src/components/ui/Card"
+      ],
+      "@/components/CurrencyInput": [
+        "./src/components/ui/CurrencyInput"
+      ],
+      "@/components/DatePicker": [
+        "./src/components/ui/DatePicker"
+      ],
+      "@/components/DateRangePicker": [
+        "./src/components/ui/DateRangePicker"
+      ],
+      "@/components/EmptyState": [
+        "./src/components/ui/EmptyState"
+      ],
+      "@/components/FilterCard": [
+        "./src/components/ui/FilterCard"
+      ],
+      "@/components/FloatingLabelInput": [
+        "./src/components/ui/FloatingLabelInput"
+      ],
+      "@/components/Modal": [
+        "./src/components/ui/Modal"
+      ],
+      "@/components/MultiSelect": [
+        "./src/components/ui/MultiSelect"
+      ],
+      "@/components/StatCard": [
+        "./src/components/ui/StatCard"
+      ],
+      "@/components/Toast": [
+        "./src/components/ui/Toast"
+      ],
+      "@/components/Logo": [
+        "./src/components/layout/Logo"
+      ],
+      "@/components/Sidebar": [
+        "./src/components/layout/Sidebar"
+      ],
+      "@/components/TopBar": [
+        "./src/components/layout/TopBar"
+      ],
+      "@/utils/formatters": [
+        "./src/lib/utils/formatters"
+      ],
+      "@/utils/permissions": [
+        "./src/lib/utils/permissions"
+      ],
+      "@/utils/seedData": [
+        "./src/lib/utils/seedData"
+      ],
+      "@/hooks/useAuth": [
+        "./src/features/auth/hooks/useAuth"
+      ],
+      "@/hooks/useDebtors": [
+        "./src/features/debtors/hooks/useDebtors"
+      ],
+      "@/hooks/useDebtor": [
+        "./src/features/debtors/hooks/useDebtor"
+      ],
+      "@/hooks/useNegotiations": [
+        "./src/features/negotiations/hooks/useNegotiations"
+      ],
+      "@/hooks/usePayments": [
+        "./src/features/payments/hooks/usePayments"
+      ],
+      "@/hooks/useUsers": [
+        "./src/features/users/hooks/useUsers"
+      ]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}
