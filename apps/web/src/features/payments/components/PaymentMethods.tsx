@@ -6,8 +6,8 @@ import { getPaymentMethods, setPaymentMethods, addActivityLog } from '@/utils/st
 import { canCreateInModule, canEditInModule } from '@/utils/permissions';
 import { formatCurrency } from '@/utils/formatters';
 import { Plus, Download, ArrowLeft, CheckCircle, XCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/FloatingLabelInput';
-import { Button } from '@/components/Button';
+import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { Button } from '@/components/ui/Button';
 
 interface PaymentMethodsProps {
     currentUser: User;

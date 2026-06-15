@@ -15,8 +15,8 @@ import {
     Calendar,
     TrendingUp
 } from 'lucide-react';
-import { Logo } from '@/components/Logo';
-import Vector from '@/imports/Vector';
+import { Logo } from '@/components/layout/Logo';
+import Vector from '@/components/ui/Vector';
 
 interface SidebarProps {
     currentUser: User;

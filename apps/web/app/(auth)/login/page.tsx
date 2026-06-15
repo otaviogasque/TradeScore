@@ -1,7 +1,7 @@
 'use client';
 
 import { Login } from '@/features/auth/components/Login';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { User } from '@/types';
 

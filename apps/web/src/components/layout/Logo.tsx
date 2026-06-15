@@ -1,4 +1,4 @@
-import svgPaths from "@/imports/svg-uaqlzc6gk0";
+import svgPaths from "@/assets/icons/logo-paths";
 
 interface LogoProps {
     className?: string;

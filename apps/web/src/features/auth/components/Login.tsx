@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { User } from '@/types';
 import { getUsers, setCurrentUser, addActivityLog } from '@/utils/storage';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
-import { Logo } from '@/components/Logo';
-import { FloatingLabelInput } from '@/components/FloatingLabelInput';
+import { Logo } from '@/components/layout/Logo';
+import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
 
 interface LoginProps {
     onLogin: (user: User) => void;

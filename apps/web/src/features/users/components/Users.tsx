@@ -6,8 +6,8 @@ import { getUsers, setUsers, addActivityLog } from '@/utils/storage';
 import { canCreateInModule, canEditInModule } from '@/utils/permissions';
 import { getRoleLabel } from '@/utils/formatters';
 import { Plus, X, Edit2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/FloatingLabelInput';
-import { Button } from '@/components/Button';
+import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { Button } from '@/components/ui/Button';
 
 interface UsersProps {
     currentUser: User;

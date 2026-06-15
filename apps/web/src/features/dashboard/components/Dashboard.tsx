@@ -6,7 +6,7 @@ import { getDebtors, getNegotiations } from '@/utils/storage';
 import { formatCurrency } from '@/utils/formatters';
 import { getManagers, getManagerName } from '@/utils/seedData';
 import { Users, DollarSign, TrendingUp, Wallet, Search, Plus, ArrowUp, ArrowDown, Filter, Download } from 'lucide-react';
-import { Button } from '@/components/Button';
+import { Button } from '@/components/ui/Button';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 interface DashboardProps {

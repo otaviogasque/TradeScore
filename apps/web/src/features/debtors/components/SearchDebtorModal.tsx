@@ -5,7 +5,7 @@ import { Search, X, Eye, CheckCircle } from 'lucide-react';
 import { Debtor } from '@/types';
 import { getDebtors } from '@/utils/storage';
 import { formatCurrency, formatCPFCNPJ, formatPhone } from '@/utils/formatters';
-import { Button } from '@/components/Button';
+import { Button } from '@/components/ui/Button';
 
 interface SearchDebtorModalProps {
     isOpen: boolean;

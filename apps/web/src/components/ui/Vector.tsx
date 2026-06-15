@@ -1,4 +1,4 @@
-import svgPaths from "./svg-hdojfp06qk";
+import svgPaths from "@/assets/icons/vector-paths";
 
 export default function Vector() {
     return (

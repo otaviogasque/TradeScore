@@ -1,9 +1,9 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { Button } from '@/components/Button';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/FloatingLabelInput';
-import { FloatingLabelCurrencyInput } from '@/components/CurrencyInput';
+import { Button } from '@/components/ui/Button';
+import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { formatCurrency } from '@/utils/formatters';
 
 interface DebtorModalProps {

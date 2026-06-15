@@ -6,11 +6,11 @@ import { getNegotiations, getDebtors, addActivityLog } from '@/utils/storage';
 import { canExportFromModule } from '@/utils/permissions';
 import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/utils/formatters';
 import { Search, Download, Eye, ChevronLeft, ChevronRight, Filter, X, FilterX, Link, Plus } from 'lucide-react';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/FloatingLabelInput';
-import { FloatingLabelCurrencyInput } from '@/components/CurrencyInput';
-import { MultiSelect } from '@/components/MultiSelect';
-import { Button } from '@/components/Button';
-import { DateRangePicker } from '@/components/DateRangePicker';
+import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
+import { MultiSelect } from '@/components/ui/MultiSelect';
+import { Button } from '@/components/ui/Button';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
 
 interface NegotiationsProps {
     currentUser: User;

@@ -6,21 +6,21 @@ import { getDebtors, setDebtors, getUsers, addActivityLog } from '@/utils/storag
 import { canCreateInModule, canEditInModule, canDeleteInModule, canExportFromModule } from '@/utils/permissions';
 import { formatCurrency, formatDate, formatPhone, getStatusColor, getStatusLabel } from '@/utils/formatters';
 import { Users, Plus, Download, Search, X, Filter, Eye, Pencil, Trash2, FileText, ChevronLeft, ChevronRight, Edit2, FilterX, DollarSign, TrendingUp, AlertTriangle } from 'lucide-react';
-import { Button } from '@/components/Button';
-import { Badge } from '@/components/Badge';
-import { Card } from '@/components/Card';
-import { StatCard } from '@/components/StatCard';
-import { EmptyState } from '@/components/EmptyState';
-import { Modal, ModalFooter } from '@/components/Modal';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/FloatingLabelInput';
-import { FloatingLabelCurrencyInput } from '@/components/CurrencyInput';
-import { MultiSelect } from '@/components/MultiSelect';
-import { FilterCard, FilterSection, FilterGrid } from '@/components/FilterCard';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { Card } from '@/components/ui/Card';
+import { StatCard } from '@/components/ui/StatCard';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal, ModalFooter } from '@/components/ui/Modal';
+import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
+import { MultiSelect } from '@/components/ui/MultiSelect';
+import { FilterCard, FilterSection, FilterGrid } from '@/components/ui/FilterCard';
 import { DebtorDetail } from '@/features/debtors/components/DebtorDetail';
 import { CreateNegotiation } from '@/features/negotiations/components/CreateNegotiation';
 import { PaymentLinks } from '@/features/payments/components/PaymentLinks';
 import { DebtorModal } from '@/features/debtors/components/DebtorModal';
-import { DateRangePicker } from '@/components/DateRangePicker';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
 
 interface DebtorsProps {
   currentUser: User;

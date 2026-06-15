@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User } from '@/types';
 import { getCurrentUser, clearCurrentUser } from '@/utils/storage';
-import { Sidebar } from '@/components/Sidebar';
-import { TopBar } from '@/components/TopBar';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { TopBar } from '@/components/layout/TopBar';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -17,7 +17,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     useEffect(() => {
         const user = getCurrentUser();
         if (!user) {
-            router.push('/(auth)/login');
+            router.push('/login');
         } else {
             setCurrentUser(user);
         }

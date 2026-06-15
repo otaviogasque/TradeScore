@@ -5,8 +5,8 @@ import { User, PaymentLink, Negotiation } from '@/types';
 import { getPaymentLinks, getNegotiations, getDebtors } from '@/utils/storage';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { Calendar, FileText, Link as LinkIcon, DollarSign, ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import { Badge } from '@/components/Badge';
-import { Button } from '@/components/Button';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 
 interface MonthlyPaymentsProps {
     currentUser: User;

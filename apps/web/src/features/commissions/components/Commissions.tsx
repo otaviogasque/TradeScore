@@ -6,13 +6,13 @@ import { getNegotiations, getUsers, addActivityLog, getCommissionRates, setUserC
 import { canExportFromModule } from '@/utils/permissions';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { Download, DollarSign, TrendingUp, Users, Calendar, Percent, FileText, X, Edit2 } from 'lucide-react';
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
-import { StatCard } from '@/components/StatCard';
-import { EmptyState } from '@/components/EmptyState';
-import { Modal, ModalFooter } from '@/components/Modal';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/FloatingLabelInput';
-import { DateRangePicker } from '@/components/DateRangePicker';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { StatCard } from '@/components/ui/StatCard';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal, ModalFooter } from '@/components/ui/Modal';
+import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { toast } from 'sonner';
 
 interface CommissionsProps {

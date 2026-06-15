@@ -5,7 +5,7 @@ import { User, Debtor, Negotiation, PaymentLink } from '@/types';
 import { getPaymentLinks, setPaymentLinks, getNegotiations, addActivityLog } from '@/utils/storage';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle, ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from '@/components/Button';
+import { Button } from '@/components/ui/Button';
 
 interface PaymentLinksProps {
     debtor: Debtor;

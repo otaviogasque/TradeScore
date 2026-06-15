@@ -5,8 +5,8 @@ import { User, Debtor, Negotiation, SalePaymentMethod, PaymentMethod } from '@/t
 import { getNegotiations, setNegotiations, addActivityLog, getPaymentMethods } from '@/utils/storage';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } from 'lucide-react';
-import { Button } from '@/components/Button';
-import { FloatingLabelSelect } from '@/components/FloatingLabelInput';
+import { Button } from '@/components/ui/Button';
+import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 
 interface CreateNegotiationProps {
   debtor: Debtor;

@@ -6,7 +6,7 @@ import { getDebtors, setDebtors, getNegotiations, setNegotiations, addActivityLo
 import { canEditInModule } from '@/utils/permissions';
 import { formatCurrency, formatDate, formatPhone, formatCPFCNPJ, getStatusColor, getStatusLabel } from '@/utils/formatters';
 import { ArrowLeft, Edit2, FileText, CheckCircle, ChevronDown, ChevronUp, Link as LinkIcon, Upload, Eye, Plus, X, Download, Search } from 'lucide-react';
-import { Button } from '@/components/Button';
+import { Button } from '@/components/ui/Button';
 
 interface DebtorDetailProps {
   debtor: Debtor;
