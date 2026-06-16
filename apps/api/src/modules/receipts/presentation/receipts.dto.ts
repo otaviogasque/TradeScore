@@ -1,3 +1,20 @@
-﻿// DTO: define e valida os dados de entrada para os endpoints de receipts
-export class CreateReceiptsDto {}
+import { IsNotEmpty, IsString, IsUUID } from 'class-validator';
 
+export class CreateReceiptDto {
+  @IsUUID()
+  negotiationId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  fileUrl: string;
+
+  @IsString()
+  @IsNotEmpty()
+  fileName: string;
+}
+
+export class UpdateReceiptStatusDto {
+  @IsString()
+  @IsNotEmpty()
+  status: string;
+}

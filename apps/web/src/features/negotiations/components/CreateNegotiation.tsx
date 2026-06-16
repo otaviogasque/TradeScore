@@ -2,7 +2,8 @@
 
 import { useState, useMemo } from 'react';
 import { User, Debtor, Negotiation, SalePaymentMethod, PaymentMethod } from '@/types';
-import { getNegotiations, setNegotiations, addActivityLog, getPaymentMethods } from '@/utils/storage';
+import { getNegotiations, setNegotiations, fetchNegotiations, addActivityLog, getPaymentMethods } from '@/utils/storage';
+import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -156,7 +157,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
     }));
   };
 
-  const handleSaveDraft = () => {
+  const handleSaveDraft = async () => {
     if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento.'); return; }
 
     for (const sim of paymentSimulations) {
@@ -176,39 +177,40 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
       firstInstallmentDate: sim.firstInstallmentDate,
     }));
 
-    const newNegotiation: Negotiation = {
-      id: `neg-${Date.now()}`,
-      debtorId: debtor.id,
-      originalAmount: currentDebt,
-      proposedAmount: totalNegociado,
-      discountPercent: descontoPercentual,
-      discountAmount: descontoAplicado,
-      status: 'rascunho',
-      installments: paymentSimulations.reduce((sum, sim) => sum + sim.installments, 0),
-      amountRecovered: 0,
-      remainingBalance: totalNegociado,
-      negotiationInstallments: [],
-      salePaymentMethods,
-      createdBy: currentUser.id,
-      createdByName: currentUser.name,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    try {
+      const created = await negotiationsService.create({
+        debtorId: debtor.id,
+        originalAmount: currentDebt,
+        proposedAmount: totalNegociado,
+        discountPercent: descontoPercentual,
+        discountAmount: descontoAplicado,
+        status: 'rascunho',
+        installments: paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0),
+      });
 
-    const negotiations = getNegotiations();
-    setNegotiations([...negotiations, newNegotiation]);
+      // Store full data in local cache (for PaymentLinks to read salePaymentMethods)
+      const newNegotiation: Negotiation = {
+        ...created,
+        negotiationInstallments: [],
+        salePaymentMethods,
+        createdByName: currentUser.name,
+      };
+      const negotiations = getNegotiations();
+      setNegotiations([...negotiations, newNegotiation]);
 
-    addActivityLog({
-      userId: currentUser.id,
-      userName: currentUser.name,
-      action: 'Criar Rascunho de Negociação',
-      module: 'negociacoes',
-      entityId: newNegotiation.id,
-      details: `Rascunho criado para ${debtor.name} - ${formatCurrency(totalNegociado)}`,
-    });
+      addActivityLog({
+        action: 'Criar Rascunho de Negociação',
+        module: 'negociacoes',
+        entityId: created.id,
+        details: `Rascunho criado para ${debtor.name} - ${formatCurrency(totalNegociado)}`,
+      });
 
-    setSavedNegotiationId(newNegotiation.id);
-    alert('Rascunho salvo com sucesso!');
+      setSavedNegotiationId(created.id);
+      alert('Rascunho salvo com sucesso!');
+    } catch (err: any) {
+      console.error('Erro ao salvar negociação:', err);
+      alert('Erro ao salvar negociação. Tente novamente.');
+    }
   };
 
   const handleGeneratePaymentLinks = () => {

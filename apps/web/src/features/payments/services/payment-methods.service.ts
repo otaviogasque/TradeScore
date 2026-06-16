@@ -1,0 +1,38 @@
+import { api } from '@/lib/api';
+
+export const paymentMethodsService = {
+    list: (onlyEnabled?: boolean) =>
+        api.get(`/payment-methods${onlyEnabled ? '?enabled=true' : ''}`),
+
+    create: (data: {
+        name: string;
+        type: string;
+        method: string;
+        enabled?: boolean;
+        isInstantPayment?: boolean;
+        maxInstallments?: number;
+        minInstallmentValue?: number;
+        exclusiveToCountry?: string;
+        bankName?: string;
+        bankAccount?: string;
+        bankAgency?: string;
+        pixKey?: string;
+    }) => api.post('/payment-methods', data),
+
+    update: (id: string, data: Partial<{
+        name: string;
+        type: string;
+        method: string;
+        enabled: boolean;
+        isInstantPayment: boolean;
+        maxInstallments: number;
+        minInstallmentValue: number;
+        exclusiveToCountry: string;
+        bankName: string;
+        bankAccount: string;
+        bankAgency: string;
+        pixKey: string;
+    }>) => api.put(`/payment-methods/${id}`, data),
+
+    remove: (id: string) => api.delete(`/payment-methods/${id}`),
+};

@@ -34,7 +34,7 @@ const refreshAccessToken = async (): Promise<string | null> => {
 
         if (!res.ok) {
             clearTokens();
-            window.location.href = '/dashboard';
+            window.location.href = '/login';
             return null;
         }
 
@@ -82,6 +82,10 @@ export const api = {
     put: (path: string, body: unknown) => fetchWithAuth(path, {
         method: 'PUT',
         body: JSON.stringify(body),
+    }),
+    patch: (path: string, body?: unknown) => fetchWithAuth(path, {
+        method: 'PATCH',
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     }),
     delete: (path: string) => fetchWithAuth(path, { method: 'DELETE' }),
 };

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User, UserRole } from '@/types';
-import { getUsers, setUsers, addActivityLog } from '@/utils/storage';
+import { getUsers, setUsers, fetchUsers, addActivityLog } from '@/utils/storage';
+import { usersService } from '@/features/users/services/users.service';
 import { canCreateInModule, canEditInModule } from '@/utils/permissions';
 import { getRoleLabel } from '@/utils/formatters';
 import { Plus, X, Edit2, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -16,6 +17,10 @@ interface UsersProps {
 export function Users({ currentUser }: UsersProps) {
     const [users, setUsersState] = useState<User[]>(getUsers());
     const [showModal, setShowModal] = useState(false);
+
+    useEffect(() => {
+        fetchUsers().then(data => setUsersState(data)).catch(() => {});
+    }, []);
     const [editingUser, setEditingUser] = useState<User | null>(null);
 
     const [currentPage, setCurrentPage] = useState(1);
@@ -59,59 +64,52 @@ export function Users({ currentUser }: UsersProps) {
         setShowModal(true);
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (editingUser) {
-            const updatedUsers = users.map(u =>
-                u.id === editingUser.id
-                    ? {
-                        ...u,
-                        name: formData.name,
-                        email: formData.email,
-                        password: formData.password || u.password,
-                        role: formData.role,
-                        department: formData.department,
-                        ddi: formData.ddi,
-                        phone: formData.phone,
-                    }
-                    : u
-            );
-            setUsers(updatedUsers);
-            setUsersState(updatedUsers);
+        try {
+            if (editingUser) {
+                const payload: any = {
+                    name: formData.name,
+                    email: formData.email,
+                    role: formData.role,
+                    department: formData.department || undefined,
+                    ddi: formData.ddi || undefined,
+                    phone: formData.phone || undefined,
+                };
+                if (formData.password) payload.password = formData.password;
 
-            addActivityLog({
-                userId: currentUser.id,
-                userName: currentUser.name,
-                action: 'Editar',
-                module: 'usuários',
-                entityId: editingUser.id,
-                details: `Editado usuário: ${formData.name}`,
-            });
-        } else {
-            const newUser: User = {
-                id: `user_${Date.now()}`,
-                name: formData.name,
-                email: formData.email,
-                password: formData.password,
-                role: formData.role,
-                department: formData.department,
-                ddi: formData.ddi,
-                phone: formData.phone,
-                createdAt: new Date().toISOString(),
-            };
-            const updatedUsers = [...users, newUser];
-            setUsers(updatedUsers);
-            setUsersState(updatedUsers);
+                await usersService.update(editingUser.id, payload);
+                addActivityLog({
+                    action: 'Editar',
+                    module: 'usuários',
+                    entityId: editingUser.id,
+                    details: `Editado usuário: ${formData.name}`,
+                });
+            } else {
+                const newUser = await usersService.create({
+                    name: formData.name,
+                    email: formData.email,
+                    password: formData.password,
+                    role: formData.role,
+                    department: formData.department || undefined,
+                    ddi: formData.ddi || undefined,
+                    phone: formData.phone || undefined,
+                });
+                addActivityLog({
+                    action: 'Criar',
+                    module: 'usuários',
+                    entityId: newUser.id,
+                    details: `Criado novo usuário: ${newUser.name}`,
+                });
+            }
 
-            addActivityLog({
-                userId: currentUser.id,
-                userName: currentUser.name,
-                action: 'Criar',
-                module: 'usuários',
-                entityId: newUser.id,
-                details: `Criado novo usuário: ${newUser.name}`,
-            });
+            const fresh = await fetchUsers();
+            setUsers(fresh);
+            setUsersState(fresh);
+        } catch (err: any) {
+            console.error('Erro ao salvar usuário:', err);
+            alert('Erro ao salvar usuário. Verifique os dados e tente novamente.');
         }
 
         setShowModal(false);

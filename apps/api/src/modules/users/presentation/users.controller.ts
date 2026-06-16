@@ -1,6 +1,34 @@
-﻿// Controller: expÃµe os endpoints HTTP e lida com DTOs para users
-import { Controller } from '@nestjs/common';
+﻿import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { CreateUsersUseCase } from '../application/create-users.use-case';
+import { ListUsersUseCase } from '../application/list-users.use-case';
+import { UpdateUserUseCase } from '../application/update-user.use-case';
+import { CreateUserDto, UpdateUserDto } from './users.dto';
+import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 
+@UseGuards(JwtAuthGuard)
+@Roles('ADMIN')
 @Controller('users')
-export class UsersController {}
+export class UsersController {
+  constructor(
+    private readonly createUsersUseCase: CreateUsersUseCase,
+    private readonly listUsersUseCase: ListUsersUseCase,
+    private readonly updateUserUseCase: UpdateUserUseCase,
+  ) {}
+
+  @Get()
+  list() {
+    return this.listUsersUseCase.execute();
+  }
+
+  @Post()
+  create(@Body() dto: CreateUserDto) {
+    return this.createUsersUseCase.execute(dto);
+  }
+
+  @Put(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
+    return this.updateUserUseCase.execute(id, dto);
+  }
+}
 

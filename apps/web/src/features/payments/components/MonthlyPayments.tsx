@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { User, PaymentLink, Negotiation } from '@/types';
-import { getPaymentLinks, getNegotiations, getDebtors } from '@/utils/storage';
+import { getPaymentLinks, getNegotiations, getDebtors, fetchPaymentLinks, fetchNegotiations, fetchDebtors } from '@/utils/storage';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { Calendar, FileText, Link as LinkIcon, DollarSign, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -35,9 +35,15 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
     const [itemsPerPage, setItemsPerPage] = useState(25);
 
     // Get all data
-    const allLinks = getPaymentLinks();
-    const allNegotiations = getNegotiations();
-    const allDebtors = getDebtors();
+    const [allLinks, setAllLinks] = useState<PaymentLink[]>(getPaymentLinks());
+    const [allNegotiations, setAllNegotiations] = useState<Negotiation[]>(getNegotiations());
+    const [allDebtors, setAllDebtors] = useState<any[]>(getDebtors());
+
+    useEffect(() => {
+        fetchPaymentLinks().then(data => setAllLinks(data)).catch(() => {});
+        fetchNegotiations().then(data => setAllNegotiations(data)).catch(() => {});
+        fetchDebtors().then(data => setAllDebtors(data)).catch(() => {});
+    }, []);
 
     // Filter payments by selected month/year
     const monthlyPayments = useMemo(() => {
@@ -56,6 +62,7 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
                 }
             }
 
+            if (!dueDate) return;
             const paymentDate = new Date(dueDate);
             const paymentMonth = paymentDate.getMonth();
             const paymentYear = paymentDate.getFullYear();

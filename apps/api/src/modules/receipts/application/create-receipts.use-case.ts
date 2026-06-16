@@ -1,8 +1,14 @@
-﻿// Caso de uso: orquestra a criaÃ§Ã£o de receipts aplicando regras de domÃ­nio
 import { Injectable } from '@nestjs/common';
+import { ReceiptsRepository } from '../infra/receipts.repository';
+import { CreateReceiptDto } from '../presentation/receipts.dto';
+import { toReceiptResponse } from '../domain/receipts.entity';
 
 @Injectable()
 export class CreateReceiptsUseCase {
-  async execute() {}
-}
+  constructor(private readonly receiptsRepository: ReceiptsRepository) {}
 
+  async execute(dto: CreateReceiptDto) {
+    const receipt = await this.receiptsRepository.create(dto);
+    return toReceiptResponse(receipt);
+  }
+}

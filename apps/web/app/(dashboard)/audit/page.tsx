@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { User } from '@/types';
 import { getCurrentUser } from '@/utils/storage';
 import { useRouter } from 'next/navigation';
+import { Audit } from '@/features/audit/components/Audit';
 
 export default function AuditPage() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -17,10 +18,5 @@ export default function AuditPage() {
 
     if (!currentUser) return null;
 
-    return (
-        <div className="p-8">
-            <h1 className="text-2xl font-semibold text-gray-900">Auditoria</h1>
-            <p className="text-gray-600 mt-2">Em desenvolvimento.</p>
-        </div>
-    );
+    return <Audit currentUser={currentUser} />;
 }

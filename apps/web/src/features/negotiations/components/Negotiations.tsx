@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { User, Negotiation, Debtor } from '@/types';
-import { getNegotiations, getDebtors, addActivityLog } from '@/utils/storage';
+import { getNegotiations, getDebtors, fetchNegotiations, fetchDebtors, addActivityLog } from '@/utils/storage';
 import { canExportFromModule } from '@/utils/permissions';
 import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/utils/formatters';
 import { Search, Download, Eye, ChevronLeft, ChevronRight, Filter, X, FilterX, Link, Plus } from 'lucide-react';
@@ -21,7 +21,12 @@ interface NegotiationsProps {
 
 export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, onCreateNegotiation }: NegotiationsProps) {
     const [negotiations, setNegotiationsState] = useState<Negotiation[]>(getNegotiations());
-    const debtors = getDebtors();
+    const [debtors, setDebtorsState] = useState<Debtor[]>(getDebtors());
+
+    useEffect(() => {
+        fetchNegotiations().then(data => setNegotiationsState(data)).catch(() => {});
+        fetchDebtors().then(data => setDebtorsState(data)).catch(() => {});
+    }, []);
 
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);

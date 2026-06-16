@@ -1,6 +1,45 @@
-﻿// RepositÃ³rio: isola a persistÃªncia de dados de negotiations usando Prisma
 import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../infra/prisma/prisma.service';
+import { NEGOTIATION_STATUS_TO_PRISMA } from '../domain/negotiations.entity';
 
 @Injectable()
-export class NegotiationsRepository {}
+export class NegotiationsRepository {
+  constructor(private readonly prisma: PrismaService) {}
 
+  findAll(debtorId?: string, status?: string) {
+    const where: any = { deletedAt: null };
+    if (debtorId) where.debtorId = debtorId;
+    if (status) where.status = NEGOTIATION_STATUS_TO_PRISMA[status] ?? status;
+    return this.prisma.negotiation.findMany({
+      where,
+      include: { createdBy: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  findById(id: string) {
+    return this.prisma.negotiation.findFirst({
+      where: { id, deletedAt: null },
+      include: { createdBy: { select: { id: true, name: true } }, debtor: true },
+    });
+  }
+
+  softDelete(id: string) {
+    return this.prisma.negotiation.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  create(data: any) {
+    return this.prisma.negotiation.create({
+      data,
+      include: { createdBy: { select: { id: true, name: true } } },
+    });
+  }
+
+  update(id: string, data: any) {
+    return this.prisma.negotiation.update({
+      where: { id },
+      data,
+      include: { createdBy: { select: { id: true, name: true } } },
+    });
+  }
+}

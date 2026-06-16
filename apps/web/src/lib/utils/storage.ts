@@ -7,6 +7,7 @@ const cache: Record<string, any[]> = {
     users: [],
     payments: [],
     receipts: [],
+    notifications: [],
 };
 
 // Debtors
@@ -33,6 +34,12 @@ export const fetchPaymentLinks = () => api.get('/payments').then(data => { cache
 export const getReceipts = (): any[] => cache.receipts;
 export const setReceipts = (data: any[]) => { cache.receipts = data; };
 export const fetchReceipts = () => api.get('/receipts').then(data => { cache.receipts = data; return data; });
+
+// Notifications
+export const getNotifications = (): any[] => cache.notifications;
+export const setNotifications = (data: any[]) => { cache.notifications = data; };
+export const fetchNotifications = (unread?: boolean) =>
+    api.get(`/notifications${unread ? '?unread=true' : ''}`).then(data => { cache.notifications = data; return data; });
 
 // Activity Log
 export const addActivityLog = (data: any) => api.post('/audit', data);

@@ -1,6 +1,60 @@
-﻿// RepositÃ³rio: isola a persistÃªncia de dados de reports usando Prisma
 import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 @Injectable()
-export class ReportsRepository {}
+export class ReportsRepository {
+  constructor(private readonly prisma: PrismaService) {}
 
+  async getSummary() {
+    const [totalDebtors, totalNegotiations, totalPayments, amountAgg] = await Promise.all([
+      this.prisma.debtor.count(),
+      this.prisma.negotiation.count(),
+      this.prisma.paymentLink.count({ where: { status: 'PAID' } }),
+      this.prisma.negotiation.aggregate({ _sum: { amountRecovered: true, proposedAmount: true } }),
+    ]);
+
+    return {
+      totalDebtors,
+      totalNegotiations,
+      totalPayments,
+      amountRecovered: amountAgg._sum.amountRecovered,
+      totalProposed: amountAgg._sum.proposedAmount,
+    };
+  }
+
+  async getDebtorsByStatus() {
+    const grouped = await this.prisma.debtor.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    });
+    return grouped.map((g) => ({ status: g.status, count: g._count._all }));
+  }
+
+  async getNegotiationsByStatus() {
+    const grouped = await this.prisma.negotiation.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+      _sum: { proposedAmount: true, amountRecovered: true },
+    });
+    return grouped.map((g) => ({
+      status: g.status,
+      count: g._count._all,
+      proposedAmount: g._sum.proposedAmount,
+      amountRecovered: g._sum.amountRecovered,
+    }));
+  }
+
+  async getNegotiationsByPeriod(startDate: Date, endDate: Date) {
+    return this.prisma.negotiation.findMany({
+      where: { createdAt: { gte: startDate, lte: endDate } },
+      select: {
+        id: true,
+        status: true,
+        proposedAmount: true,
+        amountRecovered: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+}

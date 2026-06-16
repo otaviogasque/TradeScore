@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { User, Debtor, DebtorStatus } from '@/types';
-import { getDebtors, setDebtors, getUsers, addActivityLog } from '@/utils/storage';
+import { getDebtors, setDebtors, fetchDebtors, getUsers, addActivityLog } from '@/utils/storage';
+import { debtorsService } from '@/features/debtors/services/debtors.service';
 import { canCreateInModule, canEditInModule, canDeleteInModule, canExportFromModule } from '@/utils/permissions';
 import { formatCurrency, formatDate, formatPhone, getStatusColor, getStatusLabel } from '@/utils/formatters';
 import { Users, Plus, Download, Search, X, Filter, Eye, Pencil, Trash2, FileText, ChevronLeft, ChevronRight, Edit2, FilterX, DollarSign, TrendingUp, AlertTriangle } from 'lucide-react';
@@ -45,6 +46,10 @@ const STATUS_OPTIONS = [
 export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebtor, createNegotiationForDebtor, onClearSelection }: DebtorsProps) {
   const [debtors, setDebtorsState] = useState<Debtor[]>(getDebtors());
   const [showModal, setShowModal] = useState(false);
+
+  useEffect(() => {
+    fetchDebtors().then(data => setDebtorsState(data)).catch(() => {});
+  }, []);
   const [showDetailView, setShowDetailView] = useState(false);
   const [showCreateNegotiation, setShowCreateNegotiation] = useState(false);
   const [showPaymentLinks, setShowPaymentLinks] = useState(false);
@@ -317,7 +322,7 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
     setShowDetailView(false);
     setShowCreateNegotiation(false);
     setSelectedDebtor(null);
-    setDebtorsState(getDebtors());
+    fetchDebtors().then(data => setDebtorsState(data)).catch(() => {});
     if (onClearSelection) {
       onClearSelection();
     }
@@ -338,7 +343,7 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
   const handleBackFromNegotiation = () => {
     setShowCreateNegotiation(false);
     setSelectedDebtor(null);
-    setDebtorsState(getDebtors());
+    fetchDebtors().then(data => setDebtorsState(data)).catch(() => {});
     if (onClearSelection) {
       onClearSelection();
     }
@@ -357,92 +362,75 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (editingDebtor) {
-      const updatedDebtors = debtors.map(d =>
-        d.id === editingDebtor.id
-          ? {
-            ...d,
-            ...formData,
-            debtAmount: parseFloat(formData.debtAmount),
-            product: formData.product || undefined,
-            tag: formData.tag || undefined,
-            country: formData.country || undefined,
-            seller: formData.seller || undefined,
-            profession: formData.profession || undefined,
-            updatedAt: new Date().toISOString(),
-            // Novos campos
-            originalPurchaseAmount: formData.originalPurchaseAmount ? parseFloat(formData.originalPurchaseAmount) : undefined,
-            purchaseDate: formData.purchaseDate || undefined,
-            paymentMethod: formData.paymentMethod || undefined,
-            originalInstallments: formData.originalInstallments ? parseInt(formData.originalInstallments) : undefined,
-            installmentAmount: formData.installmentAmount ? parseFloat(formData.installmentAmount) : undefined,
-            defaultStartDate: formData.defaultStartDate || undefined,
-            paidInstallments: formData.paidInstallments ? parseInt(formData.paidInstallments) : undefined,
-            accruedInterest: formData.accruedInterest ? parseFloat(formData.accruedInterest) : undefined,
-            penalties: formData.penalties ? parseFloat(formData.penalties) : undefined,
+    const payload = {
+      name: formData.name,
+      cpfCnpj: formData.cpfCnpj,
+      email: formData.email || undefined,
+      phone: formData.phone || undefined,
+      address: formData.address || undefined,
+      city: formData.city || undefined,
+      state: formData.state || undefined,
+      zipCode: formData.zipCode || undefined,
+      status: formData.status,
+      debtAmount: formData.debtAmount ? parseFloat(formData.debtAmount) : undefined,
+      debtDate: formData.debtDate || undefined,
+      product: formData.product || undefined,
+      tag: formData.tag || undefined,
+      country: formData.country || undefined,
+      seller: formData.seller || undefined,
+      profession: formData.profession || undefined,
+      notes: formData.notes || undefined,
+      originalPurchaseAmount: formData.originalPurchaseAmount ? parseFloat(formData.originalPurchaseAmount) : undefined,
+      purchaseDate: formData.purchaseDate || undefined,
+      paymentMethod: formData.paymentMethod || undefined,
+      originalInstallments: formData.originalInstallments ? parseInt(formData.originalInstallments) : undefined,
+      installmentAmount: formData.installmentAmount ? parseFloat(formData.installmentAmount) : undefined,
+      defaultStartDate: formData.defaultStartDate || undefined,
+      paidInstallments: formData.paidInstallments ? parseInt(formData.paidInstallments) : undefined,
+      accruedInterest: formData.accruedInterest ? parseFloat(formData.accruedInterest) : undefined,
+      penalties: formData.penalties ? parseFloat(formData.penalties) : undefined,
+    };
+
+    try {
+      if (editingDebtor) {
+        await debtorsService.update(editingDebtor.id, payload);
+        addActivityLog({
+          action: 'Editar',
+          module: 'inadimplentes',
+          entityId: editingDebtor.id,
+          details: `Editado inadimplente: ${formData.name}`,
+        });
+
+        const fresh = await fetchDebtors();
+        setDebtors(fresh);
+        setDebtorsState(fresh);
+
+        if (editingFromDetail) {
+          const updatedDebtor = fresh.find((d: any) => d.id === editingDebtor.id);
+          if (updatedDebtor) {
+            setSelectedDebtor(updatedDebtor);
+            setShowDetailView(true);
           }
-          : d
-      );
-      setDebtors(updatedDebtors);
-      setDebtorsState(updatedDebtors);
-
-      addActivityLog({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Editar',
-        module: 'inadimplentes',
-        entityId: editingDebtor.id,
-        details: `Editado inadimplente: ${formData.name}`,
-      });
-
-      // If editing from detail view, return to detail view
-      if (editingFromDetail) {
-        const updatedDebtor = updatedDebtors.find(d => d.id === editingDebtor.id);
-        if (updatedDebtor) {
-          setSelectedDebtor(updatedDebtor);
-          setShowDetailView(true);
+          setEditingFromDetail(false);
         }
-        setEditingFromDetail(false);
-      }
-    } else {
-      const newDebtor: Debtor = {
-        id: `debtor_${Date.now()}`,
-        ...formData,
-        debtAmount: parseFloat(formData.debtAmount),
-        product: formData.product || undefined,
-        tag: formData.tag || undefined,
-        country: formData.country || undefined,
-        seller: formData.seller || undefined,
-        profession: formData.profession || undefined,
-        createdBy: currentUser.id,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        // Novos campos
-        originalPurchaseAmount: formData.originalPurchaseAmount ? parseFloat(formData.originalPurchaseAmount) : undefined,
-        purchaseDate: formData.purchaseDate || undefined,
-        paymentMethod: formData.paymentMethod || undefined,
-        originalInstallments: formData.originalInstallments ? parseInt(formData.originalInstallments) : undefined,
-        installmentAmount: formData.installmentAmount ? parseFloat(formData.installmentAmount) : undefined,
-        defaultStartDate: formData.defaultStartDate || undefined,
-        paidInstallments: formData.paidInstallments ? parseInt(formData.paidInstallments) : undefined,
-        accruedInterest: formData.accruedInterest ? parseFloat(formData.accruedInterest) : undefined,
-        penalties: formData.penalties ? parseFloat(formData.penalties) : undefined,
-      };
-      const updatedDebtors = [...debtors, newDebtor];
-      setDebtors(updatedDebtors);
-      setDebtorsState(updatedDebtors);
+      } else {
+        const newDebtor = await debtorsService.create(payload);
+        addActivityLog({
+          action: 'Criar',
+          module: 'inadimplentes',
+          entityId: newDebtor.id,
+          details: `Criado novo inadimplente: ${newDebtor.name}`,
+        });
 
-      addActivityLog({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Criar',
-        module: 'inadimplentes',
-        entityId: newDebtor.id,
-        details: `Criado novo inadimplente: ${newDebtor.name}`,
-      });
+        const fresh = await fetchDebtors();
+        setDebtors(fresh);
+        setDebtorsState(fresh);
+      }
+    } catch (err: any) {
+      console.error('Erro ao salvar inadimplente:', err);
     }
 
     setShowModal(false);

@@ -1,3 +1,7 @@
-﻿// Entidade de domÃ­nio: representa o conceito central de audit
-export class AuditEntity {}
-
+export function toAuditResponse(log: any) {
+  return {
+    ...log,
+    userName: log.user?.name ?? null,
+    user: undefined,
+  };
+}

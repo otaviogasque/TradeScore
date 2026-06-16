@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { User, Debtor, Negotiation, PaymentLink } from '@/types';
-import { getPaymentLinks, setPaymentLinks, getNegotiations, addActivityLog } from '@/utils/storage';
+import { getPaymentLinks, setPaymentLinks, getNegotiations, fetchPaymentLinks, fetchNegotiations, addActivityLog } from '@/utils/storage';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle, ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -21,13 +21,22 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
     const [itemsPerPage, setItemsPerPage] = useState(25);
 
     useEffect(() => {
-        let existingLinks = getPaymentLinks().filter(link => link.debtorId === debtor.id);
+        Promise.all([
+            fetchPaymentLinks().catch(() => null),
+            fetchNegotiations().catch(() => null),
+        ]).then(() => {
+            const existingLinks = getPaymentLinks().filter((link: any) => link.debtorId === debtor.id);
 
-        if (existingLinks.length === 0) {
-            const negotiations = getNegotiations().filter(n => n.debtorId === debtor.id);
+            if (existingLinks.length > 0) {
+                setPaymentLinksState(existingLinks);
+                return;
+            }
+
+            // Fallback: auto-generate from locally-cached negotiation installments
+            const negotiations = getNegotiations().filter((n: any) => n.debtorId === debtor.id);
             const newLinks: PaymentLink[] = [];
 
-            negotiations.forEach(negotiation => {
+            negotiations.forEach((negotiation: any) => {
                 if (negotiation.negotiationInstallments) {
                     negotiation.negotiationInstallments.forEach((installment: any) => {
                         const paymentMethod = installment.paymentMethod?.toLowerCase().includes('boleto') ||
@@ -61,21 +70,19 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
                 }
             });
 
-            const allLinks = [...getPaymentLinks(), ...newLinks];
-            setPaymentLinks(allLinks);
-            setPaymentLinksState(newLinks);
+            if (newLinks.length > 0) {
+                const allLinks = [...getPaymentLinks(), ...newLinks];
+                setPaymentLinks(allLinks);
+                setPaymentLinksState(newLinks);
 
-            addActivityLog({
-                userId: currentUser.id,
-                userName: currentUser.name,
-                action: 'Gerar Links de Pagamento',
-                module: 'negociacoes',
-                entityId: debtor.id,
-                details: `${newLinks.length} links gerados para ${debtor.name}`,
-            });
-        } else {
-            setPaymentLinksState(existingLinks);
-        }
+                addActivityLog({
+                    action: 'Gerar Links de Pagamento',
+                    module: 'negociacoes',
+                    entityId: debtor.id,
+                    details: `${newLinks.length} links gerados para ${debtor.name}`,
+                });
+            }
+        });
     }, [debtor.id]);
 
     const copyToClipboard = async (text: string): Promise<boolean> => {

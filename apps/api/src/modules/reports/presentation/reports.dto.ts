@@ -1,3 +1,11 @@
-﻿// DTO: define e valida os dados de entrada para os endpoints de reports
-export class CreateReportsDto {}
+import { IsDateString, IsOptional } from 'class-validator';
 
+export class ReportPeriodDto {
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+}

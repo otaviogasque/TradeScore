@@ -1,8 +1,8 @@
 export const canViewModule = (role: string, module: string): boolean => {
     const permissions: Record<string, string[]> = {
-        admin: ['debtors', 'negotiations', 'payment_methods', 'users', 'audit'],
-        gestor: ['debtors', 'negotiations', 'payment_methods', 'users'],
-        operador: ['debtors', 'negotiations'],
+        admin: ['debtors', 'negotiations', 'payment_methods', 'users', 'audit', 'reports', 'settings', 'receipts', 'notifications'],
+        gestor: ['debtors', 'negotiations', 'payment_methods', 'users', 'reports', 'receipts', 'notifications'],
+        operador: ['debtors', 'negotiations', 'notifications'],
     };
     return permissions[role]?.includes(module) || false;
 };

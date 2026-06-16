@@ -13,7 +13,12 @@ import {
     LayoutDashboard,
     DollarSign,
     Calendar,
-    TrendingUp
+    TrendingUp,
+    BarChart2,
+    Bell,
+    Settings,
+    ClipboardList,
+    Receipt
 } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import Vector from '@/components/ui/Vector';
@@ -38,10 +43,14 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
         { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5 flex-shrink-0" />, module: 'debtors' },
         { id: 'debtors', label: 'Inadimplentes', icon: <Users className="w-5 h-5 flex-shrink-0" />, module: 'debtors' },
         { id: 'negotiations', label: 'Gestão de Negociações', icon: <DollarSign className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
-        { id: 'monthly-payments', label: 'Pagamentos do Mês', icon: <Calendar className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
+        { id: 'payments', label: 'Pagamentos', icon: <Calendar className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
+        { id: 'receipts', label: 'Comprovantes', icon: <Receipt className="w-5 h-5 flex-shrink-0" />, module: 'receipts' },
+        { id: 'reports', label: 'Relatórios', icon: <BarChart2 className="w-5 h-5 flex-shrink-0" />, module: 'reports' },
         { id: 'commissions', label: 'Comissões', icon: <TrendingUp className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
-        { id: 'payment-methods', label: 'Formas de Pagamento', icon: <CreditCard className="w-5 h-5 flex-shrink-0" />, module: 'payment_methods' },
+        { id: 'notifications', label: 'Notificações', icon: <Bell className="w-5 h-5 flex-shrink-0" />, module: 'notifications' },
         { id: 'users', label: 'Usuários', icon: <UserCog className="w-5 h-5 flex-shrink-0" />, module: 'users' },
+        { id: 'audit', label: 'Auditoria', icon: <ClipboardList className="w-5 h-5 flex-shrink-0" />, module: 'audit' },
+        { id: 'settings', label: 'Configurações', icon: <Settings className="w-5 h-5 flex-shrink-0" />, module: 'settings' },
     ];
 
     const visibleMenuItems = menuItems.filter(item =>

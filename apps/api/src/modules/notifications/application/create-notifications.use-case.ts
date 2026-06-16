@@ -1,8 +1,12 @@
-﻿// Caso de uso: orquestra a criaÃ§Ã£o de notifications aplicando regras de domÃ­nio
 import { Injectable } from '@nestjs/common';
+import { NotificationsRepository } from '../infra/notifications.repository';
+import { CreateNotificationDto } from '../presentation/notifications.dto';
 
 @Injectable()
 export class CreateNotificationsUseCase {
-  async execute() {}
-}
+  constructor(private readonly notificationsRepository: NotificationsRepository) {}
 
+  async execute(dto: CreateNotificationDto) {
+    return this.notificationsRepository.create(dto);
+  }
+}

@@ -1,3 +1,3 @@
-﻿// Entidade de domÃ­nio: representa o conceito central de settings
-export class SettingsEntity {}
-
+export function toSettingsMap(settings: { key: string; value: string }[]) {
+  return settings.reduce((acc, s) => ({ ...acc, [s.key]: s.value }), {} as Record<string, string>);
+}

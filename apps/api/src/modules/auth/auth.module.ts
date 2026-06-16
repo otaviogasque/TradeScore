@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { AuthController } from './presentation/auth.controller';
+import { LoginUseCase } from './application/login.use-case';
+import { LogoutUseCase } from './application/logout.use-case';
+import { RefreshTokenUseCase } from './application/refresh-token.use-case';
+import { AuthRepository } from './infra/auth.repository';
+import { JwtStrategy } from './infra/jwt.strategy';
+import { AuditModule } from '../audit/audit.module';
+
+@Module({
+  imports: [
+    PassportModule,
+    JwtModule.register({
+      secret: process.env.JWT_SECRET ?? 'secret',
+      signOptions: { expiresIn: '15m' },
+    }),
+    AuditModule,
+  ],
+  controllers: [AuthController],
+  providers: [LoginUseCase, LogoutUseCase, RefreshTokenUseCase, AuthRepository, JwtStrategy],
+  exports: [JwtModule],
+})
+export class AuthModule {}

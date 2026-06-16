@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { User, Negotiation } from '@/types';
-import { getNegotiations, getUsers, addActivityLog, getCommissionRates, setUserCommissionRate, getUserCommissionRate } from '@/utils/storage';
+import { getNegotiations, getUsers, fetchNegotiations, fetchUsers, addActivityLog, getCommissionRates, setUserCommissionRate, getUserCommissionRate } from '@/utils/storage';
 import { canExportFromModule } from '@/utils/permissions';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { Download, DollarSign, TrendingUp, Users, Calendar, Percent, FileText, X, Edit2 } from 'lucide-react';
@@ -31,7 +31,12 @@ interface UserCommission {
 
 export function Commissions({ currentUser }: CommissionsProps) {
   const [negotiations, setNegotiationsState] = useState<Negotiation[]>(getNegotiations());
-  const [users] = useState<User[]>(getUsers());
+  const [users, setUsersState] = useState<User[]>(getUsers());
+
+  useEffect(() => {
+    fetchNegotiations().then(data => setNegotiationsState(data)).catch(() => {});
+    fetchUsers().then(data => setUsersState(data)).catch(() => {});
+  }, []);
   const [commissionRate, setCommissionRate] = useState(5);
   const [commissionRates, setCommissionRatesState] = useState<Record<string, number>>(getCommissionRates());
   const [showConfigModal, setShowConfigModal] = useState(false);
