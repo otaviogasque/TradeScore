@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PaymentMethodsRepository } from '../infra/payment-methods.repository';
+import { toPaymentMethodResponse } from '../domain/payments.entity';
 
 @Injectable()
 export class CreatePaymentMethodUseCase {
   constructor(private readonly repo: PaymentMethodsRepository) {}
 
-  execute(data: {
+  async execute(data: {
     name: string;
     type: string;
     method: string;
@@ -20,6 +21,7 @@ export class CreatePaymentMethodUseCase {
     pixKey?: string;
     createdById?: string;
   }) {
-    return this.repo.create(data);
+    const pm = await this.repo.create(data);
+    return toPaymentMethodResponse(pm);
   }
 }

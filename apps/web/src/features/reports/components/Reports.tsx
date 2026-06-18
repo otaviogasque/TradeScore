@@ -1,11 +1,11 @@
-'use client';
+﻿'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { User } from '@/types';
 import { useReports } from '@/features/reports/hooks/useReports';
-import { formatCurrency } from '@/utils/formatters';
-import { BarChart2, Users, TrendingUp, DollarSign, Calendar } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { formatCurrency } from '@/lib/utils/formatters';
+import { BarChart2, Users, TrendingUp, DollarSign } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 interface ReportsProps {
     currentUser: User;
@@ -23,20 +23,24 @@ const STATUS_LABELS: Record<string, string> = {
     concluido: 'Concluído',
 };
 
-const STATUS_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#6366f1', '#ef4444'];
+const BAR_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#6366f1', '#ef4444'];
 
 export function Reports({ currentUser }: ReportsProps) {
     const { summary, debtorsByStatus, negotiationsByStatus, isLoading, fetchAll } = useReports();
-    const [startDate, setStartDate] = useState(() => {
-        const d = new Date();
-        d.setMonth(d.getMonth() - 3);
-        return d.toISOString().split('T')[0];
-    });
-    const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
 
     useEffect(() => {
+        if (currentUser.role === 'operador') return;
         fetchAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    if (currentUser.role === 'operador') {
+        return (
+            <div className="flex items-center justify-center h-64 text-gray-500">
+                Sem permissão para acessar relatórios.
+            </div>
+        );
+    }
 
     if (isLoading && !summary) {
         return (
@@ -111,11 +115,9 @@ export function Reports({ currentUser }: ReportsProps) {
                                 <XAxis dataKey="name" tick={{ fontSize: 11 }} angle={-20} textAnchor="end" />
                                 <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                                 <Tooltip />
-                                <Bar dataKey="total" name="Total" radius={[4, 4, 0, 0]}>
-                                    {debtorsChartData.map((_: any, index: number) => (
-                                        <Cell key={index} fill={STATUS_COLORS[index % STATUS_COLORS.length]} />
-                                    ))}
-                                </Bar>
+                                <Bar dataKey="total" name="Total" radius={[4, 4, 0, 0]}
+                                    fill={BAR_COLORS[0]}
+                                />
                             </BarChart>
                         </ResponsiveContainer>
                     ) : (
@@ -132,11 +134,9 @@ export function Reports({ currentUser }: ReportsProps) {
                                 <XAxis dataKey="name" tick={{ fontSize: 11 }} angle={-20} textAnchor="end" />
                                 <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                                 <Tooltip formatter={(val: any) => val.toLocaleString('pt-BR')} />
-                                <Bar dataKey="total" name="Total" radius={[4, 4, 0, 0]}>
-                                    {negotiationsChartData.map((_: any, index: number) => (
-                                        <Cell key={index} fill={STATUS_COLORS[index % STATUS_COLORS.length]} />
-                                    ))}
-                                </Bar>
+                                <Bar dataKey="total" name="Total" radius={[4, 4, 0, 0]}
+                                    fill={BAR_COLORS[1]}
+                                />
                             </BarChart>
                         </ResponsiveContainer>
                     ) : (
@@ -147,3 +147,4 @@ export function Reports({ currentUser }: ReportsProps) {
         </div>
     );
 }
+

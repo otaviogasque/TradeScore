@@ -38,35 +38,3 @@ export class CreatePaymentDto {
   @IsString()
   expiresAt?: string;
 }
-
-export class UpdatePaymentDto {
-  @IsOptional()
-  @IsString()
-  nome?: string;
-
-  @IsOptional()
-  @IsString()
-  link?: string;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  valor?: number;
-
-  @IsOptional()
-  @IsString()
-  paymentMethod?: string;
-
-  @IsOptional()
-  @IsString()
-  status?: string;
-
-  @IsOptional()
-  @IsString()
-  expiresAt?: string;
-
-  @IsOptional()
-  @IsString()
-  paidAt?: string;
-}

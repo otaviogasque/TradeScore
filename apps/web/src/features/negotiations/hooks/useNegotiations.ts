@@ -1,16 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Negotiation } from '@/types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
-import { getNegotiations, setNegotiations } from '@/utils/storage';
+import { setNegotiations } from '@/lib/utils/storage';
 
 export function useNegotiations(debtorId?: string) {
     const [negotiations, setNegotiationsState] = useState<Negotiation[]>([]);
     const [isLoading, setIsLoading] = useState(false);
-
-    const loadFromStorage = () => {
-        const all = getNegotiations();
-        setNegotiationsState(debtorId ? all.filter(n => n.debtorId === debtorId) : all);
-    };
 
     const fetchNegotiations = async () => {
         setIsLoading(true);
@@ -19,7 +14,7 @@ export function useNegotiations(debtorId?: string) {
             setNegotiationsState(data);
             setNegotiations(data);
         } catch {
-            loadFromStorage();
+            // silently fail — keep empty state
         } finally {
             setIsLoading(false);
         }
@@ -36,10 +31,6 @@ export function useNegotiations(debtorId?: string) {
         await fetchNegotiations();
         return updated;
     };
-
-    useEffect(() => {
-        loadFromStorage();
-    }, [debtorId]);
 
     return { negotiations, isLoading, fetchNegotiations, createNegotiation, updateNegotiation };
 }

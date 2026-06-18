@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+import { api } from '@/lib/api/client';
 
 export const reportsService = {
     getSummary: () => api.get('/reports/summary'),

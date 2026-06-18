@@ -4,6 +4,7 @@ import { PaymentMethodsController } from './presentation/payment-methods.control
 import { CreatePaymentsUseCase } from './application/create-payments.use-case';
 import { ListPaymentsUseCase } from './application/list-payments.use-case';
 import { UpdatePaymentUseCase } from './application/update-payment.use-case';
+import { GeneratePaymentLinkUseCase } from './application/generate-payment-link.use-case';
 import { ListPaymentMethodsUseCase } from './application/list-payment-methods.use-case';
 import { CreatePaymentMethodUseCase } from './application/create-payment-method.use-case';
 import { UpdatePaymentMethodUseCase } from './application/update-payment-method.use-case';
@@ -16,6 +17,7 @@ import { PaymentMethodsRepository } from './infra/payment-methods.repository';
     CreatePaymentsUseCase,
     ListPaymentsUseCase,
     UpdatePaymentUseCase,
+    GeneratePaymentLinkUseCase,
     ListPaymentMethodsUseCase,
     CreatePaymentMethodUseCase,
     UpdatePaymentMethodUseCase,

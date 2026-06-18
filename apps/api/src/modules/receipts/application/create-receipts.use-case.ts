@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ReceiptsRepository } from '../infra/receipts.repository';
-import { CreateReceiptDto } from '../presentation/receipts.dto';
+import { CreateReceiptDto } from '../presentation/create-receipt.dto';
 import { toReceiptResponse } from '../domain/receipts.entity';
 
 @Injectable()

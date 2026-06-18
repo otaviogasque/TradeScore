@@ -1,12 +1,12 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import { User, UserRole } from '@/types';
-import { getUsers, setUsers, fetchUsers, addActivityLog } from '@/utils/storage';
+import { setUsers, fetchUsers, addActivityLog } from '@/lib/utils/storage';
 import { usersService } from '@/features/users/services/users.service';
-import { canCreateInModule, canEditInModule } from '@/utils/permissions';
-import { getRoleLabel } from '@/utils/formatters';
-import { Plus, X, Edit2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { canCreateInModule, canEditInModule } from '@/lib/utils/permissions';
+import { getRoleLabel } from '@/lib/utils/formatters';
+import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
 
@@ -15,7 +15,7 @@ interface UsersProps {
 }
 
 export function Users({ currentUser }: UsersProps) {
-    const [users, setUsersState] = useState<User[]>(getUsers());
+    const [users, setUsersState] = useState<User[]>([]);
     const [showModal, setShowModal] = useState(false);
 
     useEffect(() => {
@@ -64,7 +64,7 @@ export function Users({ currentUser }: UsersProps) {
         setShowModal(true);
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.SyntheticEvent) => {
         e.preventDefault();
 
         try {
@@ -115,20 +115,10 @@ export function Users({ currentUser }: UsersProps) {
         setShowModal(false);
     };
 
-    const formatBirthDate = (date?: string) => {
-        if (!date) return '-';
-        const [year, month, day] = date.split('-');
-        return `${year}-${month}-${day}`;
-    };
-
     const indexOfLastItem = currentPage * itemsPerPage;
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
     const currentItems = users.slice(indexOfFirstItem, indexOfLastItem);
     const totalPages = Math.ceil(users.length / itemsPerPage);
-
-    const handlePageChange = (pageNumber: number) => {
-        setCurrentPage(pageNumber);
-    };
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
@@ -139,9 +129,11 @@ export function Users({ currentUser }: UsersProps) {
                     <p className="text-gray-600">Gestão de equipe e permissões</p>
                 </div>
 
-                <Button variant="primary" size="md" icon={Plus} onClick={handleCreate}>
-                    Novo Usuário
-                </Button>
+                {canCreateInModule(currentUser.role, 'users') && (
+                    <Button variant="primary" size="md" icon={Plus} onClick={handleCreate}>
+                        Novo Usuário
+                    </Button>
+                )}
             </div>
 
             {/* Pagination Info and Controls */}
@@ -179,7 +171,7 @@ export function Users({ currentUser }: UsersProps) {
                             </button>
 
                             {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                                let pageNum;
+                                let pageNum: number;
                                 if (totalPages <= 5) {
                                     pageNum = i + 1;
                                 } else if (currentPage <= 3) {
@@ -240,12 +232,14 @@ export function Users({ currentUser }: UsersProps) {
                                 <td className="px-6 py-4 text-gray-900">{user.ddi || '-'}</td>
                                 <td className="px-6 py-4 text-gray-900">{user.phone || '-'}</td>
                                 <td className="px-6 py-4">
-                                    <button
-                                        onClick={() => handleEdit(user)}
-                                        className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
-                                    >
-                                        Editar
-                                    </button>
+                                    {canEditInModule(currentUser.role, 'users') && (
+                                        <button
+                                            onClick={() => handleEdit(user)}
+                                            className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
+                                        >
+                                            Editar
+                                        </button>
+                                    )}
                                 </td>
                             </tr>
                         ))}

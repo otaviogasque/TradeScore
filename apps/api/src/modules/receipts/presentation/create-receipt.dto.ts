@@ -12,9 +12,3 @@ export class CreateReceiptDto {
   @IsNotEmpty()
   fileName: string;
 }
-
-export class UpdateReceiptStatusDto {
-  @IsString()
-  @IsNotEmpty()
-  status: string;
-}

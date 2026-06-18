@@ -2,7 +2,7 @@
 import * as bcrypt from 'bcrypt';
 import { UsersRepository } from '../infra/users.repository';
 import { ROLE_TO_PRISMA, toUserResponse } from '../domain/users.entity';
-import { CreateUserDto } from '../presentation/users.dto';
+import { CreateUserDto } from '../presentation/create-user.dto';
 
 @Injectable()
 export class CreateUsersUseCase {
@@ -21,6 +21,7 @@ export class CreateUsersUseCase {
       role: ROLE_TO_PRISMA[dto.role] as any,
       department: dto.department,
       phone: dto.phone,
+      ddi: dto.ddi,
     });
 
     return toUserResponse(user);

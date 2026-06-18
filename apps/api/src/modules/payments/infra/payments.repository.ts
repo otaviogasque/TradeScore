@@ -7,11 +7,11 @@ export class PaymentsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findAll(debtorId?: string, negotiationId?: string, status?: string) {
-    const where: any = {};
+    const where: any = { deletedAt: null };
     if (debtorId) where.debtorId = debtorId;
     if (negotiationId) where.negotiationId = negotiationId;
     if (status) where.status = PAYMENT_STATUS_TO_PRISMA[status] ?? status;
-    return this.prisma.paymentLink.findMany({ where, orderBy: { createdAt: 'desc' } });
+    return (this.prisma.paymentLink as any).findMany({ where, orderBy: { createdAt: 'desc' } });
   }
 
   findById(id: string) {
@@ -24,5 +24,9 @@ export class PaymentsRepository {
 
   update(id: string, data: any) {
     return this.prisma.paymentLink.update({ where: { id }, data });
+  }
+
+  softDelete(id: string) {
+    return (this.prisma.paymentLink as any).update({ where: { id }, data: { deletedAt: new Date() } });
   }
 }

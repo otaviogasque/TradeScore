@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+import { api } from '@/lib/api/client';
 
 export const dashboardService = {
     getDebtors: () => api.get('/debtors'),

@@ -1,10 +1,11 @@
-'use client';
+﻿'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User, PaymentMethod, PaymentMethodType, PaymentMethodMethod } from '@/types';
-import { getPaymentMethods, setPaymentMethods, addActivityLog } from '@/utils/storage';
-import { canCreateInModule, canEditInModule } from '@/utils/permissions';
-import { formatCurrency } from '@/utils/formatters';
+import { setPaymentMethods } from '@/lib/utils/storage';
+import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
+import { canCreateInModule, canEditInModule } from '@/lib/utils/permissions';
+import { formatCurrency } from '@/lib/utils/formatters';
 import { Plus, Download, ArrowLeft, CheckCircle, XCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
@@ -14,8 +15,16 @@ interface PaymentMethodsProps {
 }
 
 export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
-    const [paymentMethods, setPaymentMethodsState] = useState<PaymentMethod[]>(getPaymentMethods());
+    const [paymentMethods, setPaymentMethodsState] = useState<PaymentMethod[]>([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [showModal, setShowModal] = useState(false);
+
+    useEffect(() => {
+        paymentMethodsService.list().then((data: PaymentMethod[]) => {
+            setPaymentMethodsState(data);
+            setPaymentMethods(data);
+        }).catch(() => {});
+    }, []);
     const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null);
 
     const [currentPage, setCurrentPage] = useState(1);
@@ -74,75 +83,40 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
         setShowModal(true);
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-
-        if (editingMethod) {
-            const updatedMethods = paymentMethods.map(m =>
-                m.id === editingMethod.id
-                    ? {
-                        ...m,
-                        name: formData.name,
-                        enabled: formData.enabled,
-                        maxInstallments: formData.maxInstallments,
-                        minInstallmentValue: formData.minInstallmentValue,
-                        type: formData.type,
-                        method: formData.method,
-                        isInstantPayment: formData.isInstantPayment,
-                        exclusiveToCountry: formData.exclusiveToCountry || undefined,
-                        bankName: formData.bankName || undefined,
-                        bankAccount: formData.bankAccount || undefined,
-                        bankAgency: formData.bankAgency || undefined,
-                        pixKey: formData.pixKey || undefined,
-                        updatedAt: new Date().toISOString(),
-                    }
-                    : m
-            );
-            setPaymentMethods(updatedMethods);
-            setPaymentMethodsState(updatedMethods);
-
-            addActivityLog({
-                userId: currentUser.id,
-                userName: currentUser.name,
-                action: 'Editar',
-                module: 'formas-pagamento',
-                entityId: editingMethod.id,
-                details: `Editada forma de pagamento: ${formData.name}`,
-            });
-        } else {
-            const newMethod: PaymentMethod = {
-                id: `payment_method_${Date.now()}`,
+        setIsSubmitting(true);
+        try {
+            const payload = {
                 name: formData.name,
-                enabled: formData.enabled,
-                maxInstallments: formData.maxInstallments,
-                minInstallmentValue: formData.minInstallmentValue,
                 type: formData.type,
                 method: formData.method,
+                enabled: formData.enabled,
                 isInstantPayment: formData.isInstantPayment,
+                maxInstallments: formData.maxInstallments,
+                minInstallmentValue: formData.minInstallmentValue,
                 exclusiveToCountry: formData.exclusiveToCountry || undefined,
                 bankName: formData.bankName || undefined,
                 bankAccount: formData.bankAccount || undefined,
                 bankAgency: formData.bankAgency || undefined,
                 pixKey: formData.pixKey || undefined,
-                createdBy: currentUser.id,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
             };
-            const updatedMethods = [...paymentMethods, newMethod];
-            setPaymentMethods(updatedMethods);
-            setPaymentMethodsState(updatedMethods);
 
-            addActivityLog({
-                userId: currentUser.id,
-                userName: currentUser.name,
-                action: 'Criar',
-                module: 'formas-pagamento',
-                entityId: newMethod.id,
-                details: `Criada forma de pagamento: ${newMethod.name}`,
-            });
+            if (editingMethod) {
+                await paymentMethodsService.update(editingMethod.id, payload);
+            } else {
+                await paymentMethodsService.create(payload);
+            }
+
+            const updated: PaymentMethod[] = await paymentMethodsService.list();
+            setPaymentMethodsState(updated);
+            setPaymentMethods(updated);
+            setShowModal(false);
+        } catch {
+            alert('Erro ao salvar forma de pagamento. Tente novamente.');
+        } finally {
+            setIsSubmitting(false);
         }
-
-        setShowModal(false);
     };
 
     const getMethodLabel = (method: PaymentMethodMethod): string => {
@@ -419,8 +393,8 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     <Button type="button" variant="outline" icon={X} onClick={() => setShowModal(false)}>
                                         Cancelar
                                     </Button>
-                                    <Button type="submit" variant="primary" icon={Download}>
-                                        Salvar
+                                    <Button type="submit" variant="primary" icon={Download} disabled={isSubmitting}>
+                                        {isSubmitting ? 'Salvando...' : 'Salvar'}
                                     </Button>
                                 </div>
                             </form>

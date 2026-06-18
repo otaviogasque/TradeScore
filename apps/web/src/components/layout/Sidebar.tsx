@@ -1,7 +1,7 @@
-'use client';
+﻿'use client';
 
 import { User } from '@/types';
-import { canViewModule } from '@/utils/permissions';
+import { canViewModule } from '@/lib/utils/permissions';
 import {
     Users,
     MessageSquare,

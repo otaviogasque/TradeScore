@@ -3,7 +3,7 @@ import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { GetCommissionsUseCase } from '../application/get-commissions.use-case';
 import { UpdateCommissionRateUseCase } from '../application/update-commission-rate.use-case';
-import { UpdateCommissionRateDto } from './commissions.dto';
+import { UpdateCommissionRateDto } from './update-commission-rate.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('commissions')

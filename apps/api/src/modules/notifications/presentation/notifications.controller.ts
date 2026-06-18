@@ -4,7 +4,7 @@ import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { ListNotificationsUseCase } from '../application/list-notifications.use-case';
 import { CreateNotificationsUseCase } from '../application/create-notifications.use-case';
 import { MarkNotificationReadUseCase } from '../application/mark-notification-read.use-case';
-import { CreateNotificationDto } from './notifications.dto';
+import { CreateNotificationDto } from './create-notification.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('notifications')

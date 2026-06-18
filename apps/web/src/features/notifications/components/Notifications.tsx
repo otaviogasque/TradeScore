@@ -1,10 +1,10 @@
-'use client';
+﻿'use client';
 
 import { User } from '@/types';
 import { useNotifications } from '@/features/notifications/hooks/useNotifications';
 import { Bell, CheckCheck, Check } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { formatDate } from '@/utils/formatters';
+import { formatDate } from '@/lib/utils/formatters';
 
 interface NotificationsProps {
     currentUser: User;
@@ -82,3 +82,4 @@ export function Notifications({ currentUser }: NotificationsProps) {
         </div>
     );
 }
+

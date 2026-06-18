@@ -1,9 +1,10 @@
-﻿import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+﻿import { Body, Controller, Get, Headers, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { LoginUseCase } from '../application/login.use-case';
 import { LogoutUseCase } from '../application/logout.use-case';
 import { RefreshTokenUseCase } from '../application/refresh-token.use-case';
-import { LoginDto, RefreshTokenDto } from './auth.dto';
+import { LoginDto } from './login.dto';
+import { RefreshTokenDto } from './refresh-token.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 
@@ -24,8 +25,9 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Post('logout')
   @HttpCode(204)
-  logout(@CurrentUser() user: { id: string }) {
-    return this.logoutUseCase.execute(user.id);
+  logout(@CurrentUser() user: { id: string }, @Headers('authorization') auth: string) {
+    const token = auth?.split(' ')[1];
+    return this.logoutUseCase.execute(user.id, token);
   }
 
   @Post('refresh')

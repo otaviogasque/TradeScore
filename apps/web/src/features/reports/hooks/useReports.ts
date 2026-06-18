@@ -8,29 +8,6 @@ export function useReports() {
     const [negotiationsByPeriod, setNegotiationsByPeriod] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
 
-    const fetchSummary = async () => {
-        setIsLoading(true);
-        try {
-            const data = await reportsService.getSummary();
-            setSummary(data);
-            return data;
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    const fetchDebtorsByStatus = async () => {
-        const data = await reportsService.getDebtorsByStatus();
-        setDebtorsByStatus(data);
-        return data;
-    };
-
-    const fetchNegotiationsByStatus = async () => {
-        const data = await reportsService.getNegotiationsByStatus();
-        setNegotiationsByStatus(data);
-        return data;
-    };
-
     const fetchNegotiationsByPeriod = async (startDate: string, endDate: string) => {
         const data = await reportsService.getNegotiationsByPeriod(startDate, endDate);
         setNegotiationsByPeriod(data);
@@ -40,11 +17,16 @@ export function useReports() {
     const fetchAll = async () => {
         setIsLoading(true);
         try {
-            await Promise.all([
-                fetchSummary(),
-                fetchDebtorsByStatus(),
-                fetchNegotiationsByStatus(),
+            const [summaryData, debtorsData, negotiationsData] = await Promise.all([
+                reportsService.getSummary(),
+                reportsService.getDebtorsByStatus(),
+                reportsService.getNegotiationsByStatus(),
             ]);
+            setSummary(summaryData);
+            setDebtorsByStatus(debtorsData);
+            setNegotiationsByStatus(negotiationsData);
+        } catch {
+            // silently fail — charts will show empty state
         } finally {
             setIsLoading(false);
         }
@@ -56,9 +38,6 @@ export function useReports() {
         negotiationsByStatus,
         negotiationsByPeriod,
         isLoading,
-        fetchSummary,
-        fetchDebtorsByStatus,
-        fetchNegotiationsByStatus,
         fetchNegotiationsByPeriod,
         fetchAll,
     };

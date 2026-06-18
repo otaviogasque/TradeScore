@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PaymentsRepository } from '../infra/payments.repository';
-import { UpdatePaymentDto } from '../presentation/payments.dto';
+import { UpdatePaymentDto } from '../presentation/update-payment.dto';
 import { PAYMENT_STATUS_TO_PRISMA, toPaymentResponse } from '../domain/payments.entity';
 
 @Injectable()

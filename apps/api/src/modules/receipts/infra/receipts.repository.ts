@@ -7,10 +7,10 @@ export class ReceiptsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findAll(negotiationId?: string, status?: string) {
-    const where: any = {};
+    const where: any = { deletedAt: null };
     if (negotiationId) where.negotiationId = negotiationId;
     if (status) where.status = RECEIPT_STATUS_TO_PRISMA[status] ?? status;
-    return this.prisma.receipt.findMany({ where, orderBy: { uploadedAt: 'desc' } });
+    return (this.prisma.receipt as any).findMany({ where, orderBy: { uploadedAt: 'desc' } });
   }
 
   findById(id: string) {
@@ -23,5 +23,9 @@ export class ReceiptsRepository {
 
   updateStatus(id: string, status: string) {
     return this.prisma.receipt.update({ where: { id }, data: { status: status as any } });
+  }
+
+  softDelete(id: string) {
+    return (this.prisma.receipt as any).update({ where: { id }, data: { deletedAt: new Date() } });
   }
 }

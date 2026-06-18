@@ -1,10 +1,10 @@
-'use client';
+﻿'use client';
 
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
-import { formatCurrency } from '@/utils/formatters';
+import { formatCurrency } from '@/lib/utils/formatters';
 
 interface DebtorModalProps {
   formData: {
@@ -300,3 +300,4 @@ export function DebtorModal({
     </div>
   );
 }
+

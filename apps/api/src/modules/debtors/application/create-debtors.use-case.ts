@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DebtorsRepository } from '../infra/debtors.repository';
-import { CreateDebtorDto } from '../presentation/debtors.dto';
+import { CreateDebtorDto } from '../presentation/create-debtor.dto';
 import { DEBTOR_STATUS_TO_PRISMA, toDebtorResponse } from '../domain/debtors.entity';
 
 @Injectable()
@@ -26,6 +26,15 @@ export class CreateDebtorsUseCase {
       status: dto.status ? (DEBTOR_STATUS_TO_PRISMA[dto.status] as any) : undefined,
       debtAmount: dto.debtAmount,
       debtDate: dto.debtDate ? new Date(dto.debtDate) : undefined,
+      originalPurchaseAmount: dto.originalPurchaseAmount,
+      purchaseDate: dto.purchaseDate ? new Date(dto.purchaseDate) : undefined,
+      paymentMethod: dto.paymentMethod,
+      originalInstallments: dto.originalInstallments,
+      installmentAmount: dto.installmentAmount,
+      defaultStartDate: dto.defaultStartDate ? new Date(dto.defaultStartDate) : undefined,
+      paidInstallments: dto.paidInstallments,
+      accruedInterest: dto.accruedInterest,
+      penalties: dto.penalties,
       createdById,
     });
     return toDebtorResponse(debtor);

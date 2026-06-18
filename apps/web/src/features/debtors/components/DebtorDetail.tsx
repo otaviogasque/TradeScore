@@ -1,10 +1,13 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useMemo } from 'react';
 import { User, Debtor, Negotiation, NegotiationInstallment, Installment, InstallmentStatus, Receipt } from '@/types';
-import { getDebtors, setDebtors, getNegotiations, setNegotiations, addActivityLog, getReceipts, setReceipts, getUsers } from '@/utils/storage';
-import { canEditInModule } from '@/utils/permissions';
-import { formatCurrency, formatDate, formatPhone, formatCPFCNPJ, getStatusColor, getStatusLabel } from '@/utils/formatters';
+import { fetchUsers, addActivityLog } from '@/lib/utils/storage';
+import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
+import { debtorsService } from '@/features/debtors/services/debtors.service';
+import { receiptsService } from '@/features/receipts/services/receipts.service';
+import { canEditInModule } from '@/lib/utils/permissions';
+import { formatCurrency, formatDate, formatPhone, formatCPFCNPJ, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
 import { ArrowLeft, Edit2, FileText, CheckCircle, ChevronDown, ChevronUp, Link as LinkIcon, Upload, Eye, Plus, X, Download, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -36,13 +39,18 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
   const [visibleNotesCount, setVisibleNotesCount] = useState(6);
   const [expandedNoteIndex, setExpandedNoteIndex] = useState<number | null>(null);
   const [showConfirmReceiptModal, setShowConfirmReceiptModal] = useState(false);
-  const [forceUpdate, setForceUpdate] = useState(0);
   const [showManualApprovalModal, setShowManualApprovalModal] = useState(false);
   const [installmentForApproval, setInstallmentForApproval] = useState<NegotiationInstallment | null>(null);
   const [negotiationIdForApproval, setNegotiationIdForApproval] = useState<string>('');
 
-  // Get negotiations for this debtor
-  const negotiations = getNegotiations().filter(n => n.debtorId === debtor.id);
+  const [negotiations, setNegotiations] = useState<Negotiation[]>([]);
+  const [localReceipts, setLocalReceipts] = useState<Receipt[]>([]);
+  const [users, setUsersState] = useState<User[]>([]);
+
+  useEffect(() => {
+    negotiationsService.list({ debtorId: debtor.id }).then(data => setNegotiations(data)).catch(() => {});
+    fetchUsers().then(data => setUsersState(data)).catch(() => {});
+  }, [debtor.id]);
 
   // Calculate days overdue
   const getDaysOverdue = (debtDate: string): number => {
@@ -114,46 +122,38 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
     return negotiations.every(n => (n.remainingBalance || n.proposedAmount) === 0);
   }, [negotiations, installmentStats]);
 
-  const handleMarkAsPaid = () => {
+  const handleMarkAsPaid = async () => {
     if (!canMarkAsPaid) return;
     if (!confirm('Tem certeza que deseja marcar este aluno como adimplente?')) return;
-
-    const debtors = getDebtors();
-    const updatedDebtors = debtors.map(d =>
-      d.id === debtor.id ? { ...d, status: 'quitado' as const } : d
-    );
-    setDebtors(updatedDebtors);
-
-    addActivityLog({
-      userId: currentUser.id,
-      userName: currentUser.name,
-      action: 'Marcar como Adimplente',
-      module: 'inadimplentes',
-      entityId: debtor.id,
-      details: `Marcado como adimplente: ${debtor.name}`,
-    });
-
-    onBack();
+    try {
+      await debtorsService.update(debtor.id, { status: 'quitado' });
+      addActivityLog({
+        action: 'Marcar como Adimplente',
+        module: 'inadimplentes',
+        entityId: debtor.id,
+        details: `Marcado como adimplente: ${debtor.name}`,
+      });
+      onBack();
+    } catch {
+      alert('Erro ao marcar como adimplente. Tente novamente.');
+    }
   };
 
-  const handleSaveNotes = () => {
-    const debtors = getDebtors();
+  const handleSaveNotes = async () => {
     const updatedNotes = notes + (newNote ? `\n\n[${new Date().toLocaleString()}] ${currentUser.name}:\n${newNote}` : '');
-    const updatedDebtors = debtors.map(d =>
-      d.id === debtor.id ? { ...d, notes: updatedNotes, updatedAt: new Date().toISOString() } : d
-    );
-    setDebtors(updatedDebtors);
-    setNotes(updatedNotes);
-    setNewNote('');
-
-    addActivityLog({
-      userId: currentUser.id,
-      userName: currentUser.name,
-      action: 'Adicionar Nota',
-      module: 'inadimplentes',
-      entityId: debtor.id,
-      details: `Nota adicionada para: ${debtor.name}`,
-    });
+    try {
+      await debtorsService.update(debtor.id, { notes: updatedNotes });
+      setNotes(updatedNotes);
+      setNewNote('');
+      addActivityLog({
+        action: 'Adicionar Nota',
+        module: 'inadimplentes',
+        entityId: debtor.id,
+        details: `Nota adicionada para: ${debtor.name}`,
+      });
+    } catch {
+      alert('Erro ao salvar nota. Tente novamente.');
+    }
   };
 
   // Parse notes into individual sticky notes
@@ -179,7 +179,6 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
 
   // Get user role by author name for color coding
   const getUserRoleByName = (authorName: string): string => {
-    const users = getUsers();
     const user = users.find(u => u.name === authorName);
     return user?.role || 'operador';
   };
@@ -338,157 +337,125 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
   const confirmUploadReceipt = async () => {
     if (!uploadedFile || !selectedInstallment || !selectedNegotiationId) return;
 
-    // Convert file to base64
     const reader = new FileReader();
-    reader.onloadend = () => {
+    reader.onloadend = async () => {
       const base64String = reader.result as string;
 
-      // Create receipt object
-      const receipt: Receipt = {
+      const localReceipt: Receipt = {
         id: `receipt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         negotiationId: selectedNegotiationId,
         debtorId: debtor.id,
-        fileName: uploadedFile.name,
-        fileType: uploadedFile.type,
-        fileSize: uploadedFile.size,
+        fileName: uploadedFile!.name,
+        fileType: uploadedFile!.type,
+        fileSize: uploadedFile!.size,
         fileData: base64String,
         uploadedBy: currentUser.name,
         uploadedAt: new Date().toISOString(),
         metadata: {
-          installmentId: selectedInstallment.id,
-          amount: selectedInstallment.valor,
-          date: selectedInstallment.dueDate || new Date().toISOString().split('T')[0],
+          installmentId: selectedInstallment!.id,
+          amount: selectedInstallment!.valor,
+          date: selectedInstallment!.dueDate || new Date().toISOString().split('T')[0],
         },
       };
 
-      // Save receipt to localStorage
-      const receipts = getReceipts();
-      setReceipts([...receipts, receipt]);
+      try {
+        const apiReceipt = await receiptsService.create({
+          negotiationId: selectedNegotiationId,
+          fileUrl: base64String,
+          fileName: uploadedFile!.name,
+        });
+        if (apiReceipt?.id) localReceipt.id = apiReceipt.id;
+      } catch { /* keep local ID if API fails */ }
 
-      // Update negotiation with receiptId
-      const negotiations = getNegotiations();
-      const updatedNegotiations = negotiations.map(n => {
-        if (n.id === selectedNegotiationId) {
-          return {
-            ...n,
-            negotiationInstallments: n.negotiationInstallments?.map((i: any) => {
-              if (i.id === selectedInstallment.id) {
-                return {
-                  ...i,
-                  receiptId: receipt.id,
-                };
-              }
-              return i;
-            }) || [],
-          };
-        }
-        return n;
+      setLocalReceipts(prev => [...prev, localReceipt]);
+
+      setNegotiations(prev => prev.map(n => {
+        if (n.id !== selectedNegotiationId) return n;
+        return {
+          ...n,
+          negotiationInstallments: n.negotiationInstallments?.map((i: any) =>
+            i.id === selectedInstallment!.id ? { ...i, receiptId: localReceipt.id } : i
+          ) || [],
+        };
+      }));
+
+      addActivityLog({
+        action: 'Upload de Comprovante',
+        module: 'comprovantes',
+        entityId: debtor.id,
+        details: `Comprovante anexado para ${debtor.name} - Parcela ${selectedInstallment!.numero}`,
       });
-      setNegotiations(updatedNegotiations);
 
-      // Close modals and reset state
       setShowConfirmReceiptModal(false);
       setShowReceiptModal(false);
       setUploadedFile(null);
       setFilePreview('');
       setSelectedInstallment(null);
       setSelectedNegotiationId('');
-
-      // Add activity log
-      addActivityLog({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Upload de Comprovante',
-        module: 'comprovantes',
-        entityId: debtor.id,
-        details: `Comprovante anexado para ${debtor.name} - Parcela ${selectedInstallment.numero}`,
-      });
-
-      // Force component update without page reload
-      setForceUpdate(prev => prev + 1);
     };
 
     reader.readAsDataURL(uploadedFile);
   };
 
   const handleViewReceipt = (receiptId: string) => {
-    const receipts = getReceipts();
-    const receipt = receipts.find(r => r.id === receiptId);
+    const receipt = localReceipts.find(r => r.id === receiptId);
     if (receipt) {
       setViewingReceipt(receipt);
       setShowViewReceiptModal(true);
     }
   };
 
-  const handleManualApproval = () => {
+  const handleManualApproval = async () => {
     if (!installmentForApproval || !negotiationIdForApproval) return;
 
-    const allNegotiations = getNegotiations();
-    const negotiationIndex = allNegotiations.findIndex(n => n.id === negotiationIdForApproval);
+    const negotiation = negotiations.find(n => n.id === negotiationIdForApproval);
+    if (!negotiation || !negotiation.negotiationInstallments) return;
 
-    if (negotiationIndex === -1) return;
+    const updatedInstallments = negotiation.negotiationInstallments.map((inst: any) => {
+      if (inst.id !== installmentForApproval.id) return inst;
+      return { ...inst, status: 'pago', paidAt: new Date().toISOString(), paymentMethod: 'Aprovação Manual' };
+    });
 
-    const negotiation = allNegotiations[negotiationIndex];
-    const installmentIndex = negotiation.negotiationInstallments?.findIndex(
-      (inst: any) => inst.id === installmentForApproval.id
-    );
+    const amountRecovered = updatedInstallments
+      .filter((i: any) => i.status === 'pago')
+      .reduce((sum: number, i: any) => sum + i.valor, 0);
+    const remainingBalance = negotiation.proposedAmount - amountRecovered;
+    const allPaid = updatedInstallments.every((i: any) => i.status === 'pago');
+    const newStatus = allPaid ? 'concluido' : negotiation.status;
 
-    if (installmentIndex === undefined || installmentIndex === -1) return;
-
-    // Update installment status
-    if (negotiation.negotiationInstallments) {
-      negotiation.negotiationInstallments[installmentIndex] = {
-        ...negotiation.negotiationInstallments[installmentIndex],
-        status: 'pago',
-        paidAt: new Date().toISOString(),
-        paymentMethod: 'Aprovação Manual',
+    setNegotiations(prev => prev.map(n => {
+      if (n.id !== negotiationIdForApproval) return n;
+      return {
+        ...n,
+        negotiationInstallments: updatedInstallments,
+        amountRecovered: Math.round(amountRecovered * 100) / 100,
+        remainingBalance: Math.round(remainingBalance * 100) / 100,
+        status: newStatus,
+        updatedAt: new Date().toISOString(),
       };
+    }));
 
-      // Recalculate amounts
-      const amountRecovered = negotiation.negotiationInstallments
-        .filter((inst: any) => inst.status === 'pago')
-        .reduce((sum: number, inst: any) => sum + inst.valor, 0);
-
-      const remainingBalance = negotiation.proposedAmount - amountRecovered;
-
-      // Update negotiation status if all installments are paid
-      const allPaid = negotiation.negotiationInstallments.every((inst: any) => inst.status === 'pago');
-      if (allPaid) {
-        negotiation.status = 'concluido';
-      }
-
-      negotiation.amountRecovered = Math.round(amountRecovered * 100) / 100;
-      negotiation.remainingBalance = Math.round(remainingBalance * 100) / 100;
-      negotiation.updatedAt = new Date().toISOString();
-
-      allNegotiations[negotiationIndex] = negotiation;
-      setNegotiations(allNegotiations);
-
-      // Update debtor if negotiation is completed
-      if (allPaid) {
-        const allDebtors = getDebtors();
-        const debtorIndex = allDebtors.findIndex(d => d.id === debtor.id);
-        if (debtorIndex !== -1) {
-          allDebtors[debtorIndex].status = 'quitado';
-          setDebtors(allDebtors);
-        }
-      }
-
-      // Add activity log
-      addActivityLog({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        action: 'Aprovação Manual',
-        module: 'negociacoes',
-        entityId: debtor.id,
-        details: `Parcela ${installmentForApproval.numero} aprovada manualmente para ${debtor.name}`,
+    try {
+      await negotiationsService.update(negotiationIdForApproval, {
+        amountRecovered: Math.round(amountRecovered * 100) / 100,
+        remainingBalance: Math.round(remainingBalance * 100) / 100,
+        status: newStatus,
       });
+      if (allPaid) {
+        await debtorsService.update(debtor.id, { status: 'quitado' });
+      }
+    } catch { /* local state already updated optimistically */ }
 
-      setShowManualApprovalModal(false);
-      setInstallmentForApproval(null);
-      setNegotiationIdForApproval('');
-      setForceUpdate(prev => prev + 1);
-    }
+    addActivityLog({
+      action: 'Aprovação Manual',
+      module: 'negociacoes',
+      entityId: debtor.id,
+      details: `Parcela ${installmentForApproval.numero} aprovada manualmente para ${debtor.name}`,
+    });
+
+    setShowManualApprovalModal(false);
+    setInstallmentForApproval(null);
+    setNegotiationIdForApproval('');
   };
 
   return (
@@ -1567,3 +1534,4 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
     </div>
   );
 }
+

@@ -20,3 +20,10 @@ export function toPaymentResponse(payment: any) {
     status: PAYMENT_STATUS_FROM_PRISMA[rest.status] ?? rest.status,
   };
 }
+
+export function toPaymentMethodResponse(pm: any) {
+  return {
+    ...pm,
+    minInstallmentValue: pm.minInstallmentValue != null ? Number(pm.minInstallmentValue) : 0,
+  };
+}

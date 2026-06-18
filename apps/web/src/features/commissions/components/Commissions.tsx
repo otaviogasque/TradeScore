@@ -1,17 +1,17 @@
-'use client';
+﻿'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { User, Negotiation } from '@/types';
-import { getNegotiations, getUsers, fetchNegotiations, fetchUsers, addActivityLog, getCommissionRates, setUserCommissionRate, getUserCommissionRate } from '@/utils/storage';
-import { canExportFromModule } from '@/utils/permissions';
-import { formatCurrency, formatDate } from '@/utils/formatters';
-import { Download, DollarSign, TrendingUp, Users, Calendar, Percent, FileText, X, Edit2 } from 'lucide-react';
+import { User } from '@/types';
+import { fetchUsers, addActivityLog } from '@/lib/utils/storage';
+import { commissionsService } from '@/features/commissions/services/commissions.service';
+import { canExportFromModule } from '@/lib/utils/permissions';
+import { formatCurrency } from '@/lib/utils/formatters';
+import { Download, DollarSign, TrendingUp, Users, FileText, Edit2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Modal, ModalFooter } from '@/components/ui/Modal';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { toast } from 'sonner';
 
@@ -26,86 +26,42 @@ interface UserCommission {
   totalRecovered: number;
   commission: number;
   commissionRate: number;
-  negotiations: Negotiation[];
 }
 
 export function Commissions({ currentUser }: CommissionsProps) {
-  const [negotiations, setNegotiationsState] = useState<Negotiation[]>(getNegotiations());
-  const [users, setUsersState] = useState<User[]>(getUsers());
-
-  useEffect(() => {
-    fetchNegotiations().then(data => setNegotiationsState(data)).catch(() => {});
-    fetchUsers().then(data => setUsersState(data)).catch(() => {});
-  }, []);
-  const [commissionRate, setCommissionRate] = useState(5);
-  const [commissionRates, setCommissionRatesState] = useState<Record<string, number>>(getCommissionRates());
-  const [showConfigModal, setShowConfigModal] = useState(false);
-  const [tempCommissionRate, setTempCommissionRate] = useState(commissionRate);
+  const [users, setUsersState] = useState<User[]>([]);
+  const [userCommissions, setUserCommissions] = useState<UserCommission[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editingUserRate, setEditingUserRate] = useState(0);
-
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<string>('all');
 
+  const fetchCommissions = async () => {
+    setIsLoading(true);
+    try {
+      const params: Record<string, string> = {};
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+      if (selectedUserId !== 'all') params.userId = selectedUserId;
+      const data = await commissionsService.list(params);
+      setUserCommissions(data);
+    } catch {
+      // silently fail — show empty state
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
-    setNegotiationsState(getNegotiations());
+    fetchUsers().then(data => setUsersState(data)).catch(() => {});
   }, []);
 
-  const userCommissions = useMemo(() => {
-    let filteredNegotiations = negotiations.filter(neg => {
-      if (neg.status !== 'acordado' && neg.status !== 'concluido') return false;
-      if (!neg.amountRecovered || neg.amountRecovered <= 0) return false;
-
-      if (startDate) {
-        const negDate = new Date(neg.createdAt);
-        if (negDate < new Date(startDate)) return false;
-      }
-
-      if (endDate) {
-        const negDate = new Date(neg.createdAt);
-        if (negDate > new Date(endDate)) return false;
-      }
-
-      if (selectedUserId !== 'all' && neg.createdBy !== selectedUserId) return false;
-
-      return true;
-    });
-
-    const userMap = new Map<string, UserCommission>();
-
-    filteredNegotiations.forEach(neg => {
-      const userId = neg.createdBy ?? '';
-      if (!userId) return;
-
-      const userName = neg.createdByName || users.find(u => u.id === userId)?.name || 'Usuário Desconhecido';
-
-      if (!userMap.has(userId)) {
-        const userRate = getUserCommissionRate(userId) ?? commissionRate;
-        userMap.set(userId, {
-          userId,
-          userName,
-          totalNegotiations: 0,
-          totalRecovered: 0,
-          commission: 0,
-          commissionRate: userRate,
-          negotiations: [],
-        });
-      }
-
-      const userComm = userMap.get(userId)!;
-      userComm.totalNegotiations++;
-      userComm.totalRecovered += neg.amountRecovered || 0;
-      userComm.negotiations.push(neg);
-    });
-
-    const result = Array.from(userMap.values()).map(userComm => ({
-      ...userComm,
-      commission: userComm.totalRecovered * (userComm.commissionRate / 100),
-    }));
-
-    return result.sort((a, b) => b.totalRecovered - a.totalRecovered);
-  }, [negotiations, commissionRate, startDate, endDate, selectedUserId, users, commissionRates]);
+  useEffect(() => {
+    fetchCommissions();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startDate, endDate, selectedUserId]);
 
   const totals = useMemo(() => {
     return userCommissions.reduce(
@@ -140,25 +96,10 @@ export function Commissions({ currentUser }: CommissionsProps) {
     document.body.removeChild(link);
 
     addActivityLog({
-      userId: currentUser.id,
-      userName: currentUser.name,
       action: 'Exportação',
       module: 'comissões',
       details: 'Exportação de relatório de comissões',
     });
-  };
-
-  const handleSaveCommissionRate = () => {
-    setCommissionRate(tempCommissionRate);
-    setShowConfigModal(false);
-    addActivityLog({
-      userId: currentUser.id,
-      userName: currentUser.name,
-      action: 'Atualização',
-      module: 'comissões',
-      details: `Taxa de comissão padrão alterada para ${tempCommissionRate}%`,
-    });
-    toast.success('Taxa padrão atualizada com sucesso!');
   };
 
   const handleEditUserRate = (userId: string, currentRate: number) => {
@@ -166,20 +107,22 @@ export function Commissions({ currentUser }: CommissionsProps) {
     setEditingUserRate(currentRate);
   };
 
-  const handleSaveUserRate = () => {
-    if (editingUserId) {
-      setUserCommissionRate(editingUserId, editingUserRate);
-      setCommissionRatesState(getCommissionRates());
-      const userName = users.find(u => u.id === editingUserId)?.name || 'Usuário';
+  const handleSaveUserRate = async () => {
+    if (!editingUserId) return;
+    const userName = userCommissions.find(uc => uc.userId === editingUserId)?.userName || 'Usuário';
+    try {
+      await commissionsService.updateRate(editingUserId, editingUserRate);
       addActivityLog({
-        userId: currentUser.id,
-        userName: currentUser.name,
         action: 'Atualização',
         module: 'comissões',
+        entityId: editingUserId,
         details: `Taxa de comissão de ${userName} alterada para ${editingUserRate}%`,
       });
       toast.success(`Taxa de ${userName} atualizada para ${editingUserRate}%`);
       setEditingUserId(null);
+      await fetchCommissions();
+    } catch {
+      toast.error('Erro ao atualizar taxa de comissão');
     }
   };
 
@@ -202,9 +145,6 @@ export function Commissions({ currentUser }: CommissionsProps) {
             <p className="text-[14px] text-[#71717a]">Visualize e gerencie as comissões por usuário</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" icon={Percent} onClick={() => { setTempCommissionRate(commissionRate); setShowConfigModal(true); }}>
-              Configurar Taxa
-            </Button>
             {canExportFromModule(currentUser.role, 'negotiations') && (
               <Button variant="outline" size="sm" icon={Download} onClick={handleExport} disabled={userCommissions.length === 0}>
                 Exportar
@@ -213,11 +153,10 @@ export function Commissions({ currentUser }: CommissionsProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <StatCard label="Total Recuperado" value={formatCurrency(totals.totalRecovered)} icon={DollarSign} variant="success" />
           <StatCard label="Total em Comissões" value={formatCurrency(totals.totalCommission)} icon={TrendingUp} variant="primary" />
           <StatCard label="Negociações" value={totals.totalNegotiations.toString()} icon={FileText} variant="default" />
-          <StatCard label="Taxa Atual" value={`${commissionRate}%`} icon={Percent} variant="warning" />
         </div>
 
         <Card className="p-4 mb-6">
@@ -242,7 +181,11 @@ export function Commissions({ currentUser }: CommissionsProps) {
           </div>
         </Card>
 
-        {userCommissions.length === 0 ? (
+        {isLoading ? (
+          <div className="flex items-center justify-center h-40">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+          </div>
+        ) : userCommissions.length === 0 ? (
           <EmptyState icon={Users} title="Nenhuma comissão encontrada" description="Não há comissões calculadas para o período e filtros selecionados." />
         ) : (
           <Card>
@@ -321,30 +264,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
           </Card>
         )}
       </div>
-
-      <Modal isOpen={showConfigModal} onClose={() => setShowConfigModal(false)} title="Configurar Taxa de Comissão Padrão">
-        <div className="space-y-4">
-          <p className="text-[14px] text-[#71717a]">Defina a taxa de comissão padrão aplicada sobre os valores recuperados nas negociações.</p>
-          <FloatingLabelInput
-            label="Taxa de Comissão (%)"
-            type="number"
-            value={tempCommissionRate}
-            onChange={(e) => setTempCommissionRate(parseFloat(e.target.value) || 0)}
-          />
-          <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
-            <p className="text-[14px] text-blue-900">
-              <strong>Exemplo:</strong> Com uma taxa de {tempCommissionRate}%, um valor recuperado de {formatCurrency(10000)} gerará uma comissão de {formatCurrency(10000 * tempCommissionRate / 100)}.
-            </p>
-          </div>
-        </div>
-        <ModalFooter
-          onCancel={() => setShowConfigModal(false)}
-          cancelLabel="Cancelar"
-          onConfirm={handleSaveCommissionRate}
-          confirmLabel="Salvar"
-          confirmDisabled={tempCommissionRate < 0 || tempCommissionRate > 100}
-        />
-      </Modal>
     </div>
   );
 }
+

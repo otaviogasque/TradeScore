@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { SettingsController } from './presentation/settings.controller';
-import { CreateSettingsUseCase } from './application/create-settings.use-case';
+import { ListSettingsUseCase } from './application/list-settings.use-case';
+import { UpsertSettingUseCase } from './application/upsert-setting.use-case';
 import { SettingsRepository } from './infra/settings.repository';
 
 @Module({
   controllers: [SettingsController],
-  providers: [CreateSettingsUseCase, SettingsRepository],
+  providers: [ListSettingsUseCase, UpsertSettingUseCase, SettingsRepository],
   exports: [SettingsRepository],
 })
 export class SettingsModule {}

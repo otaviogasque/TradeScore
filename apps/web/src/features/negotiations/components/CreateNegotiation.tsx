@@ -1,10 +1,11 @@
-'use client';
+﻿'use client';
 
-import { useState, useMemo } from 'react';
-import { User, Debtor, Negotiation, SalePaymentMethod, PaymentMethod } from '@/types';
-import { getNegotiations, setNegotiations, fetchNegotiations, addActivityLog, getPaymentMethods } from '@/utils/storage';
+import { useState, useMemo, useEffect } from 'react';
+import { User, Debtor, SalePaymentMethod, PaymentMethod } from '@/types';
+import { addActivityLog } from '@/lib/utils/storage';
+import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
-import { formatCurrency, formatDate } from '@/utils/formatters';
+import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
@@ -99,9 +100,11 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
   const [showAddPaymentMethodModal, setShowAddPaymentMethodModal] = useState(false);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState('');
   const [savedNegotiationId, setSavedNegotiationId] = useState<string | null>(null);
-  const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
 
-  const allPaymentMethods = useMemo(() => getPaymentMethods().filter((pm: PaymentMethod) => pm.enabled), []);
+  useEffect(() => {
+    paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
+  }, []);
 
   const availablePaymentMethods = useMemo(() => {
     const selectedIds = paymentSimulations.map(ps => ps.paymentMethodId);
@@ -184,19 +187,9 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
         proposedAmount: totalNegociado,
         discountPercent: descontoPercentual,
         discountAmount: descontoAplicado,
-        status: 'rascunho',
+        status: 'pendente',
         installments: paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0),
       });
-
-      // Store full data in local cache (for PaymentLinks to read salePaymentMethods)
-      const newNegotiation: Negotiation = {
-        ...created,
-        negotiationInstallments: [],
-        salePaymentMethods,
-        createdByName: currentUser.name,
-      };
-      const negotiations = getNegotiations();
-      setNegotiations([...negotiations, newNegotiation]);
 
       addActivityLog({
         action: 'Criar Rascunho de Negociação',

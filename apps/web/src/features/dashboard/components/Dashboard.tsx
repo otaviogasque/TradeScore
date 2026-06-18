@@ -1,10 +1,10 @@
-'use client';
+﻿'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { User } from '@/types';
-import { getDebtors, getNegotiations, fetchDebtors, fetchNegotiations } from '@/utils/storage';
-import { formatCurrency } from '@/utils/formatters';
-import { getManagers, getManagerName } from '@/utils/seedData';
+import { fetchDebtors, fetchNegotiations } from '@/lib/utils/storage';
+import { formatCurrency } from '@/lib/utils/formatters';
+import { getManagers, getManagerName } from '@/lib/utils/seedData';
 import { Users, DollarSign, TrendingUp, Wallet, Search, Plus, ArrowUp, ArrowDown, Filter, Download } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -17,8 +17,8 @@ interface DashboardProps {
 
 export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: DashboardProps) {
   const [selectedManager, setSelectedManager] = useState<string>('all');
-  const [allDebtors, setAllDebtors] = useState<any[]>(getDebtors());
-  const [allNegotiations, setAllNegotiations] = useState<any[]>(getNegotiations());
+  const [allDebtors, setAllDebtors] = useState<any[]>([]);
+  const [allNegotiations, setAllNegotiations] = useState<any[]>([]);
   const managers = getManagers();
 
   useEffect(() => {

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { notificationsService } from '@/features/notifications/services/notifications.service';
-import { getNotifications, setNotifications } from '@/utils/storage';
+import { getNotifications, setNotifications } from '@/lib/utils/storage';
 
 export function useNotifications() {
     const [notifications, setNotificationsState] = useState<any[]>([]);
@@ -37,3 +37,4 @@ export function useNotifications() {
 
     return { notifications, isLoading, unreadCount, fetchNotifications, markAsRead, markAllAsRead };
 }
+

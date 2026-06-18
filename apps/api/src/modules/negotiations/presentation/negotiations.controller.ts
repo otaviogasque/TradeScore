@@ -5,7 +5,10 @@ import { CreateNegotiationsUseCase } from '../application/create-negotiations.us
 import { ListNegotiationsUseCase } from '../application/list-negotiations.use-case';
 import { GetNegotiationUseCase } from '../application/get-negotiation.use-case';
 import { UpdateNegotiationUseCase } from '../application/update-negotiation.use-case';
-import { CreateNegotiationDto, UpdateNegotiationDto } from './negotiations.dto';
+import { CloseNegotiationUseCase } from '../application/close-negotiation.use-case';
+import { CreateNegotiationDto } from './create-negotiation.dto';
+import { UpdateNegotiationDto } from './update-negotiation.dto';
+import { CloseNegotiationDto } from './close-negotiation.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('negotiations')
@@ -15,6 +18,7 @@ export class NegotiationsController {
     private readonly listNegotiationsUseCase: ListNegotiationsUseCase,
     private readonly getNegotiationUseCase: GetNegotiationUseCase,
     private readonly updateNegotiationUseCase: UpdateNegotiationUseCase,
+    private readonly closeNegotiationUseCase: CloseNegotiationUseCase,
   ) {}
 
   @Get()
@@ -35,5 +39,10 @@ export class NegotiationsController {
   @Put(':id')
   update(@Param('id') id: string, @Body() dto: UpdateNegotiationDto) {
     return this.updateNegotiationUseCase.execute(id, dto);
+  }
+
+  @Put(':id/close')
+  close(@Param('id') id: string, @Body() dto: CloseNegotiationDto) {
+    return this.closeNegotiationUseCase.execute(id, dto.reason);
   }
 }

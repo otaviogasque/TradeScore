@@ -2,10 +2,90 @@ import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
+// db cast needed until `npx prisma generate` runs with the updated schema
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = prisma as any;
 
 async function main() {
-  const passwordHash = await bcrypt.hash('Admin@123', 10);
+  // ── Roles ────────────────────────────────────────────────────────────────
+  const adminRole = await db.role.upsert({
+    where: { name: 'admin' },
+    update: {},
+    create: { name: 'admin', description: 'Acesso total ao sistema' },
+  });
+  const gestorRole = await db.role.upsert({
+    where: { name: 'gestor' },
+    update: {},
+    create: { name: 'gestor', description: 'Gestão de carteiras e relatórios' },
+  });
+  const operadorRole = await db.role.upsert({
+    where: { name: 'operador' },
+    update: {},
+    create: { name: 'operador', description: 'Operações de negociação' },
+  });
 
+  // ── Permissions ──────────────────────────────────────────────────────────
+  const permissions = [
+    { key: 'debtors:read',         name: 'Visualizar Devedores' },
+    { key: 'debtors:write',        name: 'Gerenciar Devedores' },
+    { key: 'negotiations:read',    name: 'Visualizar Negociações' },
+    { key: 'negotiations:write',   name: 'Gerenciar Negociações' },
+    { key: 'payments:read',        name: 'Visualizar Pagamentos' },
+    { key: 'payments:write',       name: 'Gerenciar Pagamentos' },
+    { key: 'receipts:read',        name: 'Visualizar Comprovantes' },
+    { key: 'receipts:write',       name: 'Gerenciar Comprovantes' },
+    { key: 'users:read',           name: 'Visualizar Usuários' },
+    { key: 'users:write',          name: 'Gerenciar Usuários' },
+    { key: 'reports:read',         name: 'Visualizar Relatórios' },
+    { key: 'audit:read',           name: 'Visualizar Auditoria' },
+    { key: 'settings:write',       name: 'Gerenciar Configurações' },
+    { key: 'commissions:read',     name: 'Visualizar Comissões' },
+    { key: 'commissions:write',    name: 'Gerenciar Comissões' },
+  ];
+
+  const permMap: Record<string, string> = {};
+  for (const p of permissions) {
+    const perm = await db.permission.upsert({
+      where: { key: p.key },
+      update: {},
+      create: p,
+    });
+    permMap[p.key] = perm.id;
+  }
+
+  // ── RolePermissions ──────────────────────────────────────────────────────
+  const adminPerms = Object.keys(permMap);
+  const gestorPerms = [
+    'debtors:read', 'debtors:write',
+    'negotiations:read', 'negotiations:write',
+    'payments:read', 'payments:write',
+    'receipts:read', 'receipts:write',
+    'users:read', 'reports:read',
+    'commissions:read',
+  ];
+  const operadorPerms = [
+    'debtors:read',
+    'negotiations:read', 'negotiations:write',
+    'payments:read',
+    'receipts:read', 'receipts:write',
+  ];
+
+  const assignPerms = async (roleId: string, keys: string[]) => {
+    for (const key of keys) {
+      await db.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId, permissionId: permMap[key] } },
+        update: {},
+        create: { roleId, permissionId: permMap[key] },
+      });
+    }
+  };
+
+  await assignPerms(adminRole.id, adminPerms);
+  await assignPerms(gestorRole.id, gestorPerms);
+  await assignPerms(operadorRole.id, operadorPerms);
+
+  // ── Admin user ───────────────────────────────────────────────────────────
+  const passwordHash = await bcrypt.hash('Admin@123', 10);
   const admin = await prisma.user.upsert({
     where: { email: 'admin@tradescore.com' },
     update: {},
@@ -17,7 +97,69 @@ async function main() {
     },
   });
 
-  console.log('Seed concluído:', admin.email);
+  await db.userRoleAssignment.upsert({
+    where: { userId_roleId: { userId: admin.id, roleId: adminRole.id } },
+    update: {},
+    create: { userId: admin.id, roleId: adminRole.id },
+  });
+
+  // ── Payment Methods ──────────────────────────────────────────────────────
+  const paymentMethods = [
+    {
+      name: 'PIX',
+      type: 'manual',
+      method: 'pix',
+      enabled: true,
+      isInstantPayment: true,
+      maxInstallments: 1,
+      minInstallmentValue: 1,
+    },
+    {
+      name: 'Transferência Bancária',
+      type: 'manual',
+      method: 'transferencia_bancaria',
+      enabled: true,
+      isInstantPayment: false,
+      maxInstallments: 1,
+      minInstallmentValue: 1,
+    },
+    {
+      name: 'Boleto',
+      type: 'manual',
+      method: 'boleto',
+      enabled: true,
+      isInstantPayment: false,
+      maxInstallments: 12,
+      minInstallmentValue: 50,
+    },
+  ];
+
+  for (const pm of paymentMethods) {
+    const existing = await prisma.paymentMethod.findFirst({ where: { name: pm.name } });
+    if (!existing) await prisma.paymentMethod.create({ data: pm });
+  }
+
+  // ── Default Settings ─────────────────────────────────────────────────────
+  const settings = [
+    { key: 'default_commission_rate', value: '5' },
+    { key: 'payment_link_expiration_days', value: '7' },
+  ];
+
+  for (const s of settings) {
+    await prisma.setting.upsert({
+      where: { key: s.key },
+      update: {},
+      create: s,
+    });
+  }
+
+  console.log('Seed concluído:', {
+    admin: admin.email,
+    roles: [adminRole.name, gestorRole.name, operadorRole.name],
+    permissions: permissions.length,
+    paymentMethods: paymentMethods.length,
+    settings: settings.length,
+  });
 }
 
 main()

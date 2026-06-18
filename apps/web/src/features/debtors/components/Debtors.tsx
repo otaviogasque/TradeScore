@@ -1,11 +1,11 @@
-'use client';
+﻿'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { User, Debtor, DebtorStatus } from '@/types';
-import { getDebtors, setDebtors, fetchDebtors, getUsers, addActivityLog } from '@/utils/storage';
+import { setDebtors, fetchDebtors, fetchUsers, addActivityLog } from '@/lib/utils/storage';
 import { debtorsService } from '@/features/debtors/services/debtors.service';
-import { canCreateInModule, canEditInModule, canDeleteInModule, canExportFromModule } from '@/utils/permissions';
-import { formatCurrency, formatDate, formatPhone, getStatusColor, getStatusLabel } from '@/utils/formatters';
+import { canCreateInModule, canEditInModule, canDeleteInModule, canExportFromModule } from '@/lib/utils/permissions';
+import { formatCurrency, formatDate, formatPhone, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
 import { Users, Plus, Download, Search, X, Filter, Eye, Pencil, Trash2, FileText, ChevronLeft, ChevronRight, Edit2, FilterX, DollarSign, TrendingUp, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -44,11 +44,13 @@ const STATUS_OPTIONS = [
 ];
 
 export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebtor, createNegotiationForDebtor, onClearSelection }: DebtorsProps) {
-  const [debtors, setDebtorsState] = useState<Debtor[]>(getDebtors());
+  const [debtors, setDebtorsState] = useState<Debtor[]>([]);
+  const [sellers, setSellers] = useState<User[]>([]);
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
     fetchDebtors().then(data => setDebtorsState(data)).catch(() => {});
+    fetchUsers().then(data => setSellers(data)).catch(() => {});
   }, []);
   const [showDetailView, setShowDetailView] = useState(false);
   const [showCreateNegotiation, setShowCreateNegotiation] = useState(false);
@@ -148,9 +150,6 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
     penalties: '',
   });
 
-  // Get all users for seller filter
-  const allUsers = getUsers();
-  const sellers = allUsers.filter(u => u.role === 'admin' || u.role === 'gestor' || u.role === 'operador');
 
   // Calculate days since debt date
   const getDaysOverdue = (debtDate: string): number => {
@@ -279,6 +278,11 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
     setShowModal(true);
   };
 
+  const toDateInput = (value?: string | null) => {
+    if (!value) return '';
+    return value.split('T')[0];
+  };
+
   const handleEdit = (debtor: Debtor) => {
     setEditingDebtor(debtor);
     setFormData({
@@ -291,7 +295,7 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
       state: debtor.state,
       zipCode: debtor.zipCode,
       debtAmount: debtor.debtAmount.toString(),
-      debtDate: debtor.debtDate,
+      debtDate: toDateInput(debtor.debtDate),
       status: debtor.status,
       product: debtor.product || '',
       tag: debtor.tag || '',
@@ -299,13 +303,12 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
       seller: debtor.seller || '',
       profession: debtor.profession || '',
       notes: debtor.notes || '',
-      // Novos campos
       originalPurchaseAmount: debtor.originalPurchaseAmount ? debtor.originalPurchaseAmount.toString() : '',
-      purchaseDate: debtor.purchaseDate || '',
+      purchaseDate: toDateInput(debtor.purchaseDate),
       paymentMethod: debtor.paymentMethod || '',
       originalInstallments: debtor.originalInstallments ? debtor.originalInstallments.toString() : '',
       installmentAmount: debtor.installmentAmount ? debtor.installmentAmount.toString() : '',
-      defaultStartDate: debtor.defaultStartDate || '',
+      defaultStartDate: toDateInput(debtor.defaultStartDate),
       paidInstallments: debtor.paidInstallments ? debtor.paidInstallments.toString() : '',
       accruedInterest: debtor.accruedInterest ? debtor.accruedInterest.toString() : '',
       penalties: debtor.penalties ? debtor.penalties.toString() : '',
@@ -362,7 +365,7 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const payload = {
@@ -461,8 +464,6 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
     a.click();
 
     addActivityLog({
-      userId: currentUser.id,
-      userName: currentUser.name,
       action: 'Exportar',
       module: 'inadimplentes',
       details: `Exportados ${filteredDebtors.length} inadimplentes`,
@@ -1185,3 +1186,4 @@ export function Debtors({ currentUser, selectedDebtorId, openPaymentLinksForDebt
     </div>
   );
 }
+

@@ -1,12 +1,11 @@
-'use client';
+﻿'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { User, Negotiation, Debtor } from '@/types';
-import { getNegotiations, getDebtors, fetchNegotiations, fetchDebtors, addActivityLog } from '@/utils/storage';
-import { canExportFromModule } from '@/utils/permissions';
-import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/utils/formatters';
-import { Search, Download, Eye, ChevronLeft, ChevronRight, Filter, X, FilterX, Link, Plus } from 'lucide-react';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { fetchNegotiations, fetchDebtors, addActivityLog } from '@/lib/utils/storage';
+import { canExportFromModule } from '@/lib/utils/permissions';
+import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
+import { Search, Download, Eye, ChevronLeft, ChevronRight, Filter, FilterX, Link, Plus } from 'lucide-react';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { MultiSelect } from '@/components/ui/MultiSelect';
 import { Button } from '@/components/ui/Button';
@@ -20,8 +19,8 @@ interface NegotiationsProps {
 }
 
 export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, onCreateNegotiation }: NegotiationsProps) {
-    const [negotiations, setNegotiationsState] = useState<Negotiation[]>(getNegotiations());
-    const [debtors, setDebtorsState] = useState<Debtor[]>(getDebtors());
+    const [negotiations, setNegotiationsState] = useState<Negotiation[]>([]);
+    const [debtors, setDebtorsState] = useState<Debtor[]>([]);
 
     useEffect(() => {
         fetchNegotiations().then(data => setNegotiationsState(data)).catch(() => {});
@@ -59,20 +58,22 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
 
     const getStatusInfo = (status: string) => {
         const statusMap = {
-            rascunho: { label: 'Rascunho', color: 'bg-gray-100 text-gray-800' },
-            em_negociacao: { label: 'Pendente', color: 'bg-yellow-100 text-yellow-800' },
-            acordado: { label: 'Parcialmente Pago', color: 'bg-blue-100 text-blue-800' },
-            concluido: { label: 'Finalizado', color: 'bg-green-100 text-green-800' },
+            pendente: { label: 'Pendente', color: 'bg-yellow-100 text-yellow-800' },
+            em_andamento: { label: 'Em Andamento', color: 'bg-blue-100 text-blue-800' },
+            acordado: { label: 'Acordado', color: 'bg-purple-100 text-purple-800' },
+            cancelado: { label: 'Cancelado', color: 'bg-red-100 text-red-800' },
+            concluido: { label: 'Concluído', color: 'bg-green-100 text-green-800' },
         };
         return statusMap[status as keyof typeof statusMap] || { label: status, color: 'bg-gray-100 text-gray-800' };
     };
 
     const statusLabelToValue = (label: string): string => {
         const map: Record<string, string> = {
-            'Rascunho': 'rascunho',
-            'Pendente': 'em_negociacao',
-            'Parcialmente Pago': 'acordado',
-            'Finalizado': 'concluido',
+            'Pendente': 'pendente',
+            'Em Andamento': 'em_andamento',
+            'Acordado': 'acordado',
+            'Cancelado': 'cancelado',
+            'Concluído': 'concluido',
         };
         return map[label] || label;
     };
@@ -81,16 +82,16 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
         let filtered = [...negotiations];
 
         if (searchTerm) {
+            const term = searchTerm.toLowerCase();
             filtered = filtered.filter(neg => {
                 const debtor = getDebtorInfo(neg.debtorId);
                 if (!debtor) return false;
-
-                const matchNome = debtor.name.toLowerCase().includes(searchTerm.toLowerCase());
-                const matchEmail = debtor.email.toLowerCase().includes(searchTerm.toLowerCase());
-                const matchTelefone = debtor.phone.includes(searchTerm);
-                const matchCpf = debtor.cpfCnpj.includes(searchTerm);
-
-                return matchNome && matchEmail && matchTelefone && matchCpf;
+                return (
+                    debtor.name.toLowerCase().includes(term) ||
+                    (debtor.email ?? '').toLowerCase().includes(term) ||
+                    (debtor.phone ?? '').includes(searchTerm) ||
+                    (debtor.cpfCnpj ?? '').includes(searchTerm)
+                );
             });
         }
 
@@ -134,7 +135,6 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
     const endIndex = startIndex + itemsPerPage;
     const currentNegotiations = filteredNegotiations.slice(startIndex, endIndex);
 
-    const handleSearch = () => setCurrentPage(1);
     const handleApplyFilters = () => setCurrentPage(1);
 
     const handleClearFilters = () => {
@@ -202,17 +202,14 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
         document.body.removeChild(link);
 
         addActivityLog({
-            userId: currentUser.id,
-            userName: currentUser.name,
             action: 'Exportar Negociações',
             module: 'negociacoes',
             details: `Exportadas ${filteredNegotiations.length} negociações`,
         });
     };
 
-    const statusOptions = ['Rascunho', 'Pendente', 'Parcialmente Pago', 'Finalizado'];
+    const statusOptions = ['Pendente', 'Em Andamento', 'Acordado', 'Cancelado', 'Concluído'];
     const productOptions = ['Tribo', 'Aldeia', 'Upgrade'];
-    const paymentMethodOptions = ['Boleto/PIX', 'Cartão de Crédito', 'Transferência Bancária', 'Dinheiro'];
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
@@ -459,7 +456,7 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
                     </button>
 
                     {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                        let pageNum;
+                        let pageNum: number;
                         if (totalPages <= 5) {
                             pageNum = i + 1;
                         } else if (currentPage <= 3) {

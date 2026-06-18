@@ -1,10 +1,10 @@
-'use client';
+﻿'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Search, X, Eye, CheckCircle } from 'lucide-react';
 import { Debtor } from '@/types';
-import { getDebtors } from '@/utils/storage';
-import { formatCurrency, formatCPFCNPJ, formatPhone } from '@/utils/formatters';
+import { debtorsService } from '@/features/debtors/services/debtors.service';
+import { formatCurrency, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
 
 interface SearchDebtorModalProps {
@@ -16,7 +16,12 @@ interface SearchDebtorModalProps {
 export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDebtorModalProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedDebtorId, setSelectedDebtorId] = useState<string | null>(null);
-    const debtors = getDebtors();
+    const [debtors, setDebtors] = useState<Debtor[]>([]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        debtorsService.list().then(data => setDebtors(data)).catch(() => {});
+    }, [isOpen]);
 
     const inadimplenteDebtors = useMemo(() => {
         return debtors
@@ -192,3 +197,4 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
         </div>
     );
 }
+

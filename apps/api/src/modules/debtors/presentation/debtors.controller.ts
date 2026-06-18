@@ -5,7 +5,8 @@ import { CreateDebtorsUseCase } from '../application/create-debtors.use-case';
 import { ListDebtorsUseCase } from '../application/list-debtors.use-case';
 import { GetDebtorUseCase } from '../application/get-debtor.use-case';
 import { UpdateDebtorUseCase } from '../application/update-debtor.use-case';
-import { CreateDebtorDto, UpdateDebtorDto } from './debtors.dto';
+import { CreateDebtorDto } from './create-debtor.dto';
+import { UpdateDebtorDto } from './update-debtor.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('debtors')

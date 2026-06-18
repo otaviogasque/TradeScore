@@ -6,9 +6,9 @@ export class NotificationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findAllByUser(userId: string, onlyUnread?: boolean) {
-    const where: any = { userId };
+    const where: any = { userId, deletedAt: null };
     if (onlyUnread) where.read = false;
-    return this.prisma.notification.findMany({
+    return (this.prisma.notification as any).findMany({
       where,
       orderBy: { createdAt: 'desc' },
     });
@@ -27,5 +27,9 @@ export class NotificationsRepository {
 
   create(data: any) {
     return this.prisma.notification.create({ data });
+  }
+
+  softDelete(id: string) {
+    return (this.prisma.notification as any).update({ where: { id }, data: { deletedAt: new Date() } });
   }
 }

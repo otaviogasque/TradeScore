@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
-import { UpdateNegotiationDto } from '../presentation/negotiations.dto';
+import { UpdateNegotiationDto } from '../presentation/update-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
 
 @Injectable()

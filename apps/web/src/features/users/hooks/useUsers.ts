@@ -1,15 +1,11 @@
-import { useState, useEffect } from 'react';
+﻿import { useState } from 'react';
 import { User } from '@/types';
 import { usersService } from '@/features/users/services/users.service';
-import { getUsers, setUsers } from '@/utils/storage';
+import { setUsers } from '@/lib/utils/storage';
 
 export function useUsers() {
     const [users, setUsersState] = useState<User[]>([]);
     const [isLoading, setIsLoading] = useState(false);
-
-    const loadFromStorage = () => {
-        setUsersState(getUsers());
-    };
 
     const fetchUsers = async () => {
         setIsLoading(true);
@@ -18,7 +14,7 @@ export function useUsers() {
             setUsersState(data);
             setUsers(data);
         } catch {
-            loadFromStorage();
+            // silently fail — keep empty state
         } finally {
             setIsLoading(false);
         }
@@ -36,9 +32,6 @@ export function useUsers() {
         return updated;
     };
 
-    useEffect(() => {
-        loadFromStorage();
-    }, []);
-
     return { users, isLoading, fetchUsers, createUser, updateUser };
 }
+

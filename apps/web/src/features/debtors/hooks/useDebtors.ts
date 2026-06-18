@@ -1,16 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Debtor } from '@/types';
 import { debtorsService } from '@/features/debtors/services/debtors.service';
-import { getDebtors, setDebtors } from '@/utils/storage';
+import { setDebtors } from '@/lib/utils/storage';
 
 export function useDebtors() {
     const [debtors, setDebtorsState] = useState<Debtor[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
-    const loadFromStorage = () => {
-        setDebtorsState(getDebtors());
-    };
 
     const fetchDebtors = async (params?: { status?: string; search?: string }) => {
         setIsLoading(true);
@@ -18,9 +14,8 @@ export function useDebtors() {
             const data = await debtorsService.list(params);
             setDebtorsState(data);
             setDebtors(data);
-        } catch (err) {
-            // fallback para localStorage
-            loadFromStorage();
+        } catch {
+            setError('Erro ao carregar devedores');
         } finally {
             setIsLoading(false);
         }
@@ -38,9 +33,5 @@ export function useDebtors() {
         return updated;
     };
 
-    useEffect(() => {
-        loadFromStorage();
-    }, []);
-
-    return { debtors, isLoading, error, fetchDebtors, createDebtor, updateDebtor, loadFromStorage };
+    return { debtors, isLoading, error, fetchDebtors, createDebtor, updateDebtor };
 }

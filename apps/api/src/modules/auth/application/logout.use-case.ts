@@ -1,15 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { AuthRepository } from '../infra/auth.repository';
 import { AuditRepository } from '../../audit/infra/audit.repository';
+import { TokenDenylistService } from '../../../shared/guards/token-denylist.service';
 
 @Injectable()
 export class LogoutUseCase {
   constructor(
     private readonly authRepository: AuthRepository,
     private readonly auditRepository: AuditRepository,
+    private readonly denylistService: TokenDenylistService,
   ) {}
 
-  async execute(userId: string): Promise<void> {
+  async execute(userId: string, accessToken?: string): Promise<void> {
+    if (accessToken) {
+      try {
+        const payload = JSON.parse(
+          Buffer.from(accessToken.split('.')[1], 'base64url').toString('utf8'),
+        );
+        const tokenId = payload.jti ?? `${payload.sub}:${payload.iat}`;
+        this.denylistService.add(tokenId);
+      } catch {
+        // token malformado — ignora, segue com revogação do refresh
+      }
+    }
     await this.authRepository.saveRefreshTokenHash(userId, null);
     this.auditRepository
       .create({ userId, action: 'Logout', module: 'auth', details: 'Logout realizado' })

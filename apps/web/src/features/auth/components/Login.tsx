@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { User } from '@/types';
-import { getUsers, setCurrentUser, addActivityLog } from '@/utils/storage';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
@@ -12,58 +12,39 @@ interface LoginProps {
 }
 
 export function Login({ onLogin }: LoginProps) {
+    const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
     const [showRecovery, setShowRecovery] = useState(false);
     const [recoveryEmail, setRecoveryEmail] = useState('');
     const [recoverySuccess, setRecoverySuccess] = useState(false);
 
-    const handleLogin = async (e: React.FormEvent) => {
+    const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError('');
+        setIsLoading(true);
 
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333'}/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password }),
-            });
-
-            if (!response.ok) {
-                setError('Email ou senha inválidos');
-                return;
-            }
-
-            const data = await response.json();
-
-            // Salva tokens
-            localStorage.setItem('accessToken', data.accessToken);
-            localStorage.setItem('refreshToken', data.refreshToken);
-
-            setCurrentUser(data.user);
-            onLogin(data.user);
-        } catch (err) {
-            setError('Erro ao conectar com o servidor');
+            const user = await login(email, password);
+            onLogin(user);
+        } catch {
+            setError('Email ou senha inválidos');
+        } finally {
+            setIsLoading(false);
         }
     };
 
-    const handleRecovery = (e: React.FormEvent) => {
+    const handleRecovery = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        const users = getUsers();
-        const user = users.find(u => u.email === recoveryEmail);
-
-        if (user) {
-            setRecoverySuccess(true);
-            setTimeout(() => {
-                setShowRecovery(false);
-                setRecoverySuccess(false);
-                setRecoveryEmail('');
-            }, 3000);
-        } else {
-            setError('Email não encontrado no sistema');
-        }
+        setRecoverySuccess(true);
+        setTimeout(() => {
+            setShowRecovery(false);
+            setRecoverySuccess(false);
+            setRecoveryEmail('');
+        }, 3000);
     };
 
     if (showRecovery) {
@@ -83,13 +64,6 @@ export function Login({ onLogin }: LoginProps) {
                         </div>
                     ) : (
                         <form onSubmit={handleRecovery} className="space-y-6">
-                            {error && (
-                                <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-2">
-                                    <AlertCircle className="w-5 h-5 text-red-600" />
-                                    <p className="text-red-700">{error}</p>
-                                </div>
-                            )}
-
                             <FloatingLabelInput
                                 label="Email"
                                 type="email"
@@ -175,9 +149,10 @@ export function Login({ onLogin }: LoginProps) {
 
                     <button
                         type="submit"
-                        className="w-full bg-[#0066ff] text-white py-3 rounded-md hover:bg-[#0052cc] transition"
+                        disabled={isLoading}
+                        className="w-full bg-[#0066ff] text-white py-3 rounded-md hover:bg-[#0052cc] transition disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                        Entrar
+                        {isLoading ? 'Entrando...' : 'Entrar'}
                     </button>
                 </form>
 

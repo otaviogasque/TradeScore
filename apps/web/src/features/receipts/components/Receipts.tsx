@@ -1,9 +1,9 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import { User } from '@/types';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
-import { formatDate } from '@/utils/formatters';
+import { formatDate } from '@/lib/utils/formatters';
 import { FileText, CheckCircle, XCircle, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -118,7 +118,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3 text-right">
-                                                {isPending && (
+                                                {isPending && (currentUser.role === 'admin' || currentUser.role === 'gestor') && (
                                                     <div className="flex gap-2 justify-end">
                                                         <Button
                                                             size="sm"
@@ -170,3 +170,4 @@ export function Receipts({ currentUser }: ReceiptsProps) {
         </div>
     );
 }
+

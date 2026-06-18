@@ -4,7 +4,7 @@ import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CreateAuditUseCase } from '../application/create-audit.use-case';
 import { ListAuditUseCase } from '../application/list-audit.use-case';
-import { CreateAuditDto } from './audit.dto';
+import { CreateAuditDto } from './create-audit.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('audit')

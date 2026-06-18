@@ -1,29 +1,34 @@
 import { Body, Controller, Get, Param, Put, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
-import { CreateSettingsUseCase } from '../application/create-settings.use-case';
-import { BulkUpsertSettingsDto, UpsertSettingDto } from './settings.dto';
+import { ListSettingsUseCase } from '../application/list-settings.use-case';
+import { UpsertSettingUseCase } from '../application/upsert-setting.use-case';
+import { UpsertSettingDto } from './upsert-setting.dto';
+import { BulkUpsertSettingsDto } from './bulk-upsert-settings.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('settings')
 export class SettingsController {
-  constructor(private readonly createSettingsUseCase: CreateSettingsUseCase) {}
+  constructor(
+    private readonly listSettingsUseCase: ListSettingsUseCase,
+    private readonly upsertSettingUseCase: UpsertSettingUseCase,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MANAGER')
   getAll() {
-    return this.createSettingsUseCase.getAll();
+    return this.listSettingsUseCase.execute();
   }
 
   @Put(':key')
   @Roles('ADMIN')
   upsert(@Param('key') key: string, @Body() dto: UpsertSettingDto) {
-    return this.createSettingsUseCase.upsert(key, dto.value);
+    return this.upsertSettingUseCase.execute(key, dto.value);
   }
 
   @Put()
   @Roles('ADMIN')
   bulkUpsert(@Body() dto: BulkUpsertSettingsDto) {
-    return this.createSettingsUseCase.bulkUpsert(dto.settings);
+    return this.upsertSettingUseCase.executeBulk(dto.settings);
   }
 }

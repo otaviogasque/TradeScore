@@ -1,9 +1,9 @@
-'use client';
+﻿'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { User, PaymentLink, Negotiation } from '@/types';
-import { getPaymentLinks, getNegotiations, getDebtors, fetchPaymentLinks, fetchNegotiations, fetchDebtors } from '@/utils/storage';
-import { formatCurrency, formatDate } from '@/utils/formatters';
+import { fetchPaymentLinks, fetchNegotiations, fetchDebtors } from '@/lib/utils/storage';
+import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Calendar, FileText, Link as LinkIcon, DollarSign, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -26,7 +26,7 @@ interface PaymentData {
     debtorId: string;
 }
 
-export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsProps) {
+export function MonthlyPayments({ onViewDebtor }: MonthlyPaymentsProps) {
     const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
@@ -35,9 +35,9 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
     const [itemsPerPage, setItemsPerPage] = useState(25);
 
     // Get all data
-    const [allLinks, setAllLinks] = useState<PaymentLink[]>(getPaymentLinks());
-    const [allNegotiations, setAllNegotiations] = useState<Negotiation[]>(getNegotiations());
-    const [allDebtors, setAllDebtors] = useState<any[]>(getDebtors());
+    const [allLinks, setAllLinks] = useState<PaymentLink[]>([]);
+    const [allNegotiations, setAllNegotiations] = useState<Negotiation[]>([]);
+    const [allDebtors, setAllDebtors] = useState<any[]>([]);
 
     useEffect(() => {
         fetchPaymentLinks().then(data => setAllLinks(data)).catch(() => {});
@@ -167,13 +167,15 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
         if (isRightSwipe) handlePreviousMonth();
     };
 
-    const getStatusBadge = (status: 'pendente' | 'pago' | 'expirado') => {
+    const getStatusBadge = (status: string) => {
         switch (status) {
             case 'pago':
                 return { variant: 'success' as const, label: 'Pago' };
             case 'pendente':
                 return { variant: 'warning' as const, label: 'Pendente' };
-            case 'expirado':
+            case 'cancelado':
+                return { variant: 'danger' as const, label: 'Cancelado' };
+            default:
                 return { variant: 'default' as const, label: 'Expirado' };
         }
     };
@@ -323,7 +325,7 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
                             </button>
 
                             {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                                let pageNum;
+                                let pageNum: number;
                                 if (totalPages <= 5) {
                                     pageNum = i + 1;
                                 } else if (currentPage <= 3) {

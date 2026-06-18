@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+import { api } from '@/lib/api/client';
 
 export const commissionsService = {
     list: (params?: { startDate?: string; endDate?: string; userId?: string }) => {

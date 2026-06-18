@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AuditRepository } from '../infra/audit.repository';
-import { CreateAuditDto } from '../presentation/audit.dto';
+import { CreateAuditDto } from '../presentation/create-audit.dto';
 import { toAuditResponse } from '../domain/audit.entity';
 
 @Injectable()

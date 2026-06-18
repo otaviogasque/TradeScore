@@ -1,4 +1,4 @@
-﻿import { api } from '@/lib/api';
+﻿import { api } from '@/lib/api/client';
 
 export const paymentsService = {
     list: (params?: { debtorId?: string; negotiationId?: string; status?: string }) => {

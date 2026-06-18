@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { User } from '@/types';
-import { getCurrentUser, setCurrentUser, clearCurrentUser } from '@/utils/storage';
+import { getCurrentUser, setCurrentUser, clearCurrentUser } from '@/lib/utils/storage';
 import { useRouter } from 'next/navigation';
 
 export function useCurrentUser(redirectIfUnauthenticated = false) {
@@ -30,3 +30,4 @@ export function useCurrentUser(redirectIfUnauthenticated = false) {
 
     return { currentUser, isLoading, updateUser, clearUser };
 }
+

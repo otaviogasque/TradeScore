@@ -5,6 +5,12 @@ import { AuthRepository } from '../infra/auth.repository';
 import { AuditRepository } from '../../audit/infra/audit.repository';
 import { AuthTokens } from '../domain/auth.entity';
 
+const ROLE_MAP: Record<string, string> = {
+  ADMIN: 'admin',
+  MANAGER: 'gestor',
+  OPERATOR: 'operador',
+};
+
 @Injectable()
 export class LoginUseCase {
   constructor(
@@ -38,7 +44,12 @@ export class LoginUseCase {
     return {
       accessToken,
       refreshToken,
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: ROLE_MAP[user.role] ?? user.role.toLowerCase(),
+      },
     };
   }
 }

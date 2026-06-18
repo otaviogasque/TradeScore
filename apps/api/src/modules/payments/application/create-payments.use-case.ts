@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PaymentsRepository } from '../infra/payments.repository';
-import { CreatePaymentDto } from '../presentation/payments.dto';
+import { CreatePaymentDto } from '../presentation/create-payment.dto';
 import { PAYMENT_STATUS_TO_PRISMA, toPaymentResponse } from '../domain/payments.entity';
 
 @Injectable()

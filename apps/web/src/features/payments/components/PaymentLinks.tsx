@@ -1,9 +1,10 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { User, Debtor, Negotiation, PaymentLink } from '@/types';
-import { getPaymentLinks, setPaymentLinks, getNegotiations, fetchPaymentLinks, fetchNegotiations, addActivityLog } from '@/utils/storage';
-import { formatCurrency, formatDate } from '@/utils/formatters';
+import { User, Debtor, PaymentLink } from '@/types';
+import { addActivityLog } from '@/lib/utils/storage';
+import { paymentsService } from '@/features/payments/services/payments.service';
+import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle, ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -21,68 +22,9 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
     const [itemsPerPage, setItemsPerPage] = useState(25);
 
     useEffect(() => {
-        Promise.all([
-            fetchPaymentLinks().catch(() => null),
-            fetchNegotiations().catch(() => null),
-        ]).then(() => {
-            const existingLinks = getPaymentLinks().filter((link: any) => link.debtorId === debtor.id);
-
-            if (existingLinks.length > 0) {
-                setPaymentLinksState(existingLinks);
-                return;
-            }
-
-            // Fallback: auto-generate from locally-cached negotiation installments
-            const negotiations = getNegotiations().filter((n: any) => n.debtorId === debtor.id);
-            const newLinks: PaymentLink[] = [];
-
-            negotiations.forEach((negotiation: any) => {
-                if (negotiation.negotiationInstallments) {
-                    negotiation.negotiationInstallments.forEach((installment: any) => {
-                        const paymentMethod = installment.paymentMethod?.toLowerCase().includes('boleto') ||
-                            installment.paymentMethod?.toLowerCase().includes('pix') ? 'boleto' : 'cartao';
-
-                        const linkName = installment.numero === 0
-                            ? `Pagamento à Vista - ${formatCurrency(installment.valor)}`
-                            : `Parcela ${installment.numero}/${negotiation.installments} - ${formatCurrency(installment.valor)}`;
-
-                        const mockUrl = `https://pay.tradescore.com/${paymentMethod}/${negotiation.id}-${installment.id}`;
-
-                        const expiresAt = new Date(installment.dueDate);
-                        expiresAt.setDate(expiresAt.getDate() + 30);
-
-                        newLinks.push({
-                            id: `link-${installment.id}`,
-                            negotiationId: negotiation.id,
-                            installmentId: installment.id,
-                            debtorId: debtor.id,
-                            nome: linkName,
-                            valor: installment.valor,
-                            status: installment.status === 'pago' ? 'pago' :
-                                new Date() > expiresAt ? 'expirado' : 'pendente',
-                            link: mockUrl,
-                            paymentMethod: paymentMethod,
-                            expiresAt: expiresAt.toISOString(),
-                            createdAt: new Date().toISOString(),
-                            createdBy: currentUser.id,
-                        });
-                    });
-                }
-            });
-
-            if (newLinks.length > 0) {
-                const allLinks = [...getPaymentLinks(), ...newLinks];
-                setPaymentLinks(allLinks);
-                setPaymentLinksState(newLinks);
-
-                addActivityLog({
-                    action: 'Gerar Links de Pagamento',
-                    module: 'negociacoes',
-                    entityId: debtor.id,
-                    details: `${newLinks.length} links gerados para ${debtor.name}`,
-                });
-            }
-        });
+        paymentsService.list({ debtorId: debtor.id })
+            .then((data: PaymentLink[]) => setPaymentLinksState(data))
+            .catch(() => {});
     }, [debtor.id]);
 
     const copyToClipboard = async (text: string): Promise<boolean> => {
@@ -117,8 +59,6 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
             setCopiedLinkId(link.id);
             setTimeout(() => setCopiedLinkId(null), 2000);
             addActivityLog({
-                userId: currentUser.id,
-                userName: currentUser.name,
                 action: 'Copiar Link de Pagamento',
                 module: 'negociacoes',
                 entityId: link.id,
@@ -130,9 +70,6 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
     };
 
     const handleShareWhatsApp = async (link: PaymentLink) => {
-        const installment = getNegotiations().find(n => n.id === link.negotiationId)?.negotiationInstallments?.find((i: any) => i.id === link.installmentId);
-        if (!installment) return;
-
         const messageParts = [
             `Olá, ${debtor.name}! 👋`,
             '',
@@ -141,7 +78,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
             '📋 *Detalhes do Pagamento:*',
             link.nome,
             `💰 Valor: *${formatCurrency(link.valor)}*`,
-            `📅 Vencimento: ${formatDate(installment.dueDate)}`,
+            `📅 Vencimento: ${link.expiresAt ? formatDate(link.expiresAt) : '-'}`,
             '',
             '🔗 *Link de Pagamento:*',
             link.link,
@@ -163,8 +100,6 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
             setCopiedWhatsApp(link.id);
             setTimeout(() => setCopiedWhatsApp(null), 2000);
             addActivityLog({
-                userId: currentUser.id,
-                userName: currentUser.name,
                 action: 'Compartilhar Link WhatsApp',
                 module: 'negociacoes',
                 entityId: link.id,
@@ -269,7 +204,6 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
                                 </tr>
                             ) : (
                                 currentLinks.map(link => {
-                                    const installment = getNegotiations().find(n => n.id === link.negotiationId)?.negotiationInstallments?.find((i: any) => i.id === link.installmentId);
                                     return (
                                         <tr key={link.id} className="hover:bg-gray-50">
                                             <td className="px-6 py-4">{getStatusBadge(link.status)}</td>
@@ -279,7 +213,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
                                             </td>
                                             <td className="px-6 py-4 text-gray-900">{formatCurrency(link.valor)}</td>
                                             <td className="px-6 py-4 text-gray-900">
-                                                {installment ? formatDate(installment.dueDate) : '-'}
+                                                {link.expiresAt ? formatDate(link.expiresAt) : '-'}
                                                 {link.status === 'expirado' && <p className="text-red-600 text-xs">Expirado</p>}
                                             </td>
                                             <td className="px-6 py-4">

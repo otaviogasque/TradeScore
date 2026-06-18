@@ -57,4 +57,16 @@ export class ReportsRepository {
       orderBy: { createdAt: 'asc' },
     });
   }
+
+  create(data: { type: string; generatedBy: string; period?: string; data: any }) {
+    return (this.prisma as any).report.create({ data });
+  }
+
+  findAll() {
+    return (this.prisma as any).report.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  findById(id: string) {
+    return (this.prisma as any).report.findUnique({ where: { id } });
+  }
 }

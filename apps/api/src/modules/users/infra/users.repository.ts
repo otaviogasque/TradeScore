@@ -28,6 +28,7 @@ export class UsersRepository {
     role: any;
     department?: string;
     phone?: string;
+    ddi?: string;
   }) {
     return this.prisma.user.create({ data });
   }
@@ -39,6 +40,7 @@ export class UsersRepository {
     role?: any;
     department?: string;
     phone?: string;
+    ddi?: string;
   }) {
     return this.prisma.user.update({ where: { id }, data });
   }

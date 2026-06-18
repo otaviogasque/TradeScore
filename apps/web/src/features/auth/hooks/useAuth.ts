@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { User } from '@/types';
-import { getCurrentUser, setCurrentUser, clearCurrentUser } from '@/utils/storage';
+import { getCurrentUser, setCurrentUser, clearCurrentUser } from '@/lib/utils/storage';
 import { authService } from '@/features/auth/services/auth.service';
 
 export function useAuth() {
@@ -20,8 +20,8 @@ export function useAuth() {
         return user;
     };
 
-    const logout = () => {
-        authService.logout();
+    const logout = async () => {
+        await authService.logout();
         clearCurrentUser();
         setCurrentUserState(null);
     };

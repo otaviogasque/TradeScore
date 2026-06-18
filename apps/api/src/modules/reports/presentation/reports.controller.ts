@@ -1,27 +1,32 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
-import { CreateReportsUseCase } from '../application/create-reports.use-case';
+import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
+import { GetReportSummaryUseCase } from '../application/get-report-summary.use-case';
+import { ListReportsUseCase } from '../application/list-reports.use-case';
 
 @UseGuards(JwtAuthGuard)
 @Roles('ADMIN', 'MANAGER')
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly createReportsUseCase: CreateReportsUseCase) {}
+  constructor(
+    private readonly getReportSummaryUseCase: GetReportSummaryUseCase,
+    private readonly listReportsUseCase: ListReportsUseCase,
+  ) {}
 
   @Get('summary')
-  getSummary() {
-    return this.createReportsUseCase.getSummary();
+  getSummary(@CurrentUser() user: { id: string }) {
+    return this.getReportSummaryUseCase.execute(user.id);
   }
 
   @Get('debtors-by-status')
   getDebtorsByStatus() {
-    return this.createReportsUseCase.getDebtorsByStatus();
+    return this.listReportsUseCase.getDebtorsByStatus();
   }
 
   @Get('negotiations-by-status')
   getNegotiationsByStatus() {
-    return this.createReportsUseCase.getNegotiationsByStatus();
+    return this.listReportsUseCase.getNegotiationsByStatus();
   }
 
   @Get('negotiations-by-period')
@@ -29,6 +34,6 @@ export class ReportsController {
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
   ) {
-    return this.createReportsUseCase.getNegotiationsByPeriod(startDate, endDate);
+    return this.listReportsUseCase.getNegotiationsByPeriod(startDate, endDate);
   }
 }

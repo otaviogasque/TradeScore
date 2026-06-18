@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User } from '@/types';
 import { getCurrentUser, clearCurrentUser } from '@/utils/storage';
+import { authService } from '@/features/auth/services/auth.service';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
 
@@ -23,7 +24,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         }
     }, []);
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        await authService.logout();
         clearCurrentUser();
         router.push('/login');
     };

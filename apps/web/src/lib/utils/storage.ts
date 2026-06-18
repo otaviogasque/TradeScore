@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+import { api } from '@/lib/api/client';
 
 // Funções síncronas (retornam cache local ou array vazio)
 const cache: Record<string, any[]> = {
@@ -84,6 +84,8 @@ export const setCurrentUser = (user: any) => {
 export const clearCurrentUser = () => {
     if (typeof window !== 'undefined') {
         localStorage.removeItem('currentUser');
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
     }
 };
 // Payment Methods

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
-import { CreateNegotiationDto } from '../presentation/negotiations.dto';
+import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
 
 @Injectable()

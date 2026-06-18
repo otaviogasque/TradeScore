@@ -1,8 +1,10 @@
-﻿import { api, setTokens, clearTokens } from '@/lib/api';
+﻿import { api, setTokens, clearTokens } from '@/lib/api/client';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 export const authService = {
     login: async (email: string, password: string) => {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333'}/auth/login`, {
+        const response = await fetch(`${API_URL}/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password }),
@@ -15,7 +17,10 @@ export const authService = {
         return data.user;
     },
 
-    logout: () => {
+    logout: async () => {
+        try {
+            await api.post('/auth/logout', {});
+        } catch {}
         clearTokens();
     },
 };

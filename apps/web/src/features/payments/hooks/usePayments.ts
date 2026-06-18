@@ -1,16 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { PaymentLink } from '@/types';
 import { paymentsService } from '@/features/payments/services/payments.service';
-import { getPaymentLinks, setPaymentLinks } from '@/utils/storage';
+import { setPaymentLinks } from '@/lib/utils/storage';
 
 export function usePayments(debtorId?: string) {
     const [paymentLinks, setPaymentLinksState] = useState<PaymentLink[]>([]);
     const [isLoading, setIsLoading] = useState(false);
-
-    const loadFromStorage = () => {
-        const all = getPaymentLinks();
-        setPaymentLinksState(debtorId ? all.filter(l => l.debtorId === debtorId) : all);
-    };
 
     const fetchPayments = async () => {
         setIsLoading(true);
@@ -19,15 +14,11 @@ export function usePayments(debtorId?: string) {
             setPaymentLinksState(data);
             setPaymentLinks(data);
         } catch {
-            loadFromStorage();
+            // silently fail — keep empty state
         } finally {
             setIsLoading(false);
         }
     };
-
-    useEffect(() => {
-        loadFromStorage();
-    }, [debtorId]);
 
     return { paymentLinks, isLoading, fetchPayments };
 }
