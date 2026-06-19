@@ -1,0 +1,9 @@
+reviews:
+  auto_review:
+    enabled: true
+    # Aqui você define os alvos (target/base branches) que disparam a revisão
+    base_branches:
+      - "main"
+      - "master"
+      - "dev"
+      - "develop" # Adicionei essa também, caso usem esse nome
