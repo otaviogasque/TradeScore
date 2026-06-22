@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { Negotiation } from '@/types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
-import { setNegotiations } from '@/lib/utils/storage';
 
 export function useNegotiations(debtorId?: string) {
     const [negotiations, setNegotiationsState] = useState<Negotiation[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchNegotiations = async () => {
         setIsLoading(true);
+        setError(null);
         try {
             const data = await negotiationsService.list(debtorId ? { debtorId } : undefined);
             setNegotiationsState(data);
-            setNegotiations(data);
-        } catch {
-            // silently fail — keep empty state
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao carregar negociações');
         } finally {
             setIsLoading(false);
         }
@@ -32,5 +32,5 @@ export function useNegotiations(debtorId?: string) {
         return updated;
     };
 
-    return { negotiations, isLoading, fetchNegotiations, createNegotiation, updateNegotiation };
+    return { negotiations, isLoading, error, fetchNegotiations, createNegotiation, updateNegotiation };
 }

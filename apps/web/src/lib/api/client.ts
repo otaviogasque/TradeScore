@@ -13,12 +13,16 @@ const getRefreshToken = () => {
 const setTokens = (accessToken: string, refreshToken: string) => {
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
+    // Cookie lido pelo middleware (Edge Runtime não acessa localStorage)
+    // max-age=604800 (7d) para sobreviver aos refreshes automáticos do access token (15min)
+    document.cookie = `access_token=${accessToken}; path=/; max-age=604800; SameSite=Lax`;
 };
 
 const clearTokens = () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('currentUser');
+    document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
 };
 
 const refreshAccessToken = async (): Promise<string | null> => {

@@ -32,3 +32,18 @@ export const validateBulkUpsertSettingsSchema = (data: BulkUpsertSettingsSchema)
     }
     return errors;
 };
+
+export type SettingsCustomFormErrors = Partial<Record<'key' | 'value', string>>;
+
+export function validateSettingsCustomForm(data: { key: string; value: string }): SettingsCustomFormErrors {
+    const errors: SettingsCustomFormErrors = {};
+    if (!data.key || !data.key.trim()) {
+        errors.key = 'Chave é obrigatória';
+    } else if (!/^[a-z0-9_]+$/.test(data.key.trim())) {
+        errors.key = 'Use apenas letras minúsculas, números e underscores';
+    }
+    if (data.value == null || data.value.trim() === '') {
+        errors.value = 'Valor é obrigatório';
+    }
+    return errors;
+}

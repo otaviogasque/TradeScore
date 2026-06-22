@@ -1,4 +1,4 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
 import { Observable, tap, catchError, throwError } from 'rxjs';
 import { AuditRepository } from '../../modules/audit/infra/audit.repository';
 
@@ -24,6 +24,8 @@ const SKIP_PREFIXES = ['/api/auth', '/api/audit'];
 
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(AuditInterceptor.name);
+
   constructor(private readonly auditRepository: AuditRepository) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
@@ -44,12 +46,12 @@ export class AuditInterceptor implements NestInterceptor {
       tap(() => {
         this.auditRepository
           .create({ ...base, action, details: `${method} ${url}` })
-          .catch(() => {});
+          .catch(err => this.logger.warn(`Falha ao registrar auditoria: ${err?.message}`));
       }),
       catchError(err => {
         this.auditRepository
           .create({ ...base, action: 'Falha', details: `${method} ${url} — ${err?.message ?? 'erro'}` })
-          .catch(() => {});
+          .catch(e => this.logger.warn(`Falha ao registrar auditoria de erro: ${e?.message}`));
         return throwError(() => err);
       }),
     );

@@ -13,6 +13,7 @@ interface FloatingLabelInputProps {
     step?: string;
     min?: string;
     className?: string;
+    error?: string;
 }
 
 export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
@@ -26,6 +27,7 @@ export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
     step,
     min,
     className = '',
+    error,
 }) => {
     const [isFocused, setIsFocused] = useState(false);
     const hasValue = value !== '' && value !== null && value !== undefined;
@@ -50,7 +52,7 @@ export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
   transition-all duration-200
   text-gray-900
   ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}
-  ${isFocused ? 'border-[#0066ff]' : 'border-gray-300'}
+  ${error ? 'border-red-500' : (isFocused ? 'border-[#0066ff]' : 'border-gray-300')}
 `}
             />
             <label
@@ -60,12 +62,13 @@ export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
                         ? '-top-2.5 text-xs px-1 bg-white'
                         : 'top-1/2 -translate-y-1/2 text-base'
                     }
-          ${isFocused ? 'text-[#0066ff]' : 'text-gray-600'}
+          ${error ? 'text-red-500' : (isFocused ? 'text-[#0066ff]' : 'text-gray-600')}
         `}
             >
                 {label}
                 {required && <span className="text-red-500 ml-0.5">*</span>}
             </label>
+            {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
         </div>
     );
 };
@@ -79,6 +82,7 @@ interface FloatingLabelSelectProps {
     children: React.ReactNode;
     className?: string;
     alwaysFloat?: boolean;
+    error?: string;
 }
 
 export const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
@@ -90,6 +94,7 @@ export const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
     children,
     className = '',
     alwaysFloat = false,
+    error,
 }) => {
     const [isFocused, setIsFocused] = useState(false);
     const hasValue = value !== '' && value !== null && value !== undefined;
@@ -111,7 +116,7 @@ export const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
           appearance-none
           text-gray-900
           ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white cursor-pointer'}
-          ${isFocused ? 'border-[#0066ff]' : 'border-gray-300'}
+          ${error ? 'border-red-500' : (isFocused ? 'border-[#0066ff]' : 'border-gray-300')}
           ${alwaysFloat ? 'pt-2' : ''}
         `}
             >
@@ -123,6 +128,7 @@ export const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
             </div>
+            {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
         </div>
     );
 };

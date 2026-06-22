@@ -7,6 +7,7 @@ export function useReports() {
     const [negotiationsByStatus, setNegotiationsByStatus] = useState<any[]>([]);
     const [negotiationsByPeriod, setNegotiationsByPeriod] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchNegotiationsByPeriod = async (startDate: string, endDate: string) => {
         const data = await reportsService.getNegotiationsByPeriod(startDate, endDate);
@@ -16,6 +17,7 @@ export function useReports() {
 
     const fetchAll = async () => {
         setIsLoading(true);
+        setError(null);
         try {
             const [summaryData, debtorsData, negotiationsData] = await Promise.all([
                 reportsService.getSummary(),
@@ -25,8 +27,8 @@ export function useReports() {
             setSummary(summaryData);
             setDebtorsByStatus(debtorsData);
             setNegotiationsByStatus(negotiationsData);
-        } catch {
-            // silently fail — charts will show empty state
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao carregar relatórios');
         } finally {
             setIsLoading(false);
         }
@@ -38,6 +40,7 @@ export function useReports() {
         negotiationsByStatus,
         negotiationsByPeriod,
         isLoading,
+        error,
         fetchNegotiationsByPeriod,
         fetchAll,
     };

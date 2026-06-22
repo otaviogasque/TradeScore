@@ -1,9 +1,11 @@
 ﻿'use client';
 
 import { useState, useEffect } from 'react';
-import { User, UserRole } from '@/types';
-import { setUsers, fetchUsers, addActivityLog } from '@/lib/utils/storage';
+import { User, UserRole } from '@/features/users/types/user.types';
 import { usersService } from '@/features/users/services/users.service';
+import { auditService } from '@/features/audit/services/audit.service';
+import { validateUserForm, UserFormErrors } from '@/features/users/schemas/user-schema';
+import { toast } from 'sonner';
 import { canCreateInModule, canEditInModule } from '@/lib/utils/permissions';
 import { getRoleLabel } from '@/lib/utils/formatters';
 import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -19,7 +21,7 @@ export function Users({ currentUser }: UsersProps) {
     const [showModal, setShowModal] = useState(false);
 
     useEffect(() => {
-        fetchUsers().then(data => setUsersState(data)).catch(() => {});
+        usersService.list().then(data => setUsersState(data)).catch(() => {});
     }, []);
     const [editingUser, setEditingUser] = useState<User | null>(null);
 
@@ -35,6 +37,7 @@ export function Users({ currentUser }: UsersProps) {
         ddi: '+55',
         phone: '',
     });
+    const [formErrors, setFormErrors] = useState<UserFormErrors>({});
 
     const handleCreate = () => {
         setEditingUser(null);
@@ -47,6 +50,7 @@ export function Users({ currentUser }: UsersProps) {
             ddi: '+55',
             phone: '',
         });
+        setFormErrors({});
         setShowModal(true);
     };
 
@@ -61,11 +65,19 @@ export function Users({ currentUser }: UsersProps) {
             ddi: user.ddi || '+55',
             phone: user.phone || '',
         });
+        setFormErrors({});
         setShowModal(true);
     };
 
     const handleSubmit = async (e: React.SyntheticEvent) => {
         e.preventDefault();
+
+        const errors = validateUserForm(formData as Record<string, string>, !!editingUser);
+        if (Object.keys(errors).length > 0) {
+            setFormErrors(errors);
+            return;
+        }
+        setFormErrors({});
 
         try {
             if (editingUser) {
@@ -80,7 +92,7 @@ export function Users({ currentUser }: UsersProps) {
                 if (formData.password) payload.password = formData.password;
 
                 await usersService.update(editingUser.id, payload);
-                addActivityLog({
+                auditService.create({
                     action: 'Editar',
                     module: 'usuários',
                     entityId: editingUser.id,
@@ -96,7 +108,7 @@ export function Users({ currentUser }: UsersProps) {
                     ddi: formData.ddi || undefined,
                     phone: formData.phone || undefined,
                 });
-                addActivityLog({
+                auditService.create({
                     action: 'Criar',
                     module: 'usuários',
                     entityId: newUser.id,
@@ -104,12 +116,13 @@ export function Users({ currentUser }: UsersProps) {
                 });
             }
 
-            const fresh = await fetchUsers();
-            setUsers(fresh);
+            const fresh = await usersService.list();
             setUsersState(fresh);
+            toast.success(editingUser ? `Usuário ${formData.name} atualizado` : `Usuário ${formData.name} criado`);
         } catch (err: any) {
-            console.error('Erro ao salvar usuário:', err);
-            alert('Erro ao salvar usuário. Verifique os dados e tente novamente.');
+            const msg = err?.message || 'Erro ao salvar usuário. Verifique os dados e tente novamente.';
+            try { toast.error(JSON.parse(msg).message ?? msg); } catch { toast.error(msg); }
+            return;
         }
 
         setShowModal(false);
@@ -262,15 +275,17 @@ export function Users({ currentUser }: UsersProps) {
                                         label="Nome"
                                         type="text"
                                         value={formData.name}
-                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        onChange={(e) => { setFormData({ ...formData, name: e.target.value }); setFormErrors(p => ({ ...p, name: undefined })); }}
                                         required
+                                        error={formErrors.name}
                                     />
                                     <FloatingLabelInput
                                         label="E-mail"
                                         type="email"
                                         value={formData.email}
-                                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                        onChange={(e) => { setFormData({ ...formData, email: e.target.value }); setFormErrors(p => ({ ...p, email: undefined })); }}
                                         required
+                                        error={formErrors.email}
                                     />
                                 </div>
 
@@ -279,15 +294,17 @@ export function Users({ currentUser }: UsersProps) {
                                         label="Time"
                                         type="text"
                                         value={formData.department}
-                                        onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                                        onChange={(e) => { setFormData({ ...formData, department: e.target.value }); setFormErrors(p => ({ ...p, department: undefined })); }}
                                         required
                                         placeholder="Ex: Cobrança, Vendas, Atendimento"
+                                        error={formErrors.department}
                                     />
                                     <FloatingLabelSelect
                                         label="Função"
                                         value={formData.role}
-                                        onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
+                                        onChange={(e) => { setFormData({ ...formData, role: e.target.value as UserRole }); setFormErrors(p => ({ ...p, role: undefined })); }}
                                         required
+                                        error={formErrors.role}
                                     >
                                         <option value="operador">Operador</option>
                                         <option value="gestor">Gestor</option>
@@ -325,9 +342,10 @@ export function Users({ currentUser }: UsersProps) {
                                         label={editingUser ? 'Nova Senha (deixe em branco para manter a atual)' : 'Senha'}
                                         type="password"
                                         value={formData.password}
-                                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                        onChange={(e) => { setFormData({ ...formData, password: e.target.value }); setFormErrors(p => ({ ...p, password: undefined })); }}
                                         required={!editingUser}
                                         placeholder="••••••••"
+                                        error={formErrors.password}
                                     />
                                 </div>
 

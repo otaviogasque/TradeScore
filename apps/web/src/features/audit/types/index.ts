@@ -34,3 +34,15 @@ export interface AuditFilters {
     module?: AuditModule | '';
     action?: AuditAction | '';
 }
+
+/** Generic activity log used by the frontend storage layer */
+export interface ActivityLog {
+    id: string;
+    userId: string;
+    userName: string;
+    action: string;
+    module: string;
+    entityId?: string;
+    details?: string;
+    createdAt: string;
+}

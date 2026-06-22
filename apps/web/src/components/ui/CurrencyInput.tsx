@@ -9,6 +9,7 @@ interface FloatingLabelCurrencyInputProps {
   required?: boolean;
   disabled?: boolean;
   className?: string;
+  error?: string;
 }
 
 export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProps> = ({
@@ -18,6 +19,7 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
   required = false,
   disabled = false,
   className = '',
+  error,
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -143,7 +145,7 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
           focus:outline-none
           transition-all duration-200
           ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}
-          ${isFocused ? 'border-[#0066ff]' : 'border-gray-300'}
+          ${error ? 'border-red-500' : (isFocused ? 'border-[#0066ff]' : 'border-gray-300')}
         `}
       />
       <label
@@ -153,12 +155,13 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
             ? '-top-2.5 text-xs px-1 bg-white'
             : 'top-1/2 -translate-y-1/2 text-base'
           }
-          ${isFocused ? 'text-[#0066ff]' : 'text-gray-600'}
+          ${error ? 'text-red-500' : (isFocused ? 'text-[#0066ff]' : 'text-gray-600')}
         `}
       >
         {label}
         {required && <span className="text-red-500 ml-0.5">*</span>}
       </label>
+      {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
     </div>
   );
 };

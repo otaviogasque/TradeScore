@@ -1,24 +1,24 @@
 import { useState } from 'react';
 import { PaymentLink } from '@/types';
 import { paymentsService } from '@/features/payments/services/payments.service';
-import { setPaymentLinks } from '@/lib/utils/storage';
 
 export function usePayments(debtorId?: string) {
     const [paymentLinks, setPaymentLinksState] = useState<PaymentLink[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchPayments = async () => {
         setIsLoading(true);
+        setError(null);
         try {
             const data = await paymentsService.list(debtorId ? { debtorId } : undefined);
             setPaymentLinksState(data);
-            setPaymentLinks(data);
-        } catch {
-            // silently fail — keep empty state
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao carregar pagamentos');
         } finally {
             setIsLoading(false);
         }
     };
 
-    return { paymentLinks, isLoading, fetchPayments };
+    return { paymentLinks, isLoading, error, fetchPayments };
 }

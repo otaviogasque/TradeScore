@@ -18,7 +18,8 @@ export class LogoutUseCase {
           Buffer.from(accessToken.split('.')[1], 'base64url').toString('utf8'),
         );
         const tokenId = payload.jti ?? `${payload.sub}:${payload.iat}`;
-        this.denylistService.add(tokenId);
+        const expiresAt = payload.exp ? payload.exp * 1000 : undefined;
+        this.denylistService.add(tokenId, expiresAt);
       } catch {
         // token malformado — ignora, segue com revogação do refresh
       }

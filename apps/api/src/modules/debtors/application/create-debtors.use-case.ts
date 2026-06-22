@@ -2,13 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { DebtorsRepository } from '../infra/debtors.repository';
 import { CreateDebtorDto } from '../presentation/create-debtor.dto';
 import { DEBTOR_STATUS_TO_PRISMA, toDebtorResponse } from '../domain/debtors.entity';
+import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
 
 @Injectable()
 export class CreateDebtorsUseCase {
   constructor(private readonly debtorsRepository: DebtorsRepository) {}
 
   async execute(dto: CreateDebtorDto, createdById: string) {
-    const debtor = await this.debtorsRepository.create({
+    let debtor: any;
+    try {
+      debtor = await this.debtorsRepository.create({
       name: dto.name,
       cpfCnpj: dto.cpfCnpj,
       email: dto.email,
@@ -37,6 +40,12 @@ export class CreateDebtorsUseCase {
       penalties: dto.penalties,
       createdById,
     });
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        throw new ResourceConflictException('Já existe um inadimplente com este CPF/CNPJ');
+      }
+      throw err;
+    }
     return toDebtorResponse(debtor);
   }
 }

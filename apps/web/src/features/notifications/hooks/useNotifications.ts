@@ -1,21 +1,22 @@
 ﻿import { useState, useEffect } from 'react';
 import { notificationsService } from '@/features/notifications/services/notifications.service';
-import { getNotifications, setNotifications } from '@/lib/utils/storage';
 
 export function useNotifications() {
     const [notifications, setNotificationsState] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchNotifications = async (unread?: boolean) => {
         setIsLoading(true);
+        setError(null);
         try {
             const data = await notificationsService.list(unread);
             setNotificationsState(data);
-            setNotifications(data);
             setUnreadCount(data.filter((n: any) => !n.read).length);
-        } catch {
-            setNotificationsState(getNotifications());
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao carregar notificações');
+            setNotificationsState([]);
         } finally {
             setIsLoading(false);
         }
@@ -35,6 +36,6 @@ export function useNotifications() {
         fetchNotifications();
     }, []);
 
-    return { notifications, isLoading, unreadCount, fetchNotifications, markAsRead, markAllAsRead };
+    return { notifications, isLoading, unreadCount, error, fetchNotifications, markAsRead, markAllAsRead };
 }
 

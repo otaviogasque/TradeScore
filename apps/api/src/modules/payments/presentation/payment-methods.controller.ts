@@ -1,20 +1,20 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { ListPaymentMethodsUseCase } from '../application/list-payment-methods.use-case';
 import { CreatePaymentMethodUseCase } from '../application/create-payment-method.use-case';
 import { UpdatePaymentMethodUseCase } from '../application/update-payment-method.use-case';
-import { PaymentMethodsRepository } from '../infra/payment-methods.repository';
+import { DeletePaymentMethodUseCase } from '../application/delete-payment-method.use-case';
+import { CreatePaymentMethodDto } from './create-payment-method.dto';
+import { UpdatePaymentMethodDto } from './update-payment-method.dto';
 
-@UseGuards(JwtAuthGuard)
 @Controller('payment-methods')
 export class PaymentMethodsController {
   constructor(
     private readonly listUseCase: ListPaymentMethodsUseCase,
     private readonly createUseCase: CreatePaymentMethodUseCase,
     private readonly updateUseCase: UpdatePaymentMethodUseCase,
-    private readonly repo: PaymentMethodsRepository,
+    private readonly deleteUseCase: DeletePaymentMethodUseCase,
   ) {}
 
   @Get()
@@ -24,19 +24,20 @@ export class PaymentMethodsController {
 
   @Post()
   @Roles('ADMIN')
-  create(@Body() body: any, @CurrentUser() user: { id: string }) {
-    return this.createUseCase.execute({ ...body, createdById: user.id });
+  create(@Body() dto: CreatePaymentMethodDto, @CurrentUser() user: { id: string }) {
+    return this.createUseCase.execute({ ...dto, createdById: user.id });
   }
 
   @Put(':id')
   @Roles('ADMIN')
-  update(@Param('id') id: string, @Body() body: any) {
-    return this.updateUseCase.execute(id, body);
+  update(@Param('id') id: string, @Body() dto: UpdatePaymentMethodDto) {
+    return this.updateUseCase.execute(id, dto);
   }
 
   @Delete(':id')
   @Roles('ADMIN')
+  @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
-    return this.repo.delete(id);
+    return this.deleteUseCase.execute(id);
   }
 }

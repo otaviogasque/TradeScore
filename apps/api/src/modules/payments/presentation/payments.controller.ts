@@ -1,5 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreatePaymentsUseCase } from '../application/create-payments.use-case';
 import { ListPaymentsUseCase } from '../application/list-payments.use-case';
@@ -9,7 +8,6 @@ import { CreatePaymentDto } from './create-payment.dto';
 import { UpdatePaymentDto } from './update-payment.dto';
 import { GeneratePaymentLinkDto } from './generate-payment-link.dto';
 
-@UseGuards(JwtAuthGuard)
 @Controller('payments')
 export class PaymentsController {
   constructor(
