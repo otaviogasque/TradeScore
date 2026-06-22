@@ -3,6 +3,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { AuditInterceptor } from './shared/interceptors/audit.interceptor';
 import { LoggingInterceptor } from './shared/interceptors/logging.interceptor';
+import { JwtAuthGuard } from './shared/guards/jwt-auth.guard';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
@@ -14,7 +15,6 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { SettingsModule } from './modules/settings/settings.module';
-import { CommissionsModule } from './modules/commissions/commissions.module';
 import { RolesGuard } from './shared/guards/roles.guard';
 import { SharedModule } from './shared/shared.module';
 
@@ -35,10 +35,10 @@ import { SharedModule } from './shared/shared.module';
     NotificationsModule,
     AuditModule,
     SettingsModule,
-    CommissionsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },

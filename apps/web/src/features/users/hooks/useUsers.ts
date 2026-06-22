@@ -1,20 +1,20 @@
 ﻿import { useState } from 'react';
 import { User } from '@/types';
 import { usersService } from '@/features/users/services/users.service';
-import { setUsers } from '@/lib/utils/storage';
 
 export function useUsers() {
     const [users, setUsersState] = useState<User[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchUsers = async () => {
         setIsLoading(true);
+        setError(null);
         try {
             const data = await usersService.list();
             setUsersState(data);
-            setUsers(data);
-        } catch {
-            // silently fail — keep empty state
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao carregar usuários');
         } finally {
             setIsLoading(false);
         }
@@ -32,6 +32,6 @@ export function useUsers() {
         return updated;
     };
 
-    return { users, isLoading, fetchUsers, createUser, updateUser };
+    return { users, isLoading, error, fetchUsers, createUser, updateUser };
 }
 

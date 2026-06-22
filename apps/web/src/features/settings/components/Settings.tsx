@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { User } from '@/types';
 import { useSettings } from '@/features/settings/hooks/useSettings';
+import { validateSettingsCustomForm, SettingsCustomFormErrors } from '@/features/settings/schemas/settings-schema';
 import { Settings as SettingsIcon, Save, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
@@ -25,6 +26,7 @@ export function Settings({ currentUser }: SettingsProps) {
     const [localValues, setLocalValues] = useState<Record<string, string>>({});
     const [newKey, setNewKey] = useState('');
     const [newValue, setNewValue] = useState('');
+    const [customFormErrors, setCustomFormErrors] = useState<SettingsCustomFormErrors>({});
     const [saving, setSaving] = useState(false);
 
     const getValue = (key: string) => {
@@ -55,10 +57,13 @@ export function Settings({ currentUser }: SettingsProps) {
     };
 
     const handleAddCustom = async () => {
-        if (!newKey.trim() || !newValue.trim()) return;
+        const errors = validateSettingsCustomForm({ key: newKey, value: newValue });
+        setCustomFormErrors(errors);
+        if (Object.keys(errors).length > 0) return;
         await updateSetting(newKey.trim(), newValue.trim());
         setNewKey('');
         setNewValue('');
+        setCustomFormErrors({});
     };
 
     const hasChanges = Object.keys(localValues).some(k => localValues[k] !== settings[k]);
@@ -114,14 +119,16 @@ export function Settings({ currentUser }: SettingsProps) {
                     <FloatingLabelInput
                         label="Chave"
                         value={newKey}
-                        onChange={e => setNewKey(e.target.value)}
+                        onChange={e => { setNewKey(e.target.value); setCustomFormErrors(prev => ({ ...prev, key: undefined })); }}
+                        error={customFormErrors.key}
                     />
                     <FloatingLabelInput
                         label="Valor"
                         value={newValue}
-                        onChange={e => setNewValue(e.target.value)}
+                        onChange={e => { setNewValue(e.target.value); setCustomFormErrors(prev => ({ ...prev, value: undefined })); }}
+                        error={customFormErrors.value}
                     />
-                    <Button variant="outline" onClick={handleAddCustom} disabled={!newKey || !newValue}>
+                    <Button variant="outline" onClick={handleAddCustom}>
                         <Plus className="w-4 h-4" />
                     </Button>
                 </div>

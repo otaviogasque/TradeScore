@@ -1,14 +1,13 @@
-﻿import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
 import { CreateUsersUseCase } from '../application/create-users.use-case';
 import { ListUsersUseCase } from '../application/list-users.use-case';
 import { GetUserUseCase } from '../application/get-user.use-case';
 import { UpdateUserUseCase } from '../application/update-user.use-case';
+import { DeleteUserUseCase } from '../application/delete-user.use-case';
 import { CreateUserDto } from './create-user.dto';
 import { UpdateUserDto } from './update-user.dto';
-import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 
-@UseGuards(JwtAuthGuard)
 @Roles('ADMIN')
 @Controller('users')
 export class UsersController {
@@ -17,6 +16,7 @@ export class UsersController {
     private readonly listUsersUseCase: ListUsersUseCase,
     private readonly getUserUseCase: GetUserUseCase,
     private readonly updateUserUseCase: UpdateUserUseCase,
+    private readonly deleteUserUseCase: DeleteUserUseCase,
   ) {}
 
   @Get()
@@ -37,6 +37,12 @@ export class UsersController {
   @Put(':id')
   update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.updateUserUseCase.execute(id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string) {
+    return this.deleteUserUseCase.execute(id);
   }
 }
 

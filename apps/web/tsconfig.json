@@ -33,6 +33,9 @@
       "@/features/*": [
         "./src/features/*"
       ],
+      "@/lib/*": [
+        "./src/lib/*"
+      ],
       "@/utils/*": [
         "./src/lib/utils/*"
       ]

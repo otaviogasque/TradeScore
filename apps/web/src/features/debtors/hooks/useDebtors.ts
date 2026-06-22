@@ -1,37 +1,51 @@
 import { useState } from 'react';
-import { Debtor } from '@/types';
+import { Debtor } from '@/features/debtors/types/debtor.types';
+import { User } from '@/features/users/types/user.types';
 import { debtorsService } from '@/features/debtors/services/debtors.service';
-import { setDebtors } from '@/lib/utils/storage';
+import { usersService } from '@/features/users/services/users.service';
 
 export function useDebtors() {
     const [debtors, setDebtorsState] = useState<Debtor[]>([]);
+    const [sellers, setSellers] = useState<User[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const fetchDebtors = async (params?: { status?: string; search?: string }) => {
+    const loadData = async () => {
         setIsLoading(true);
         try {
-            const data = await debtorsService.list(params);
-            setDebtorsState(data);
-            setDebtors(data);
+            const [debtorData, userData] = await Promise.all([
+                debtorsService.list(),
+                usersService.list(),
+            ]);
+            setDebtorsState(debtorData);
+            setSellers(userData);
         } catch {
-            setError('Erro ao carregar devedores');
+            setError('Erro ao carregar dados');
         } finally {
             setIsLoading(false);
         }
     };
 
+    const refreshDebtors = async () => {
+        try {
+            const data = await debtorsService.list();
+            setDebtorsState(data);
+        } catch {
+            setError('Erro ao atualizar lista');
+        }
+    };
+
     const createDebtor = async (data: any) => {
         const newDebtor = await debtorsService.create(data);
-        await fetchDebtors();
+        await refreshDebtors();
         return newDebtor;
     };
 
     const updateDebtor = async (id: string, data: any) => {
         const updated = await debtorsService.update(id, data);
-        await fetchDebtors();
+        await refreshDebtors();
         return updated;
     };
 
-    return { debtors, isLoading, error, fetchDebtors, createDebtor, updateDebtor };
+    return { debtors, sellers, isLoading, error, loadData, refreshDebtors, createDebtor, updateDebtor };
 }

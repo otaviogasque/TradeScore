@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { User } from '@/types';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { validateLoginForm, LoginFormErrors } from '@/features/auth/schemas/login-schema';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
@@ -17,6 +18,7 @@ export function Login({ onLogin }: LoginProps) {
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
+    const [formErrors, setFormErrors] = useState<LoginFormErrors>({});
     const [isLoading, setIsLoading] = useState(false);
     const [showRecovery, setShowRecovery] = useState(false);
     const [recoveryEmail, setRecoveryEmail] = useState('');
@@ -25,8 +27,12 @@ export function Login({ onLogin }: LoginProps) {
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError('');
-        setIsLoading(true);
 
+        const errors = validateLoginForm({ email, password });
+        setFormErrors(errors);
+        if (Object.keys(errors).length > 0) return;
+
+        setIsLoading(true);
         try {
             const user = await login(email, password);
             onLogin(user);
@@ -116,9 +122,9 @@ export function Login({ onLogin }: LoginProps) {
                         label="Email"
                         type="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => { setEmail(e.target.value); setFormErrors(prev => ({ ...prev, email: undefined })); }}
                         placeholder="seu@email.com"
-                        required
+                        error={formErrors.email}
                     />
 
                     <div className="relative">
@@ -126,9 +132,9 @@ export function Login({ onLogin }: LoginProps) {
                             label="Senha"
                             type={showPassword ? 'text' : 'password'}
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={(e) => { setPassword(e.target.value); setFormErrors(prev => ({ ...prev, password: undefined })); }}
                             placeholder="••••••••"
-                            required
+                            error={formErrors.password}
                         />
                         <button
                             type="button"

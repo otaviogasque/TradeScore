@@ -8,6 +8,7 @@ import { GeneratePaymentLinkUseCase } from './application/generate-payment-link.
 import { ListPaymentMethodsUseCase } from './application/list-payment-methods.use-case';
 import { CreatePaymentMethodUseCase } from './application/create-payment-method.use-case';
 import { UpdatePaymentMethodUseCase } from './application/update-payment-method.use-case';
+import { DeletePaymentMethodUseCase } from './application/delete-payment-method.use-case';
 import { PaymentsRepository } from './infra/payments.repository';
 import { PaymentMethodsRepository } from './infra/payment-methods.repository';
 
@@ -21,6 +22,7 @@ import { PaymentMethodsRepository } from './infra/payment-methods.repository';
     ListPaymentMethodsUseCase,
     CreatePaymentMethodUseCase,
     UpdatePaymentMethodUseCase,
+    DeletePaymentMethodUseCase,
     PaymentsRepository,
     PaymentMethodsRepository,
   ],

@@ -6,13 +6,16 @@ export function useReceipts(params?: { negotiationId?: string; status?: string }
     const [receipts, setReceipts] = useState<Receipt[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [updatingId, setUpdatingId] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchReceipts = async () => {
         setIsLoading(true);
+        setError(null);
         try {
             const data = await receiptsService.list(params);
             setReceipts(data);
-        } catch {
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao carregar comprovantes');
             setReceipts([]);
         } finally {
             setIsLoading(false);
@@ -33,5 +36,5 @@ export function useReceipts(params?: { negotiationId?: string; status?: string }
         }
     };
 
-    return { receipts, isLoading, updatingId, updateStatus, refetch: fetchReceipts };
+    return { receipts, isLoading, updatingId, error, updateStatus, refetch: fetchReceipts };
 }

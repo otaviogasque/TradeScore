@@ -2,9 +2,9 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { User } from '@/types';
-import { fetchDebtors, fetchNegotiations } from '@/lib/utils/storage';
+import { dashboardService } from '@/features/dashboard/services/dashboard.service';
+import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { getManagers, getManagerName } from '@/lib/utils/seedData';
 import { Users, DollarSign, TrendingUp, Wallet, Search, Plus, ArrowUp, ArrowDown, Filter, Download } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -19,12 +19,15 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
   const [selectedManager, setSelectedManager] = useState<string>('all');
   const [allDebtors, setAllDebtors] = useState<any[]>([]);
   const [allNegotiations, setAllNegotiations] = useState<any[]>([]);
-  const managers = getManagers();
+  const [allUsers, setAllUsers] = useState<any[]>([]);
 
   useEffect(() => {
-    fetchDebtors().then(data => setAllDebtors(data)).catch(() => {});
-    fetchNegotiations().then(data => setAllNegotiations(data)).catch(() => {});
+    dashboardService.getDebtors().then(data => setAllDebtors(data)).catch(() => {});
+    dashboardService.getNegotiations().then(data => setAllNegotiations(data)).catch(() => {});
+    usersService.list().then(data => setAllUsers(data)).catch(() => {});
   }, []);
+
+  const managers = allUsers.filter((u: any) => u.role === 'admin' || u.role === 'gestor');
 
   const debtors = useMemo(() => {
     if (selectedManager === 'all') return allDebtors;

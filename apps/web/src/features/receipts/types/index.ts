@@ -3,17 +3,28 @@ export type ReceiptStatus = 'pendente' | 'validado' | 'rejeitado';
 export interface Receipt {
     id: string;
     negotiationId: string;
-    fileUrl: string;
+    debtorId: string;
     fileName: string;
-    status: ReceiptStatus;
+    fileType: string;
+    fileSize: number;
+    fileData: string;
+    fileUrl?: string;
+    status?: ReceiptStatus;
+    uploadedBy: string;
     uploadedAt: string;
-    uploadedBy?: string;
+    metadata?: {
+        installmentId?: string;
+        amount?: number;
+        date?: string;
+    };
 }
 
 export interface CreateReceiptInput {
     negotiationId: string;
-    fileUrl: string;
+    fileUrl?: string;
+    fileData?: string;
     fileName: string;
+    fileType?: string;
 }
 
 export interface UpdateReceiptStatusInput {

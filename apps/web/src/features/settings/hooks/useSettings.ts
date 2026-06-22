@@ -4,13 +4,17 @@ import { settingsService } from '@/features/settings/services/settings.service';
 export function useSettings() {
     const [settings, setSettings] = useState<Record<string, string>>({});
     const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const fetchSettings = async () => {
         setIsLoading(true);
+        setError(null);
         try {
             const data = await settingsService.getAll();
             setSettings(data);
             return data;
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Erro ao carregar configurações');
         } finally {
             setIsLoading(false);
         }
@@ -31,5 +35,5 @@ export function useSettings() {
         fetchSettings();
     }, []);
 
-    return { settings, isLoading, fetchSettings, updateSetting, bulkUpdateSettings };
+    return { settings, isLoading, error, fetchSettings, updateSetting, bulkUpdateSettings };
 }

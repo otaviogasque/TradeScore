@@ -4,6 +4,7 @@ import { CreateDebtorsUseCase } from './application/create-debtors.use-case';
 import { ListDebtorsUseCase } from './application/list-debtors.use-case';
 import { GetDebtorUseCase } from './application/get-debtor.use-case';
 import { UpdateDebtorUseCase } from './application/update-debtor.use-case';
+import { DeleteDebtorUseCase } from './application/delete-debtor.use-case';
 import { DebtorsRepository } from './infra/debtors.repository';
 
 @Module({
@@ -13,6 +14,7 @@ import { DebtorsRepository } from './infra/debtors.repository';
     ListDebtorsUseCase,
     GetDebtorUseCase,
     UpdateDebtorUseCase,
+    DeleteDebtorUseCase,
     DebtorsRepository,
   ],
   exports: [DebtorsRepository],

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { User, Debtor, PaymentLink } from '@/types';
-import { addActivityLog } from '@/lib/utils/storage';
+import { auditService } from '@/features/audit/services/audit.service';
 import { paymentsService } from '@/features/payments/services/payments.service';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle, ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -58,7 +58,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
         if (success) {
             setCopiedLinkId(link.id);
             setTimeout(() => setCopiedLinkId(null), 2000);
-            addActivityLog({
+            auditService.create({
                 action: 'Copiar Link de Pagamento',
                 module: 'negociacoes',
                 entityId: link.id,
@@ -99,7 +99,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
         if (success) {
             setCopiedWhatsApp(link.id);
             setTimeout(() => setCopiedWhatsApp(null), 2000);
-            addActivityLog({
+            auditService.create({
                 action: 'Compartilhar Link WhatsApp',
                 module: 'negociacoes',
                 entityId: link.id,

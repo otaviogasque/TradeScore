@@ -84,24 +84,28 @@ async function main() {
   await assignPerms(gestorRole.id, gestorPerms);
   await assignPerms(operadorRole.id, operadorPerms);
 
-  // ── Admin user ───────────────────────────────────────────────────────────
-  const passwordHash = await bcrypt.hash('Admin@123', 10);
-  const admin = await prisma.user.upsert({
-    where: { email: 'admin@tradescore.com' },
-    update: {},
-    create: {
-      name: 'Admin',
-      email: 'admin@tradescore.com',
-      passwordHash,
-      role: 'ADMIN',
-    },
-  });
+  // ── Users ────────────────────────────────────────────────────────────────
+  const demoUsers = [
+    { name: 'Admin',    email: 'adm@tradestars.com.br', password: 'admin123',    role: 'ADMIN' as const,    roleObj: adminRole },
+    { name: 'Filipe',   email: 'filipe@gairup.app',     password: 'gestor123',   role: 'MANAGER' as const,  roleObj: gestorRole },
+    { name: 'Geniluka', email: 'geniluka@gmail.com',    password: 'operador123', role: 'OPERATOR' as const, roleObj: operadorRole },
+  ];
 
-  await db.userRoleAssignment.upsert({
-    where: { userId_roleId: { userId: admin.id, roleId: adminRole.id } },
-    update: {},
-    create: { userId: admin.id, roleId: adminRole.id },
-  });
+  for (const u of demoUsers) {
+    const hash = await bcrypt.hash(u.password, 10);
+    const user = await prisma.user.upsert({
+      where: { email: u.email },
+      update: {},
+      create: { name: u.name, email: u.email, passwordHash: hash, role: u.role },
+    });
+    await db.userRoleAssignment.upsert({
+      where: { userId_roleId: { userId: user.id, roleId: u.roleObj.id } },
+      update: {},
+      create: { userId: user.id, roleId: u.roleObj.id },
+    });
+  }
+
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: 'adm@tradestars.com.br' } });
 
   // ── Payment Methods ──────────────────────────────────────────────────────
   const paymentMethods = [

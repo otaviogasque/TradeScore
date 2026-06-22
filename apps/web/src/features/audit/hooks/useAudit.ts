@@ -5,15 +5,24 @@ import { auditService } from '../services/audit.service';
 export function useAudit() {
     const [logs, setLogs] = useState<AuditLog[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [filters, setFilters] = useState<AuditFilters>({ search: '', module: '', action: '' });
 
     useEffect(() => {
-        setIsLoading(true);
-        auditService
-            .list({ module: filters.module || undefined })
-            .then((data: AuditLog[]) => setLogs(data))
-            .catch(() => setLogs([]))
-            .finally(() => setIsLoading(false));
+        const fetch = async () => {
+            setIsLoading(true);
+            setError(null);
+            try {
+                const data: AuditLog[] = await auditService.list({ module: filters.module || undefined });
+                setLogs(data);
+            } catch (err) {
+                setError(err instanceof Error ? err.message : 'Erro ao carregar logs de auditoria');
+                setLogs([]);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetch();
     }, [filters.module]);
 
     const filteredLogs = useMemo(() => {
@@ -36,5 +45,5 @@ export function useAudit() {
         setFilters(prev => ({ ...prev, ...partial }));
     };
 
-    return { logs: filteredLogs, isLoading, filters, updateFilters };
+    return { logs: filteredLogs, isLoading, error, filters, updateFilters };
 }

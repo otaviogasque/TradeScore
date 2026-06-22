@@ -1,14 +1,14 @@
-import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateDebtorsUseCase } from '../application/create-debtors.use-case';
 import { ListDebtorsUseCase } from '../application/list-debtors.use-case';
 import { GetDebtorUseCase } from '../application/get-debtor.use-case';
 import { UpdateDebtorUseCase } from '../application/update-debtor.use-case';
+import { DeleteDebtorUseCase } from '../application/delete-debtor.use-case';
 import { CreateDebtorDto } from './create-debtor.dto';
 import { UpdateDebtorDto } from './update-debtor.dto';
 
-@UseGuards(JwtAuthGuard)
 @Controller('debtors')
 export class DebtorsController {
   constructor(
@@ -16,6 +16,7 @@ export class DebtorsController {
     private readonly listDebtorsUseCase: ListDebtorsUseCase,
     private readonly getDebtorUseCase: GetDebtorUseCase,
     private readonly updateDebtorUseCase: UpdateDebtorUseCase,
+    private readonly deleteDebtorUseCase: DeleteDebtorUseCase,
   ) {}
 
   @Get()
@@ -29,12 +30,21 @@ export class DebtorsController {
   }
 
   @Post()
+  @Roles('ADMIN', 'GESTOR')
   create(@Body() dto: CreateDebtorDto, @CurrentUser() user: { id: string }) {
     return this.createDebtorsUseCase.execute(dto, user.id);
   }
 
   @Put(':id')
+  @Roles('ADMIN', 'GESTOR')
   update(@Param('id') id: string, @Body() dto: UpdateDebtorDto) {
     return this.updateDebtorUseCase.execute(id, dto);
+  }
+
+  @Delete(':id')
+  @Roles('ADMIN')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@Param('id') id: string) {
+    return this.deleteDebtorUseCase.execute(id);
   }
 }

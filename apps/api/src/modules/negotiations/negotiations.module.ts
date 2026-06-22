@@ -5,6 +5,7 @@ import { ListNegotiationsUseCase } from './application/list-negotiations.use-cas
 import { GetNegotiationUseCase } from './application/get-negotiation.use-case';
 import { UpdateNegotiationUseCase } from './application/update-negotiation.use-case';
 import { CloseNegotiationUseCase } from './application/close-negotiation.use-case';
+import { DeleteNegotiationUseCase } from './application/delete-negotiation.use-case';
 import { NegotiationsRepository } from './infra/negotiations.repository';
 
 @Module({
@@ -15,6 +16,7 @@ import { NegotiationsRepository } from './infra/negotiations.repository';
     GetNegotiationUseCase,
     UpdateNegotiationUseCase,
     CloseNegotiationUseCase,
+    DeleteNegotiationUseCase,
     NegotiationsRepository,
   ],
   exports: [NegotiationsRepository],

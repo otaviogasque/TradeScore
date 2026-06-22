@@ -1,0 +1,55 @@
+'use client';
+
+import { useState } from 'react';
+import { PaymentMethod } from '@/types';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+
+interface AddPaymentMethodModalProps {
+    isOpen: boolean;
+    availablePaymentMethods: PaymentMethod[];
+    onClose: () => void;
+    onAdd: (paymentMethod: PaymentMethod) => void;
+}
+
+export function AddPaymentMethodModal({ isOpen, availablePaymentMethods, onClose, onAdd }: AddPaymentMethodModalProps) {
+    const [selectedId, setSelectedId] = useState('');
+
+    if (!isOpen) return null;
+
+    const handleAdd = () => {
+        if (!selectedId) { alert('Por favor, selecione uma forma de pagamento.'); return; }
+        const method = availablePaymentMethods.find(pm => pm.id === selectedId);
+        if (!method) return;
+        onAdd(method);
+        setSelectedId('');
+    };
+
+    const handleClose = () => {
+        setSelectedId('');
+        onClose();
+    };
+
+    return (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+                <h2 className="text-gray-900 mb-6">Adicionar Forma de Pagamento</h2>
+                <FloatingLabelSelect
+                    label="Forma de Pagamento"
+                    value={selectedId}
+                    onChange={(e) => setSelectedId(e.target.value)}
+                >
+                    <option value=""></option>
+                    {availablePaymentMethods.map((pm) => (
+                        <option key={pm.id} value={pm.id}>{pm.name} (até {pm.maxInstallments}x)</option>
+                    ))}
+                </FloatingLabelSelect>
+                <div className="flex gap-3 mt-6">
+                    <Button variant="outline" icon={X} onClick={handleClose} className="flex-1">Cancelar</Button>
+                    <Button variant="primary" onClick={handleAdd} className="flex-1" disabled={!selectedId}>Selecionar</Button>
+                </div>
+            </div>
+        </div>
+    );
+}

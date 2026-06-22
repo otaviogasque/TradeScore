@@ -1,5 +1,17 @@
 export type UserRole = 'admin' | 'gestor' | 'operador';
 
+export interface User {
+    id: string;
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    department?: string;
+    ddi?: string;
+    phone?: string;
+    createdAt: string;
+}
+
 export interface UserFilters {
     role?: string;
     department?: string;
