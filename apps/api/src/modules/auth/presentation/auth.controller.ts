@@ -18,7 +18,7 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.loginUseCase.execute(dto.email, dto.password);
