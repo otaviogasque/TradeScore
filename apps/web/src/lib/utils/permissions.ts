@@ -1,44 +1,89 @@
-export const canViewModule = (role: string, module: string): boolean => {
-    const permissions: Record<string, string[]> = {
-        admin: ['debtors', 'negotiations', 'payment_methods', 'users', 'audit', 'reports', 'settings', 'receipts', 'notifications'],
-        gestor: ['debtors', 'negotiations', 'payment_methods', 'users', 'reports', 'receipts', 'notifications'],
-        operador: ['debtors', 'negotiations', 'notifications'],
-    };
-    return permissions[role]?.includes(module) || false;
+import { UserRole } from '@/features/users/types/user.types';
+
+export interface Permission {
+    module: string;
+    canView: boolean;
+    canCreate: boolean;
+    canEdit: boolean;
+    canDelete: boolean;
+    canExport: boolean;
+}
+
+export type ModuleName =
+    | 'dashboard'
+    | 'debtors'
+    | 'negotiations'
+    | 'payment_links'
+    | 'payment_methods'
+    | 'receipts'
+    | 'settings'
+    | 'users'
+    | 'audit'
+    | 'reports'
+    | 'notifications';
+
+export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
+    operador: {
+        dashboard:       { module: 'dashboard',       canView: true,  canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        debtors:         { module: 'debtors',         canView: true,  canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
+        negotiations:    { module: 'negotiations',    canView: true,  canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
+        payment_links:   { module: 'payment_links',   canView: true,  canCreate: true,  canEdit: false, canDelete: false, canExport: false },
+        payment_methods: { module: 'payment_methods', canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        receipts:        { module: 'receipts',        canView: true,  canCreate: true,  canEdit: false, canDelete: false, canExport: false },
+        settings:        { module: 'settings',        canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        users:           { module: 'users',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        audit:           { module: 'audit',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        reports:         { module: 'reports',         canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        notifications:   { module: 'notifications',   canView: true,  canCreate: false, canEdit: false, canDelete: false, canExport: false },
+    },
+    gestor: {
+        dashboard:       { module: 'dashboard',       canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: true  },
+        debtors:         { module: 'debtors',         canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
+        negotiations:    { module: 'negotiations',    canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
+        payment_links:   { module: 'payment_links',   canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
+        payment_methods: { module: 'payment_methods', canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
+        receipts:        { module: 'receipts',        canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
+        settings:        { module: 'settings',        canView: true, canCreate: false, canEdit: true,  canDelete: false, canExport: false },
+        users:           { module: 'users',           canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
+        audit:           { module: 'audit',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        reports:         { module: 'reports',         canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: true  },
+        notifications:   { module: 'notifications',   canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: false },
+    },
+    admin: {
+        dashboard:       { module: 'dashboard',       canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        debtors:         { module: 'debtors',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        negotiations:    { module: 'negotiations',    canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        payment_links:   { module: 'payment_links',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        payment_methods: { module: 'payment_methods', canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        receipts:        { module: 'receipts',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        settings:        { module: 'settings',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        users:           { module: 'users',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        audit:           { module: 'audit',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        reports:         { module: 'reports',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        notifications:   { module: 'notifications',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+    },
 };
 
-export const canCreateInModule = (role: string, module: string): boolean => {
-    const permissions: Record<string, string[]> = {
-        admin: ['debtors', 'negotiations', 'payment_methods', 'users'],
-        gestor: ['debtors', 'negotiations'],
-        operador: ['negotiations'],
-    };
-    return permissions[role]?.includes(module) || false;
+export const hasPermission = (role: UserRole, module: ModuleName, action: keyof Omit<Permission, 'module'>): boolean => {
+    return PERMISSIONS[role][module][action];
 };
 
-export const canEditInModule = (role: string, module: string): boolean => {
-    const permissions: Record<string, string[]> = {
-        admin: ['debtors', 'negotiations', 'payment_methods', 'users'],
-        gestor: ['debtors', 'negotiations'],
-        operador: [],
-    };
-    return permissions[role]?.includes(module) || false;
+export const canViewModule = (role: UserRole, module: ModuleName): boolean => {
+    return hasPermission(role, module, 'canView');
 };
 
-export const canDeleteInModule = (role: string, module: string): boolean => {
-    const permissions: Record<string, string[]> = {
-        admin: ['debtors', 'negotiations', 'payment_methods', 'users'],
-        gestor: [],
-        operador: [],
-    };
-    return permissions[role]?.includes(module) || false;
+export const canCreateInModule = (role: UserRole, module: ModuleName): boolean => {
+    return hasPermission(role, module, 'canCreate');
 };
 
-export const canExportFromModule = (role: string, module: string): boolean => {
-    const permissions: Record<string, string[]> = {
-        admin: ['debtors', 'negotiations'],
-        gestor: ['debtors', 'negotiations'],
-        operador: [],
-    };
-    return permissions[role]?.includes(module) || false;
+export const canEditInModule = (role: UserRole, module: ModuleName): boolean => {
+    return hasPermission(role, module, 'canEdit');
+};
+
+export const canDeleteInModule = (role: UserRole, module: ModuleName): boolean => {
+    return hasPermission(role, module, 'canDelete');
+};
+
+export const canExportFromModule = (role: UserRole, module: ModuleName): boolean => {
+    return hasPermission(role, module, 'canExport');
 };

@@ -262,7 +262,7 @@ export function Users({ currentUser }: UsersProps) {
 
             {/* Create/Edit Modal */}
             {showModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowModal(false); }}>
                     <div className="bg-white rounded-lg max-w-3xl w-full">
                         <div className="p-8">
                             <h2 className="text-gray-900 mb-6">

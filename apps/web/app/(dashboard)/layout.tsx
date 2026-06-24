@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { User } from '@/types';
 import { getCurrentUser, clearCurrentUser } from '@/utils/storage';
 import { authService } from '@/features/auth/services/auth.service';
@@ -12,8 +12,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-    const [currentPage, setCurrentPage] = useState('dashboard');
     const router = useRouter();
+    const pathname = usePathname();
+    const currentPage = pathname === '/' ? 'dashboard' : pathname.slice(1);
 
     useEffect(() => {
         const user = getCurrentUser();
@@ -31,8 +32,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
 
     const handleNavigate = (page: string) => {
-        setCurrentPage(page);
-        router.push(`/${page}`);
+        router.push(page === 'dashboard' ? '/' : `/${page}`);
         setIsMobileSidebarOpen(false);
     };
 

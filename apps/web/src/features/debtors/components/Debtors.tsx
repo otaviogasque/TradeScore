@@ -382,6 +382,7 @@ export function Debtors({
                 <DebtorFormModal
                     editingDebtor={editingDebtor}
                     sellers={sellers}
+                    existingDebtors={debtors}
                     editingFromDetail={editingFromDetail}
                     onClose={handleModalClose}
                     onSuccess={handleModalSuccess}

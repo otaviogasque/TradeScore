@@ -17,7 +17,8 @@ import {
     Bell,
     Settings,
     ClipboardList,
-    Receipt
+    Receipt,
+    TrendingUp
 } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import Vector from '@/components/ui/Vector';
@@ -43,6 +44,8 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
         { id: 'debtors', label: 'Inadimplentes', icon: <Users className="w-5 h-5 flex-shrink-0" />, module: 'debtors' },
         { id: 'negotiations', label: 'Gestão de Negociações', icon: <DollarSign className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'payments', label: 'Pagamentos', icon: <Calendar className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
+        { id: 'commissions', label: 'Comissões', icon: <TrendingUp className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
+        { id: 'payment-methods', label: 'Formas de Pagamento', icon: <CreditCard className="w-5 h-5 flex-shrink-0" />, module: 'payment_methods' },
         { id: 'receipts', label: 'Comprovantes', icon: <Receipt className="w-5 h-5 flex-shrink-0" />, module: 'receipts' },
         { id: 'reports', label: 'Relatórios', icon: <BarChart2 className="w-5 h-5 flex-shrink-0" />, module: 'reports' },
 { id: 'notifications', label: 'Notificações', icon: <Bell className="w-5 h-5 flex-shrink-0" />, module: 'notifications' },
@@ -68,7 +71,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
                 )}
             </div>
 
-            <nav className="flex-1 overflow-y-auto pt-[16px] pr-[12px] pb-[12px] pl-[12px]">
+            <nav className="flex-1 overflow-y-auto scrollbar-hide pt-[16px] pr-[12px] pb-[12px] pl-[12px]">
                 {visibleMenuItems.map(item => (
                     <button
                         key={item.id}

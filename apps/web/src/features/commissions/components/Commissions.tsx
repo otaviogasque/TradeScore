@@ -2,17 +2,18 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { User } from '@/types';
-import { fetchUsers, addActivityLog } from '@/lib/utils/storage';
 import { commissionsService } from '@/features/commissions/services/commissions.service';
+import { usersService } from '@/features/users/services/users.service';
 import { canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Download, DollarSign, TrendingUp, Users, FileText, Edit2 } from 'lucide-react';
+import { Download, DollarSign, TrendingUp, Users, FileText, Edit2, Percent, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
+import { Modal, ModalFooter } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 
 interface CommissionsProps {
@@ -34,6 +35,9 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editingUserRate, setEditingUserRate] = useState(0);
+  const [commissionRate, setCommissionRate] = useState(5);
+  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [tempCommissionRate, setTempCommissionRate] = useState(5);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<string>('all');
@@ -55,7 +59,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
   };
 
   useEffect(() => {
-    fetchUsers().then(data => setUsersState(data)).catch(() => {});
+    usersService.list().then(data => setUsersState(data)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -95,11 +99,6 @@ export function Commissions({ currentUser }: CommissionsProps) {
     link.click();
     document.body.removeChild(link);
 
-    addActivityLog({
-      action: 'Exportação',
-      module: 'comissões',
-      details: 'Exportação de relatório de comissões',
-    });
   };
 
   const handleEditUserRate = (userId: string, currentRate: number) => {
@@ -112,12 +111,6 @@ export function Commissions({ currentUser }: CommissionsProps) {
     const userName = userCommissions.find(uc => uc.userId === editingUserId)?.userName || 'Usuário';
     try {
       await commissionsService.updateRate(editingUserId, editingUserRate);
-      addActivityLog({
-        action: 'Atualização',
-        module: 'comissões',
-        entityId: editingUserId,
-        details: `Taxa de comissão de ${userName} alterada para ${editingUserRate}%`,
-      });
       toast.success(`Taxa de ${userName} atualizada para ${editingUserRate}%`);
       setEditingUserId(null);
       await fetchCommissions();
@@ -145,6 +138,9 @@ export function Commissions({ currentUser }: CommissionsProps) {
             <p className="text-[14px] text-[#71717a]">Visualize e gerencie as comissões por usuário</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" icon={Percent} onClick={() => { setTempCommissionRate(commissionRate); setShowConfigModal(true); }}>
+              Configurar Taxa
+            </Button>
             {canExportFromModule(currentUser.role, 'negotiations') && (
               <Button variant="outline" size="sm" icon={Download} onClick={handleExport} disabled={userCommissions.length === 0}>
                 Exportar
@@ -153,10 +149,11 @@ export function Commissions({ currentUser }: CommissionsProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <StatCard label="Total Recuperado" value={formatCurrency(totals.totalRecovered)} icon={DollarSign} variant="success" />
           <StatCard label="Total em Comissões" value={formatCurrency(totals.totalCommission)} icon={TrendingUp} variant="primary" />
           <StatCard label="Negociações" value={totals.totalNegotiations.toString()} icon={FileText} variant="default" />
+          <StatCard label="Taxa Atual" value={`${commissionRate}%`} icon={Percent} variant="warning" />
         </div>
 
         <Card className="p-4 mb-6">
@@ -264,6 +261,39 @@ export function Commissions({ currentUser }: CommissionsProps) {
           </Card>
         )}
       </div>
+
+      <Modal isOpen={showConfigModal} onClose={() => setShowConfigModal(false)} title="Configurar Taxa de Comissão Padrão">
+        <div className="space-y-4">
+          <p className="text-[14px] text-[#71717a]">
+            Defina a taxa de comissão padrão aplicada sobre os valores recuperados nas negociações. Esta taxa será usada para usuários que não tiverem uma taxa individual configurada.
+          </p>
+          <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
+            <p className="text-[14px] text-blue-900">
+              <strong>Dica:</strong> Você pode definir uma taxa individual para cada usuário clicando no ícone de edição na tabela abaixo.
+            </p>
+          </div>
+          <FloatingLabelInput
+            label="Taxa de Comissão (%)"
+            type="number"
+            min="0"
+            max="100"
+            step="0.1"
+            value={tempCommissionRate}
+            onChange={(e) => setTempCommissionRate(parseFloat(e.target.value) || 0)}
+          />
+          <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
+            <p className="text-[14px] text-blue-900">
+              <strong>Exemplo:</strong> Com uma taxa de {tempCommissionRate}%, um valor recuperado de {formatCurrency(10000)} gerará uma comissão de {formatCurrency(10000 * tempCommissionRate / 100)}.
+            </p>
+          </div>
+        </div>
+        <ModalFooter>
+          <Button variant="outline" icon={X} onClick={() => setShowConfigModal(false)}>Cancelar</Button>
+          <Button variant="primary" onClick={() => { setCommissionRate(tempCommissionRate); setShowConfigModal(false); toast.success('Taxa padrão atualizada com sucesso!'); }} disabled={tempCommissionRate < 0 || tempCommissionRate > 100}>
+            Salvar
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

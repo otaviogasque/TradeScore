@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelInput, FloatingLabelSelect, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { formatCurrency } from '@/lib/utils/formatters';
 
@@ -69,7 +69,7 @@ export function DebtorModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-white rounded-lg shadow-xl max-w-5xl w-full max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <h2 className="text-gray-900 mb-6">
@@ -146,17 +146,13 @@ export function DebtorModal({
                 />
               </div>
               <div className="grid grid-cols-1 gap-4 mt-4">
-                <FloatingLabelSelect
+                <FloatingLabelCombobox
                   label="País"
                   value={formData.country}
-                  onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                  onChange={(val) => setFormData({ ...formData, country: val })}
+                  options={countries}
                   required
-                >
-                  <option value=""></option>
-                  {countries.map(country => (
-                    <option key={country} value={country}>{country}</option>
-                  ))}
-                </FloatingLabelSelect>
+                />
               </div>
             </div>
 
@@ -170,7 +166,7 @@ export function DebtorModal({
                   onChange={(e) => setFormData({ ...formData, product: e.target.value })}
                   required
                 >
-                  <option value=""></option>
+                  <option value="" disabled hidden></option>
                   {products.map(product => (
                     <option key={product} value={product}>{product}</option>
                   ))}
@@ -196,7 +192,7 @@ export function DebtorModal({
                   value={formData.paymentMethod}
                   onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
                 >
-                  <option value=""></option>
+                  <option value="" disabled hidden></option>
                   <option value="boleto">Boleto</option>
                   <option value="cartao">Cartão de Crédito</option>
                   <option value="pix">PIX</option>

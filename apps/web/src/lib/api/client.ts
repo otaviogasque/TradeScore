@@ -74,6 +74,7 @@ const fetchWithAuth = async (path: string, options: RequestInit = {}): Promise<a
     }
 
     if (!res.ok) throw new Error(await res.text());
+    if (res.status === 204 || res.headers.get('content-length') === '0') return null;
     return res.json();
 };
 

@@ -39,11 +39,6 @@ export function validateDebtorForm(data: Record<string, string>): DebtorFormErro
 
     if (!data.cpfCnpj?.trim()) errors.cpfCnpj = 'CPF/CNPJ é obrigatório';
 
-    if (!data.debtAmount || parseFloat(data.debtAmount) <= 0)
-        errors.debtAmount = 'Valor deve ser maior que zero';
-
-    if (!data.debtDate) errors.debtDate = 'Data da dívida é obrigatória';
-
     if (!data.address?.trim()) errors.address = 'Endereço é obrigatório';
     if (!data.city?.trim()) errors.city = 'Cidade é obrigatória';
     if (!data.state?.trim()) errors.state = 'Estado é obrigatório';

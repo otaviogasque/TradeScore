@@ -156,7 +156,7 @@ export function DebtorFilters({
                                 value={advancedFilters.ultimaAtualizacao}
                                 onChange={(e) => setFilter('ultimaAtualizacao', e.target.value)}
                             >
-                                <option value=""></option>
+                                <option value="">Todos</option>
                                 <option value="qualquer">Qualquer período</option>
                                 <option value="15">Últimos 15 dias</option>
                                 <option value="30">Últimos 30 dias</option>
@@ -172,7 +172,7 @@ export function DebtorFilters({
                                 value={advancedFilters.periodoInadimplencia}
                                 onChange={(e) => setFilter('periodoInadimplencia', e.target.value)}
                             >
-                                <option value=""></option>
+                                <option value="">Todos</option>
                                 <option value="30">1 mês</option>
                                 <option value="90">3 meses</option>
                                 <option value="180">6 meses</option>
