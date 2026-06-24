@@ -59,7 +59,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
     );
 
     return (
-        <div className={`bg-[#202427] text-white flex flex-col h-screen transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-56'
+        <div className={`bg-black text-white flex flex-col h-screen transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-56'
             }`}>
             {/* Logo no topo - sempre visível */}
             <div className="p-3 border-b border-white/10 flex items-center justify-center h-16">

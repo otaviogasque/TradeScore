@@ -98,18 +98,22 @@ function initFormData(debtor: Debtor | null) {
     };
 }
 
-const FALLBACK_PRIORITY = ['Brasil', 'Portugal', 'Angola', 'Estados Unidos', 'Japão'];
+const FALLBACK_FOUR = ['Portugal', 'Angola', 'Estados Unidos', 'Japão'];
 
 function getTopCountries(debtors: Debtor[]): string[] {
     const freq: Record<string, number> = {};
     for (const d of debtors) {
-        if (d.country) freq[d.country] = (freq[d.country] ?? 0) + 1;
+        if (d.country && d.country !== 'Brasil') freq[d.country] = (freq[d.country] ?? 0) + 1;
     }
-    return Object.entries(freq)
+    const frequent = Object.entries(freq)
         .filter(([, count]) => count > 1)
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
+        .slice(0, 4)
         .map(([country]) => country);
+
+    const frequentSet = new Set(frequent);
+    const fillers = FALLBACK_FOUR.filter(c => !frequentSet.has(c));
+    return [...frequent, ...fillers].slice(0, 4);
 }
 
 export function DebtorFormModal({
@@ -124,10 +128,7 @@ export function DebtorFormModal({
     const [formData, setFormData] = useState(initFormData(editingDebtor));
     const [formErrors, setFormErrors] = useState<DebtorFormErrors>({});
 
-    const priorityCountries = (() => {
-        const top = getTopCountries(existingDebtors);
-        return top.length > 0 ? top : FALLBACK_PRIORITY;
-    })();
+    const priorityCountries = ['Brasil', ...getTopCountries(existingDebtors)];
 
     const setField = <K extends keyof typeof formData>(key: K, value: typeof formData[K]) => {
         setFormData(prev => ({ ...prev, [key]: value }));
