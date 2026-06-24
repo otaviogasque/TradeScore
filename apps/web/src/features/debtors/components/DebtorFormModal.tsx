@@ -6,20 +6,48 @@ import { User } from '@/features/users/types/user.types';
 import { debtorsService } from '@/features/debtors/services/debtors.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { validateDebtorForm, DebtorFormErrors } from '@/features/debtors/schemas/debtor-schema';
+import { formatCurrency } from '@/lib/utils/formatters';
 import { toast } from 'sonner';
-import { Download, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelInput, FloatingLabelSelect, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 
 const PRODUCTS = ['Tribo', 'Aldeia', 'Upgrade'];
 const PAYMENT_METHODS = ['Asaas', 'Boleto', 'Cartão de Crédito', 'PayPal', 'CC Recorrente', 'Meios Alternativos', 'Outros'];
-const TAGS = ['A pagar', 'Recente', 'Blacklist'];
-const COUNTRIES = ['Brasil', 'Portugal', 'Angola', 'Moçambique', 'Cabo Verde'];
+const COUNTRIES = [
+    'Afeganistão', 'África do Sul', 'Albânia', 'Alemanha', 'Andorra', 'Angola', 'Antígua e Barbuda',
+    'Arábia Saudita', 'Argélia', 'Argentina', 'Armênia', 'Austrália', 'Áustria', 'Azerbaijão',
+    'Bahamas', 'Bangladesh', 'Barbados', 'Barein', 'Bélgica', 'Belize', 'Benin', 'Bielorrússia',
+    'Bolívia', 'Bósnia e Herzegovina', 'Botsuana', 'Brasil', 'Brunei', 'Bulgária', 'Burquina Fasso',
+    'Burundi', 'Butão', 'Cabo Verde', 'Camarões', 'Camboja', 'Canadá', 'Catar', 'Cazaquistão',
+    'Chade', 'Chile', 'China', 'Chipre', 'Colômbia', 'Comores', 'Congo', 'Coreia do Norte',
+    'Coreia do Sul', 'Costa do Marfim', 'Costa Rica', 'Croácia', 'Cuba', 'Dinamarca', 'Djibuti',
+    'Dominica', 'Egito', 'El Salvador', 'Emirados Árabes Unidos', 'Equador', 'Eritreia', 'Eslováquia',
+    'Eslovênia', 'Espanha', 'Estados Unidos', 'Estônia', 'Etiópia', 'Fiji', 'Filipinas', 'Finlândia',
+    'França', 'Gabão', 'Gâmbia', 'Gana', 'Geórgia', 'Granada', 'Grécia', 'Guatemala', 'Guiana',
+    'Guiné', 'Guiné-Bissau', 'Guiné Equatorial', 'Haiti', 'Honduras', 'Hungria', 'Iêmen', 'Índia',
+    'Indonésia', 'Irã', 'Iraque', 'Irlanda', 'Islândia', 'Israel', 'Itália', 'Jamaica', 'Japão',
+    'Jordânia', 'Kênia', 'Kiribati', 'Kosovo', 'Kuwait', 'Laos', 'Lesoto', 'Letônia', 'Líbano',
+    'Libéria', 'Líbia', 'Liechtenstein', 'Lituânia', 'Luxemburgo', 'Macedônia do Norte', 'Madagascar',
+    'Malásia', 'Malawi', 'Maldivas', 'Mali', 'Malta', 'Marrocos', 'Maurício', 'Mauritânia', 'México',
+    'Micronésia', 'Moçambique', 'Moldávia', 'Mônaco', 'Mongólia', 'Montenegro', 'Myanmar', 'Namíbia',
+    'Nauru', 'Nepal', 'Nicarágua', 'Níger', 'Nigéria', 'Noruega', 'Nova Zelândia', 'Omã', 'Países Baixos',
+    'Palau', 'Palestina', 'Panamá', 'Papua Nova Guiné', 'Paquistão', 'Paraguai', 'Peru', 'Polônia',
+    'Portugal', 'Quênia', 'Quirguistão', 'Reino Unido', 'República Centro-Africana',
+    'República Democrática do Congo', 'República Dominicana', 'República Tcheca', 'Romênia', 'Ruanda',
+    'Rússia', 'Salomão', 'Samoa', 'San Marino', 'Santa Lúcia', 'São Cristóvão e Névis',
+    'São Tomé e Príncipe', 'São Vicente e Granadinas', 'Senegal', 'Serra Leoa', 'Sérvia', 'Seychelles',
+    'Singapura', 'Síria', 'Somália', 'Sri Lanka', 'Sudão', 'Sudão do Sul', 'Suécia', 'Suíça',
+    'Suriname', 'Tailândia', 'Tanzânia', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad e Tobago', 'Tunísia',
+    'Turcomenistão', 'Turquia', 'Tuvalu', 'Ucrânia', 'Uganda', 'Uruguai', 'Uzbequistão', 'Vanuatu',
+    'Vaticano', 'Venezuela', 'Vietnã', 'Zâmbia', 'Zimbábue',
+];
 
 interface DebtorFormModalProps {
     editingDebtor: Debtor | null;
     sellers: User[];
+    existingDebtors?: Debtor[];
     editingFromDetail?: boolean;
     onClose: () => void;
     onSuccess: () => void;
@@ -31,18 +59,21 @@ const toDateInput = (value?: string | null) => {
     return value.split('T')[0];
 };
 
+const KNOWN_PAYMENT_METHODS = ['Asaas', 'Boleto', 'Cartão de Crédito', 'PayPal', 'CC Recorrente', 'Meios Alternativos', 'Outros'];
+
 function initFormData(debtor: Debtor | null) {
     if (!debtor) {
         return {
             name: '', cpfCnpj: '', email: '', phone: '',
-            address: '', city: '', state: '', zipCode: '',
-            debtAmount: '', debtDate: '', status: 'ativo' as DebtorStatus,
-            product: '', tag: '', country: '', seller: '', profession: '', notes: '',
-            originalPurchaseAmount: '', purchaseDate: '', paymentMethod: '',
-            originalInstallments: '', installmentAmount: '', defaultStartDate: '',
-            paidInstallments: '', accruedInterest: '', penalties: '',
+            address: '', city: '', state: '', zipCode: '', country: '',
+            product: '', paymentMethod: '', paymentMethodOther: '',
+            originalPurchaseAmount: '', purchaseDate: '',
+            originalInstallments: '', installmentAmount: '',
+            defaultStartDate: '', paidInstallments: '',
+            accruedInterest: '', penalties: '',
         };
     }
+    const isKnown = KNOWN_PAYMENT_METHODS.includes(debtor.paymentMethod || '');
     return {
         name: debtor.name,
         cpfCnpj: debtor.cpfCnpj,
@@ -52,18 +83,12 @@ function initFormData(debtor: Debtor | null) {
         city: debtor.city,
         state: debtor.state,
         zipCode: debtor.zipCode,
-        debtAmount: debtor.debtAmount.toString(),
-        debtDate: toDateInput(debtor.debtDate),
-        status: debtor.status,
-        product: debtor.product || '',
-        tag: debtor.tag || '',
         country: debtor.country || '',
-        seller: debtor.seller || '',
-        profession: debtor.profession || '',
-        notes: debtor.notes || '',
+        product: debtor.product || '',
+        paymentMethod: isKnown ? (debtor.paymentMethod || '') : 'Outros',
+        paymentMethodOther: isKnown ? '' : (debtor.paymentMethod || ''),
         originalPurchaseAmount: debtor.originalPurchaseAmount ? debtor.originalPurchaseAmount.toString() : '',
         purchaseDate: toDateInput(debtor.purchaseDate),
-        paymentMethod: debtor.paymentMethod || '',
         originalInstallments: debtor.originalInstallments ? debtor.originalInstallments.toString() : '',
         installmentAmount: debtor.installmentAmount ? debtor.installmentAmount.toString() : '',
         defaultStartDate: toDateInput(debtor.defaultStartDate),
@@ -73,9 +98,24 @@ function initFormData(debtor: Debtor | null) {
     };
 }
 
+const FALLBACK_PRIORITY = ['Brasil', 'Portugal', 'Angola', 'Estados Unidos', 'Japão'];
+
+function getTopCountries(debtors: Debtor[]): string[] {
+    const freq: Record<string, number> = {};
+    for (const d of debtors) {
+        if (d.country) freq[d.country] = (freq[d.country] ?? 0) + 1;
+    }
+    return Object.entries(freq)
+        .filter(([, count]) => count > 1)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([country]) => country);
+}
+
 export function DebtorFormModal({
     editingDebtor,
     sellers,
+    existingDebtors = [],
     editingFromDetail = false,
     onClose,
     onSuccess,
@@ -84,10 +124,36 @@ export function DebtorFormModal({
     const [formData, setFormData] = useState(initFormData(editingDebtor));
     const [formErrors, setFormErrors] = useState<DebtorFormErrors>({});
 
+    const priorityCountries = (() => {
+        const top = getTopCountries(existingDebtors);
+        return top.length > 0 ? top : FALLBACK_PRIORITY;
+    })();
+
     const setField = <K extends keyof typeof formData>(key: K, value: typeof formData[K]) => {
         setFormData(prev => ({ ...prev, [key]: value }));
         setFormErrors(prev => ({ ...prev, [key]: undefined }));
     };
+
+    // Cálculos do Resumo
+    const originalAmount = parseFloat(formData.originalPurchaseAmount) || 0;
+    const paidInstallmentsNum = parseInt(formData.paidInstallments) || 0;
+    const totalInstallments = parseInt(formData.originalInstallments) || 0;
+    const installmentValue = parseFloat(formData.installmentAmount) || 0;
+    const interest = parseFloat(formData.accruedInterest) || 0;
+    const penaltiesNum = parseFloat(formData.penalties) || 0;
+
+    const paidAmount = paidInstallmentsNum * installmentValue;
+    const totalDebt = originalAmount + interest + penaltiesNum - paidAmount;
+    const pendingInstallments = Math.max(0, totalInstallments - paidInstallmentsNum);
+
+    let daysOverdue = 0;
+    if (formData.defaultStartDate) {
+        const today = new Date();
+        const defaultDate = new Date(formData.defaultStartDate);
+        if (!isNaN(defaultDate.getTime())) {
+            daysOverdue = Math.ceil(Math.abs(today.getTime() - defaultDate.getTime()) / (1000 * 60 * 60 * 24));
+        }
+    }
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -108,18 +174,16 @@ export function DebtorFormModal({
             city: formData.city || undefined,
             state: formData.state || undefined,
             zipCode: formData.zipCode || undefined,
-            status: formData.status,
-            debtAmount: formData.debtAmount ? parseFloat(formData.debtAmount) : undefined,
-            debtDate: formData.debtDate || undefined,
-            product: formData.product || undefined,
-            tag: formData.tag || undefined,
             country: formData.country || undefined,
-            seller: formData.seller || undefined,
-            profession: formData.profession || undefined,
-            notes: formData.notes || undefined,
+            status: (editingDebtor?.status ?? 'ativo') as DebtorStatus,
+            debtAmount: totalDebt > 0 ? totalDebt : undefined,
+            debtDate: editingDebtor?.debtDate ?? formData.defaultStartDate ?? new Date().toISOString().split('T')[0],
+            product: formData.product || undefined,
             originalPurchaseAmount: formData.originalPurchaseAmount ? parseFloat(formData.originalPurchaseAmount) : undefined,
             purchaseDate: formData.purchaseDate || undefined,
-            paymentMethod: formData.paymentMethod || undefined,
+            paymentMethod: formData.paymentMethod === 'Outros'
+                ? (formData.paymentMethodOther || 'Outros')
+                : (formData.paymentMethod || undefined),
             originalInstallments: formData.originalInstallments ? parseInt(formData.originalInstallments) : undefined,
             installmentAmount: formData.installmentAmount ? parseFloat(formData.installmentAmount) : undefined,
             defaultStartDate: formData.defaultStartDate || undefined,
@@ -171,84 +235,18 @@ export function DebtorFormModal({
     };
 
     return (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
             <div className="bg-white rounded-lg shadow-xl max-w-5xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6">
                     <h2 className="text-gray-900 mb-6">
-                        {editingDebtor ? 'Editar inadimplente' : 'Criar inadimplente'}
+                        {editingDebtor ? 'Editar Inadimplente' : 'Criar Inadimplente'}
                     </h2>
 
                     <form onSubmit={handleSubmit} className="space-y-6">
-                        {/* Seção 1: Informações da Dívida */}
-                        <div>
-                            <h3 className="text-gray-700 mb-4">Informações da Dívida</h3>
-                            <div className="grid grid-cols-3 gap-4">
-                                <FloatingLabelInput
-                                    label="Data da Dívida"
-                                    type="date"
-                                    value={formData.debtDate}
-                                    onChange={(e) => setField('debtDate', e.target.value)}
-                                    required
-                                    disabled={!!editingDebtor}
-                                    error={formErrors.debtDate}
-                                />
-                                <FloatingLabelCurrencyInput
-                                    label="Valor da Dívida"
-                                    value={formData.debtAmount}
-                                    onChange={(value) => setField('debtAmount', value)}
-                                    required
-                                    disabled={!!editingDebtor}
-                                    error={formErrors.debtAmount}
-                                />
-                                <FloatingLabelSelect
-                                    label="Produto"
-                                    value={formData.product}
-                                    onChange={(e) => setField('product', e.target.value)}
-                                    disabled={!!editingDebtor}
-                                >
-                                    <option value=""></option>
-                                    {PRODUCTS.map(p => <option key={p} value={p}>{p}</option>)}
-                                </FloatingLabelSelect>
-                            </div>
-                            <div className="grid grid-cols-3 gap-4 mt-4">
-                                <FloatingLabelSelect
-                                    label="Etiqueta"
-                                    value={formData.tag}
-                                    onChange={(e) => setField('tag', e.target.value)}
-                                    disabled={!!editingDebtor}
-                                >
-                                    <option value=""></option>
-                                    {TAGS.map(t => <option key={t} value={t}>{t}</option>)}
-                                </FloatingLabelSelect>
-                                <FloatingLabelSelect
-                                    label="Status"
-                                    value={formData.status}
-                                    onChange={(e) => setField('status', e.target.value as DebtorStatus)}
-                                    required
-                                    disabled={!!editingDebtor}
-                                >
-                                    <option value=""></option>
-                                    <option value="ativo">Inadimplente</option>
-                                    <option value="em_negociacao">Em Negociação</option>
-                                    <option value="acordado">Parcialmente Pago</option>
-                                    <option value="quitado">Adimplente</option>
-                                    <option value="inativo">Inativo</option>
-                                </FloatingLabelSelect>
-                                <FloatingLabelSelect
-                                    label="Vendedor"
-                                    value={formData.seller}
-                                    onChange={(e) => setField('seller', e.target.value)}
-                                    disabled={!!editingDebtor}
-                                >
-                                    <option value=""></option>
-                                    {sellers.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
-                                </FloatingLabelSelect>
-                            </div>
-                        </div>
 
-                        {/* Seção 2: Dados do Aluno */}
+                        {/* Seção 1: Dados Pessoais */}
                         <div>
-                            <h3 className="text-gray-700 mb-4">Dados do Aluno</h3>
+                            <h3 className="text-gray-700 mb-4">Dados Pessoais</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 <FloatingLabelInput
                                     label="Nome Completo"
@@ -259,7 +257,7 @@ export function DebtorFormModal({
                                     error={formErrors.name}
                                 />
                                 <FloatingLabelInput
-                                    label="E-mail"
+                                    label="Email"
                                     type="email"
                                     value={formData.email}
                                     onChange={(e) => setField('email', e.target.value)}
@@ -269,6 +267,14 @@ export function DebtorFormModal({
                             </div>
                             <div className="grid grid-cols-2 gap-4 mt-4">
                                 <FloatingLabelInput
+                                    label="Telefone"
+                                    type="tel"
+                                    value={formData.phone}
+                                    onChange={(e) => setField('phone', e.target.value)}
+                                    required
+                                    error={formErrors.phone}
+                                />
+                                <FloatingLabelInput
                                     label="CPF/CNPJ"
                                     type="text"
                                     value={formData.cpfCnpj}
@@ -277,26 +283,10 @@ export function DebtorFormModal({
                                     disabled={!!editingDebtor}
                                     error={formErrors.cpfCnpj}
                                 />
-                                <FloatingLabelInput
-                                    label="Telefone"
-                                    type="tel"
-                                    value={formData.phone}
-                                    onChange={(e) => setField('phone', e.target.value)}
-                                    required
-                                    error={formErrors.phone}
-                                />
-                            </div>
-                            <div className="grid grid-cols-1 gap-4 mt-4">
-                                <FloatingLabelInput
-                                    label="Profissão"
-                                    type="text"
-                                    value={formData.profession}
-                                    onChange={(e) => setField('profession', e.target.value)}
-                                />
                             </div>
                         </div>
 
-                        {/* Seção 3: Endereço */}
+                        {/* Seção 2: Endereço */}
                         <div>
                             <h3 className="text-gray-700 mb-4">Endereço</h3>
                             <div className="grid grid-cols-1 gap-4">
@@ -336,21 +326,29 @@ export function DebtorFormModal({
                                 />
                             </div>
                             <div className="grid grid-cols-1 gap-4 mt-4">
-                                <FloatingLabelSelect
-                                    label="País de Operação Fiscal"
+                                <FloatingLabelCombobox
+                                    label="País"
                                     value={formData.country}
-                                    onChange={(e) => setField('country', e.target.value)}
-                                >
-                                    <option value=""></option>
-                                    {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
-                                </FloatingLabelSelect>
+                                    onChange={(val) => setField('country', val)}
+                                    options={COUNTRIES}
+                                    priorityOptions={priorityCountries}
+                                />
                             </div>
                         </div>
 
-                        {/* Seção 4: Detalhes da Compra */}
+                        {/* Seção 3: Dados da Compra Original */}
                         <div>
-                            <h3 className="text-gray-700 mb-4">Detalhes da Compra</h3>
+                            <h3 className="text-gray-700 mb-4">Dados da Compra Original</h3>
                             <div className="grid grid-cols-3 gap-4">
+                                <FloatingLabelSelect
+                                    label="Produto Adquirido"
+                                    value={formData.product}
+                                    onChange={(e) => setField('product', e.target.value)}
+                                    required
+                                >
+                                    <option value="" disabled hidden></option>
+                                    {PRODUCTS.map(p => <option key={p} value={p}>{p}</option>)}
+                                </FloatingLabelSelect>
                                 <FloatingLabelCurrencyInput
                                     label="Valor Original da Compra"
                                     value={formData.originalPurchaseAmount}
@@ -366,70 +364,115 @@ export function DebtorFormModal({
                                     required
                                     error={formErrors.purchaseDate}
                                 />
-                                <FloatingLabelSelect
-                                    label="Método de Pagamento"
-                                    value={formData.paymentMethod}
-                                    onChange={(e) => setField('paymentMethod', e.target.value)}
-                                >
-                                    <option value=""></option>
-                                    {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
-                                </FloatingLabelSelect>
                             </div>
                             <div className="grid grid-cols-3 gap-4 mt-4">
+                                <div className={formData.paymentMethod === 'Outros' ? 'col-span-1' : ''}>
+                                    <FloatingLabelSelect
+                                        label="Forma de Pagamento"
+                                        value={formData.paymentMethod}
+                                        onChange={(e) => {
+                                            setField('paymentMethod', e.target.value);
+                                            if (e.target.value !== 'Outros') setField('paymentMethodOther', '');
+                                        }}
+                                    >
+                                        <option value="" disabled hidden></option>
+                                        {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
+                                    </FloatingLabelSelect>
+                                </div>
+                                {formData.paymentMethod === 'Outros' && (
+                                    <FloatingLabelInput
+                                        label="Especifique"
+                                        type="text"
+                                        value={formData.paymentMethodOther}
+                                        onChange={(e) => setField('paymentMethodOther', e.target.value)}
+                                        required
+                                    />
+                                )}
                                 <FloatingLabelInput
                                     label="Número de Parcelas Originais"
                                     type="number"
+                                    min="1"
                                     value={formData.originalInstallments}
                                     onChange={(e) => setField('originalInstallments', e.target.value)}
                                     required
                                     error={formErrors.originalInstallments}
                                 />
                                 <FloatingLabelCurrencyInput
-                                    label="Valor da Parcela"
+                                    label="Valor de Cada Parcela"
                                     value={formData.installmentAmount}
                                     onChange={(value) => setField('installmentAmount', value)}
                                     required
                                     error={formErrors.installmentAmount}
                                 />
+                            </div>
+                        </div>
+
+                        {/* Seção 4: Inadimplência */}
+                        <div>
+                            <h3 className="text-gray-700 mb-4">Inadimplência</h3>
+                            <div className="grid grid-cols-3 gap-4">
                                 <FloatingLabelInput
-                                    label="Data de Início das Parcelas"
+                                    label="Data de Início da Inadimplência"
                                     type="date"
                                     value={formData.defaultStartDate}
                                     onChange={(e) => setField('defaultStartDate', e.target.value)}
                                     required
                                     error={formErrors.defaultStartDate}
                                 />
-                            </div>
-                            <div className="grid grid-cols-3 gap-4 mt-4">
                                 <FloatingLabelInput
-                                    label="Parcelas Pagas"
+                                    label="Número de Parcelas Pagas"
                                     type="number"
+                                    min="0"
                                     value={formData.paidInstallments}
                                     onChange={(e) => setField('paidInstallments', e.target.value)}
-                                    required
                                 />
+                                <div />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 mt-4">
                                 <FloatingLabelCurrencyInput
                                     label="Juros Acumulados"
                                     value={formData.accruedInterest}
                                     onChange={(value) => setField('accruedInterest', value)}
-                                    required
                                 />
                                 <FloatingLabelCurrencyInput
                                     label="Multas"
                                     value={formData.penalties}
                                     onChange={(value) => setField('penalties', value)}
-                                    required
                                 />
                             </div>
                         </div>
 
-                        {/* Action Buttons */}
+                        {/* Seção 5: Resumo (Apenas Leitura) */}
+                        <div className="bg-gray-50 rounded-lg p-6 border-2 border-gray-200">
+                            <h3 className="text-gray-700 mb-4">Resumo</h3>
+                            <div className="grid grid-cols-3 gap-6">
+                                <div>
+                                    <label className="text-gray-600 text-sm block mb-1">Valor Total da Dívida Calculado</label>
+                                    <div className="text-gray-900 text-lg font-semibold">{formatCurrency(totalDebt)}</div>
+                                </div>
+                                <div>
+                                    <label className="text-gray-600 text-sm block mb-1">Número de Parcelas Pendentes</label>
+                                    <div className="text-gray-900 text-lg font-semibold">{pendingInstallments} parcelas</div>
+                                </div>
+                                <div>
+                                    <label className="text-gray-600 text-sm block mb-1">Dias em Atraso</label>
+                                    <div className="text-gray-900 text-lg font-semibold">{daysOverdue} dias</div>
+                                </div>
+                            </div>
+                            <div className="mt-4 pt-4 border-t border-gray-300">
+                                <p className="text-sm text-gray-600">
+                                    <strong>Cálculo:</strong> Valor Original ({formatCurrency(originalAmount)}) + Juros ({formatCurrency(interest)}) + Multas ({formatCurrency(penaltiesNum)}) - Pago ({formatCurrency(paidAmount)})
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Botões de Ação */}
                         <div className="flex gap-3 justify-end pt-4 border-t">
                             <Button type="button" variant="outline" icon={X} onClick={handleCancel}>
                                 Cancelar
                             </Button>
-                            <Button type="submit" variant="primary" icon={Download}>
-                                {editingDebtor ? 'Salvar' : 'Criar inadimplente'}
+                            <Button type="submit" variant="primary">
+                                Salvar
                             </Button>
                         </div>
                     </form>

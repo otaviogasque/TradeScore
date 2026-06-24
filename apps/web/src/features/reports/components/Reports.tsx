@@ -1,11 +1,14 @@
-﻿'use client';
+'use client';
 
 import { useEffect } from 'react';
 import { User } from '@/types';
 import { useReports } from '@/features/reports/hooks/useReports';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { BarChart2, Users, TrendingUp, DollarSign } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart2, Users, TrendingUp, DollarSign, Download } from 'lucide-react';
+import {
+    BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
+    XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+} from 'recharts';
 
 interface ReportsProps {
     currentUser: User;
@@ -23,7 +26,24 @@ const STATUS_LABELS: Record<string, string> = {
     concluido: 'Concluído',
 };
 
-const BAR_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#6366f1', '#ef4444'];
+const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#6366f1'];
+
+function MetricBar({ label, value, color }: { label: string; value: number; color: string }) {
+    return (
+        <div className="bg-white rounded-lg border border-gray-200 p-5">
+            <div className="flex flex-col gap-2">
+                <p className="text-sm text-gray-500">{label}</p>
+                <p className="text-lg font-bold" style={{ color }}>{value.toFixed(1)}%</p>
+                <div className="bg-gray-200 h-2 rounded-full w-full">
+                    <div
+                        className="h-2 rounded-full transition-all"
+                        style={{ width: `${Math.min(value, 100)}%`, backgroundColor: color }}
+                    />
+                </div>
+            </div>
+        </div>
+    );
+}
 
 export function Reports({ currentUser }: ReportsProps) {
     const { summary, debtorsByStatus, negotiationsByStatus, isLoading, fetchAll } = useReports();
@@ -50,6 +70,21 @@ export function Reports({ currentUser }: ReportsProps) {
         );
     }
 
+    const totalDebtors = summary?.totalDebtors ?? 0;
+    const totalNegotiations = summary?.totalNegotiations ?? 0;
+    const amountRecovered = summary?.amountRecovered ? Number(summary.amountRecovered) : 0;
+    const totalProposed = summary?.totalProposed ? Number(summary.totalProposed) : 0;
+    const saldoARecuperar = Math.max(totalProposed - amountRecovered, 0);
+
+    const taxaRecuperacao = totalProposed > 0 ? (amountRecovered / totalProposed) * 100 : 0;
+
+    const totalDebtorCount = debtorsByStatus.reduce((acc: number, item: any) => acc + item.count, 0);
+    const quitadoCount = debtorsByStatus.find((item: any) => item.status === 'quitado')?.count ?? 0;
+    const taxaConversao = totalDebtorCount > 0 ? (quitadoCount / totalDebtorCount) * 100 : 0;
+
+    const ativoCount = debtorsByStatus.find((item: any) => item.status === 'ativo')?.count ?? 0;
+    const taxaInadimplencia = totalDebtorCount > 0 ? (ativoCount / totalDebtorCount) * 100 : 0;
+
     const debtorsChartData = debtorsByStatus.map((item: any) => ({
         name: STATUS_LABELS[item.status] ?? item.status,
         total: item.count,
@@ -61,63 +96,79 @@ export function Reports({ currentUser }: ReportsProps) {
         valor: item.proposedAmount ? Number(item.proposedAmount) : 0,
     }));
 
+    const pieData = debtorsByStatus.map((item: any) => ({
+        name: STATUS_LABELS[item.status] ?? item.status,
+        value: item.count,
+    }));
+
     return (
         <div className="p-6 space-y-6">
-            <div className="flex items-center gap-3 mb-2">
-                <BarChart2 className="w-6 h-6 text-blue-600" />
-                <h1 className="text-2xl font-bold text-gray-900">Relatórios</h1>
+            {/* Header */}
+            <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-3">
+                        <BarChart2 className="w-6 h-6 text-blue-600" />
+                        <h1 className="text-2xl font-bold text-gray-900">Relatórios e Análises</h1>
+                    </div>
+                    <p className="text-sm text-gray-500 ml-9">Acompanhe métricas e indicadores de performance</p>
+                </div>
+                <button className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                    <Download className="w-4 h-4" />
+                    Exportar
+                </button>
             </div>
 
             {/* KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white rounded-lg border border-gray-200 p-5">
                     <div className="flex items-center gap-3 mb-2">
-                        <Users className="w-5 h-5 text-blue-500" />
+                        <Users className="w-5 h-5 text-red-500" />
                         <span className="text-sm text-gray-500">Total Inadimplentes</span>
                     </div>
-                    <p className="text-2xl font-bold text-gray-900">{summary?.totalDebtors ?? 0}</p>
+                    <p className="text-2xl font-bold text-red-500">{totalDebtors}</p>
                 </div>
                 <div className="bg-white rounded-lg border border-gray-200 p-5">
                     <div className="flex items-center gap-3 mb-2">
-                        <TrendingUp className="w-5 h-5 text-yellow-500" />
-                        <span className="text-sm text-gray-500">Negociações Ativas</span>
+                        <DollarSign className="w-5 h-5 text-orange-500" />
+                        <span className="text-sm text-gray-500">Valor Total Devido</span>
                     </div>
-                    <p className="text-2xl font-bold text-gray-900">{summary?.totalNegotiations ?? 0}</p>
+                    <p className="text-2xl font-bold text-orange-500">{formatCurrency(totalProposed)}</p>
                 </div>
                 <div className="bg-white rounded-lg border border-gray-200 p-5">
                     <div className="flex items-center gap-3 mb-2">
                         <DollarSign className="w-5 h-5 text-green-500" />
                         <span className="text-sm text-gray-500">Valor Recuperado</span>
                     </div>
-                    <p className="text-2xl font-bold text-gray-900">
-                        {formatCurrency(summary?.amountRecovered ? Number(summary.amountRecovered) : 0)}
-                    </p>
+                    <p className="text-2xl font-bold text-green-600">{formatCurrency(amountRecovered)}</p>
                 </div>
                 <div className="bg-white rounded-lg border border-gray-200 p-5">
                     <div className="flex items-center gap-3 mb-2">
-                        <DollarSign className="w-5 h-5 text-indigo-500" />
-                        <span className="text-sm text-gray-500">Valor Negociado</span>
+                        <TrendingUp className="w-5 h-5 text-blue-500" />
+                        <span className="text-sm text-gray-500">Negociações Ativas</span>
                     </div>
-                    <p className="text-2xl font-bold text-gray-900">
-                        {formatCurrency(summary?.totalProposed ? Number(summary.totalProposed) : 0)}
-                    </p>
+                    <p className="text-2xl font-bold text-blue-600">{totalNegotiations}</p>
                 </div>
             </div>
 
-            {/* Charts */}
+            {/* Metric Bars */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <MetricBar label="Taxa de Recuperação" value={taxaRecuperacao} color="#00a63e" />
+                <MetricBar label="Taxa de Conversão" value={taxaConversao} color="#155dfc" />
+                <MetricBar label="Taxa de Inadimplência" value={taxaInadimplencia} color="#e7000b" />
+            </div>
+
+            {/* Charts 2x2 */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-white rounded-lg border border-gray-200 p-5">
-                    <h2 className="text-sm font-semibold text-gray-700 mb-4">Inadimplentes por Status</h2>
+                    <h2 className="text-base font-semibold text-gray-900 mb-4">Inadimplentes por Status</h2>
                     {debtorsChartData.length > 0 ? (
-                        <ResponsiveContainer width="100%" height={220}>
+                        <ResponsiveContainer width="100%" height={240}>
                             <BarChart data={debtorsChartData} margin={{ top: 0, right: 10, left: 0, bottom: 20 }}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ccc" />
                                 <XAxis dataKey="name" tick={{ fontSize: 11 }} angle={-20} textAnchor="end" />
                                 <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                                 <Tooltip />
-                                <Bar dataKey="total" name="Total" radius={[4, 4, 0, 0]}
-                                    fill={BAR_COLORS[0]}
-                                />
+                                <Bar dataKey="total" name="Total" radius={[4, 4, 0, 0]} fill="#10b981" />
                             </BarChart>
                         </ResponsiveContainer>
                     ) : (
@@ -126,25 +177,96 @@ export function Reports({ currentUser }: ReportsProps) {
                 </div>
 
                 <div className="bg-white rounded-lg border border-gray-200 p-5">
-                    <h2 className="text-sm font-semibold text-gray-700 mb-4">Negociações por Status</h2>
+                    <h2 className="text-base font-semibold text-gray-900 mb-4">Negociações por Status</h2>
                     {negotiationsChartData.length > 0 ? (
-                        <ResponsiveContainer width="100%" height={220}>
+                        <ResponsiveContainer width="100%" height={240}>
                             <BarChart data={negotiationsChartData} margin={{ top: 0, right: 10, left: 0, bottom: 20 }}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ccc" />
                                 <XAxis dataKey="name" tick={{ fontSize: 11 }} angle={-20} textAnchor="end" />
                                 <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                                 <Tooltip formatter={(val: any) => val.toLocaleString('pt-BR')} />
-                                <Bar dataKey="total" name="Total" radius={[4, 4, 0, 0]}
-                                    fill={BAR_COLORS[1]}
-                                />
+                                <Bar dataKey="total" name="Total" radius={[4, 4, 0, 0]} fill="#f59e0b" />
                             </BarChart>
                         </ResponsiveContainer>
                     ) : (
                         <p className="text-center text-gray-400 py-10">Nenhum dado disponível</p>
                     )}
+                </div>
+
+                <div className="bg-white rounded-lg border border-gray-200 p-5">
+                    <h2 className="text-base font-semibold text-gray-900 mb-4">Distribuição por Status</h2>
+                    {pieData.length > 0 ? (
+                        <ResponsiveContainer width="100%" height={240}>
+                            <PieChart>
+                                <Pie
+                                    data={pieData}
+                                    cx="50%"
+                                    cy="50%"
+                                    outerRadius={80}
+                                    dataKey="value"
+                                    label={({ name, percent }) => `${name}: ${((percent ?? 0) * 100).toFixed(0)}%`}
+                                    labelLine={false}
+                                >
+                                    {pieData.map((_: any, index: number) => (
+                                        <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                                    ))}
+                                </Pie>
+                                <Tooltip />
+                            </PieChart>
+                        </ResponsiveContainer>
+                    ) : (
+                        <p className="text-center text-gray-400 py-10">Nenhum dado disponível</p>
+                    )}
+                </div>
+
+                <div className="bg-white rounded-lg border border-gray-200 p-5">
+                    <h2 className="text-base font-semibold text-gray-900 mb-4">Recuperação Mensal</h2>
+                    {negotiationsChartData.length > 0 ? (
+                        <ResponsiveContainer width="100%" height={240}>
+                            <LineChart data={negotiationsChartData} margin={{ top: 0, right: 10, left: 0, bottom: 20 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#ccc" />
+                                <XAxis dataKey="name" tick={{ fontSize: 11 }} angle={-20} textAnchor="end" />
+                                <YAxis tick={{ fontSize: 11 }} />
+                                <Tooltip formatter={(val: any) => formatCurrency(val)} />
+                                <Legend />
+                                <Line type="monotone" dataKey="valor" name="Valor Recuperado" stroke="#ef4444" strokeWidth={2} dot={{ r: 4 }} />
+                                <Line type="monotone" dataKey="total" name="Quantidade" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    ) : (
+                        <p className="text-center text-gray-400 py-10">Nenhum dado disponível</p>
+                    )}
+                </div>
+            </div>
+
+            {/* Executive Summary */}
+            <div className="bg-white rounded-lg border border-gray-200 p-5">
+                <h2 className="text-base font-semibold text-gray-900 mb-4">Resumo Executivo</h2>
+                <div className="flex flex-col gap-4">
+                    <div className="bg-gray-50 rounded-lg p-4 flex items-center justify-between">
+                        <div>
+                            <p className="text-sm text-gray-500">Volume Total de Inadimplência</p>
+                            <p className="text-base font-semibold text-gray-900">{formatCurrency(totalProposed)}</p>
+                        </div>
+                        <div className="text-right">
+                            <p className="text-sm text-gray-500">Valor Médio por Cliente</p>
+                            <p className="text-base font-semibold text-gray-900">
+                                {formatCurrency(totalDebtors > 0 ? totalProposed / totalDebtors : 0)}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="bg-gray-50 rounded-lg p-4 flex items-center justify-between">
+                        <div>
+                            <p className="text-sm text-gray-500">Total Recuperado</p>
+                            <p className="text-base font-semibold text-green-600">{formatCurrency(amountRecovered)}</p>
+                        </div>
+                        <div className="text-right">
+                            <p className="text-sm text-gray-500">Saldo a Recuperar</p>
+                            <p className="text-base font-semibold text-orange-500">{formatCurrency(saldoARecuperar)}</p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     );
 }
-

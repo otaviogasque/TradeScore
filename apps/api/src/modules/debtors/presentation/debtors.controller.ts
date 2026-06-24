@@ -42,7 +42,7 @@ export class DebtorsController {
   }
 
   @Delete(':id')
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'GESTOR')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteDebtorUseCase.execute(id);

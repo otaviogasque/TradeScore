@@ -171,6 +171,17 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
         `R$ ${(d.inadimplencia * 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
         `R$ ${(d.recuperado * 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       ]),
+      [''],
+      ['=== MÉTRICAS DE DESEMPENHO ==='],
+      ['Indicador', 'Percentual'],
+      ['Taxa de Recuperação', `${kpis.totalDebt > 0 ? ((kpis.recoveredThisMonth / kpis.totalDebt) * 100).toFixed(1) : 0}%`],
+      ['Taxa de Negociação', `${kpis.totalDebtors > 0 ? ((kpis.activeNegotiations / kpis.totalDebtors) * 100).toFixed(1) : 0}%`],
+      [''],
+      ['=== RESUMO FINANCEIRO ==='],
+      ['Item', 'Valor'],
+      ['Total em Dívida', formatCurrency(kpis.totalDebt)],
+      ['Recuperado no Mês', formatCurrency(kpis.recoveredThisMonth)],
+      ['Saldo Pendente', formatCurrency(kpis.totalDebt - kpis.recoveredThisMonth)],
     ].map(row => row.join(';')).join('\n');
 
     const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -214,7 +225,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           <select
             value={selectedManager}
             onChange={(e) => setSelectedManager(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent min-w-[200px]"
+            className="px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent transition-all hover:border-gray-400 min-w-[200px]"
           >
             <option value="all">Todos os Gestores</option>
             {managers.map((manager: any) => (

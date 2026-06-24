@@ -10,6 +10,7 @@ import { validateNegotiationSimulation, NegotiationFormErrors } from '@/features
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { AddPaymentMethodModal } from './AddPaymentMethodModal';
 
 interface CreateNegotiationProps {
@@ -295,6 +296,9 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
           <div>
             <p className="text-gray-500 text-sm mb-1">Desconto Aplicado</p>
             <p className="text-green-600 text-2xl">{formatCurrency(descontoAplicado)}</p>
+            {descontoPercentual > 0 && (
+              <p className="text-gray-600 text-sm">({descontoPercentual.toFixed(1)}%)</p>
+            )}
           </div>
           <div>
             <p className="text-gray-500 text-sm mb-1">Valor para Pagamento</p>
@@ -369,11 +373,10 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
                     </td>
                     <td className="px-4 py-3 text-gray-900">{formatCurrency(sim.installmentValue)}</td>
                     <td className="px-4 py-3">
-                      <input
-                        type="date"
+                      <DatePicker
                         value={sim.firstInstallmentDate}
-                        onChange={(e) => handleUpdateSimulation(sim.id, 'firstInstallmentDate', e.target.value)}
-                        className={`px-2 py-1 border rounded-md focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.firstInstallmentDate ? 'border-red-500' : 'border-gray-300'}`}
+                        onChange={(date) => handleUpdateSimulation(sim.id, 'firstInstallmentDate', date)}
+                        className={simulationErrors[sim.id]?.firstInstallmentDate ? 'border-red-500' : ''}
                       />
                       {simulationErrors[sim.id]?.firstInstallmentDate && (
                         <p className="text-xs text-red-500 mt-1">{simulationErrors[sim.id].firstInstallmentDate}</p>

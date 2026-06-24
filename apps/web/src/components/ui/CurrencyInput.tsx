@@ -144,6 +144,7 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
           w-full h-12 px-4 border-2 rounded-md
           focus:outline-none
           transition-all duration-200
+          text-gray-900
           ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}
           ${error ? 'border-red-500' : (isFocused ? 'border-[#0066ff]' : 'border-gray-300')}
         `}

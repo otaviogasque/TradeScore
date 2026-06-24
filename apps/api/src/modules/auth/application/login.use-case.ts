@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { createHash } from 'crypto';
 import { AuthRepository } from '../infra/auth.repository';
 import { AuditRepository } from '../../audit/infra/audit.repository';
 import { AuthTokens } from '../domain/auth.entity';
@@ -34,7 +35,7 @@ export class LoginUseCase {
       expiresIn: '7d',
     });
 
-    const refreshTokenHash = await bcrypt.hash(refreshToken, 10);
+    const refreshTokenHash = createHash('sha256').update(refreshToken).digest('hex');
     await this.authRepository.saveRefreshTokenHash(user.id, refreshTokenHash);
 
     this.auditRepository

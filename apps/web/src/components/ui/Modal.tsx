@@ -86,6 +86,7 @@ export function Modal({
 }
 
 interface ModalFooterProps {
+    children?: React.ReactNode;
     onCancel?: () => void;
     onConfirm?: () => void;
     cancelLabel?: string;
@@ -96,6 +97,7 @@ interface ModalFooterProps {
 }
 
 export function ModalFooter({
+    children,
     onCancel,
     onConfirm,
     cancelLabel = 'Cancelar',
@@ -104,6 +106,9 @@ export function ModalFooter({
     confirmLoading = false,
     confirmDisabled = false,
 }: ModalFooterProps) {
+    if (children) {
+        return <>{children}</>;
+    }
     return (
         <>
             {onCancel && (

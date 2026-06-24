@@ -75,7 +75,7 @@ export function DebtorReceiptUploadModal({ isOpen, installment, onClose, onConfi
 
     if (showConfirmStep) {
         return (
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60]">
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60]" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowConfirmStep(false); }}>
                 <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
                     <div className="p-6">
                         <div className="flex items-center justify-between mb-6">
@@ -142,7 +142,7 @@ export function DebtorReceiptUploadModal({ isOpen, installment, onClose, onConfi
     }
 
     return (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
             <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6">
                     <div className="flex items-center justify-between mb-6">
