@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { User } from '@/types';
-import { getCurrentUser, clearCurrentUser } from '@/utils/storage';
+import { getCurrentUser, clearCurrentUser } from '@/lib/utils/storage';
 import { authService } from '@/features/auth/services/auth.service';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';

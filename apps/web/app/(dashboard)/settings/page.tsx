@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { User } from '@/types';
-import { getCurrentUser } from '@/utils/storage';
+import { getCurrentUser } from '@/lib/utils/storage';
 import { Settings } from '@/features/settings/components/Settings';
 import { useRouter } from 'next/navigation';
 

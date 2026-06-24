@@ -36,7 +36,7 @@
       "@/lib/*": [
         "./src/lib/*"
       ],
-      "@/utils/*": [
+      "@/lib/utils/*": [
         "./src/lib/utils/*"
       ]
     }

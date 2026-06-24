@@ -21,7 +21,7 @@ import {
     TrendingUp
 } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
-import Vector from '@/components/ui/Vector';
+import Vector from '@/components/layout/Vector';
 
 interface SidebarProps {
     currentUser: User;
