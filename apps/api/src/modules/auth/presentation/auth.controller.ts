@@ -1,10 +1,8 @@
 ﻿import { Body, Controller, Get, Headers, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
 import { LoginUseCase } from '../application/login.use-case';
 import { LogoutUseCase } from '../application/logout.use-case';
 import { RefreshTokenUseCase } from '../application/refresh-token.use-case';
-import { SamlAuthUseCase } from '../application/saml-auth.use-case';
 import { LoginDto } from './login.dto';
 import { RefreshTokenDto } from './refresh-token.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -18,7 +16,6 @@ export class AuthController {
     private readonly loginUseCase: LoginUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
-    private readonly samlAuthUseCase: SamlAuthUseCase,
   ) {}
 
   @Public()
@@ -51,23 +48,20 @@ export class AuthController {
 
   @Public()
   @Get('saml/login')
-  @UseGuards(SamlConfigGuard, AuthGuard('saml'))
-  samlLogin() {
-    // passport-saml handles the redirect to the IdP automatically
+  @UseGuards(SamlConfigGuard)
+  samlLogin(@Res() res: any) {
+    // SamlConfigGuard throws 503 when SAML env vars are missing.
+    // When IdP is configured, integrate passport-saml here to redirect to the IdP.
+    return res.status(501).json({ message: 'SAML IdP redirect not yet implemented' });
   }
 
   @Public()
   @Post('saml/callback')
-  @UseGuards(SamlConfigGuard, AuthGuard('saml'))
+  @UseGuards(SamlConfigGuard)
   async samlCallback(@Req() req: any, @Res() res: any) {
-    const tokens = await this.samlAuthUseCase.execute(req.user);
-    const frontendUrl = (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(',')[0].trim();
-    const params = new URLSearchParams({
-      token: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
-      user: JSON.stringify(tokens.user),
-    });
-    return res.redirect(`${frontendUrl}/auth/callback?${params.toString()}`);
+    // SamlConfigGuard throws 503 when SAML env vars are missing.
+    // When IdP is configured, integrate passport-saml here to process the assertion.
+    return res.status(501).json({ message: 'SAML callback not yet implemented' });
   }
 }
 
