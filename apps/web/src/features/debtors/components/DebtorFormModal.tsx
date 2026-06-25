@@ -500,7 +500,7 @@ export function DebtorFormModal({
                                     label="CPF/CNPJ"
                                     type="text"
                                     value={formData.cpfCnpj}
-                                    onChange={(e) => setField('cpfCnpj', e.target.value)}
+                                    onChange={(e) => setField('cpfCnpj', e.target.value.replace(/[^0-9.\-/]/g, ''))}
                                     required
                                     disabled={!!editingDebtor}
                                     error={formErrors.cpfCnpj}

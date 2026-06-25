@@ -108,7 +108,7 @@ export function DebtorModal({
                   label="CPF"
                   type="text"
                   value={formData.cpfCnpj}
-                  onChange={(e) => setFormData({ ...formData, cpfCnpj: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, cpfCnpj: e.target.value.replace(/[^0-9.\-/]/g, '') })}
                   required
                 />
               </div>
