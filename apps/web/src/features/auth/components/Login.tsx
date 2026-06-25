@@ -162,6 +162,28 @@ export function Login({ onLogin }: LoginProps) {
                     </button>
                 </form>
 
+                <div className="mt-6">
+                    <div className="relative flex items-center">
+                        <div className="flex-grow border-t border-gray-200" />
+                        <span className="mx-4 text-gray-400 text-sm">ou</span>
+                        <div className="flex-grow border-t border-gray-200" />
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333/api';
+                            window.location.href = `${apiUrl}/auth/saml/login`;
+                        }}
+                        className="mt-4 w-full border border-gray-300 text-gray-700 py-3 rounded-md hover:bg-gray-50 transition flex items-center justify-center gap-2"
+                    >
+                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                        Entrar com SSO
+                    </button>
+                </div>
+
                 <div className="mt-8 pt-6 border-t border-gray-200">
                     <p className="text-gray-600 text-center mb-3">Contas de demonstração:</p>
                     <div className="space-y-2 text-sm">

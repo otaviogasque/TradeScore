@@ -13,4 +13,8 @@ export const debtorsService = {
     update: (id: string, data: any) => api.put(`/debtors/${id}`, data),
 
     remove: (id: string) => api.delete(`/debtors/${id}`),
+
+    listNotes: (id: string) => api.get(`/debtors/${id}/notes`),
+
+    createNote: (id: string, content: string) => api.post(`/debtors/${id}/notes`, { content }),
 };

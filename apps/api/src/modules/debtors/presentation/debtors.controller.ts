@@ -6,8 +6,11 @@ import { ListDebtorsUseCase } from '../application/list-debtors.use-case';
 import { GetDebtorUseCase } from '../application/get-debtor.use-case';
 import { UpdateDebtorUseCase } from '../application/update-debtor.use-case';
 import { DeleteDebtorUseCase } from '../application/delete-debtor.use-case';
+import { CreateDebtorNoteUseCase } from '../application/create-debtor-note.use-case';
+import { ListDebtorNotesUseCase } from '../application/list-debtor-notes.use-case';
 import { CreateDebtorDto } from './create-debtor.dto';
 import { UpdateDebtorDto } from './update-debtor.dto';
+import { CreateDebtorNoteDto } from './create-debtor-note.dto';
 
 @Controller('debtors')
 export class DebtorsController {
@@ -17,6 +20,8 @@ export class DebtorsController {
     private readonly getDebtorUseCase: GetDebtorUseCase,
     private readonly updateDebtorUseCase: UpdateDebtorUseCase,
     private readonly deleteDebtorUseCase: DeleteDebtorUseCase,
+    private readonly createDebtorNoteUseCase: CreateDebtorNoteUseCase,
+    private readonly listDebtorNotesUseCase: ListDebtorNotesUseCase,
   ) {}
 
   @Get()
@@ -46,5 +51,19 @@ export class DebtorsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteDebtorUseCase.execute(id);
+  }
+
+  @Get(':id/notes')
+  listNotes(@Param('id') id: string) {
+    return this.listDebtorNotesUseCase.execute(id);
+  }
+
+  @Post(':id/notes')
+  createNote(
+    @Param('id') id: string,
+    @Body() dto: CreateDebtorNoteDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.createDebtorNoteUseCase.execute(id, user.id, dto);
   }
 }

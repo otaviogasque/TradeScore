@@ -7,5 +7,6 @@ import { CommissionsRepository } from './infra/commissions.repository';
 @Module({
   controllers: [CommissionsController],
   providers: [GetCommissionsUseCase, UpdateCommissionRateUseCase, CommissionsRepository],
+  exports: [CommissionsRepository],
 })
 export class CommissionsModule {}

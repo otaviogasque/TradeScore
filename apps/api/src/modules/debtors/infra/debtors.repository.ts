@@ -34,4 +34,19 @@ export class DebtorsRepository {
   softDelete(id: string) {
     return this.prisma.debtor.update({ where: { id }, data: { deletedAt: new Date() } });
   }
+
+  createNote(data: { debtorId: string; userId: string; content: string }) {
+    return this.prisma.debtorNote.create({
+      data,
+      include: { user: { select: { id: true, name: true, role: true } } },
+    });
+  }
+
+  findNotesByDebtor(debtorId: string) {
+    return this.prisma.debtorNote.findMany({
+      where: { debtorId },
+      include: { user: { select: { id: true, name: true, role: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
 }

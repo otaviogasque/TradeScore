@@ -7,6 +7,8 @@ import { LogoutUseCase } from './application/logout.use-case';
 import { RefreshTokenUseCase } from './application/refresh-token.use-case';
 import { AuthRepository } from './infra/auth.repository';
 import { JwtStrategy } from './infra/jwt.strategy';
+import { SamlStrategy } from './infra/saml.strategy';
+import { SamlAuthUseCase } from './application/saml-auth.use-case';
 import { AuditModule } from '../audit/audit.module';
 
 @Module({
@@ -19,7 +21,7 @@ import { AuditModule } from '../audit/audit.module';
     AuditModule,
   ],
   controllers: [AuthController],
-  providers: [LoginUseCase, LogoutUseCase, RefreshTokenUseCase, AuthRepository, JwtStrategy],
+  providers: [LoginUseCase, LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy],
   exports: [JwtModule],
 })
 export class AuthModule {}

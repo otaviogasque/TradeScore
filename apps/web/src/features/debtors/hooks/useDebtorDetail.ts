@@ -18,15 +18,23 @@ export interface InstallmentStats {
     totalFines: number;
 }
 
+interface ApiNote {
+    id: string;
+    content: string;
+    createdAt: string;
+    user: { id: string; name: string; role: string };
+}
+
 export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () => void) {
     const [negotiations, setNegotiations] = useState<Negotiation[]>([]);
     const [localReceipts, setLocalReceipts] = useState<Receipt[]>([]);
     const [users, setUsersState] = useState<User[]>([]);
-    const [notes, setNotes] = useState(debtor.notes || '');
+    const [apiNotes, setApiNotes] = useState<ApiNote[]>([]);
 
     useEffect(() => {
         negotiationsService.list({ debtorId: debtor.id }).then(data => setNegotiations(data)).catch(() => {});
         usersService.list().then(data => setUsersState(data)).catch(() => {});
+        debtorsService.listNotes(debtor.id).then((data: ApiNote[]) => setApiNotes(data)).catch(() => {});
     }, [debtor.id]);
 
     const getDaysOverdue = (debtDate: string): number => {
@@ -100,10 +108,9 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
     };
 
     const handleSaveNotes = async (newNote: string) => {
-        const updatedNotes = notes + (newNote ? `\n\n[${new Date().toLocaleString()}] ${currentUser.name}:\n${newNote}` : '');
         try {
-            await debtorsService.update(debtor.id, { notes: updatedNotes });
-            setNotes(updatedNotes);
+            const created: ApiNote = await debtorsService.createNote(debtor.id, newNote);
+            setApiNotes(prev => [...prev, created]);
             auditService.create({
                 action: 'Adicionar Nota',
                 module: 'inadimplentes',
@@ -215,24 +222,9 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
         });
     };
 
-    const parseNotes = (notesText: string) => {
-        if (!notesText) return [];
-        const noteRegex = /\[([^\]]+)\]\s+([^:]+):\n([\s\S]*?)(?=\n\n\[|$)/g;
-        const parsed: { date: string; author: string; content: string }[] = [];
-        let match;
-        while ((match = noteRegex.exec(notesText)) !== null) {
-            parsed.push({ date: match[1], author: match[2], content: match[3].trim() });
-        }
-        return parsed;
-    };
-
-    const getUserRoleByName = (authorName: string): string => {
-        const user = users.find(u => u.name === authorName);
-        return user?.role || 'operador';
-    };
-
     const getRoleColor = (authorName: string) => {
-        const role = getUserRoleByName(authorName);
+        const user = users.find(u => u.name === authorName);
+        const role = user?.role || 'operador';
         const roleColors: Record<string, { bg: string; text: string; border: string }> = {
             admin: { bg: '#FFFFFF', text: '#000000', border: '#3B82F6' },
             gerente: { bg: '#FFFFFF', text: '#000000', border: '#A855F7' },
@@ -242,12 +234,15 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
         return roleColors[role] || roleColors.operador;
     };
 
-    const stickyNotes = parseNotes(notes);
+    const stickyNotes = apiNotes.map(n => ({
+        date: new Date(n.createdAt).toLocaleString('pt-BR'),
+        author: n.user.name,
+        content: n.content,
+    }));
 
     return {
         negotiations,
         localReceipts,
-        notes,
         stickyNotes,
         installmentStats,
         minNegotiationValue,

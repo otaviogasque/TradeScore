@@ -5,6 +5,8 @@ import { ListDebtorsUseCase } from './application/list-debtors.use-case';
 import { GetDebtorUseCase } from './application/get-debtor.use-case';
 import { UpdateDebtorUseCase } from './application/update-debtor.use-case';
 import { DeleteDebtorUseCase } from './application/delete-debtor.use-case';
+import { CreateDebtorNoteUseCase } from './application/create-debtor-note.use-case';
+import { ListDebtorNotesUseCase } from './application/list-debtor-notes.use-case';
 import { DebtorsRepository } from './infra/debtors.repository';
 import { NotificationsModule } from '../notifications/notifications.module';
 
@@ -17,6 +19,8 @@ import { NotificationsModule } from '../notifications/notifications.module';
     GetDebtorUseCase,
     UpdateDebtorUseCase,
     DeleteDebtorUseCase,
+    CreateDebtorNoteUseCase,
+    ListDebtorNotesUseCase,
     DebtorsRepository,
   ],
   exports: [DebtorsRepository],

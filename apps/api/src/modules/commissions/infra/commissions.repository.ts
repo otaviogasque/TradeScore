@@ -34,4 +34,12 @@ export class CommissionsRepository {
       create: { userId, rate },
     });
   }
+
+  createCommission(data: { negotiationId: string; userId: string; amount: number; rate: number }) {
+    return this.prisma.commission.upsert({
+      where: { negotiationId: data.negotiationId },
+      update: { amount: data.amount, rate: data.rate },
+      create: data,
+    });
+  }
 }
