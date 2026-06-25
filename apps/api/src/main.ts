@@ -23,23 +23,17 @@ const logger = WinstonModule.createLogger({
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger });
 
-  // TODO: reativar CORS quando for configurar produção
-  // app.use((req: any, res: any, next: any) => {
-  //   const origin = req.headers.origin;
-  //   if (origin && ALLOWED_ORIGINS.includes(origin)) {
-  //     res.setHeader('Access-Control-Allow-Origin', origin);
-  //     res.setHeader('Vary', 'Origin');
-  //   }
-  //   res.setHeader('Access-Control-Allow-Credentials', 'true');
-  //   res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS');
-  //   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Cookie');
-  //   res.setHeader('Access-Control-Max-Age', '86400');
-  //   if (req.method === 'OPTIONS') {
-  //     res.status(204).end();
-  //     return;
-  //   }
-  //   next();
-  // });
+  // CORS aberto — restringir por origem quando for para produção definitiva
+  app.use((req: any, res: any, next: any) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.setGlobalPrefix('api');
