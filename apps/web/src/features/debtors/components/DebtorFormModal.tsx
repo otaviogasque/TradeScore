@@ -127,12 +127,48 @@ export function DebtorFormModal({
 }: DebtorFormModalProps) {
     const [formData, setFormData] = useState(initFormData(editingDebtor));
     const [formErrors, setFormErrors] = useState<DebtorFormErrors>({});
+    const [cepLoading, setCepLoading] = useState(false);
+    const [cepError, setCepError] = useState('');
 
     const priorityCountries = ['Brasil', ...getTopCountries(existingDebtors)];
 
     const setField = <K extends keyof typeof formData>(key: K, value: typeof formData[K]) => {
         setFormData(prev => ({ ...prev, [key]: value }));
         setFormErrors(prev => ({ ...prev, [key]: undefined }));
+    };
+
+    const handleCepChange = async (raw: string) => {
+        const digits = raw.replace(/\D/g, '').slice(0, 8);
+        const formatted = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+        setField('zipCode', formatted);
+        setCepError('');
+
+        if (digits.length === 8) {
+            setCepLoading(true);
+            try {
+                const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+                const data = await res.json();
+                if (data.erro) {
+                    setCepError('CEP não encontrado');
+                } else {
+                    setFormData(prev => ({
+                        ...prev,
+                        zipCode: formatted,
+                        address: data.logradouro
+                            ? `${data.logradouro}${data.bairro ? ', ' + data.bairro : ''}`
+                            : prev.address,
+                        city: data.localidade || prev.city,
+                        state: data.uf || prev.state,
+                        country: 'Brasil',
+                    }));
+                    setFormErrors(prev => ({ ...prev, address: undefined, city: undefined, state: undefined, zipCode: undefined }));
+                }
+            } catch {
+                setCepError('Erro ao buscar CEP');
+            } finally {
+                setCepLoading(false);
+            }
+        }
     };
 
     // Cálculos do Resumo
@@ -290,7 +326,27 @@ export function DebtorFormModal({
                         {/* Seção 2: Endereço */}
                         <div>
                             <h3 className="text-gray-700 mb-4">Endereço</h3>
-                            <div className="grid grid-cols-1 gap-4">
+                            {/* CEP primeiro — auto-preenche os demais campos via ViaCEP */}
+                            <div className="grid grid-cols-3 gap-4">
+                                <div>
+                                    <FloatingLabelInput
+                                        label="CEP"
+                                        type="text"
+                                        value={formData.zipCode}
+                                        onChange={(e) => handleCepChange(e.target.value)}
+                                        required
+                                        error={formErrors.zipCode}
+                                        placeholder="00000-000"
+                                    />
+                                    {cepLoading && (
+                                        <p className="text-xs text-blue-500 mt-1 ml-1">Buscando endereço…</p>
+                                    )}
+                                    {cepError && !cepLoading && (
+                                        <p className="text-xs text-red-500 mt-1 ml-1">{cepError}</p>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 gap-4 mt-4">
                                 <FloatingLabelInput
                                     label="Endereço"
                                     type="text"
@@ -317,16 +373,6 @@ export function DebtorFormModal({
                                     required
                                     error={formErrors.state}
                                 />
-                                <FloatingLabelInput
-                                    label="CEP"
-                                    type="text"
-                                    value={formData.zipCode}
-                                    onChange={(e) => setField('zipCode', e.target.value)}
-                                    required
-                                    error={formErrors.zipCode}
-                                />
-                            </div>
-                            <div className="grid grid-cols-1 gap-4 mt-4">
                                 <FloatingLabelCombobox
                                     label="País"
                                     value={formData.country}
