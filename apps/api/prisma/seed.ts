@@ -95,7 +95,7 @@ async function main() {
     const hash = await bcrypt.hash(u.password, 10);
     const user = await prisma.user.upsert({
       where: { email: u.email },
-      update: {},
+      update: { passwordHash: hash },
       create: { name: u.name, email: u.email, passwordHash: hash, role: u.role },
     });
     await db.userRoleAssignment.upsert({
@@ -109,34 +109,54 @@ async function main() {
 
   // ── Payment Methods ──────────────────────────────────────────────────────
   const paymentMethods = [
-    {
-      name: 'PIX',
-      type: 'manual',
-      method: 'pix',
-      enabled: true,
-      isInstantPayment: true,
-      maxInstallments: 1,
-      minInstallmentValue: 1,
-    },
-    {
-      name: 'Transferência Bancária',
-      type: 'manual',
-      method: 'transferencia_bancaria',
-      enabled: true,
-      isInstantPayment: false,
-      maxInstallments: 1,
-      minInstallmentValue: 1,
-    },
-    {
-      name: 'Boleto',
-      type: 'manual',
-      method: 'boleto',
-      enabled: true,
-      isInstantPayment: false,
-      maxInstallments: 12,
-      minInstallmentValue: 50,
-    },
-  ];
+    // PIX
+    { name: 'PIX',                                          type: 'manual',     method: 'pix',                    isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'PIX Itaú',                                     type: 'manual',     method: 'pix',                    isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'PIX Santander',                                type: 'manual',     method: 'pix',                    isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'PIX GetNet Maquineta',                         type: 'manual',     method: 'pix',                    isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'PIX Rede Maquineta',                           type: 'manual',     method: 'pix',                    isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    // Boleto
+    { name: 'Boleto',                                       type: 'manual',     method: 'boleto',                 isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Boleto Entrada a Pagar',                       type: 'manual',     method: 'boleto',                 isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Boleto Parcelado',                             type: 'manual',     method: 'boleto',                 isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Boleto Parcelado 1x',                          type: 'manual',     method: 'boleto',                 isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 50 },
+    // Transferência
+    { name: 'Transferência Bancária',                       type: 'manual',     method: 'transferencia_bancaria', isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Remessa Online à Vista',                       type: 'manual',     method: 'transferencia_bancaria', isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Remessa Online Parcelado',                     type: 'manual',     method: 'transferencia_bancaria', isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    // Cartão de Crédito
+    { name: 'Cartão de Crédito',                            type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'CC Recorrente',                                type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Asaas',                                        type: 'automatico', method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Cartão de Crédito - Asaas',                    type: 'automatico', method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Cartão de Crédito - Asaas - Manual',           type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Cartão de Crédito - Asaas - à Vista - Manual', type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Cartão de Crédito à Vista - Asaas',            type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Cartão de Crédito - Cielo',                    type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Cartão de Crédito - Cielo - Manual',           type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Cartão de Crédito - Cielo - à Vista - Manual', type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Cartão de Crédito à Vista - Cielo',            type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Cartão de Crédito - Cielo Recorrente - Manual',type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Cartão de Crédito - GetNet - Manual',          type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Cartão de Crédito - À Vista - GetNet - Manual',type: 'manual',     method: 'cartao_credito',         isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 1  },
+    // Cartão de Débito
+    { name: 'Cartão de Débito - GetNet - Manual',           type: 'manual',     method: 'cartao_debito',          isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    // PayPal
+    { name: 'PayPal',                                       type: 'manual',     method: 'outro',                  isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Paypal à Vista',                               type: 'manual',     method: 'outro',                  isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Paypal Parcelado',                             type: 'manual',     method: 'outro',                  isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Paypal Parcelado - Manual',                    type: 'manual',     method: 'outro',                  isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    // Internacional / Outros
+    { name: 'Bic Angola à Vista',                           type: 'manual',     method: 'outro',                  isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Bic Angola Parcelado',                         type: 'manual',     method: 'outro',                  isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Principia',                                    type: 'manual',     method: 'outro',                  isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
+    { name: 'Principia à Vista',                            type: 'manual',     method: 'outro',                  isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Japão',                                        type: 'manual',     method: 'outro',                  isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 1  },
+    { name: 'Criptomoeda à Vista',                          type: 'manual',     method: 'outro',                  isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Dinheiro',                                     type: 'manual',     method: 'outro',                  isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'Meios Alternativos',                           type: 'manual',     method: 'outro',                  isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 1  },
+    { name: 'Outros',                                       type: 'manual',     method: 'outro',                  isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 1  },
+  ].map(pm => ({ ...pm, enabled: true }));
 
   for (const pm of paymentMethods) {
     const existing = await prisma.paymentMethod.findFirst({ where: { name: pm.name } });

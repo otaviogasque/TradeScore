@@ -7,8 +7,10 @@ import { UpdateNegotiationUseCase } from './application/update-negotiation.use-c
 import { CloseNegotiationUseCase } from './application/close-negotiation.use-case';
 import { DeleteNegotiationUseCase } from './application/delete-negotiation.use-case';
 import { NegotiationsRepository } from './infra/negotiations.repository';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
+  imports: [NotificationsModule],
   controllers: [NegotiationsController],
   providers: [
     CreateNegotiationsUseCase,

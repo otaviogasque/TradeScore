@@ -1,9 +1,10 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api';
 
-const getAccessToken = () => {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem('accessToken');
-};
+// Access token mantido apenas em memória — não persiste no localStorage (mitiga XSS)
+// Em page reload o primeiro request 401 dispara refreshAccessToken automaticamente
+let _inMemoryAccessToken: string | null = null;
+
+const getAccessToken = () => _inMemoryAccessToken;
 
 const getRefreshToken = () => {
     if (typeof window === 'undefined') return null;
@@ -11,15 +12,15 @@ const getRefreshToken = () => {
 };
 
 const setTokens = (accessToken: string, refreshToken: string) => {
-    localStorage.setItem('accessToken', accessToken);
+    _inMemoryAccessToken = accessToken;
+    // Refresh token persiste para manter sessão entre reloads
     localStorage.setItem('refreshToken', refreshToken);
-    // Cookie lido pelo middleware (Edge Runtime não acessa localStorage)
-    // max-age=604800 (7d) para sobreviver aos refreshes automáticos do access token (15min)
+    // Cookie lido pelo proxy/middleware (Edge Runtime não acessa localStorage nem variáveis de módulo)
     document.cookie = `access_token=${accessToken}; path=/; max-age=604800; SameSite=Lax`;
 };
 
 const clearTokens = () => {
-    localStorage.removeItem('accessToken');
+    _inMemoryAccessToken = null;
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('currentUser');
     document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';

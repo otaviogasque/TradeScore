@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsController } from './presentation/payments.controller';
 import { PaymentMethodsController } from './presentation/payment-methods.controller';
 import { CreatePaymentsUseCase } from './application/create-payments.use-case';
@@ -13,6 +14,7 @@ import { PaymentsRepository } from './infra/payments.repository';
 import { PaymentMethodsRepository } from './infra/payment-methods.repository';
 
 @Module({
+  imports: [NotificationsModule],
   controllers: [PaymentsController, PaymentMethodsController],
   providers: [
     CreatePaymentsUseCase,

@@ -7,6 +7,7 @@ interface FloatingLabelInputProps {
     type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'tel';
     value: string | number;
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onBlur?: () => void;
     required?: boolean;
     disabled?: boolean;
     placeholder?: string;
@@ -22,6 +23,7 @@ export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
     type = 'text',
     value,
     onChange,
+    onBlur,
     required = false,
     disabled = false,
     placeholder = '',
@@ -42,7 +44,7 @@ export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
                 value={value ?? ''}
                 onChange={onChange}
                 onFocus={() => setIsFocused(true)}
-                onBlur={() => setIsFocused(false)}
+                onBlur={() => { setIsFocused(false); onBlur?.(); }}
                 disabled={disabled}
                 required={required}
                 step={step}

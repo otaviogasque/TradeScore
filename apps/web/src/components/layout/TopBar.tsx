@@ -2,7 +2,7 @@
 
 import { User } from '@/types';
 import { LogOut, Menu } from 'lucide-react';
-import { useState } from 'react';
+import { Logo } from '@/components/layout/Logo';
 
 interface TopBarProps {
     currentUser: User;
@@ -11,20 +11,9 @@ interface TopBarProps {
 }
 
 export function TopBar({ currentUser, onLogout, onToggleMobileSidebar }: TopBarProps) {
-    const [showUserMenu, setShowUserMenu] = useState(false);
-
-    const getRoleLabel = (role: string) => {
-        const roles: { [key: string]: string } = {
-            admin: 'Administrador',
-            manager: 'Gestor',
-            operator: 'Operador',
-        };
-        return roles[role] || role;
-    };
-
     return (
-        <div className="bg-[#202427] h-14 flex items-center justify-between px-4 lg:px-6 border-b border-white/10">
-            {/* Left side - Mobile menu button */}
+        <div className="bg-black h-16 flex items-center justify-between px-4 lg:px-6 border-b border-white/10">
+            {/* Left side - Logo + mobile menu button */}
             <div className="flex items-center gap-3">
                 <button
                     onClick={onToggleMobileSidebar}
@@ -33,9 +22,10 @@ export function TopBar({ currentUser, onLogout, onToggleMobileSidebar }: TopBarP
                 >
                     <Menu className="w-5 h-5" />
                 </button>
+                <Logo size="small" />
             </div>
 
-            {/* Right side - User info and actions */}
+            {/* Right side - Actions */}
             <div className="flex items-center gap-2 lg:gap-3">
                 <button
                     onClick={onLogout}

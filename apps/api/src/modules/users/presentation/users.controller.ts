@@ -8,7 +8,6 @@ import { CreateUserDto } from './create-user.dto';
 import { UpdateUserDto } from './update-user.dto';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 
-@Roles('ADMIN')
 @Controller('users')
 export class UsersController {
   constructor(
@@ -20,26 +19,31 @@ export class UsersController {
   ) {}
 
   @Get()
+  @Roles('ADMIN', 'MANAGER')
   list() {
     return this.listUsersUseCase.execute();
   }
 
   @Get(':id')
+  @Roles('ADMIN', 'MANAGER')
   get(@Param('id') id: string) {
     return this.getUserUseCase.execute(id);
   }
 
   @Post()
+  @Roles('ADMIN', 'MANAGER')
   create(@Body() dto: CreateUserDto) {
     return this.createUsersUseCase.execute(dto);
   }
 
   @Put(':id')
+  @Roles('ADMIN', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.updateUserUseCase.execute(id, dto);
   }
 
   @Delete(':id')
+  @Roles('ADMIN')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteUserUseCase.execute(id);

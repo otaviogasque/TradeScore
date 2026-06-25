@@ -38,13 +38,13 @@ export class NegotiationsController {
   }
 
   @Put(':id')
-  @Roles('ADMIN', 'GESTOR')
+  @Roles('ADMIN', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdateNegotiationDto) {
     return this.updateNegotiationUseCase.execute(id, dto);
   }
 
   @Put(':id/close')
-  @Roles('ADMIN', 'GESTOR')
+  @Roles('ADMIN', 'MANAGER')
   close(@Param('id') id: string, @Body() dto: CloseNegotiationDto) {
     return this.closeNegotiationUseCase.execute(id, dto.reason);
   }

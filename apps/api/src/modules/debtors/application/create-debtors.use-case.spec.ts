@@ -1,5 +1,6 @@
 import { CreateDebtorsUseCase } from './create-debtors.use-case';
 import { DebtorsRepository } from '../infra/debtors.repository';
+import { NotificationsService } from '../../notifications/application/notifications.service';
 
 const mockCreatedDebtor = {
   id: 'dbt-001',
@@ -23,12 +24,16 @@ const mockRepo: Partial<DebtorsRepository> = {
   create: jest.fn().mockResolvedValue(mockCreatedDebtor),
 };
 
+const mockNotifications: Partial<NotificationsService> = {
+  notifyManagers: jest.fn().mockResolvedValue(undefined),
+};
+
 describe('CreateDebtorsUseCase', () => {
   let useCase: CreateDebtorsUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new CreateDebtorsUseCase(mockRepo as DebtorsRepository);
+    useCase = new CreateDebtorsUseCase(mockRepo as DebtorsRepository, mockNotifications as NotificationsService);
   });
 
   it('cria devedor e retorna resposta mapeada', async () => {

@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { UpdatePaymentUseCase } from './update-payment.use-case';
 import { PaymentsRepository } from '../infra/payments.repository';
+import { NotificationsService } from '../../notifications/application/notifications.service';
 
 const mockExisting = {
   id: 'pay-001',
@@ -19,12 +20,16 @@ const mockRepo: Partial<PaymentsRepository> = {
   update: jest.fn().mockResolvedValue(mockUpdated),
 };
 
+const mockNotifications: Partial<NotificationsService> = {
+  notifyManagers: jest.fn().mockResolvedValue(undefined),
+};
+
 describe('UpdatePaymentUseCase', () => {
   let useCase: UpdatePaymentUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new UpdatePaymentUseCase(mockRepo as PaymentsRepository);
+    useCase = new UpdatePaymentUseCase(mockRepo as PaymentsRepository, mockNotifications as NotificationsService);
     (mockRepo.findById as jest.Mock).mockResolvedValue(mockExisting);
   });
 

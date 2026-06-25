@@ -4,10 +4,14 @@ import { toNegotiationResponse, NEGOTIATION_STATUS_TO_PRISMA } from '../domain/n
 import { ResourceNotFoundException, InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
 import { canCloseNegotiation } from '../domain/negotiation-rules';
 import { NegotiationStatus } from '../domain/negotiation-status';
+import { NotificationsService } from '../../notifications/application/notifications.service';
 
 @Injectable()
 export class CloseNegotiationUseCase {
-  constructor(private readonly negotiationsRepository: NegotiationsRepository) {}
+  constructor(
+    private readonly negotiationsRepository: NegotiationsRepository,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async execute(id: string, reason?: string) {
     const negotiation = await this.negotiationsRepository.findById(id);
@@ -27,6 +31,12 @@ export class CloseNegotiationUseCase {
         : negotiation.notes,
     });
 
-    return toNegotiationResponse(updated);
+    const response = toNegotiationResponse(updated);
+    this.notificationsService.notifyManagers(
+      'WARNING',
+      'Negociação encerrada',
+      `Negociação com ${(negotiation as any).debtor?.name ?? 'devedor'} foi encerrada${reason ? ': ' + reason : ''}.`,
+    ).catch(() => {});
+    return response;
   }
 }

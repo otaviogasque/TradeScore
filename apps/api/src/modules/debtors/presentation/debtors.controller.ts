@@ -30,19 +30,19 @@ export class DebtorsController {
   }
 
   @Post()
-  @Roles('ADMIN', 'GESTOR')
+  @Roles('ADMIN', 'MANAGER')
   create(@Body() dto: CreateDebtorDto, @CurrentUser() user: { id: string }) {
     return this.createDebtorsUseCase.execute(dto, user.id);
   }
 
   @Put(':id')
-  @Roles('ADMIN', 'GESTOR')
+  @Roles('ADMIN', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdateDebtorDto) {
     return this.updateDebtorUseCase.execute(id, dto);
   }
 
   @Delete(':id')
-  @Roles('ADMIN', 'GESTOR')
+  @Roles('ADMIN', 'MANAGER')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteDebtorUseCase.execute(id);

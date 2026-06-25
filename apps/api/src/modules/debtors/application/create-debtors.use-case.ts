@@ -3,10 +3,14 @@ import { DebtorsRepository } from '../infra/debtors.repository';
 import { CreateDebtorDto } from '../presentation/create-debtor.dto';
 import { DEBTOR_STATUS_TO_PRISMA, toDebtorResponse } from '../domain/debtors.entity';
 import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
+import { NotificationsService } from '../../notifications/application/notifications.service';
 
 @Injectable()
 export class CreateDebtorsUseCase {
-  constructor(private readonly debtorsRepository: DebtorsRepository) {}
+  constructor(
+    private readonly debtorsRepository: DebtorsRepository,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async execute(dto: CreateDebtorDto, createdById: string) {
     let debtor: any;
@@ -46,6 +50,12 @@ export class CreateDebtorsUseCase {
       }
       throw err;
     }
-    return toDebtorResponse(debtor);
+    const response = toDebtorResponse(debtor);
+    this.notificationsService.notifyManagers(
+      'INFO',
+      'Novo inadimplente cadastrado',
+      `${response.name} foi adicionado à carteira de inadimplentes.`,
+    ).catch(() => {});
+    return response;
   }
 }

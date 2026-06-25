@@ -187,8 +187,8 @@ export function DebtorReceiptUploadModal({ isOpen, installment, onClose, onConfi
                                     </div>
                                 </div>
                             </div>
-                            <input id="file-input-receipt" type="file" accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) applyFile(f); }} className="hidden" />
-                            <p className="text-center text-gray-500 text-xs">Formatos aceitos: Imagens (JPG, PNG, GIF, WebP) e PDF • Tamanho máximo: 10MB</p>
+                            <input id="file-input-receipt" type="file" accept="image/jpeg,image/png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => { const f = e.target.files?.[0]; if (f) applyFile(f); }} className="hidden" />
+                            <p className="text-center text-gray-500 text-xs">Formatos aceitos: JPG, PNG, PDF e DOCX • Tamanho máximo: 7.5MB</p>
                         </>
                     ) : (
                         <div className="mb-6">
