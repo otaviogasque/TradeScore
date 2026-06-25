@@ -1,5 +1,5 @@
 'use client';
-
+// v2
 import { useState } from 'react';
 import { Debtor, DebtorStatus } from '@/features/debtors/types/debtor.types';
 import { User } from '@/features/users/types/user.types';
