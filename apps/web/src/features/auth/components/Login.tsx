@@ -170,8 +170,15 @@ export function Login({ onLogin }: LoginProps) {
                     </div>
                     <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                             const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333/api';
+                            try {
+                                const res = await fetch(`${apiUrl}/auth/saml/login`, { method: 'GET', redirect: 'manual' });
+                                if (res.status === 503) {
+                                    setError('SSO não está configurado neste ambiente.');
+                                    return;
+                                }
+                            } catch {}
                             window.location.href = `${apiUrl}/auth/saml/login`;
                         }}
                         className="mt-4 w-full border border-gray-300 text-gray-700 py-3 rounded-md hover:bg-gray-50 transition flex items-center justify-center gap-2"

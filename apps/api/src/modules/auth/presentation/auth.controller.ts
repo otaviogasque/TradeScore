@@ -8,6 +8,7 @@ import { SamlAuthUseCase } from '../application/saml-auth.use-case';
 import { LoginDto } from './login.dto';
 import { RefreshTokenDto } from './refresh-token.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { SamlConfigGuard } from '../infra/saml-config.guard';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { Public } from '../../../shared/decorators/public.decorator';
 
@@ -50,14 +51,14 @@ export class AuthController {
 
   @Public()
   @Get('saml/login')
-  @UseGuards(AuthGuard('saml'))
+  @UseGuards(SamlConfigGuard, AuthGuard('saml'))
   samlLogin() {
     // passport-saml handles the redirect to the IdP automatically
   }
 
   @Public()
   @Post('saml/callback')
-  @UseGuards(AuthGuard('saml'))
+  @UseGuards(SamlConfigGuard, AuthGuard('saml'))
   async samlCallback(@Req() req: any, @Res() res: any) {
     const tokens = await this.samlAuthUseCase.execute(req.user);
     const frontendUrl = (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(',')[0].trim();
