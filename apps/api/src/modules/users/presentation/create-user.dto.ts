@@ -12,7 +12,7 @@ export class CreateUserDto {
   email: string;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(8, { message: 'Senha deve ter no mínimo 8 caracteres' })
   password: string;
 
   @IsIn(VALID_ROLES)

@@ -17,7 +17,6 @@ export const setCurrentUser = (user: any) => {
 export const clearCurrentUser = () => {
     if (typeof window !== 'undefined') {
         localStorage.removeItem('currentUser');
-        localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
     }
 };

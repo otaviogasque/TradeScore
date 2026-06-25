@@ -182,6 +182,7 @@ export function DebtorModal({
                   type="date"
                   value={formData.purchaseDate}
                   onChange={(e) => setFormData({ ...formData, purchaseDate: e.target.value })}
+                  max={new Date().toISOString().split('T')[0]}
                   required
                   placeholder="dd/mm/aaaa"
                 />

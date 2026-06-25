@@ -2,6 +2,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 const logger = WinstonModule.createLogger({
@@ -17,6 +18,7 @@ const logger = WinstonModule.createLogger({
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger });
+  app.use(helmet());
   app.setGlobalPrefix('api');
   app.enableCors({
     origin: process.env.FRONTEND_URL

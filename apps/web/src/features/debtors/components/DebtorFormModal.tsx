@@ -14,7 +14,46 @@ import { FloatingLabelInput, FloatingLabelSelect, FloatingLabelCombobox } from '
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 
 const PRODUCTS = ['Tribo', 'Aldeia', 'Upgrade'];
-const PAYMENT_METHODS = ['Asaas', 'Boleto', 'Cartão de Crédito', 'PayPal', 'CC Recorrente', 'Meios Alternativos', 'Outros'];
+const PAYMENT_METHODS = [
+    'Asaas',
+    'Bic Angola à Vista',
+    'Bic Angola Parcelado',
+    'Boleto',
+    'Boleto Entrada a Pagar',
+    'Boleto Parcelado',
+    'Boleto Parcelado 1x',
+    'Cartão de Crédito',
+    'Cartão de Crédito - Asaas',
+    'Cartão de Crédito - Asaas - à Vista - Manual',
+    'Cartão de Crédito - Asaas - Manual',
+    'Cartão de Crédito - À Vista - GetNet - Manual',
+    'Cartão de Crédito - Cielo',
+    'Cartão de Crédito - Cielo - à Vista - Manual',
+    'Cartão de Crédito - Cielo - Manual',
+    'Cartão de Crédito - Cielo Recorrente - Manual',
+    'Cartão de Crédito - GetNet - Manual',
+    'Cartão de Crédito à Vista - Asaas',
+    'Cartão de Crédito à Vista - Cielo',
+    'Cartão de Débito - GetNet - Manual',
+    'CC Recorrente',
+    'Criptomoeda à Vista',
+    'Dinheiro',
+    'Japão',
+    'Meios Alternativos',
+    'PayPal',
+    'Paypal à Vista',
+    'Paypal Parcelado',
+    'Paypal Parcelado - Manual',
+    'PIX GetNet Maquineta',
+    'PIX Itaú',
+    'PIX Rede Maquineta',
+    'PIX Santander',
+    'Principia',
+    'Principia à Vista',
+    'Remessa Online à Vista',
+    'Remessa Online Parcelado',
+    'Outros',
+];
 const COUNTRIES = [
     'Afeganistão', 'África do Sul', 'Albânia', 'Alemanha', 'Andorra', 'Angola', 'Antígua e Barbuda',
     'Arábia Saudita', 'Argélia', 'Argentina', 'Armênia', 'Austrália', 'Áustria', 'Azerbaijão',
@@ -44,6 +83,90 @@ const COUNTRIES = [
     'Vaticano', 'Venezuela', 'Vietnã', 'Zâmbia', 'Zimbábue',
 ];
 
+const COUNTRY_CODES: Record<string, string> = {
+    'Afeganistão': 'af', 'África do Sul': 'za', 'Albânia': 'al', 'Alemanha': 'de',
+    'Andorra': 'ad', 'Angola': 'ao', 'Antígua e Barbuda': 'ag', 'Arábia Saudita': 'sa',
+    'Argélia': 'dz', 'Argentina': 'ar', 'Armênia': 'am', 'Austrália': 'au',
+    'Áustria': 'at', 'Azerbaijão': 'az', 'Bahamas': 'bs', 'Bangladesh': 'bd',
+    'Barbados': 'bb', 'Barein': 'bh', 'Bélgica': 'be', 'Belize': 'bz',
+    'Benin': 'bj', 'Bielorrússia': 'by', 'Bolívia': 'bo', 'Bósnia e Herzegovina': 'ba',
+    'Botsuana': 'bw', 'Brasil': 'br', 'Brunei': 'bn', 'Bulgária': 'bg',
+    'Burquina Fasso': 'bf', 'Burundi': 'bi', 'Butão': 'bt', 'Cabo Verde': 'cv',
+    'Camarões': 'cm', 'Camboja': 'kh', 'Canadá': 'ca', 'Catar': 'qa',
+    'Cazaquistão': 'kz', 'Chade': 'td', 'Chile': 'cl', 'China': 'cn',
+    'Chipre': 'cy', 'Colômbia': 'co', 'Comores': 'km', 'Congo': 'cg',
+    'Coreia do Norte': 'kp', 'Coreia do Sul': 'kr', 'Costa do Marfim': 'ci', 'Costa Rica': 'cr',
+    'Croácia': 'hr', 'Cuba': 'cu', 'Dinamarca': 'dk', 'Djibuti': 'dj',
+    'Dominica': 'dm', 'Egito': 'eg', 'El Salvador': 'sv', 'Emirados Árabes Unidos': 'ae',
+    'Equador': 'ec', 'Eritreia': 'er', 'Eslováquia': 'sk', 'Eslovênia': 'si',
+    'Espanha': 'es', 'Estados Unidos': 'us', 'Estônia': 'ee', 'Etiópia': 'et',
+    'Fiji': 'fj', 'Filipinas': 'ph', 'Finlândia': 'fi', 'França': 'fr',
+    'Gabão': 'ga', 'Gâmbia': 'gm', 'Gana': 'gh', 'Geórgia': 'ge',
+    'Granada': 'gd', 'Grécia': 'gr', 'Guatemala': 'gt', 'Guiana': 'gy',
+    'Guiné': 'gn', 'Guiné-Bissau': 'gw', 'Guiné Equatorial': 'gq', 'Haiti': 'ht',
+    'Honduras': 'hn', 'Hungria': 'hu', 'Iêmen': 'ye', 'Índia': 'in',
+    'Indonésia': 'id', 'Irã': 'ir', 'Iraque': 'iq', 'Irlanda': 'ie',
+    'Islândia': 'is', 'Israel': 'il', 'Itália': 'it', 'Jamaica': 'jm',
+    'Japão': 'jp', 'Jordânia': 'jo', 'Kênia': 'ke', 'Kiribati': 'ki',
+    'Kosovo': 'xk', 'Kuwait': 'kw', 'Laos': 'la', 'Lesoto': 'ls',
+    'Letônia': 'lv', 'Líbano': 'lb', 'Libéria': 'lr', 'Líbia': 'ly',
+    'Liechtenstein': 'li', 'Lituânia': 'lt', 'Luxemburgo': 'lu', 'Macedônia do Norte': 'mk',
+    'Madagascar': 'mg', 'Malásia': 'my', 'Malawi': 'mw', 'Maldivas': 'mv',
+    'Mali': 'ml', 'Malta': 'mt', 'Marrocos': 'ma', 'Maurício': 'mu',
+    'Mauritânia': 'mr', 'México': 'mx', 'Micronésia': 'fm', 'Moçambique': 'mz',
+    'Moldávia': 'md', 'Mônaco': 'mc', 'Mongólia': 'mn', 'Montenegro': 'me',
+    'Myanmar': 'mm', 'Namíbia': 'na', 'Nauru': 'nr', 'Nepal': 'np',
+    'Nicarágua': 'ni', 'Níger': 'ne', 'Nigéria': 'ng', 'Noruega': 'no',
+    'Nova Zelândia': 'nz', 'Omã': 'om', 'Países Baixos': 'nl', 'Palau': 'pw',
+    'Palestina': 'ps', 'Panamá': 'pa', 'Papua Nova Guiné': 'pg', 'Paquistão': 'pk',
+    'Paraguai': 'py', 'Peru': 'pe', 'Polônia': 'pl', 'Portugal': 'pt',
+    'Quênia': 'ke', 'Quirguistão': 'kg', 'Reino Unido': 'gb', 'República Centro-Africana': 'cf',
+    'República Democrática do Congo': 'cd', 'República Dominicana': 'do', 'República Tcheca': 'cz', 'Romênia': 'ro',
+    'Ruanda': 'rw', 'Rússia': 'ru', 'Salomão': 'sb', 'Samoa': 'ws',
+    'San Marino': 'sm', 'Santa Lúcia': 'lc', 'São Cristóvão e Névis': 'kn', 'São Tomé e Príncipe': 'st',
+    'São Vicente e Granadinas': 'vc', 'Senegal': 'sn', 'Serra Leoa': 'sl', 'Sérvia': 'rs',
+    'Seychelles': 'sc', 'Singapura': 'sg', 'Síria': 'sy', 'Somália': 'so',
+    'Sri Lanka': 'lk', 'Sudão': 'sd', 'Sudão do Sul': 'ss', 'Suécia': 'se',
+    'Suíça': 'ch', 'Suriname': 'sr', 'Tailândia': 'th', 'Tanzânia': 'tz',
+    'Timor-Leste': 'tl', 'Togo': 'tg', 'Tonga': 'to', 'Trinidad e Tobago': 'tt',
+    'Tunísia': 'tn', 'Turcomenistão': 'tm', 'Turquia': 'tr', 'Tuvalu': 'tv',
+    'Ucrânia': 'ua', 'Uganda': 'ug', 'Uruguai': 'uy', 'Uzbequistão': 'uz',
+    'Vanuatu': 'vu', 'Vaticano': 'va', 'Venezuela': 've', 'Vietnã': 'vn',
+    'Zâmbia': 'zm', 'Zimbábue': 'zw',
+};
+
+interface ZipResult { city: string; state: string; address?: string; source: string; }
+
+async function lookupNominatim(zip: string, cc: string): Promise<ZipResult | null> {
+    try {
+        const url = `https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(zip)}&countrycodes=${cc}&format=json&addressdetails=1&limit=1`;
+        const res = await fetch(url, { headers: { 'User-Agent': 'TradeScore/1.0' } });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!Array.isArray(data) || !data.length) return null;
+        const a = data[0]?.address ?? {};
+        const city = a.city || a.town || a.village || a.municipality || a.county || a.suburb || '';
+        const state = a.state || a.province || a.region || '';
+        if (!city && !state) return null;
+        return { city, state, address: a.road || undefined, source: 'OpenStreetMap' };
+    } catch { return null; }
+}
+
+async function lookupZippopotam(zip: string, cc: string): Promise<ZipResult | null> {
+    try {
+        const res = await fetch(`https://api.zippopotam.us/${cc}/${zip}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const place = data.places?.[0];
+        if (!place) return null;
+        return {
+            city: place['place name'] || '',
+            state: place['state abbreviation'] || place['state'] || '',
+            source: 'Zippopotam',
+        };
+    } catch { return null; }
+}
+
 interface DebtorFormModalProps {
     editingDebtor: Debtor | null;
     sellers: User[];
@@ -59,7 +182,7 @@ const toDateInput = (value?: string | null) => {
     return value.split('T')[0];
 };
 
-const KNOWN_PAYMENT_METHODS = ['Asaas', 'Boleto', 'Cartão de Crédito', 'PayPal', 'CC Recorrente', 'Meios Alternativos', 'Outros'];
+const KNOWN_PAYMENT_METHODS = PAYMENT_METHODS;
 
 function initFormData(debtor: Debtor | null) {
     if (!debtor) {
@@ -132,6 +255,7 @@ export function DebtorFormModal({
     const [formErrors, setFormErrors] = useState<DebtorFormErrors>({});
     const [cepLoading, setCepLoading] = useState(false);
     const [cepError, setCepError] = useState('');
+    const [cepNote, setCepNote] = useState('');
     const [addressLockedByCep, setAddressLockedByCep] = useState(false);
 
     const priorityCountries = ['Brasil', ...getTopCountries(existingDebtors)];
@@ -142,15 +266,22 @@ export function DebtorFormModal({
     };
 
     const handleCepChange = async (raw: string) => {
+        const isBrazil = !formData.country || formData.country === 'Brasil';
+        if (!isBrazil) {
+            setField('zipCode', raw);
+            setCepError('');
+            setCepNote('');
+            setAddressLockedByCep(false);
+            return;
+        }
+
         const digits = raw.replace(/\D/g, '').slice(0, 8);
         const formatted = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
         setField('zipCode', formatted);
         setCepError('');
+        setCepNote('');
 
-        if (digits.length < 8) {
-            setAddressLockedByCep(false);
-            return;
-        }
+        if (digits.length < 8) { setAddressLockedByCep(false); return; }
 
         setCepLoading(true);
         try {
@@ -172,6 +303,7 @@ export function DebtorFormModal({
                 }));
                 setFormErrors(prev => ({ ...prev, address: undefined, city: undefined, state: undefined, zipCode: undefined }));
                 setAddressLockedByCep(true);
+                setCepNote('Endereço preenchido via CEP — edite o CEP para alterar');
             }
         } catch {
             setCepError('Erro ao buscar CEP');
@@ -179,6 +311,45 @@ export function DebtorFormModal({
         } finally {
             setCepLoading(false);
         }
+    };
+
+    const handleZipBlur = async () => {
+        const isBrazil = !formData.country || formData.country === 'Brasil';
+        if (isBrazil || !formData.zipCode) return;
+
+        const countryCode = COUNTRY_CODES[formData.country];
+        if (!countryCode) {
+            setCepNote('Busca automática não disponível para este país — preencha manualmente');
+            return;
+        }
+
+        setCepLoading(true);
+        setCepError('');
+        setCepNote('');
+        try {
+            const result = (await lookupNominatim(formData.zipCode, countryCode))
+                ?? (await lookupZippopotam(formData.zipCode, countryCode));
+
+            if (!result) {
+                setCepError('Código postal não encontrado — preencha manualmente');
+            } else {
+                setFormData(prev => ({ ...prev, city: result.city, state: result.state }));
+                setFormErrors(prev => ({ ...prev, city: undefined, state: undefined, zipCode: undefined }));
+                setCepNote(`Cidade e estado preenchidos via ${result.source} — insira o logradouro manualmente`);
+            }
+        } catch {
+            setCepError('Erro ao buscar código postal');
+        } finally {
+            setCepLoading(false);
+        }
+    };
+
+    const handleCountryChange = (val: string) => {
+        setFormData(prev => ({ ...prev, country: val, zipCode: '', address: '', city: '', state: '' }));
+        setFormErrors(prev => ({ ...prev, country: undefined, zipCode: undefined, address: undefined, city: undefined, state: undefined }));
+        setCepError('');
+        setCepNote('');
+        setAddressLockedByCep(false);
     };
 
     // Cálculos do Resumo
@@ -344,13 +515,14 @@ export function DebtorFormModal({
                             <div className="grid grid-cols-3 gap-4">
                                 <div>
                                     <FloatingLabelInput
-                                        label="CEP"
+                                        label={formData.country && formData.country !== 'Brasil' ? 'Código Postal' : 'CEP'}
                                         type="text"
                                         value={formData.zipCode}
                                         onChange={(e) => handleCepChange(e.target.value)}
+                                        onBlur={handleZipBlur}
                                         required
                                         error={formErrors.zipCode}
-                                        placeholder="00000-000"
+                                        placeholder={!formData.country || formData.country === 'Brasil' ? '00000-000' : ''}
                                     />
                                     {cepLoading && (
                                         <p className="text-xs text-blue-500 mt-1 ml-1">Buscando endereço…</p>
@@ -358,6 +530,18 @@ export function DebtorFormModal({
                                     {cepError && !cepLoading && (
                                         <p className="text-xs text-red-500 mt-1 ml-1">{cepError}</p>
                                     )}
+                                    {cepNote && !cepLoading && !cepError && (
+                                        <p className="text-xs text-gray-400 mt-1 ml-1">{cepNote}</p>
+                                    )}
+                                </div>
+                                <div className="col-span-2">
+                                    <FloatingLabelCombobox
+                                        label="País"
+                                        value={formData.country}
+                                        onChange={handleCountryChange}
+                                        options={COUNTRIES}
+                                        priorityOptions={priorityCountries}
+                                    />
                                 </div>
                             </div>
                             <div className="grid grid-cols-1 gap-4 mt-4">
@@ -371,9 +555,6 @@ export function DebtorFormModal({
                                         error={formErrors.address}
                                         disabled={addressLockedByCep}
                                     />
-                                    {addressLockedByCep && (
-                                        <p className="text-xs text-gray-400 mt-1 ml-1">Preenchido via CEP — edite o CEP para alterar</p>
-                                    )}
                                 </div>
                             </div>
                             <div className="grid grid-cols-3 gap-4 mt-4">
@@ -393,7 +574,7 @@ export function DebtorFormModal({
                                     />
                                 </div>
                             </div>
-                            <div className="grid grid-cols-3 gap-4 mt-4">
+                            <div className="grid grid-cols-2 gap-4 mt-4">
                                 <FloatingLabelInput
                                     label="Cidade"
                                     type="text"
@@ -409,13 +590,6 @@ export function DebtorFormModal({
                                     onChange={(e) => setField('state', e.target.value)}
                                     required
                                     error={formErrors.state}
-                                />
-                                <FloatingLabelCombobox
-                                    label="País"
-                                    value={formData.country}
-                                    onChange={(val) => setField('country', val)}
-                                    options={COUNTRIES}
-                                    priorityOptions={priorityCountries}
                                 />
                             </div>
                         </div>
@@ -445,6 +619,7 @@ export function DebtorFormModal({
                                     type="date"
                                     value={formData.purchaseDate}
                                     onChange={(e) => setField('purchaseDate', e.target.value)}
+                                    max={new Date().toISOString().split('T')[0]}
                                     required
                                     error={formErrors.purchaseDate}
                                 />
@@ -500,6 +675,7 @@ export function DebtorFormModal({
                                     type="date"
                                     value={formData.defaultStartDate}
                                     onChange={(e) => setField('defaultStartDate', e.target.value)}
+                                    max={new Date().toISOString().split('T')[0]}
                                     required
                                     error={formErrors.defaultStartDate}
                                 />

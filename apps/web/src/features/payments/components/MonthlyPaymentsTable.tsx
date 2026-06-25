@@ -1,6 +1,6 @@
 'use client';
 
-import { Calendar, DollarSign, FileText, Link as LinkIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, DollarSign, FileText, Link as LinkIcon, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Badge } from '@/components/ui/Badge';
 
@@ -22,11 +22,14 @@ interface MonthlyPaymentsTableProps {
     currentPage: number;
     itemsPerPage: number;
     emptyStateLabel: string;
+    canManage: boolean;
+    confirmingId: string | null;
     onPageChange: (page: number) => void;
     onItemsPerPageChange: (perPage: number) => void;
     onViewNegotiation: (debtorId: string) => void;
     onViewLink: (linkId: string) => void;
-    onViewReceipt: (linkId: string) => void;
+    onViewReceipt: (negotiationId: string, debtorName: string) => void;
+    onConfirmPayment: (payment: PaymentData) => void;
 }
 
 function getStatusBadge(status: string) {
@@ -47,11 +50,14 @@ export function MonthlyPaymentsTable({
     currentPage,
     itemsPerPage,
     emptyStateLabel,
+    canManage,
+    confirmingId,
     onPageChange,
     onItemsPerPageChange,
     onViewNegotiation,
     onViewLink,
     onViewReceipt,
+    onConfirmPayment,
 }: MonthlyPaymentsTableProps) {
     const totalPages = Math.ceil(payments.length / itemsPerPage);
     const indexOfLastItem = currentPage * itemsPerPage;
@@ -138,12 +144,13 @@ export function MonthlyPaymentsTable({
                                 <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Negociação</th>
                                 <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Link</th>
                                 <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Comprovante</th>
+                                {canManage && <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Confirmar</th>}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
                             {currentPayments.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="px-6 py-12 text-center text-gray-500">
+                                    <td colSpan={canManage ? 9 : 8} className="px-6 py-12 text-center text-gray-500">
                                         <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                                         <p>Nenhum pagamento encontrado para {emptyStateLabel}</p>
                                         <p className="text-sm mt-2">Selecione outro mês ou crie novos links de pagamento</p>
@@ -181,18 +188,35 @@ export function MonthlyPaymentsTable({
                                             </td>
                                             <td className="px-6 py-4 text-center">
                                                 <button
-                                                    onClick={() => onViewReceipt(payment.linkId)}
+                                                    onClick={() => onViewReceipt(payment.negotiationId, payment.debtorName)}
                                                     className={`p-2 rounded-lg transition-colors inline-flex items-center justify-center ${
                                                         payment.hasReceipt
                                                             ? 'text-green-600 hover:bg-green-50'
-                                                            : 'text-gray-300 cursor-not-allowed'
+                                                            : 'text-[#0066ff] hover:bg-blue-50'
                                                     }`}
-                                                    title={payment.hasReceipt ? 'Ver comprovante' : 'Sem comprovante'}
-                                                    disabled={!payment.hasReceipt}
+                                                    title={payment.hasReceipt ? 'Ver/gerenciar comprovantes' : 'Enviar comprovante'}
                                                 >
                                                     <FileText className="w-4 h-4" />
                                                 </button>
                                             </td>
+                                            {canManage && (
+                                                <td className="px-6 py-4 text-center">
+                                                    {payment.status !== 'pago' ? (
+                                                        <button
+                                                            onClick={() => onConfirmPayment(payment)}
+                                                            disabled={confirmingId === payment.id}
+                                                            className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                                                            title="Confirmar pagamento recebido"
+                                                        >
+                                                            <CheckCircle2 className="w-4 h-4" />
+                                                        </button>
+                                                    ) : (
+                                                        <span className="text-emerald-600 inline-flex items-center justify-center p-2" title="Pagamento confirmado">
+                                                            <CheckCircle2 className="w-4 h-4" />
+                                                        </span>
+                                                    )}
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })
