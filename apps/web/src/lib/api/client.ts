@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api';
 
 // Access token mantido apenas em memória — não persiste no localStorage (mitiga XSS)
 // Em page reload o primeiro request 401 dispara refreshAccessToken automaticamente
