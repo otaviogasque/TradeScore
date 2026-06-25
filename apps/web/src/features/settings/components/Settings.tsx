@@ -19,6 +19,8 @@ const PREDEFINED_KEYS = [
     { key: 'company_phone', label: 'Telefone' },
     { key: 'max_discount_percent', label: 'Desconto Máximo (%)' },
     { key: 'default_payment_days', label: 'Prazo Padrão de Pagamento (dias)' },
+    { key: 'default_commission_rate', label: 'Taxa de Comissão Padrão (%)' },
+    { key: 'payment_link_expiration_days', label: 'Expiração do Link de Pagamento (dias)' },
 ];
 
 export function Settings({ currentUser }: SettingsProps) {
