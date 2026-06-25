@@ -22,6 +22,8 @@ const PREDEFINED_KEYS = [
     { key: 'payment_link_expiration_days', label: 'Expiração do Link de Pagamento (dias)' },
 ];
 
+const HIDDEN_KEYS = ['default_commission_rate'];
+
 export function Settings({ currentUser }: SettingsProps) {
     const { settings, isLoading, updateSetting, bulkUpdateSettings } = useSettings();
     const [localValues, setLocalValues] = useState<Record<string, string>>({});
@@ -77,7 +79,7 @@ export function Settings({ currentUser }: SettingsProps) {
         );
     }
 
-    const customKeys = Object.keys(settings).filter(k => !PREDEFINED_KEYS.find(p => p.key === k));
+    const customKeys = Object.keys(settings).filter(k => !PREDEFINED_KEYS.find(p => p.key === k) && !HIDDEN_KEYS.includes(k));
 
     return (
         <div className="p-6 max-w-2xl mx-auto">
