@@ -16,14 +16,14 @@ const setTokens = (accessToken: string, refreshToken: string) => {
     // Refresh token persiste para manter sessão entre reloads
     localStorage.setItem('refreshToken', refreshToken);
     // Cookie lido pelo proxy/middleware (Edge Runtime não acessa localStorage nem variáveis de módulo)
-    document.cookie = `access_token=${accessToken}; path=/; max-age=604800; SameSite=Lax`;
+    document.cookie = `access_token=${accessToken}; path=/; max-age=604800`;
 };
 
 const clearTokens = () => {
     _inMemoryAccessToken = null;
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('currentUser');
-    document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
+    document.cookie = 'access_token=; path=/; max-age=0';
 };
 
 const refreshAccessToken = async (): Promise<string | null> => {
