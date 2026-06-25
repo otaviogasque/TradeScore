@@ -6,8 +6,10 @@ import { GetDebtorUseCase } from './application/get-debtor.use-case';
 import { UpdateDebtorUseCase } from './application/update-debtor.use-case';
 import { DeleteDebtorUseCase } from './application/delete-debtor.use-case';
 import { DebtorsRepository } from './infra/debtors.repository';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
+  imports: [NotificationsModule],
   controllers: [DebtorsController],
   providers: [
     CreateDebtorsUseCase,

@@ -34,7 +34,7 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         users:           { module: 'users',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         audit:           { module: 'audit',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         reports:         { module: 'reports',         canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
-        notifications:   { module: 'notifications',   canView: true,  canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        notifications:   { module: 'notifications',   canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
     },
     gestor: {
         dashboard:       { module: 'dashboard',       canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: true  },
