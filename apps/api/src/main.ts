@@ -16,31 +16,30 @@ const logger = WinstonModule.createLogger({
   ],
 });
 
-const ALLOWED_ORIGINS = process.env.FRONTEND_URL
-  ? process.env.FRONTEND_URL.split(',').map((o) => o.trim())
-  : ['https://trade-score-web.vercel.app', 'http://localhost:3000', 'http://localhost:6767'];
+// const ALLOWED_ORIGINS = process.env.FRONTEND_URL
+//   ? process.env.FRONTEND_URL.split(',').map((o) => o.trim())
+//   : ['https://trade-score-web.vercel.app', 'http://localhost:3000', 'http://localhost:6767'];
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger });
 
-  // Middleware Express bruto — roda antes de tudo, garante CORS no preflight OPTIONS
-  app.use((req: any, res: any, next: any) => {
-    const origin = req.headers.origin;
-    if (origin && ALLOWED_ORIGINS.includes(origin)) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Vary', 'Origin');
-    }
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Cookie');
-    res.setHeader('Access-Control-Max-Age', '86400');
-
-    if (req.method === 'OPTIONS') {
-      res.status(204).end();
-      return;
-    }
-    next();
-  });
+  // TODO: reativar CORS quando for configurar produção
+  // app.use((req: any, res: any, next: any) => {
+  //   const origin = req.headers.origin;
+  //   if (origin && ALLOWED_ORIGINS.includes(origin)) {
+  //     res.setHeader('Access-Control-Allow-Origin', origin);
+  //     res.setHeader('Vary', 'Origin');
+  //   }
+  //   res.setHeader('Access-Control-Allow-Credentials', 'true');
+  //   res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS');
+  //   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Cookie');
+  //   res.setHeader('Access-Control-Max-Age', '86400');
+  //   if (req.method === 'OPTIONS') {
+  //     res.status(204).end();
+  //     return;
+  //   }
+  //   next();
+  // });
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.setGlobalPrefix('api');
