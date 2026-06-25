@@ -21,6 +21,10 @@ export class UpdateDebtorDto {
 
   @IsOptional()
   @IsString()
+  ddi?: string;
+
+  @IsOptional()
+  @IsString()
   address?: string;
 
   @IsOptional()

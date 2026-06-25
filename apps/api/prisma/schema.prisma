@@ -134,6 +134,7 @@ model Debtor {
   cpfCnpj     String       @unique
   email       String?
   phone       String?
+  ddi         String?
   address     String?
   city        String?
   state       String?

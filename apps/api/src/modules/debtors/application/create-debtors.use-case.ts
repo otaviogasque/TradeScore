@@ -20,6 +20,7 @@ export class CreateDebtorsUseCase {
       cpfCnpj: dto.cpfCnpj,
       email: dto.email,
       phone: dto.phone,
+      ddi: dto.ddi,
       address: dto.address,
       city: dto.city,
       state: dto.state,

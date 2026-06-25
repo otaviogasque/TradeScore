@@ -19,6 +19,7 @@ export interface Debtor {
     name: string;
     email: string;
     phone: string;
+    ddi?: string;
     cpfCnpj: string;
     address: string;
     city: string;

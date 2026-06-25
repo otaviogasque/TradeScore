@@ -187,7 +187,7 @@ const KNOWN_PAYMENT_METHODS = PAYMENT_METHODS;
 function initFormData(debtor: Debtor | null) {
     if (!debtor) {
         return {
-            name: '', cpfCnpj: '', email: '', phone: '',
+            name: '', cpfCnpj: '', email: '', ddi: '', phone: '',
             address: '', number: '', complement: '',
             city: '', state: '', zipCode: '', country: '',
             product: '', paymentMethod: '', paymentMethodOther: '',
@@ -202,6 +202,7 @@ function initFormData(debtor: Debtor | null) {
         name: debtor.name,
         cpfCnpj: debtor.cpfCnpj,
         email: debtor.email,
+        ddi: debtor.ddi || '',
         phone: debtor.phone,
         address: debtor.address,
         number: '',
@@ -387,6 +388,7 @@ export function DebtorFormModal({
             name: formData.name,
             cpfCnpj: formData.cpfCnpj,
             email: formData.email || undefined,
+            ddi: formData.ddi || undefined,
             phone: formData.phone || undefined,
             address: [
                 formData.address,
@@ -488,14 +490,27 @@ export function DebtorFormModal({
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-4 mt-4">
-                                <FloatingLabelInput
-                                    label="Telefone"
-                                    type="tel"
-                                    value={formData.phone}
-                                    onChange={(e) => setField('phone', e.target.value)}
-                                    required
-                                    error={formErrors.phone}
-                                />
+                                <div className="flex gap-2">
+                                    <div className="w-24 shrink-0">
+                                        <FloatingLabelInput
+                                            label="DDI"
+                                            type="text"
+                                            value={formData.ddi}
+                                            onChange={(e) => setField('ddi', e.target.value.replace(/\D/g, '').slice(0, 3))}
+                                            placeholder="55"
+                                        />
+                                    </div>
+                                    <div className="flex-1">
+                                        <FloatingLabelInput
+                                            label="Telefone"
+                                            type="tel"
+                                            value={formData.phone}
+                                            onChange={(e) => setField('phone', e.target.value.replace(/[^0-9\s\-()]/g, '').slice(0, 15 - (formData.ddi?.length || 0)))}
+                                            required
+                                            error={formErrors.phone}
+                                        />
+                                    </div>
+                                </div>
                                 <FloatingLabelInput
                                     label="CPF/CNPJ"
                                     type="text"

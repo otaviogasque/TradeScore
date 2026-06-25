@@ -20,6 +20,10 @@ export class CreateDebtorDto {
 
   @IsOptional()
   @IsString()
+  ddi?: string;
+
+  @IsOptional()
+  @IsString()
   address?: string;
 
   @IsOptional()
