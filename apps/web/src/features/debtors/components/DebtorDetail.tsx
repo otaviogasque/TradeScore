@@ -208,6 +208,8 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                 onUploadReceipt={handleUploadReceipt}
                 onViewReceipt={handleViewReceiptById}
                 onManualApproval={handleOpenManualApproval}
+                lockedByOther={lockedByOther}
+                lockedByName={lockedByName}
             />
 
             <DebtorNotesModal
