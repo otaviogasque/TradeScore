@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User } from '@/types';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { authService } from '@/features/auth/services/auth.service';
@@ -25,6 +25,12 @@ export function Login({ onLogin }: LoginProps) {
     const [showRecovery, setShowRecovery] = useState(false);
     const [recoveryEmail, setRecoveryEmail] = useState('');
     const [recoverySuccess, setRecoverySuccess] = useState(false);
+
+    useEffect(() => {
+        authService.checkRedirectResult().then(user => {
+            if (user) onLogin(user);
+        });
+    }, []);
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
