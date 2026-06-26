@@ -528,6 +528,15 @@ export function DebtorFormModal({
                             <h3 className="text-gray-700 mb-4">Endereço</h3>
                             {/* CEP primeiro — auto-preenche os demais campos via ViaCEP */}
                             <div className="grid grid-cols-3 gap-4">
+                                <div className="col-span-2">
+                                    <FloatingLabelCombobox
+                                        label="País"
+                                        value={formData.country}
+                                        onChange={handleCountryChange}
+                                        options={COUNTRIES}
+                                        priorityOptions={priorityCountries}
+                                    />
+                                </div>
                                 <div>
                                     <FloatingLabelInput
                                         label={formData.country && formData.country !== 'Brasil' ? 'Código Postal' : 'CEP'}
@@ -548,15 +557,6 @@ export function DebtorFormModal({
                                     {cepNote && !cepLoading && !cepError && (
                                         <p className="text-xs text-gray-400 mt-1 ml-1">{cepNote}</p>
                                     )}
-                                </div>
-                                <div className="col-span-2">
-                                    <FloatingLabelCombobox
-                                        label="País"
-                                        value={formData.country}
-                                        onChange={handleCountryChange}
-                                        options={COUNTRIES}
-                                        priorityOptions={priorityCountries}
-                                    />
                                 </div>
                             </div>
                             <div className="grid grid-cols-1 gap-4 mt-4">
