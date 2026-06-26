@@ -53,8 +53,7 @@ const refreshAccessToken = (): Promise<string | null> => {
             setTokens(data.accessToken, data.refreshToken);
             return data.accessToken;
         } catch {
-            clearTokens();
-            window.location.href = '/login';
+            // Network error (not an invalid token) — don't log out, let the caller surface the error
             return null;
         }
     })().finally(() => {
