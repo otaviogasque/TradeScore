@@ -6,8 +6,8 @@ import { toDebtorResponse } from '../domain/debtors.entity';
 export class ListDebtorsUseCase {
   constructor(private readonly debtorsRepository: DebtorsRepository) {}
 
-  async execute(status?: string, search?: string) {
-    const debtors = await this.debtorsRepository.findAll(status, search);
+  async execute(status?: string, search?: string, createdById?: string) {
+    const debtors = await this.debtorsRepository.findAll(status, search, createdById);
     return debtors.map(toDebtorResponse);
   }
 }

@@ -25,8 +25,13 @@ export class DebtorsController {
   ) {}
 
   @Get()
-  list(@Query('status') status?: string, @Query('search') search?: string) {
-    return this.listDebtorsUseCase.execute(status, search);
+  list(
+    @CurrentUser() user: { id: string; role: string },
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listDebtorsUseCase.execute(status, search, createdById);
   }
 
   @Get(':id')

@@ -6,7 +6,7 @@ import { DEBTOR_STATUS_TO_PRISMA } from '../domain/debtors.entity';
 export class DebtorsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(status?: string, search?: string) {
+  findAll(status?: string, search?: string, createdById?: string) {
     const where: any = { deletedAt: null };
     if (status) where.status = DEBTOR_STATUS_TO_PRISMA[status] ?? status;
     if (search) {
@@ -16,6 +16,7 @@ export class DebtorsRepository {
         { email: { contains: search, mode: 'insensitive' } },
       ];
     }
+    if (createdById) where.negotiations = { some: { createdById, deletedAt: null } };
     return this.prisma.debtor.findMany({ where, orderBy: { createdAt: 'desc' } });
   }
 
