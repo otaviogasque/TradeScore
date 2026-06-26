@@ -37,8 +37,7 @@ export function validateDebtorForm(data: Record<string, string>): DebtorFormErro
 
     if (!data.phone?.trim()) errors.phone = 'Telefone é obrigatório';
 
-    const isBrazil = !data.country || data.country === 'Brasil';
-    if (isBrazil && !data.cpfCnpj?.trim()) errors.cpfCnpj = 'CPF/CNPJ é obrigatório para brasileiros';
+    if (!data.cpfCnpj?.trim()) errors.cpfCnpj = 'CPF é obrigatório';
 
     if (!data.address?.trim()) errors.address = 'Endereço é obrigatório';
     if (!data.city?.trim()) errors.city = 'Cidade é obrigatória';

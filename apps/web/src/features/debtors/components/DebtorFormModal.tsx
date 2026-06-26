@@ -347,8 +347,7 @@ export function DebtorFormModal({
 
     const handleCountryChange = (val: string) => {
         setFormData(prev => ({ ...prev, country: val, zipCode: '', address: '', city: '', state: '' }));
-        const isBrazil = !val || val === 'Brasil';
-        setFormErrors(prev => ({ ...prev, country: undefined, zipCode: undefined, address: undefined, city: undefined, state: undefined, cpfCnpj: isBrazil ? prev.cpfCnpj : undefined }));
+        setFormErrors(prev => ({ ...prev, country: undefined, zipCode: undefined, address: undefined, city: undefined, state: undefined }));
         setCepError('');
         setCepNote('');
         setAddressLockedByCep(false);
@@ -387,7 +386,7 @@ export function DebtorFormModal({
 
         const payload = {
             name: formData.name,
-            cpfCnpj: formData.cpfCnpj || undefined,
+            cpfCnpj: formData.cpfCnpj,
             email: formData.email || undefined,
             ddi: formData.ddi || undefined,
             phone: formData.phone || undefined,
@@ -513,11 +512,18 @@ export function DebtorFormModal({
                                     </div>
                                 </div>
                                 <FloatingLabelInput
-                                    label={(!formData.country || formData.country === 'Brasil') ? 'CPF/CNPJ' : 'CPF/CNPJ (opcional)'}
+                                    label="CPF"
                                     type="text"
                                     value={formData.cpfCnpj}
-                                    onChange={(e) => setField('cpfCnpj', e.target.value.replace(/[^0-9.\-/]/g, ''))}
-                                    required={!formData.country || formData.country === 'Brasil'}
+                                    onChange={(e) => {
+                                        const digits = e.target.value.replace(/\D/g, '').slice(0, 11);
+                                        let formatted = digits;
+                                        if (digits.length > 9) formatted = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6,9)}-${digits.slice(9)}`;
+                                        else if (digits.length > 6) formatted = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6)}`;
+                                        else if (digits.length > 3) formatted = `${digits.slice(0,3)}.${digits.slice(3)}`;
+                                        setField('cpfCnpj', formatted);
+                                    }}
+                                    required
                                     disabled={!!editingDebtor}
                                     error={formErrors.cpfCnpj}
                                 />

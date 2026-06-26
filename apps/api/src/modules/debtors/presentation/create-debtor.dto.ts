@@ -6,9 +6,9 @@ export class CreateDebtorDto {
   @IsNotEmpty()
   name: string;
 
-  @IsOptional()
   @IsString()
-  cpfCnpj?: string;
+  @IsNotEmpty()
+  cpfCnpj: string;
 
   @IsOptional()
   @IsString()
