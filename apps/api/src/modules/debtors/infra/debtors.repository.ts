@@ -26,7 +26,11 @@ export class DebtorsRepository {
         ],
       });
     }
-    return this.prisma.debtor.findMany({ where: { AND }, orderBy: { createdAt: 'desc' } });
+    return this.prisma.debtor.findMany({
+      where: { AND },
+      include: { createdBy: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   findById(id: string) {

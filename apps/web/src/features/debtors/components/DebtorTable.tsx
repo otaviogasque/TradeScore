@@ -65,6 +65,7 @@ export function DebtorTable({
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor Atualizado</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Vencido Há</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Última Atualização</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Criado por</th>
                                 <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Ações</th>
                             </tr>
                         </thead>
@@ -82,6 +83,7 @@ export function DebtorTable({
                                     <td className="px-6 py-4 text-gray-900">{formatCurrency(debtor.debtAmount)}</td>
                                     <td className="px-6 py-4 text-gray-600">{getDaysOverdue(debtor.debtDate)} dias</td>
                                     <td className="px-6 py-4 text-gray-600">{formatDate(debtor.updatedAt)}</td>
+                                    <td className="px-6 py-4 text-gray-600">{debtor.createdBy?.name ?? '—'}</td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-center gap-2">
                                             <button
@@ -160,6 +162,12 @@ export function DebtorTable({
                                 <span className="text-gray-500">Última atualização:</span>
                                 <span className="text-gray-900">{formatDate(debtor.updatedAt)}</span>
                             </div>
+                            {debtor.createdBy && (
+                                <div className="flex justify-between">
+                                    <span className="text-gray-500">Criado por:</span>
+                                    <span className="text-gray-900">{debtor.createdBy.name}</span>
+                                </div>
+                            )}
                         </div>
                     </div>
                 ))}

@@ -44,7 +44,7 @@ export interface Debtor {
     paidInstallments?: number;
     accruedInterest?: number;
     penalties?: number;
-    createdBy?: string;
+    createdBy?: { id: string; name: string } | null;
     createdAt: string;
     updatedAt: string;
 }
