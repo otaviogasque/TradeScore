@@ -1,10 +1,12 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { Injectable } from '@nestjs/common';
 
 @Injectable()
-export class FirebaseAdminService implements OnModuleInit {
-  onModuleInit() {
+export class FirebaseAdminService {
+  private initialized = false;
+
+  private async ensureInitialized(): Promise<void> {
+    if (this.initialized) return;
+    const { initializeApp, getApps, cert } = await import('firebase-admin/app');
     const { FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY } = process.env;
     if (!getApps().length && FIREBASE_PROJECT_ID && FIREBASE_CLIENT_EMAIL && FIREBASE_PRIVATE_KEY) {
       initializeApp({
@@ -15,11 +17,17 @@ export class FirebaseAdminService implements OnModuleInit {
         }),
       });
     }
+    this.initialized = true;
   }
 
   async verifyIdToken(token: string) {
+    await this.ensureInitialized();
+    const { getApps } = await import('firebase-admin/app');
+    const { getAuth } = await import('firebase-admin/auth');
     if (!getApps().length) {
-      throw new Error('Firebase Admin não configurado. Adicione FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL e FIREBASE_PRIVATE_KEY nas variáveis de ambiente.');
+      throw new Error(
+        'Firebase Admin não configurado. Adicione FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL e FIREBASE_PRIVATE_KEY.',
+      );
     }
     return getAuth().verifyIdToken(token);
   }
