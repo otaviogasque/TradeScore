@@ -32,14 +32,14 @@ export class NegotiationsController {
     return this.listNegotiationsUseCase.execute(debtorId, status, createdById);
   }
 
-  @Get(':id')
-  get(@Param('id') id: string) {
-    return this.getNegotiationUseCase.execute(id);
-  }
-
   @Get('lock')
   getLock(@Query('debtorId') debtorId: string) {
     return this.listNegotiationsUseCase.getActiveLock(debtorId);
+  }
+
+  @Get(':id')
+  get(@Param('id') id: string) {
+    return this.getNegotiationUseCase.execute(id);
   }
 
   @Post()

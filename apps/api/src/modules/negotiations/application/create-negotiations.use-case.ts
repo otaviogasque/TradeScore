@@ -9,10 +9,10 @@ export class CreateNegotiationsUseCase {
 
   async execute(dto: CreateNegotiationDto, createdById: string, userRole: string) {
     if (userRole === 'OPERATOR') {
-      const active = await this.negotiationsRepository.findActiveByDebtor(dto.debtorId);
+      const active = await this.negotiationsRepository.findActiveByDebtor(dto.debtorId) as any;
       if (active && active.createdById !== createdById) {
         throw new ConflictException(
-          `Este inadimplente já está em negociação com ${(active as any).createdBy?.name ?? 'outro operador'}`,
+          `Este inadimplente já está em negociação com ${active.createdBy?.name ?? 'outro operador'}`,
         );
       }
     }
