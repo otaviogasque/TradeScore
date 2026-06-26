@@ -28,7 +28,9 @@ export class NegotiationsController {
     @Query('debtorId') debtorId?: string,
     @Query('status') status?: string,
   ) {
-    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    // when viewing a specific debtor's profile, return all negotiations (no operator scoping)
+    // so the frontend can detect if another operator already has an active negotiation
+    const createdById = user.role === 'OPERATOR' && !debtorId ? user.id : undefined;
     return this.listNegotiationsUseCase.execute(debtorId, status, createdById);
   }
 

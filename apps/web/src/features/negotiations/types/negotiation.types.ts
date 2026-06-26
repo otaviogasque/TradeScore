@@ -37,7 +37,8 @@ export interface Negotiation {
     installments: number;
     amountRecovered?: number;
     remainingBalance?: number;
-    createdBy?: string;
+    createdById?: string;
+    createdBy?: { id: string; name: string } | string;
     createdByName?: string;
     createdAt: string;
     updatedAt: string;

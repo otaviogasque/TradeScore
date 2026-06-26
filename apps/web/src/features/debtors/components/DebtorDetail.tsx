@@ -25,14 +25,22 @@ interface DebtorDetailProps {
 
 export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: DebtorDetailProps) {
     const {
-        negotiations, negotiationLock, localReceipts, stickyNotes,
+        negotiations, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt, canMarkAsPaid,
         getDaysOverdue, handleMarkAsPaid, handleSaveNotes,
         confirmUploadReceipt, handleViewReceipt, handleManualApproval, getRoleColor,
     } = useDebtorDetail(debtor, currentUser, onBack);
 
     const isOperator = currentUser.role === 'operador';
-    const lockedByOther = isOperator && negotiationLock.lockedById !== null && negotiationLock.lockedById !== currentUser.id;
+    const activeNegotiationByOther = isOperator
+        ? negotiations.find(n => {
+            const createdById = (n as any).createdById as string | undefined;
+            return createdById && createdById !== currentUser.id &&
+                !['cancelado', 'concluido', 'CANCELLED', 'COMPLETED'].includes(n.status);
+          })
+        : undefined;
+    const lockedByOther = !!activeNegotiationByOther;
+    const lockedByName = activeNegotiationByOther?.createdByName ?? null;
 
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [showDebtSection, setShowDebtSection] = useState(true);
@@ -124,7 +132,7 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                                 <span className="sm:hidden">Nova Negociação</span>
                             </Button>
                             {lockedByOther && (
-                                <p className="text-xs text-red-500">Em negociação por {negotiationLock.lockedByName}</p>
+                                <p className="text-xs text-red-500">Em negociação por {lockedByName}</p>
                             )}
                         </div>
                     </div>
