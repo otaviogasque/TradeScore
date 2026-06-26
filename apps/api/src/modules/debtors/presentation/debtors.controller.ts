@@ -40,7 +40,6 @@ export class DebtorsController {
   }
 
   @Post()
-  @Roles('ADMIN', 'MANAGER')
   create(@Body() dto: CreateDebtorDto, @CurrentUser() user: { id: string }) {
     return this.createDebtorsUseCase.execute(dto, user.id);
   }
