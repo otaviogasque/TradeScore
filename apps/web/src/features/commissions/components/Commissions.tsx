@@ -30,6 +30,7 @@ interface UserCommission {
 }
 
 export function Commissions({ currentUser }: CommissionsProps) {
+  const isOperator = currentUser.role === 'operador';
   const [users, setUsersState] = useState<User[]>([]);
   const [userCommissions, setUserCommissions] = useState<UserCommission[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -59,8 +60,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
   };
 
   useEffect(() => {
-    usersService.list().then(data => setUsersState(data)).catch(() => {});
-  }, []);
+    if (!isOperator) usersService.list().then(data => setUsersState(data)).catch(() => {});
+  }, [isOperator]);
 
   useEffect(() => {
     fetchCommissions();
@@ -134,13 +135,15 @@ export function Commissions({ currentUser }: CommissionsProps) {
       <div className="mb-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-[22px] font-bold text-[#202427] mb-1">Comissões</h1>
-            <p className="text-[14px] text-[#71717a]">Visualize e gerencie as comissões por usuário</p>
+            <h1 className="text-[22px] font-bold text-[#202427] mb-1">{isOperator ? 'Minhas Comissões' : 'Comissões'}</h1>
+            <p className="text-[14px] text-[#71717a]">{isOperator ? 'Visualize suas comissões por negociação' : 'Visualize e gerencie as comissões por usuário'}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" icon={Percent} onClick={() => { setTempCommissionRate(commissionRate); setShowConfigModal(true); }}>
-              Configurar Taxa
-            </Button>
+            {!isOperator && (
+              <Button variant="outline" size="sm" icon={Percent} onClick={() => { setTempCommissionRate(commissionRate); setShowConfigModal(true); }}>
+                Configurar Taxa
+              </Button>
+            )}
             {canExportFromModule(currentUser.role, 'negotiations') && (
               <Button variant="outline" size="sm" icon={Download} onClick={handleExport} disabled={userCommissions.length === 0}>
                 Exportar
@@ -169,12 +172,14 @@ export function Commissions({ currentUser }: CommissionsProps) {
               onStartDateChange={setStartDate}
               onEndDateChange={setEndDate}
             />
-            <FloatingLabelSelect label="Usuário" value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
-              <option value="all">Todos os usuários</option>
-              {users.map(user => (
-                <option key={user.id} value={user.id}>{user.name}</option>
-              ))}
-            </FloatingLabelSelect>
+            {!isOperator && (
+              <FloatingLabelSelect label="Usuário" value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
+                <option value="all">Todos os usuários</option>
+                {users.map(user => (
+                  <option key={user.id} value={user.id}>{user.name}</option>
+                ))}
+              </FloatingLabelSelect>
+            )}
           </div>
         </Card>
 
@@ -195,7 +200,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
                     <th className="text-right p-4 text-[12px] font-bold text-[#202427] uppercase">Valor Recuperado</th>
                     <th className="text-right p-4 text-[12px] font-bold text-[#202427] uppercase">Taxa</th>
                     <th className="text-right p-4 text-[12px] font-bold text-[#202427] uppercase">Comissão</th>
-                    <th className="text-center p-4 text-[12px] font-bold text-[#202427] uppercase">Ações</th>
+                    {!isOperator && <th className="text-center p-4 text-[12px] font-bold text-[#202427] uppercase">Ações</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -212,7 +217,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
                       <td className="p-4 text-right text-[14px] text-[#202427]">{uc.totalNegotiations}</td>
                       <td className="p-4 text-right text-[14px] font-semibold text-green-600">{formatCurrency(uc.totalRecovered)}</td>
                       <td className="p-4 text-right text-[14px] text-[#202427]">
-                        {editingUserId === uc.userId ? (
+                        {!isOperator && editingUserId === uc.userId ? (
                           <div className="flex items-center justify-end gap-2">
                             <input
                               type="number"
@@ -231,20 +236,22 @@ export function Commissions({ currentUser }: CommissionsProps) {
                         )}
                       </td>
                       <td className="p-4 text-right text-[14px] font-bold text-[#0066ff]">{formatCurrency(uc.commission)}</td>
-                      <td className="p-4">
-                        {editingUserId === uc.userId ? (
-                          <div className="flex items-center justify-center gap-1">
-                            <button onClick={handleSaveUserRate} className="px-2 py-1 bg-green-600 text-white text-[12px] rounded-md hover:bg-green-700 transition" disabled={editingUserRate < 0 || editingUserRate > 100}>Salvar</button>
-                            <button onClick={handleCancelEditUserRate} className="px-2 py-1 bg-gray-300 text-gray-700 text-[12px] rounded-md hover:bg-gray-400 transition">Cancelar</button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-center">
-                            <button onClick={() => handleEditUserRate(uc.userId, uc.commissionRate)} className="p-2 text-gray-600 hover:text-[#0066ff] hover:bg-blue-50 rounded-md transition" title="Editar taxa">
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </td>
+                      {!isOperator && (
+                        <td className="p-4">
+                          {editingUserId === uc.userId ? (
+                            <div className="flex items-center justify-center gap-1">
+                              <button onClick={handleSaveUserRate} className="px-2 py-1 bg-green-600 text-white text-[12px] rounded-md hover:bg-green-700 transition" disabled={editingUserRate < 0 || editingUserRate > 100}>Salvar</button>
+                              <button onClick={handleCancelEditUserRate} className="px-2 py-1 bg-gray-300 text-gray-700 text-[12px] rounded-md hover:bg-gray-400 transition">Cancelar</button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-center">
+                              <button onClick={() => handleEditUserRate(uc.userId, uc.commissionRate)} className="p-2 text-gray-600 hover:text-[#0066ff] hover:bg-blue-50 rounded-md transition" title="Editar taxa">
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                   <tr className="bg-gray-50 font-bold">
@@ -253,7 +260,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
                     <td className="p-4 text-right text-[14px] text-green-600">{formatCurrency(totals.totalRecovered)}</td>
                     <td className="p-4"></td>
                     <td className="p-4 text-right text-[14px] text-[#0066ff]">{formatCurrency(totals.totalCommission)}</td>
-                    <td className="p-4"></td>
+                    {!isOperator && <td className="p-4"></td>}
                   </tr>
                 </tbody>
               </table>
