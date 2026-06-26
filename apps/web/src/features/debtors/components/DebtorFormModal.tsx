@@ -347,7 +347,8 @@ export function DebtorFormModal({
 
     const handleCountryChange = (val: string) => {
         setFormData(prev => ({ ...prev, country: val, zipCode: '', address: '', city: '', state: '' }));
-        setFormErrors(prev => ({ ...prev, country: undefined, zipCode: undefined, address: undefined, city: undefined, state: undefined }));
+        const isBrazil = !val || val === 'Brasil';
+        setFormErrors(prev => ({ ...prev, country: undefined, zipCode: undefined, address: undefined, city: undefined, state: undefined, cpfCnpj: isBrazil ? prev.cpfCnpj : undefined }));
         setCepError('');
         setCepNote('');
         setAddressLockedByCep(false);
@@ -386,7 +387,7 @@ export function DebtorFormModal({
 
         const payload = {
             name: formData.name,
-            cpfCnpj: formData.cpfCnpj,
+            cpfCnpj: formData.cpfCnpj || undefined,
             email: formData.email || undefined,
             ddi: formData.ddi || undefined,
             phone: formData.phone || undefined,
@@ -512,11 +513,11 @@ export function DebtorFormModal({
                                     </div>
                                 </div>
                                 <FloatingLabelInput
-                                    label="CPF/CNPJ"
+                                    label={(!formData.country || formData.country === 'Brasil') ? 'CPF/CNPJ' : 'CPF/CNPJ (opcional)'}
                                     type="text"
                                     value={formData.cpfCnpj}
                                     onChange={(e) => setField('cpfCnpj', e.target.value.replace(/[^0-9.\-/]/g, ''))}
-                                    required
+                                    required={!formData.country || formData.country === 'Brasil'}
                                     disabled={!!editingDebtor}
                                     error={formErrors.cpfCnpj}
                                 />

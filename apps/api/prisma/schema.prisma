@@ -133,7 +133,7 @@ model UserRoleAssignment {
 model Debtor {
   id          String       @id @default(uuid())
   name        String
-  cpfCnpj     String       @unique
+  cpfCnpj     String?      @unique
   email       String?
   phone       String?
   ddi         String?
