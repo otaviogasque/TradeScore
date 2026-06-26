@@ -54,11 +54,16 @@ export class AuthController {
   @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('firebase-session')
   async firebaseSession(@Body() body: { token: string }) {
-    const decoded = await this.firebaseAdminService.verifyIdToken(body.token);
-    return this.samlAuthUseCase.execute({
-      email: decoded.email,
-      displayName: decoded.name ?? decoded.email,
-    });
+    try {
+      const decoded = await this.firebaseAdminService.verifyIdToken(body.token);
+      return await this.samlAuthUseCase.execute({
+        email: decoded.email,
+        displayName: decoded.name ?? decoded.email,
+      });
+    } catch (err: any) {
+      console.error('[firebase-session error]', err?.message ?? err);
+      throw err;
+    }
   }
 
   @Public()
