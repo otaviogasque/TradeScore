@@ -184,14 +184,11 @@ export function Login({ onLogin }: LoginProps) {
                             setError('');
                             try {
                                 const user = await authService.samlLogin();
-                                onLogin(user);
+                                if (user) onLogin(user);
+                                // null = redirect em andamento, aguarda retorno
                             } catch (err: any) {
-                                if (err?.code === 'auth/popup-closed-by-user') {
-                                    // silent — user closed the popup intentionally
-                                } else {
-                                    console.error('[SSO Error]', err?.code, err?.message, err);
-                                    setError(`Falha no login SSO: ${err?.message ?? err?.code ?? 'erro desconhecido'}`);
-                                }
+                                console.error('[SSO Error]', err?.code, err?.message, err);
+                                setError(`Falha no login SSO: ${err?.message ?? err?.code ?? 'erro desconhecido'}`);
                             } finally {
                                 setIsSsoLoading(false);
                             }

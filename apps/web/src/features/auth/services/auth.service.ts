@@ -1,6 +1,6 @@
 ﻿import { api, setTokens, clearTokens } from '@/lib/api/client';
 import { auth } from '@/lib/firebase';
-import { SAMLAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
+import { SAMLAuthProvider, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 
 export const authService = {
     login: async (email: string, password: string) => {
@@ -31,21 +31,8 @@ export const authService = {
         if (!providerId) throw new Error('SAML provider não configurado');
 
         const provider = new SAMLAuthProvider(providerId);
-
-        try {
-            const result = await signInWithPopup(auth, provider);
-            const token = await result.user.getIdToken();
-            const data = await api.post('/auth/firebase-session', { token });
-            setTokens(data.accessToken, data.refreshToken);
-            return data.user;
-        } catch (err: any) {
-            const popupFailed = ['auth/popup-blocked', 'auth/popup-closed-by-user', 'auth/web-storage-unsupported'].includes(err?.code) || err?.message?.includes('popup');
-            if (popupFailed) {
-                await signInWithRedirect(auth, provider);
-                return null; // página vai recarregar após redirect
-            }
-            throw err;
-        }
+        await signInWithRedirect(auth, provider);
+        return null; // página vai recarregar após o redirect do Firebase
     },
 
     logout: async () => {
