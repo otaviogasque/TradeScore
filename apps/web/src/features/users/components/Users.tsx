@@ -331,7 +331,7 @@ export function Users({ currentUser }: UsersProps) {
                                             label="Telefone"
                                             type="tel"
                                             value={formData.phone}
-                                            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                                            onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/[^0-9\s\-()+]/g, '').slice(0, 15) })}
                                             placeholder="(11) 99999-9999"
                                         />
                                     </div>
