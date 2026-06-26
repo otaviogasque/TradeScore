@@ -25,22 +25,15 @@ interface DebtorDetailProps {
 
 export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: DebtorDetailProps) {
     const {
-        negotiations, localReceipts, stickyNotes,
+        negotiations, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt, canMarkAsPaid,
         getDaysOverdue, handleMarkAsPaid, handleSaveNotes,
         confirmUploadReceipt, handleViewReceipt, handleManualApproval, getRoleColor,
     } = useDebtorDetail(debtor, currentUser, onBack);
 
     const isOperator = currentUser.role === 'operador';
-    const activeNegotiationByOther = isOperator
-        ? negotiations.find(n => {
-            const createdById = (n as any).createdById as string | undefined;
-            return createdById && createdById !== currentUser.id &&
-                !['cancelado', 'concluido', 'CANCELLED', 'COMPLETED'].includes(n.status);
-          })
-        : undefined;
-    const lockedByOther = !!activeNegotiationByOther;
-    const lockedByName = activeNegotiationByOther?.createdByName ?? null;
+    const lockedByOther = isOperator && !!lockInfo.lockedById && lockInfo.lockedById !== currentUser.id;
+    const lockedByName = lockInfo.lockedByName;
 
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [showDebtSection, setShowDebtSection] = useState(true);
