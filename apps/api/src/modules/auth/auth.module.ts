@@ -17,7 +17,7 @@ import { AuditModule } from '../audit/audit.module';
     PassportModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET ?? 'secret',
-      signOptions: { expiresIn: '15m' },
+      signOptions: { expiresIn: '2h' },
     }),
     AuditModule,
   ],

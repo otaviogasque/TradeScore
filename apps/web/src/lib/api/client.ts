@@ -26,30 +26,42 @@ const clearTokens = () => {
     document.cookie = 'access_token=; path=/; max-age=0';
 };
 
-const refreshAccessToken = async (): Promise<string | null> => {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return null;
+// Mutex: prevents multiple simultaneous refresh calls (race condition on concurrent 401s)
+let _refreshPromise: Promise<string | null> | null = null;
 
-    try {
-        const res = await fetch(`${API_URL}/auth/refresh`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken }),
-        });
+const refreshAccessToken = (): Promise<string | null> => {
+    if (_refreshPromise) return _refreshPromise;
 
-        if (!res.ok) {
+    _refreshPromise = (async () => {
+        const refreshToken = getRefreshToken();
+        if (!refreshToken) return null;
+
+        try {
+            const res = await fetch(`${API_URL}/auth/refresh`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ refreshToken }),
+            });
+
+            if (!res.ok) {
+                clearTokens();
+                window.location.href = '/login';
+                return null;
+            }
+
+            const data = await res.json();
+            setTokens(data.accessToken, data.refreshToken);
+            return data.accessToken;
+        } catch {
             clearTokens();
             window.location.href = '/login';
             return null;
         }
+    })().finally(() => {
+        _refreshPromise = null;
+    });
 
-        const data = await res.json();
-        setTokens(data.accessToken, data.refreshToken);
-        return data.accessToken;
-    } catch {
-        clearTokens();
-        return null;
-    }
+    return _refreshPromise;
 };
 
 const fetchWithAuth = async (path: string, options: RequestInit = {}): Promise<any> => {
