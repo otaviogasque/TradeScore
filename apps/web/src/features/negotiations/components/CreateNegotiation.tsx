@@ -12,6 +12,7 @@ import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } 
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { AddPaymentMethodModal } from './AddPaymentMethodModal';
+import { settingsService } from '@/features/settings/services/settings.service';
 
 interface CreateNegotiationProps {
   debtor: Debtor;
@@ -97,7 +98,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
   }, [debtor]);
 
   const isAdmin = currentUser.role === 'admin';
-  const maxDiscountPercent = isAdmin ? 100 : 10;
+  const [maxDiscountPercent, setMaxDiscountPercent] = useState(isAdmin ? 100 : 10);
 
   const [paymentSimulations, setPaymentSimulations] = useState<PaymentSimulation[]>([]);
   const [simulationErrors, setSimulationErrors] = useState<Record<string, NegotiationFormErrors>>({});
@@ -107,6 +108,12 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
 
   useEffect(() => {
     paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
+    if (!isAdmin) {
+      settingsService.getAll().then((settings: Record<string, string>) => {
+        const configured = parseFloat(settings['max_discount_percent']);
+        if (!isNaN(configured) && configured >= 0) setMaxDiscountPercent(configured);
+      }).catch(() => {});
+    }
   }, []);
 
   const availablePaymentMethods = useMemo(() => {

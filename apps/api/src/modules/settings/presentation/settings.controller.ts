@@ -15,19 +15,18 @@ export class SettingsController {
   ) {}
 
   @Get()
-  @Roles('ADMIN', 'MANAGER')
   getAll() {
     return this.listSettingsUseCase.execute();
   }
 
   @Put(':key')
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'MANAGER')
   upsert(@Param('key') key: string, @Body() dto: UpsertSettingDto) {
     return this.upsertSettingUseCase.execute(key, dto.value);
   }
 
   @Put()
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'MANAGER')
   bulkUpsert(@Body() dto: BulkUpsertSettingsDto) {
     return this.upsertSettingUseCase.executeBulk(dto.settings);
   }
