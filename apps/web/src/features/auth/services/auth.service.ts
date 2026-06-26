@@ -1,5 +1,5 @@
 ﻿import { api, setTokens, clearTokens } from '@/lib/api/client';
-import { auth } from '@/lib/firebase';
+import { getFirebaseAuth } from '@/lib/firebase';
 import { SAMLAuthProvider, signInWithPopup } from 'firebase/auth';
 
 export const authService = {
@@ -18,7 +18,7 @@ export const authService = {
         if (!providerId) throw new Error('SAML provider não configurado');
 
         const provider = new SAMLAuthProvider(providerId);
-        const result = await signInWithPopup(auth, provider);
+        const result = await signInWithPopup(getFirebaseAuth(), provider);
         const token = await result.user.getIdToken();
 
         const data = await api.post('/auth/firebase-session', { token });
