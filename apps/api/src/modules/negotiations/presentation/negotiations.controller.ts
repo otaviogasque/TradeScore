@@ -23,8 +23,13 @@ export class NegotiationsController {
   ) {}
 
   @Get()
-  list(@Query('debtorId') debtorId?: string, @Query('status') status?: string) {
-    return this.listNegotiationsUseCase.execute(debtorId, status);
+  list(
+    @CurrentUser() user: { id: string; role: string },
+    @Query('debtorId') debtorId?: string,
+    @Query('status') status?: string,
+  ) {
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listNegotiationsUseCase.execute(debtorId, status, createdById);
   }
 
   @Get(':id')

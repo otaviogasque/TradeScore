@@ -19,11 +19,13 @@ export class PaymentsController {
 
   @Get()
   list(
+    @CurrentUser() user: { id: string; role: string },
     @Query('debtorId') debtorId?: string,
     @Query('negotiationId') negotiationId?: string,
     @Query('status') status?: string,
   ) {
-    return this.listPaymentsUseCase.execute(debtorId, negotiationId, status);
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listPaymentsUseCase.execute(debtorId, negotiationId, status, createdById);
   }
 
   @Post()

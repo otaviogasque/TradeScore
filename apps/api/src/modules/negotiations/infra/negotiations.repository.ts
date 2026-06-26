@@ -6,10 +6,11 @@ import { NEGOTIATION_STATUS_TO_PRISMA } from '../domain/negotiations.entity';
 export class NegotiationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(debtorId?: string, status?: string) {
+  findAll(debtorId?: string, status?: string, createdById?: string) {
     const where: any = { deletedAt: null };
     if (debtorId) where.debtorId = debtorId;
     if (status) where.status = NEGOTIATION_STATUS_TO_PRISMA[status] ?? status;
+    if (createdById) where.createdById = createdById;
     return this.prisma.negotiation.findMany({
       where,
       include: { createdBy: { select: { id: true, name: true } } },
