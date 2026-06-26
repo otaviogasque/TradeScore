@@ -15,6 +15,8 @@ export const authService = {
 
     samlLogin: async () => {
         const providerId = process.env.NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID;
+        console.log('[SSO] providerId:', JSON.stringify(providerId));
+        console.log('[SSO] authDomain:', JSON.stringify(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN));
         if (!providerId) throw new Error('SAML provider não configurado');
 
         const provider = new SAMLAuthProvider(providerId);
