@@ -7,17 +7,26 @@ export class DebtorsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findAll(status?: string, search?: string, createdById?: string) {
-    const where: any = { deletedAt: null };
-    if (status) where.status = DEBTOR_STATUS_TO_PRISMA[status] ?? status;
+    const AND: any[] = [{ deletedAt: null }];
+    if (status) AND.push({ status: DEBTOR_STATUS_TO_PRISMA[status] ?? status });
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { cpfCnpj: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-      ];
+      AND.push({
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { cpfCnpj: { contains: search, mode: 'insensitive' } },
+          { email: { contains: search, mode: 'insensitive' } },
+        ],
+      });
     }
-    if (createdById) where.negotiations = { some: { createdById, deletedAt: null } };
-    return this.prisma.debtor.findMany({ where, orderBy: { createdAt: 'desc' } });
+    if (createdById) {
+      AND.push({
+        OR: [
+          { createdById },
+          { negotiations: { some: { createdById, deletedAt: null } } },
+        ],
+      });
+    }
+    return this.prisma.debtor.findMany({ where: { AND }, orderBy: { createdAt: 'desc' } });
   }
 
   findById(id: string) {
