@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { User } from '@/types';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { authService } from '@/features/auth/services/auth.service';
 import { validateLoginForm, LoginFormErrors } from '@/features/auth/schemas/login-schema';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
@@ -20,6 +21,7 @@ export function Login({ onLogin }: LoginProps) {
     const [error, setError] = useState('');
     const [formErrors, setFormErrors] = useState<LoginFormErrors>({});
     const [isLoading, setIsLoading] = useState(false);
+    const [isSsoLoading, setIsSsoLoading] = useState(false);
     const [showRecovery, setShowRecovery] = useState(false);
     const [recoveryEmail, setRecoveryEmail] = useState('');
     const [recoverySuccess, setRecoverySuccess] = useState(false);
@@ -170,24 +172,37 @@ export function Login({ onLogin }: LoginProps) {
                     </div>
                     <button
                         type="button"
+                        disabled={isSsoLoading}
                         onClick={async () => {
-                            const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333/api';
+                            setIsSsoLoading(true);
+                            setError('');
                             try {
-                                const res = await fetch(`${apiUrl}/auth/saml/login`, { method: 'GET', redirect: 'manual' });
-                                if (res.status === 503) {
-                                    setError('SSO não está configurado neste ambiente.');
-                                    return;
+                                const user = await authService.samlLogin();
+                                onLogin(user);
+                            } catch (err: any) {
+                                if (err?.code === 'auth/popup-closed-by-user') {
+                                    // silent — user closed the popup intentionally
+                                } else {
+                                    setError('Falha no login SSO. Verifique se sua conta tem acesso ao sistema.');
                                 }
-                            } catch {}
-                            window.location.href = `${apiUrl}/auth/saml/login`;
+                            } finally {
+                                setIsSsoLoading(false);
+                            }
                         }}
-                        className="mt-4 w-full border border-gray-300 text-gray-700 py-3 rounded-md hover:bg-gray-50 transition flex items-center justify-center gap-2"
+                        className="mt-4 w-full border border-gray-300 text-gray-700 py-3 rounded-md hover:bg-gray-50 transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                        </svg>
-                        Entrar com SSO
+                        {isSsoLoading ? (
+                            <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                            </svg>
+                        ) : (
+                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                            </svg>
+                        )}
+                        {isSsoLoading ? 'Entrando...' : 'Entrar com SSO'}
                     </button>
                 </div>
 

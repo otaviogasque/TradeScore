@@ -17,4 +17,6 @@ export const debtorsService = {
     listNotes: (id: string) => api.get(`/debtors/${id}/notes`),
 
     createNote: (id: string, content: string) => api.post(`/debtors/${id}/notes`, { content }),
+
+    deleteNote: (debtorId: string, noteId: string) => api.delete(`/debtors/${debtorId}/notes/${noteId}`),
 };

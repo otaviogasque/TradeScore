@@ -63,4 +63,12 @@ export class DebtorsRepository {
       orderBy: { createdAt: 'asc' },
     });
   }
+
+  findNoteById(noteId: string) {
+    return this.prisma.debtorNote.findUnique({ where: { id: noteId } });
+  }
+
+  deleteNote(noteId: string) {
+    return this.prisma.debtorNote.delete({ where: { id: noteId } });
+  }
 }

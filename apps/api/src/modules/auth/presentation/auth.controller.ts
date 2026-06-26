@@ -3,6 +3,8 @@ import { Throttle } from '@nestjs/throttler';
 import { LoginUseCase } from '../application/login.use-case';
 import { LogoutUseCase } from '../application/logout.use-case';
 import { RefreshTokenUseCase } from '../application/refresh-token.use-case';
+import { SamlAuthUseCase } from '../application/saml-auth.use-case';
+import { FirebaseAdminService } from '../infra/firebase-admin.service';
 import { LoginDto } from './login.dto';
 import { RefreshTokenDto } from './refresh-token.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -16,6 +18,8 @@ export class AuthController {
     private readonly loginUseCase: LoginUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
+    private readonly samlAuthUseCase: SamlAuthUseCase,
+    private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
 
   @Public()
@@ -44,6 +48,17 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: any) {
     return user;
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @Post('firebase-session')
+  async firebaseSession(@Body() body: { token: string }) {
+    const decoded = await this.firebaseAdminService.verifyIdToken(body.token);
+    return this.samlAuthUseCase.execute({
+      email: decoded.email,
+      displayName: decoded.name ?? decoded.email,
+    });
   }
 
   @Public()

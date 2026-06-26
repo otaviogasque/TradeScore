@@ -237,10 +237,21 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
     };
 
     const stickyNotes = apiNotes.map(n => ({
+        id: n.id,
+        userId: n.user.id,
         date: new Date(n.createdAt).toLocaleString('pt-BR'),
         author: n.user.name,
         content: n.content,
     }));
+
+    const handleDeleteNote = async (noteId: string) => {
+        try {
+            await debtorsService.deleteNote(debtor.id, noteId);
+            setApiNotes(prev => prev.filter(n => n.id !== noteId));
+        } catch {
+            alert('Erro ao deletar nota. Tente novamente.');
+        }
+    };
 
     return {
         negotiations,
@@ -254,6 +265,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
         getDaysOverdue,
         handleMarkAsPaid,
         handleSaveNotes,
+        handleDeleteNote,
         confirmUploadReceipt,
         handleViewReceipt,
         handleManualApproval,

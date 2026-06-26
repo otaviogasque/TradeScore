@@ -8,6 +8,7 @@ import { UpdateDebtorUseCase } from '../application/update-debtor.use-case';
 import { DeleteDebtorUseCase } from '../application/delete-debtor.use-case';
 import { CreateDebtorNoteUseCase } from '../application/create-debtor-note.use-case';
 import { ListDebtorNotesUseCase } from '../application/list-debtor-notes.use-case';
+import { DeleteDebtorNoteUseCase } from '../application/delete-debtor-note.use-case';
 import { CreateDebtorDto } from './create-debtor.dto';
 import { UpdateDebtorDto } from './update-debtor.dto';
 import { CreateDebtorNoteDto } from './create-debtor-note.dto';
@@ -22,6 +23,7 @@ export class DebtorsController {
     private readonly deleteDebtorUseCase: DeleteDebtorUseCase,
     private readonly createDebtorNoteUseCase: CreateDebtorNoteUseCase,
     private readonly listDebtorNotesUseCase: ListDebtorNotesUseCase,
+    private readonly deleteDebtorNoteUseCase: DeleteDebtorNoteUseCase,
   ) {}
 
   @Get()
@@ -67,5 +69,14 @@ export class DebtorsController {
     @CurrentUser() user: { id: string },
   ) {
     return this.createDebtorNoteUseCase.execute(id, user.id, dto);
+  }
+
+  @Delete(':id/notes/:noteId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteNote(
+    @Param('noteId') noteId: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.deleteDebtorNoteUseCase.execute(noteId, user.id, user.role);
   }
 }

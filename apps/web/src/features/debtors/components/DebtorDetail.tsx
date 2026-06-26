@@ -27,7 +27,7 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
     const {
         negotiations, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt, canMarkAsPaid,
-        getDaysOverdue, handleMarkAsPaid, handleSaveNotes,
+        getDaysOverdue, handleMarkAsPaid, handleSaveNotes, handleDeleteNote,
         confirmUploadReceipt, handleViewReceipt, handleManualApproval, getRoleColor,
     } = useDebtorDetail(debtor, currentUser, onBack);
 
@@ -218,6 +218,8 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                 stickyNotes={stickyNotes}
                 getRoleColor={getRoleColor}
                 onSaveNote={handleSaveNotes}
+                onDeleteNote={handleDeleteNote}
+                currentUser={currentUser}
             />
 
             <DebtorReceiptUploadModal
