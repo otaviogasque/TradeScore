@@ -183,7 +183,8 @@ export function Login({ onLogin }: LoginProps) {
                                 if (err?.code === 'auth/popup-closed-by-user') {
                                     // silent — user closed the popup intentionally
                                 } else {
-                                    setError('Falha no login SSO. Verifique se sua conta tem acesso ao sistema.');
+                                    console.error('[SSO Error]', err?.code, err?.message, err);
+                                    setError(`Falha no login SSO: ${err?.message ?? err?.code ?? 'erro desconhecido'}`);
                                 }
                             } finally {
                                 setIsSsoLoading(false);
