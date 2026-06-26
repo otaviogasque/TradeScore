@@ -37,9 +37,14 @@ export class NegotiationsController {
     return this.getNegotiationUseCase.execute(id);
   }
 
+  @Get('lock')
+  getLock(@Query('debtorId') debtorId: string) {
+    return this.listNegotiationsUseCase.getActiveLock(debtorId);
+  }
+
   @Post()
-  create(@Body() dto: CreateNegotiationDto, @CurrentUser() user: { id: string }) {
-    return this.createNegotiationsUseCase.execute(dto, user.id);
+  create(@Body() dto: CreateNegotiationDto, @CurrentUser() user: { id: string; role: string }) {
+    return this.createNegotiationsUseCase.execute(dto, user.id, user.role);
   }
 
   @Put(':id')

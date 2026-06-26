@@ -25,11 +25,14 @@ interface DebtorDetailProps {
 
 export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: DebtorDetailProps) {
     const {
-        negotiations, localReceipts, stickyNotes,
+        negotiations, negotiationLock, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt, canMarkAsPaid,
         getDaysOverdue, handleMarkAsPaid, handleSaveNotes,
         confirmUploadReceipt, handleViewReceipt, handleManualApproval, getRoleColor,
     } = useDebtorDetail(debtor, currentUser, onBack);
+
+    const isOperator = currentUser.role === 'operador';
+    const lockedByOther = isOperator && negotiationLock.lockedById !== null && negotiationLock.lockedById !== currentUser.id;
 
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [showDebtSection, setShowDebtSection] = useState(true);
@@ -109,10 +112,21 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                                 Editar
                             </Button>
                         )}
-                        <Button variant="primary" icon={Plus} onClick={() => onCreateNegotiation?.(debtor)} className="flex-1 sm:flex-initial w-full sm:w-auto">
-                            <span className="hidden sm:inline">Registrar Negociação</span>
-                            <span className="sm:hidden">Nova Negociação</span>
-                        </Button>
+                        <div className="flex flex-col items-end gap-1">
+                            <Button
+                                variant="primary"
+                                icon={Plus}
+                                onClick={() => onCreateNegotiation?.(debtor)}
+                                className="flex-1 sm:flex-initial w-full sm:w-auto"
+                                disabled={lockedByOther}
+                            >
+                                <span className="hidden sm:inline">Registrar Negociação</span>
+                                <span className="sm:hidden">Nova Negociação</span>
+                            </Button>
+                            {lockedByOther && (
+                                <p className="text-xs text-red-500">Em negociação por {negotiationLock.lockedByName}</p>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>

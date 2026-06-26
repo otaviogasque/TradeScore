@@ -11,4 +11,7 @@ export const negotiationsService = {
     create: (data: any) => api.post('/negotiations', data),
 
     update: (id: string, data: any) => api.put(`/negotiations/${id}`, data),
+
+    checkLock: (debtorId: string): Promise<{ lockedById: string | null; lockedByName: string | null }> =>
+        api.get(`/negotiations/lock?debtorId=${debtorId}`),
 };

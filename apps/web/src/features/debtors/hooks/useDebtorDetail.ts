@@ -30,9 +30,11 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
     const [localReceipts, setLocalReceipts] = useState<Receipt[]>([]);
     const [users, setUsersState] = useState<User[]>([]);
     const [apiNotes, setApiNotes] = useState<ApiNote[]>([]);
+    const [negotiationLock, setNegotiationLock] = useState<{ lockedById: string | null; lockedByName: string | null }>({ lockedById: null, lockedByName: null });
 
     useEffect(() => {
         negotiationsService.list({ debtorId: debtor.id }).then(data => setNegotiations(data)).catch(() => {});
+        negotiationsService.checkLock(debtor.id).then(data => setNegotiationLock(data)).catch(() => {});
         usersService.list().then(data => setUsersState(data)).catch(() => {});
         debtorsService.listNotes(debtor.id).then((data: ApiNote[]) => setApiNotes(data)).catch(() => {});
     }, [debtor.id]);
@@ -242,6 +244,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
 
     return {
         negotiations,
+        negotiationLock,
         localReceipts,
         stickyNotes,
         installmentStats,

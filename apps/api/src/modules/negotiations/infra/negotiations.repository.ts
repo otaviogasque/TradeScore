@@ -18,6 +18,17 @@ export class NegotiationsRepository {
     });
   }
 
+  findActiveByDebtor(debtorId: string) {
+    return this.prisma.negotiation.findFirst({
+      where: {
+        debtorId,
+        deletedAt: null,
+        status: { notIn: ['CANCELLED', 'COMPLETED'] },
+      },
+      include: { createdBy: { select: { id: true, name: true } } },
+    });
+  }
+
   findById(id: string) {
     return this.prisma.negotiation.findFirst({
       where: { id, deletedAt: null },
