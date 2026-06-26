@@ -21,6 +21,7 @@ const mockCreatedNeg = {
 
 const mockRepo: Partial<NegotiationsRepository> = {
   create: jest.fn().mockResolvedValue(mockCreatedNeg),
+  findActiveByDebtor: jest.fn().mockResolvedValue(null),
 };
 
 describe('CreateNegotiationsUseCase', () => {
@@ -39,7 +40,8 @@ describe('CreateNegotiationsUseCase', () => {
       installments: 3,
     };
 
-    const result = await useCase.execute(dto as any, 'usr-001');
+    const result = await useCase.execute(dto as any, 'usr-001', 'ADMIN');
+
 
     expect(mockRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       debtorId: 'dbt-001',
@@ -61,7 +63,7 @@ describe('CreateNegotiationsUseCase', () => {
       status: 'em_andamento',
     };
 
-    await useCase.execute(dto as any, 'usr-001');
+    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
 
     expect(mockRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'IN_PROGRESS' }),
@@ -75,7 +77,7 @@ describe('CreateNegotiationsUseCase', () => {
       proposedAmount: 800,
     };
 
-    await useCase.execute(dto as any, 'usr-001');
+    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
 
     expect(mockRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ installments: 1 }),
@@ -92,7 +94,7 @@ describe('CreateNegotiationsUseCase', () => {
       notes: 'Condições especiais acordadas',
     };
 
-    await useCase.execute(dto as any, 'usr-001');
+    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
 
     const call = (mockRepo.create as jest.Mock).mock.calls[0][0];
     expect(call.discountAmount).toBe(300);
