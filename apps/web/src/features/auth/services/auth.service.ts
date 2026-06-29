@@ -14,13 +14,19 @@ export const authService = {
     },
 
     checkRedirectResult: async () => {
-        const result = await getRedirectResult(auth);
-        if (!result) return null;
-        console.log('[SSO] redirect result user:', result.user.email);
-        const token = await result.user.getIdToken();
-        const data = await api.post('/auth/firebase-session', { token });
-        setTokens(data.accessToken, data.refreshToken);
-        return data.user;
+        try {
+            const result = await getRedirectResult(auth);
+            if (!result) return null;
+            const token = await result.user.getIdToken();
+            const data = await api.post('/auth/firebase-session', { token });
+            setTokens(data.accessToken, data.refreshToken);
+            sessionStorage.removeItem('sso_error');
+            return data.user;
+        } catch (err: any) {
+            const msg = err?.code ?? err?.message ?? 'erro desconhecido';
+            sessionStorage.setItem('sso_error', msg);
+            return null;
+        }
     },
 
     samlLogin: async () => {

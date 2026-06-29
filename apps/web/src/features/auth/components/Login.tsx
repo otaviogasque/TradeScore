@@ -27,11 +27,14 @@ export function Login({ onLogin }: LoginProps) {
     const [recoverySuccess, setRecoverySuccess] = useState(false);
 
     useEffect(() => {
+        const savedError = sessionStorage.getItem('sso_error');
+        if (savedError) {
+            setError(`Erro SSO: ${savedError}`);
+            sessionStorage.removeItem('sso_error');
+        }
+
         authService.checkRedirectResult().then(user => {
             if (user) onLogin(user);
-        }).catch((err: any) => {
-            console.error('[SSO redirect catch]', err);
-            setError(`Erro SSO: ${err?.code ?? err?.message ?? 'erro desconhecido'}`);
         });
     }, []);
 
