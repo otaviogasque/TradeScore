@@ -1,4 +1,5 @@
 ﻿import { api, setTokens, clearTokens } from '@/lib/api/client';
+import { setCurrentUser } from '@/lib/utils/storage';
 import { auth } from '@/lib/firebase';
 import { SAMLAuthProvider, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 
@@ -20,6 +21,7 @@ export const authService = {
             const token = await result.user.getIdToken();
             const data = await api.post('/auth/firebase-session', { token });
             setTokens(data.accessToken, data.refreshToken);
+            setCurrentUser(data.user);
             sessionStorage.removeItem('sso_error');
             return data.user;
         } catch (err: any) {
