@@ -33,9 +33,11 @@ export function Login({ onLogin }: LoginProps) {
             sessionStorage.removeItem('sso_error');
         }
 
-        authService.checkRedirectResult().then(user => {
-            if (user) onLogin(user);
-        });
+        const unsubscribe = authService.listenToFirebaseAuth(
+            (user) => onLogin(user),
+            (msg) => setError(msg),
+        );
+        return () => unsubscribe();
     }, []);
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
