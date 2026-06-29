@@ -18,8 +18,8 @@ interface Props {
 
 function downloadTemplate() {
     const a = document.createElement('a');
-    a.href = '/template_importacao_inadimplentes.xlsx';
-    a.download = 'template_importacao_inadimplentes.xlsx';
+    a.href = '/template_inadimplentes (1).xlsx';
+    a.download = 'template_inadimplentes.xlsx';
     a.click();
 }
 
