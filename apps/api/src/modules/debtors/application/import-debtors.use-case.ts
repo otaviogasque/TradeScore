@@ -34,7 +34,38 @@ interface ImportRow {
 }
 
 const normalize = (key: string) =>
-  key.toLowerCase().trim().replace(/\s+/g, '_').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  key
+    .toLowerCase()
+    .trim()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')   // remove acentos
+    .replace(/[★✓\*\.]/g, '')          // remove ★ . * ✓
+    .replace(/[-\/]/g, '_')            // - e / viram _
+    .replace(/\s+/g, '_')              // espaços viram _
+    .replace(/_+/g, '_')               // colapsa __ em _
+    .replace(/^_|_$/g, '');            // remove _ nas bordas
+
+// Mapeamento de colunas "bonitas" do template para campos internos
+const COLUMN_MAP: Record<string, string> = {
+  e_mail: 'email',
+  valor_da_divida: 'valor_divida',
+  data_da_divida: 'data_divida',
+  valor_compra_orig: 'valor_compra_original',
+  data_da_compra: 'data_compra',
+  valor_da_parcela: 'valor_parcela',
+  inic_inadimplencia: 'data_inicio_inadimplencia',
+  inicio_inadimplencia: 'data_inicio_inadimplencia',
+  data_inicio_inadimplencia: 'data_inicio_inadimplencia',
+  metodo_pagamento: 'metodo_pagamento',
+  parcelas_originais: 'parcelas_originais',
+  parcelas_pagas: 'parcelas_pagas',
+  juros_acumulados: 'juros_acumulados',
+};
+
+function resolveKey(raw: string): string {
+  const n = normalize(raw);
+  return COLUMN_MAP[n] ?? n;
+}
 
 function parseNumber(v: any): number | undefined {
   if (v == null || v === '') return undefined;
@@ -65,16 +96,33 @@ export class ImportDebtorsUseCase {
   async execute(fileBuffer: Buffer, originalName: string, createdById: string) {
     const workbook = XLSX.read(fileBuffer, { type: 'buffer', cellDates: false });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    const raw: Record<string, any>[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+    // Lê todas as linhas como arrays para detectar onde ficam os cabeçalhos reais
+    const allRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+    // Encontra a primeira linha que contém "nome" (ou variações) — pode ser linha 1 ou linha 4
+    let headerRowIndex = 0;
+    for (let i = 0; i < Math.min(allRows.length, 10); i++) {
+      const normalized = allRows[i].map((c: any) => normalize(String(c)));
+      if (normalized.includes('nome') || normalized.some((c: string) => c.startsWith('cpf'))) {
+        headerRowIndex = i;
+        break;
+      }
+    }
+
+    const headers = allRows[headerRowIndex].map((c: any) => resolveKey(String(c)));
+    const dataRows = allRows.slice(headerRowIndex + 1).filter(row =>
+      row.some((c: any) => String(c).trim() !== ''),
+    );
 
     const results = { created: 0, skipped: 0, errors: [] as { row: number; reason: string }[] };
 
-    for (let i = 0; i < raw.length; i++) {
-      const rowNum = i + 2;
+    for (let i = 0; i < dataRows.length; i++) {
+      const rowNum = headerRowIndex + i + 2;
       const entry: ImportRow = {};
-      for (const [k, v] of Object.entries(raw[i])) {
-        (entry as any)[normalize(k)] = v;
-      }
+      headers.forEach((h, idx) => {
+        if (h) (entry as any)[h] = dataRows[i][idx] ?? '';
+      });
 
       const nome = String(entry.nome ?? '').trim();
       const cpfCnpj = String(entry.cpf_cnpj ?? '').trim().replace(/[.\-\/]/g, '');
