@@ -138,7 +138,8 @@ export function Users({ currentUser }: UsersProps) {
     const handleSubmit = async (e: React.SyntheticEvent) => {
         e.preventDefault();
 
-        const errors = validateUserForm(formData as Record<string, string>, !!editingUser);
+        const { isActive, requirePasswordChange, ...stringFields } = formData;
+        const errors = validateUserForm(stringFields as Record<string, string>, !!editingUser);
         if (Object.keys(errors).length > 0) {
             setFormErrors(errors);
             return;
