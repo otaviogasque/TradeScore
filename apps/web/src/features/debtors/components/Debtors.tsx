@@ -8,13 +8,14 @@ import { debtorsService } from '@/features/debtors/services/debtors.service';
 import { useDebtors } from '@/features/debtors/hooks/useDebtors';
 import { canCreateInModule, canDeleteInModule, canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, Plus, Download, DollarSign, AlertTriangle } from 'lucide-react';
+import { Users, Plus, Download, Upload, DollarSign, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
 import { DebtorFilters, AdvancedFilters } from '@/features/debtors/components/DebtorFilters';
 import { DebtorTable } from '@/features/debtors/components/DebtorTable';
 import { DebtorFormModal } from '@/features/debtors/components/DebtorFormModal';
 import { DebtorDetail } from '@/features/debtors/components/DebtorDetail';
+import { DebtorImportModal } from '@/features/debtors/components/DebtorImportModal';
 import { CreateNegotiation } from '@/features/negotiations/components/CreateNegotiation';
 import { PaymentLinks } from '@/features/payments/components/PaymentLinks';
 
@@ -53,6 +54,7 @@ export function Debtors({
 
     // View state
     const [showModal, setShowModal] = useState(false);
+    const [showImportModal, setShowImportModal] = useState(false);
     const [showDetailView, setShowDetailView] = useState(false);
     const [showCreateNegotiation, setShowCreateNegotiation] = useState(false);
     const [showPaymentLinks, setShowPaymentLinks] = useState(false);
@@ -320,6 +322,12 @@ export function Debtors({
                             </Button>
                         )}
                         {canCreateInModule(currentUser.role, 'debtors') && (
+                            <Button variant="outline" size="md" icon={Upload} onClick={() => setShowImportModal(true)} className="flex-1 md:flex-initial">
+                                <span className="hidden sm:inline">Importar</span>
+                                <span className="sm:hidden">Import</span>
+                            </Button>
+                        )}
+                        {canCreateInModule(currentUser.role, 'debtors') && (
                             <Button variant="primary" size="md" icon={Plus} onClick={handleCreate} className="flex-1 md:flex-initial">
                                 <span className="hidden sm:inline">Novo Inadimplente</span>
                                 <span className="sm:hidden">Novo</span>
@@ -387,6 +395,13 @@ export function Debtors({
                     onClose={handleModalClose}
                     onSuccess={handleModalSuccess}
                     onBackToDetail={handleBackToDetail}
+                />
+            )}
+
+            {showImportModal && (
+                <DebtorImportModal
+                    onClose={() => setShowImportModal(false)}
+                    onSuccess={refreshDebtors}
                 />
             )}
         </div>

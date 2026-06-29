@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateDebtorsUseCase } from '../application/create-debtors.use-case';
@@ -6,6 +7,7 @@ import { ListDebtorsUseCase } from '../application/list-debtors.use-case';
 import { GetDebtorUseCase } from '../application/get-debtor.use-case';
 import { UpdateDebtorUseCase } from '../application/update-debtor.use-case';
 import { DeleteDebtorUseCase } from '../application/delete-debtor.use-case';
+import { ImportDebtorsUseCase } from '../application/import-debtors.use-case';
 import { CreateDebtorNoteUseCase } from '../application/create-debtor-note.use-case';
 import { ListDebtorNotesUseCase } from '../application/list-debtor-notes.use-case';
 import { DeleteDebtorNoteUseCase } from '../application/delete-debtor-note.use-case';
@@ -21,6 +23,7 @@ export class DebtorsController {
     private readonly getDebtorUseCase: GetDebtorUseCase,
     private readonly updateDebtorUseCase: UpdateDebtorUseCase,
     private readonly deleteDebtorUseCase: DeleteDebtorUseCase,
+    private readonly importDebtorsUseCase: ImportDebtorsUseCase,
     private readonly createDebtorNoteUseCase: CreateDebtorNoteUseCase,
     private readonly listDebtorNotesUseCase: ListDebtorNotesUseCase,
     private readonly deleteDebtorNoteUseCase: DeleteDebtorNoteUseCase,
@@ -42,6 +45,16 @@ export class DebtorsController {
   @Post()
   create(@Body() dto: CreateDebtorDto, @CurrentUser() user: { id: string }) {
     return this.createDebtorsUseCase.execute(dto, user.id);
+  }
+
+  @Post('import')
+  @Roles('ADMIN', 'MANAGER')
+  @UseInterceptors(FileInterceptor('file'))
+  importDebtors(
+    @UploadedFile() file: { buffer: Buffer; originalname: string },
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.importDebtorsUseCase.execute(file.buffer, file.originalname, user.id);
   }
 
   @Put(':id')

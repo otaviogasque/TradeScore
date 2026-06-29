@@ -19,4 +19,10 @@ export const debtorsService = {
     createNote: (id: string, content: string) => api.post(`/debtors/${id}/notes`, { content }),
 
     deleteNote: (debtorId: string, noteId: string) => api.delete(`/debtors/${debtorId}/notes/${noteId}`),
+
+    importCSV: (file: File) => {
+        const form = new FormData();
+        form.append('file', file);
+        return api.postMultipart('/debtors/import', form);
+    },
 };

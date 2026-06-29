@@ -63,17 +63,15 @@ const refreshAccessToken = (): Promise<string | null> => {
     return _refreshPromise;
 };
 
-const fetchWithAuth = async (path: string, options: RequestInit = {}): Promise<any> => {
+const fetchWithAuth = async (path: string, options: RequestInit = {}, skipContentType = false): Promise<any> => {
     let token = getAccessToken();
 
     const makeRequest = async (accessToken: string | null) => {
+        const baseHeaders: Record<string, string> = skipContentType ? {} : { 'Content-Type': 'application/json' };
+        if (accessToken) baseHeaders['Authorization'] = `Bearer ${accessToken}`;
         return fetch(`${API_URL}${path}`, {
             ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-                ...options.headers,
-            },
+            headers: { ...baseHeaders, ...options.headers },
         });
     };
 
@@ -105,6 +103,7 @@ export const api = {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     }),
     delete: (path: string) => fetchWithAuth(path, { method: 'DELETE' }),
+    postMultipart: (path: string, body: FormData) => fetchWithAuth(path, { method: 'POST', body }, true),
 };
 
 export { setTokens, clearTokens };
