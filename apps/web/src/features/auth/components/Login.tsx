@@ -29,6 +29,9 @@ export function Login({ onLogin }: LoginProps) {
     useEffect(() => {
         authService.checkRedirectResult().then(user => {
             if (user) onLogin(user);
+        }).catch((err: any) => {
+            console.error('[SSO redirect catch]', err);
+            setError(`Erro SSO: ${err?.code ?? err?.message ?? 'erro desconhecido'}`);
         });
     }, []);
 

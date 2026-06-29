@@ -14,16 +14,13 @@ export const authService = {
     },
 
     checkRedirectResult: async () => {
-        try {
-            const result = await getRedirectResult(auth);
-            if (!result) return null;
-            const token = await result.user.getIdToken();
-            const data = await api.post('/auth/firebase-session', { token });
-            setTokens(data.accessToken, data.refreshToken);
-            return data.user;
-        } catch {
-            return null;
-        }
+        const result = await getRedirectResult(auth);
+        if (!result) return null;
+        console.log('[SSO] redirect result user:', result.user.email);
+        const token = await result.user.getIdToken();
+        const data = await api.post('/auth/firebase-session', { token });
+        setTokens(data.accessToken, data.refreshToken);
+        return data.user;
     },
 
     samlLogin: async () => {
