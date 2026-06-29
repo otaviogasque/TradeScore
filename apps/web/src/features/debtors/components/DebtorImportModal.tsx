@@ -16,39 +16,11 @@ interface Props {
     onSuccess: () => void;
 }
 
-const TEMPLATE_HEADERS = [
-    'nome', 'cpf_cnpj', 'email', 'telefone', 'ddi',
-    'endereco', 'cidade', 'estado', 'cep', 'pais',
-    'profissao', 'produto', 'etiqueta', 'vendedor', 'observacoes',
-    'status', 'valor_divida', 'data_divida',
-    'valor_compra_original', 'data_compra', 'metodo_pagamento',
-    'parcelas_originais', 'valor_parcela', 'data_inicio_inadimplencia',
-    'parcelas_pagas', 'juros_acumulados', 'multas',
-];
-
-const EXAMPLE_ROWS = [
-    [
-        'João da Silva', '12345678901', 'joao@email.com', '11999990000', '55',
-        'Rua A 123', 'São Paulo', 'SP', '01001000', 'Brasil',
-        'Professor', 'Curso Online', 'prioritario', 'Carlos', 'Cliente antigo',
-        'ativo', '1500.00', '2024-01-15',
-        '2000.00', '2023-06-01', 'boleto',
-        '12', '166.67', '2024-01-15',
-        '0', '120.00', '50.00',
-    ],
-];
-
 function downloadTemplate() {
-    const rows = [TEMPLATE_HEADERS, ...EXAMPLE_ROWS];
-    const csv = rows.map(r => r.join(',')).join('\n');
-    const bom = '﻿';
-    const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = 'template_importacao_inadimplentes.csv';
+    a.href = '/template_importacao_inadimplentes.xlsx';
+    a.download = 'template_importacao_inadimplentes.xlsx';
     a.click();
-    URL.revokeObjectURL(url);
 }
 
 export function DebtorImportModal({ onClose, onSuccess }: Props) {
