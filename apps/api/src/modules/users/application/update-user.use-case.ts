@@ -20,6 +20,7 @@ export class UpdateUserUseCase {
     if (dto.phone !== undefined) data.phone = dto.phone;
     if (dto.ddi !== undefined) data.ddi = dto.ddi;
     if (dto.password) data.passwordHash = await bcrypt.hash(dto.password, 10);
+    if (dto.isActive !== undefined) data.status = dto.isActive ? 'ACTIVE' : 'INACTIVE';
 
     const updated = await this.usersRepository.update(id, data);
     return toUserResponse(updated);

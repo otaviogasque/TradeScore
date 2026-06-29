@@ -8,13 +8,28 @@ import { validateUserForm, UserFormErrors } from '@/features/users/schemas/user-
 import { toast } from 'sonner';
 import { canCreateInModule, canEditInModule } from '@/lib/utils/permissions';
 import { getRoleLabel } from '@/lib/utils/formatters';
-import { Plus, X, ChevronLeft, ChevronRight, Copy, Check, RefreshCw } from 'lucide-react';
+import { Plus, X, ChevronLeft, ChevronRight, Copy, Check, RefreshCw, Shield } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
 
 interface UsersProps {
     currentUser: User;
 }
+
+const ROLE_PERMISSIONS: Record<string, string[]> = {
+    admin: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'manage_users', 'view_reports'],
+    gestor: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'view_reports'],
+    operador: ['create_negotiation', 'generate_links', 'view_reports'],
+};
+
+const PERMISSION_LABELS: Record<string, string> = {
+    create_negotiation: 'Criar Negociação',
+    generate_links: 'Gerar Links de Pagamento',
+    mark_adimplente: 'Marcar como Adimplente',
+    delete_negotiation: 'Excluir Negociação',
+    manage_users: 'Gerenciar Usuários',
+    view_reports: 'Visualizar Relatórios',
+};
 
 function generateTempPassword(): string {
     const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -51,6 +66,8 @@ export function Users({ currentUser }: UsersProps) {
         department: '',
         ddi: '+55',
         phone: '',
+        isActive: true,
+        requirePasswordChange: false,
     });
     const [formErrors, setFormErrors] = useState<UserFormErrors>({});
 
@@ -66,6 +83,8 @@ export function Users({ currentUser }: UsersProps) {
             department: '',
             ddi: '+55',
             phone: '',
+            isActive: true,
+            requirePasswordChange: false,
         });
         setFormErrors({});
         setShowModal(true);
@@ -82,6 +101,8 @@ export function Users({ currentUser }: UsersProps) {
             department: user.department || '',
             ddi: user.ddi || '+55',
             phone: user.phone || '',
+            isActive: user.status !== 'INACTIVE',
+            requirePasswordChange: false,
         });
         setFormErrors({});
         setShowModal(true);
@@ -133,6 +154,7 @@ export function Users({ currentUser }: UsersProps) {
                     department: formData.department || undefined,
                     ddi: formData.ddi || undefined,
                     phone: formData.phone || undefined,
+                    isActive: formData.isActive,
                 };
                 if (formData.password) payload.password = formData.password;
 
@@ -281,8 +303,8 @@ export function Users({ currentUser }: UsersProps) {
                             <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">E-mail</th>
                             <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Time</th>
                             <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Função</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">DDI</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Telefone</th>
+                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Status</th>
+                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Criado em</th>
                             <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Ações</th>
                         </tr>
                     </thead>
@@ -293,8 +315,14 @@ export function Users({ currentUser }: UsersProps) {
                                 <td className="px-6 py-4 text-gray-900">{user.email}</td>
                                 <td className="px-6 py-4 text-gray-900">{user.department || '-'}</td>
                                 <td className="px-6 py-4 text-gray-900">{getRoleLabel(user.role)}</td>
-                                <td className="px-6 py-4 text-gray-900">{user.ddi || '-'}</td>
-                                <td className="px-6 py-4 text-gray-900">{user.phone || '-'}</td>
+                                <td className="px-6 py-4">
+                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${user.status === 'INACTIVE' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                                        {user.status === 'INACTIVE' ? 'Inativo' : 'Ativo'}
+                                    </span>
+                                </td>
+                                <td className="px-6 py-4 text-gray-500 text-sm">
+                                    {user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '-'}
+                                </td>
                                 <td className="px-6 py-4">
                                     {canEditInModule(currentUser.role, 'users') && (
                                         <button
@@ -314,7 +342,7 @@ export function Users({ currentUser }: UsersProps) {
             {/* Create/Edit Modal */}
             {showModal && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) { setShowModal(false); setRevealedPassword(null); } }}>
-                    <div className="bg-white rounded-lg max-w-3xl w-full">
+                    <div className="bg-white rounded-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto">
                         <div className="p-8">
                             <h2 className="text-gray-900 mb-6">
                                 {editingUser ? 'Editar Usuário' : 'Criar novo usuário'}
@@ -386,6 +414,63 @@ export function Users({ currentUser }: UsersProps) {
                                             placeholder="(11) 99999-9999"
                                         />
                                     </div>
+                                </div>
+
+                                {/* Permissions section */}
+                                <div className="border border-gray-200 rounded-lg p-4">
+                                    <div className="flex items-center gap-2 mb-3">
+                                        <Shield className="w-4 h-4 text-gray-500" />
+                                        <span className="text-sm font-medium text-gray-700">Permissões do Perfil</span>
+                                        <span className="text-xs text-gray-400">(definidas pelo perfil selecionado)</span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {Object.entries(PERMISSION_LABELS).map(([key, label]) => {
+                                            const checked = (ROLE_PERMISSIONS[formData.role] ?? []).includes(key);
+                                            return (
+                                                <label key={key} className="flex items-center gap-2 text-sm text-gray-600 cursor-default">
+                                                    <input type="checkbox" checked={checked} readOnly className="rounded text-[#0066ff] cursor-default" />
+                                                    {label}
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Status section */}
+                                <div className="border border-gray-200 rounded-lg p-4 space-y-3">
+                                    <span className="text-sm font-medium text-gray-700">Status</span>
+                                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={formData.isActive}
+                                            onChange={(e) => setFormData(p => ({ ...p, isActive: e.target.checked }))}
+                                            className="rounded text-[#0066ff]"
+                                        />
+                                        Usuário Ativo
+                                    </label>
+                                    {!editingUser && (
+                                        <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={formData.requirePasswordChange}
+                                                onChange={(e) => setFormData(p => ({ ...p, requirePasswordChange: e.target.checked }))}
+                                                className="rounded text-[#0066ff]"
+                                            />
+                                            Exigir mudança de senha no primeiro login
+                                        </label>
+                                    )}
+                                    {editingUser && (
+                                        <div className="grid grid-cols-2 gap-4 pt-1">
+                                            <div>
+                                                <p className="text-xs text-gray-400">Data de Criação</p>
+                                                <p className="text-sm text-gray-700">{editingUser.createdAt ? new Date(editingUser.createdAt).toLocaleString('pt-BR') : '-'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-gray-400">Última Atualização</p>
+                                                <p className="text-sm text-gray-700">{editingUser.updatedAt ? new Date(editingUser.updatedAt).toLocaleString('pt-BR') : '-'}</p>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {!editingUser ? (
