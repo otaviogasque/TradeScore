@@ -62,7 +62,9 @@ export function Login({ onLogin }: LoginProps) {
             onLogin(user);
         } catch (err: any) {
             const code: string = err?.code ?? '';
-            setError(`Falha no login SAML: [${code}] ${err?.message ?? ''}`);
+            if (code !== 'auth/popup-closed-by-user') {
+                setError('Falha no login SAML. Tente novamente.');
+            }
         } finally {
             setIsSsoLoading(false);
         }

@@ -139,6 +139,9 @@ export class AuthController {
       email: firebaseUser.email,
       displayName: firebaseUser.displayName ?? firebaseUser.email,
     });
+    const opts = cookieOpts(process.env.NODE_ENV === 'production');
+    res.cookie('access_token', tokens.accessToken, { ...opts, maxAge: ACCESS_MAX_AGE_MS });
+    res.cookie('refresh_token', tokens.refreshToken, { ...opts, maxAge: REFRESH_MAX_AGE_MS });
     return { user: tokens.user };
   }
 
