@@ -3,9 +3,7 @@
 import { useState, useEffect } from 'react';
 import { User } from '@/types';
 import { useAuthContext } from '@/features/auth/contexts/AuthContext';
-import { authService } from '@/features/auth/services/auth.service';
 import { validateLoginForm, LoginFormErrors } from '@/features/auth/schemas/login-schema';
-import { setTokens } from '@/lib/api/client';
 import { setCurrentUser } from '@/lib/utils/storage';
 import { auth } from '@/lib/firebase';
 import { SAMLAuthProvider, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from 'firebase/auth';
@@ -31,16 +29,14 @@ export function Login({ onLogin }: LoginProps) {
     const [recoverySuccess, setRecoverySuccess] = useState(false);
 
     useEffect(() => {
-        // 1. Tokens enviados pelo fluxo SAML direto (passport-saml no backend)
+        // 1. Objeto user enviado pelo fluxo SAML direto (passport-saml no backend).
+        //    Tokens ficam nos cookies HTTP-Only; apenas saml_user vem na URL para inicializar o estado React.
         const params = new URLSearchParams(window.location.search);
-        const samlAccess = params.get('saml_access');
-        const samlRefresh = params.get('saml_refresh');
         const samlUserEncoded = params.get('saml_user');
 
-        if (samlAccess && samlRefresh && samlUserEncoded) {
+        if (samlUserEncoded) {
             try {
                 const user = JSON.parse(atob(samlUserEncoded));
-                setTokens(samlAccess, samlRefresh);
                 setCurrentUser(user);
                 window.history.replaceState({}, '', '/login');
                 onLogin(user);
@@ -50,9 +46,8 @@ export function Login({ onLogin }: LoginProps) {
             return;
         }
 
-        // 2. Resultado do signInWithRedirect (Firebase SSO)
-        // getRedirectResult só retorna algo quando a página acabou de ser carregada
-        // após um redirect do Firebase/IdP — em navegações normais retorna null.
+        // 2. Resultado do signInWithRedirect (Firebase SSO).
+        //    getRedirectResult retorna algo apenas quando a página acabou de voltar do IdP.
         setIsSsoLoading(true);
         getRedirectResult(auth)
             .then(async (result) => {
@@ -95,9 +90,9 @@ export function Login({ onLogin }: LoginProps) {
     };
 
     // Fluxo Firebase Session Cookie via redirect:
-    // 1. signInWithRedirect redireciona ao Firebase/IdP (sem popup, sem COOP)
-    // 2. Após autenticação o IdP redireciona de volta para esta página
-    // 3. getRedirectResult no useEffect acima captura o resultado e cria o session cookie
+    // 1. signInWithRedirect → navega ao Firebase/IdP (sem popup, sem COOP)
+    // 2. IdP redireciona de volta; getRedirectResult no useEffect acima captura o resultado
+    // 3. sessionLogin(idToken) → backend cria o cookie HTTP-Only 'session'
     const handleSsoLogin = () => {
         setIsSsoLoading(true);
         setError('');
@@ -105,7 +100,6 @@ export function Login({ onLogin }: LoginProps) {
         const provider = samlProviderId
             ? new SAMLAuthProvider(samlProviderId)
             : new GoogleAuthProvider();
-        // signInWithRedirect navega para fora — isSsoLoading fica true até a página sair
         signInWithRedirect(auth, provider).catch((err: any) => {
             setError(`Falha ao iniciar login SSO: ${err?.message ?? 'erro desconhecido'}`);
             setIsSsoLoading(false);

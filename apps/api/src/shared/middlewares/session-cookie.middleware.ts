@@ -14,9 +14,8 @@ export class SessionCookieMiddleware implements NestMiddleware {
   ) {}
 
   async use(req: any, _res: any, next: () => void) {
-    // JWT Bearer tem prioridade — deixa o JwtAuthGuard tratar
-    if (req.headers?.authorization) return next();
-
+    // Firebase session cookie tem prioridade quando presente.
+    // Se ausente, o JwtAuthGuard trata o JWT (Bearer ou cookie access_token).
     const sessionCookie: string | undefined = req.cookies?.session;
     if (!sessionCookie) return next();
 

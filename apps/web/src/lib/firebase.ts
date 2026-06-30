@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, setPersistence, inMemoryPersistence } from 'firebase/auth';
 
 const firebaseConfig = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim(),
@@ -12,3 +12,7 @@ const firebaseConfig = {
 
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 export const auth = getAuth(app);
+
+// Impede que o Firebase Client SDK persista o estado de auth no IndexedDB/localStorage.
+// A sessão é gerenciada exclusivamente pelo cookie HTTP-Only do backend.
+setPersistence(auth, inMemoryPersistence).catch(() => {});

@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { setTokens } from '@/lib/api/client';
 import { setCurrentUser } from '@/lib/utils/storage';
 
 function CallbackHandler() {
@@ -10,20 +9,16 @@ function CallbackHandler() {
     const searchParams = useSearchParams();
 
     useEffect(() => {
-        const token = searchParams.get('token');
-        const refreshToken = searchParams.get('refreshToken');
+        // Tokens de autenticação são definidos pelo backend como cookies HTTP-Only.
+        // A página de callback apenas inicializa o estado React com o objeto user.
         const userParam = searchParams.get('user');
 
-        if (!token || !refreshToken || !userParam) {
-            router.replace('/login');
-            return;
-        }
-
         try {
-            const user = JSON.parse(userParam);
-            setTokens(token, refreshToken);
-            setCurrentUser(user);
-            router.replace('/dashboard');
+            if (userParam) {
+                const user = JSON.parse(userParam);
+                setCurrentUser(user);
+            }
+            router.replace('/');
         } catch {
             router.replace('/login');
         }
