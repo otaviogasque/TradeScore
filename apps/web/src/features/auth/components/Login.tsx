@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { User } from '@/types';
-import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useAuthContext } from '@/features/auth/contexts/AuthContext';
 import { authService } from '@/features/auth/services/auth.service';
 import { validateLoginForm, LoginFormErrors } from '@/features/auth/schemas/login-schema';
 import { setTokens } from '@/lib/api/client';
@@ -18,7 +18,7 @@ interface LoginProps {
 }
 
 export function Login({ onLogin }: LoginProps) {
-    const { login } = useAuth();
+    const { login, sessionLogin } = useAuthContext();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -92,7 +92,8 @@ export function Login({ onLogin }: LoginProps) {
 
             const result = await signInWithPopup(auth, provider);
             const idToken = await result.user.getIdToken();
-            const user = await authService.sessionLogin(idToken);
+            // sessionLogin do contexto: persiste no localStorage E atualiza o estado React
+            const user = await sessionLogin(idToken);
             onLogin(user);
         } catch (err: any) {
             // Usuário fechou o popup — silencioso
