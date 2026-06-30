@@ -22,10 +22,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
     const request = context.switchToHttp().getRequest();
 
-    // SessionCookieMiddleware já validou o cookie e populou req.user.
-    // Não precisa de JWT Bearer nesse caso.
-    if (request.sessionUser) return true;
-
     // Verifica denylist independente de onde o token veio (header ou cookie)
     const bearerToken = request.headers['authorization']?.split(' ')[1];
     const cookieToken = request.cookies?.access_token;

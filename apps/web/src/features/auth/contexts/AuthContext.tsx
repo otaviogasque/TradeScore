@@ -9,7 +9,6 @@ interface AuthContextValue {
     currentUser: User | null;
     isLoading: boolean;
     login: (email: string, password: string) => Promise<User>;
-    sessionLogin: (idToken: string) => Promise<User>;
     logout: () => Promise<void>;
     setUser: (user: User | null) => void;
 }
@@ -20,26 +19,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [currentUser, setCurrentUserState] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Inicializa o estado a partir do localStorage — sem requisição ao servidor.
+    // Inicializa o estado a partir do localStorage (apenas o objeto user, sem tokens).
     // A validade da sessão é verificada implicitamente a cada chamada à API:
-    // se o session cookie expirar, o backend retorna 401 e o cliente redireciona ao login.
+    // cookie expirado → backend retorna 401 → tryRefresh → falha → redirect /login.
     useEffect(() => {
         const user = getCurrentUser();
         if (user) setCurrentUserState(user);
         setIsLoading(false);
     }, []);
 
+    // Email/senha: backend valida e define cookies HTTP-Only (access_token + refresh_token).
     const login = async (email: string, password: string): Promise<User> => {
         const user = await authService.login(email, password);
-        setCurrentUser(user);
-        setCurrentUserState(user);
-        return user;
-    };
-
-    // Recebe o idToken do Firebase Client SDK, envia ao backend para criar o session cookie.
-    // O cookie é HTTP-Only e gerenciado automaticamente pelo browser.
-    const sessionLogin = async (idToken: string): Promise<User> => {
-        const user = await authService.sessionLogin(idToken);
         setCurrentUser(user);
         setCurrentUserState(user);
         return user;
@@ -51,8 +42,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCurrentUserState(null);
     };
 
-    // Permite que componentes atualizem o usuário sem chamar um endpoint
-    // (ex: após atualizar perfil localmente)
     const setUser = (user: User | null) => {
         setCurrentUserState(user);
         if (user) setCurrentUser(user);
@@ -60,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ currentUser, isLoading, login, sessionLogin, logout, setUser }}>
+        <AuthContext.Provider value={{ currentUser, isLoading, login, logout, setUser }}>
             {children}
         </AuthContext.Provider>
     );
