@@ -2,7 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
-import * as cookieParser from 'cookie-parser';
+import cookieParser = require('cookie-parser');
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -23,7 +23,13 @@ const logger = WinstonModule.createLogger({
 function getAllowedOrigins(): string[] {
   const fromEnv = process.env.FRONTEND_URL;
   if (fromEnv) return fromEnv.split(',').map((o) => o.trim());
-  return ['http://localhost:3000', 'http://localhost:6767'];
+  // Fallback inclui URLs de produção conhecidas e localhost para desenvolvimento
+  return [
+    'https://trade-score-web.vercel.app',
+    'https://trade-score.vercel.app',
+    'http://localhost:3000',
+    'http://localhost:6767',
+  ];
 }
 
 async function bootstrap() {
