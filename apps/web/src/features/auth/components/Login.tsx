@@ -62,9 +62,7 @@ export function Login({ onLogin }: LoginProps) {
             onLogin(user);
         } catch (err: any) {
             const code: string = err?.code ?? '';
-            if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-                setError(`Falha no login SAML: ${err?.message ?? code}`);
-            }
+            setError(`Falha no login SAML: [${code}] ${err?.message ?? ''}`);
         } finally {
             setIsSsoLoading(false);
         }
