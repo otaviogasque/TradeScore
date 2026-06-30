@@ -9,6 +9,7 @@ interface AuthContextValue {
     currentUser: User | null;
     isLoading: boolean;
     login: (email: string, password: string) => Promise<User>;
+    sessionLogin: (idToken: string) => Promise<User>;
     logout: () => Promise<void>;
     setUser: (user: User | null) => void;
 }
@@ -19,18 +20,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [currentUser, setCurrentUserState] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Inicializa o estado a partir do localStorage (apenas o objeto user, sem tokens).
-    // A validade da sessão é verificada implicitamente a cada chamada à API:
-    // cookie expirado → backend retorna 401 → tryRefresh → falha → redirect /login.
     useEffect(() => {
         const user = getCurrentUser();
         if (user) setCurrentUserState(user);
         setIsLoading(false);
     }, []);
 
-    // Email/senha: backend valida e define cookies HTTP-Only (access_token + refresh_token).
     const login = async (email: string, password: string): Promise<User> => {
         const user = await authService.login(email, password);
+        setCurrentUser(user);
+        setCurrentUserState(user);
+        return user;
+    };
+
+    // Firebase SAML: recebe idToken, envia ao backend que cria o cookie HTTP-Only 'session'.
+    const sessionLogin = async (idToken: string): Promise<User> => {
+        const user = await authService.sessionLogin(idToken);
         setCurrentUser(user);
         setCurrentUserState(user);
         return user;
@@ -49,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ currentUser, isLoading, login, logout, setUser }}>
+        <AuthContext.Provider value={{ currentUser, isLoading, login, sessionLogin, logout, setUser }}>
             {children}
         </AuthContext.Provider>
     );

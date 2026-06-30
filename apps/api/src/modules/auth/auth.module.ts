@@ -10,6 +10,7 @@ import { JwtStrategy } from './infra/jwt.strategy';
 import { SamlStrategy } from './infra/saml.strategy';
 import { SamlConfigGuard } from './infra/saml-config.guard';
 import { SamlAuthUseCase } from './application/saml-auth.use-case';
+import { FirebaseAdminService } from './infra/firebase-admin.service';
 import { AuditModule } from '../audit/audit.module';
 
 @Module({
@@ -22,7 +23,8 @@ import { AuditModule } from '../audit/audit.module';
     AuditModule,
   ],
   controllers: [AuthController],
-  providers: [LoginUseCase, LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy, SamlConfigGuard],
-  exports: [JwtModule],
+  providers: [LoginUseCase, LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy, SamlConfigGuard, FirebaseAdminService],
+  // FirebaseAdminService exportado para que SessionCookieMiddleware (AppModule) possa injetá-lo
+  exports: [JwtModule, FirebaseAdminService],
 })
 export class AuthModule {}

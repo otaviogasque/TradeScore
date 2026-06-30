@@ -4,7 +4,6 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.verc
 
 export const authService = {
     // ─── Email + senha ────────────────────────────────────────────────────────
-    // Backend valida credenciais e define cookies HTTP-Only (access_token + refresh_token).
     login: async (email: string, password: string) => {
         try {
             const data = await api.post('/auth/login', { email, password });
@@ -14,15 +13,20 @@ export const authService = {
         }
     },
 
+    // ─── Firebase SAML ────────────────────────────────────────────────────────
+    // Envia o idToken do Firebase ao backend, que cria o cookie 'session' HTTP-Only de 24h.
+    sessionLogin: async (idToken: string) => {
+        const data = await api.post('/auth/session-login', { idToken });
+        return data.user;
+    },
+
     // ─── Logout ───────────────────────────────────────────────────────────────
-    // Backend limpa os cookies (access_token, refresh_token).
     logout: async () => {
         try { await api.post('/auth/logout', {}); } catch {}
         clearTokens();
     },
 
-    // ─── SAML direto (passport-saml) ─────────────────────────────────────────
-    // Redireciona ao backend que inicia o fluxo com o IdP.
+    // ─── SAML direto (passport-saml, fallback sem Firebase) ──────────────────
     samlLogin: () => {
         window.location.href = `${API_URL}/auth/saml/login`;
     },

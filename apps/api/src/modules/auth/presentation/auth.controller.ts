@@ -16,6 +16,7 @@ import { LoginUseCase } from '../application/login.use-case';
 import { LogoutUseCase } from '../application/logout.use-case';
 import { RefreshTokenUseCase } from '../application/refresh-token.use-case';
 import { SamlAuthUseCase } from '../application/saml-auth.use-case';
+import { FirebaseAdminService } from '../infra/firebase-admin.service';
 import { LoginDto } from './login.dto';
 import { RefreshTokenDto } from './refresh-token.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -23,6 +24,7 @@ import { SamlConfigGuard } from '../infra/saml-config.guard';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { Public } from '../../../shared/decorators/public.decorator';
 
+const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const ACCESS_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const REFRESH_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -42,6 +44,7 @@ export class AuthController {
     private readonly logoutUseCase: LogoutUseCase,
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly samlAuthUseCase: SamlAuthUseCase,
+    private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
 
   // ─── Email + senha ───────────────────────────────────────────────────────────
@@ -67,6 +70,7 @@ export class AuthController {
     const opts = cookieOpts(process.env.NODE_ENV === 'production');
     res.clearCookie('access_token', opts);
     res.clearCookie('refresh_token', opts);
+    res.clearCookie('session', opts);
 
     const token =
       req.headers?.authorization?.split(' ')[1] ?? req.cookies?.access_token;
@@ -100,7 +104,41 @@ export class AuthController {
     return user;
   }
 
-  // ─── SAML direto (passport-saml) ────────────────────────────────────────────
+  // ─── Firebase SAML (session cookie) ─────────────────────────────────────────
+  // Recebe o idToken do Firebase Client SDK após autenticação SAML.
+  // Cria um session cookie HTTP-Only de 24h via Firebase Admin SDK.
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @Post('session-login')
+  async sessionLogin(
+    @Body() body: { idToken: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const sessionCookie = await this.firebaseAdminService.createSessionCookie(
+      body.idToken,
+      SESSION_MAX_AGE_MS,
+    );
+    const decoded = await this.firebaseAdminService.verifyIdToken(body.idToken);
+    const tokens = await this.samlAuthUseCase.execute({
+      email: decoded.email,
+      displayName: decoded.name ?? decoded.email,
+    });
+    res.cookie('session', sessionCookie, {
+      ...cookieOpts(process.env.NODE_ENV === 'production'),
+      maxAge: SESSION_MAX_AGE_MS,
+    });
+    return { user: tokens.user };
+  }
+
+  @Public()
+  @Post('session-logout')
+  @HttpCode(204)
+  sessionLogout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie('session', { path: '/' });
+  }
+
+  // ─── SAML direto (passport-saml, fallback sem Firebase) ─────────────────────
 
   @Public()
   @Get('saml/login')

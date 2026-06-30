@@ -6,6 +6,8 @@ import { useAuthContext } from '@/features/auth/contexts/AuthContext';
 import { authService } from '@/features/auth/services/auth.service';
 import { validateLoginForm, LoginFormErrors } from '@/features/auth/schemas/login-schema';
 import { setCurrentUser } from '@/lib/utils/storage';
+import { auth } from '@/lib/firebase';
+import { SAMLAuthProvider, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
@@ -14,8 +16,11 @@ interface LoginProps {
     onLogin: (user: User) => void;
 }
 
+const SAML_PROVIDER_ID = process.env.NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID?.trim()
+    ?? 'saml.sistema-depositos-google-workspace';
+
 export function Login({ onLogin }: LoginProps) {
-    const { login } = useAuthContext();
+    const { login, sessionLogin } = useAuthContext();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -28,22 +33,22 @@ export function Login({ onLogin }: LoginProps) {
     const [recoverySuccess, setRecoverySuccess] = useState(false);
 
     useEffect(() => {
-        // Callback do fluxo SAML direto (passport-saml no backend):
-        // Backend autentica via IdP, define cookies HTTP-Only e redireciona de volta
-        // com apenas o objeto user na URL para inicializar o estado React.
-        const params = new URLSearchParams(window.location.search);
-        const samlUserEncoded = params.get('saml_user');
-
-        if (samlUserEncoded) {
-            try {
-                const user = JSON.parse(atob(samlUserEncoded));
-                setCurrentUser(user);
-                window.history.replaceState({}, '', '/login');
+        // Fluxo SAML Firebase via redirect:
+        // Ao voltar do IdP o Firebase chama getRedirectResult com o resultado.
+        setIsSsoLoading(true);
+        getRedirectResult(auth)
+            .then(async (result) => {
+                if (!result) return;
+                const idToken = await result.user.getIdToken();
+                const user = await sessionLogin(idToken);
                 onLogin(user);
-            } catch {
-                setError('Erro ao processar login SAML. Tente novamente.');
-            }
-        }
+            })
+            .catch((err: any) => {
+                const code: string = err?.code ?? '';
+                if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+                if (err) setError(`Falha no login SAML: ${err?.message ?? code}`);
+            })
+            .finally(() => setIsSsoLoading(false));
     }, []);
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -65,16 +70,17 @@ export function Login({ onLogin }: LoginProps) {
         }
     };
 
-    // Fluxo SAML direto via passport-saml (sem Firebase):
-    // 1. Navega para /api/auth/saml/login no backend
-    // 2. Backend redireciona ao IdP (Google Workspace / AD / etc)
-    // 3. IdP autentica e redireciona ao callback /api/auth/saml/callback
-    // 4. Backend define cookies HTTP-Only e redireciona para /login?saml_user=...
-    // 5. useEffect acima captura saml_user e inicializa o estado React
+    // signInWithRedirect navega para fora da página (sem popup).
+    // Evita o bloqueio do Vercel que injeta COOP: same-origin impedindo popups.
+    // Ao voltar, getRedirectResult no useEffect acima captura o resultado.
     const handleSamlLogin = () => {
         setIsSsoLoading(true);
         setError('');
-        authService.samlLogin();
+        const provider = new SAMLAuthProvider(SAML_PROVIDER_ID);
+        signInWithRedirect(auth, provider).catch((err: any) => {
+            setError(`Falha ao iniciar login SAML: ${err?.message ?? 'erro desconhecido'}`);
+            setIsSsoLoading(false);
+        });
     };
 
     const handleRecovery = (e: React.FormEvent<HTMLFormElement>) => {
@@ -95,12 +101,9 @@ export function Login({ onLogin }: LoginProps) {
                         <Logo textColor="#1a1a1a" size="medium" className="mb-4" />
                         <p className="text-gray-600">Recuperação de Senha</p>
                     </div>
-
                     {recoverySuccess ? (
                         <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
-                            <p className="text-green-700 text-center">
-                                ✓ Instruções enviadas para seu email!
-                            </p>
+                            <p className="text-green-700 text-center">✓ Instruções enviadas para seu email!</p>
                         </div>
                     ) : (
                         <form onSubmit={handleRecovery} className="space-y-6">
@@ -111,22 +114,10 @@ export function Login({ onLogin }: LoginProps) {
                                 onChange={(e) => setRecoveryEmail(e.target.value)}
                                 required
                             />
-
-                            <button
-                                type="submit"
-                                className="w-full bg-[#0066ff] text-white py-3 rounded-md hover:bg-[#0052cc] transition"
-                            >
+                            <button type="submit" className="w-full bg-[#0066ff] text-white py-3 rounded-md hover:bg-[#0052cc] transition">
                                 Enviar Instruções
                             </button>
-
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setShowRecovery(false);
-                                    setError('');
-                                }}
-                                className="w-full text-[#0066ff] hover:text-[#0052cc]"
-                            >
+                            <button type="button" onClick={() => { setShowRecovery(false); setError(''); }} className="w-full text-[#0066ff] hover:text-[#0052cc]">
                                 Voltar ao Login
                             </button>
                         </form>
@@ -179,11 +170,7 @@ export function Login({ onLogin }: LoginProps) {
                         </button>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={() => setShowRecovery(true)}
-                        className="text-[#0066ff] hover:text-[#0052cc]"
-                    >
+                    <button type="button" onClick={() => setShowRecovery(true)} className="text-[#0066ff] hover:text-[#0052cc]">
                         Esqueceu sua senha?
                     </button>
 
