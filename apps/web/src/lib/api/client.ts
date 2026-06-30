@@ -40,6 +40,8 @@ const refreshAccessToken = (): Promise<string | null> => {
             const res = await fetch(`${API_URL}/auth/refresh`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                // credentials: 'include' garante que o session cookie também seja enviado
+                credentials: 'include',
                 body: JSON.stringify({ refreshToken }),
             });
 
@@ -71,6 +73,9 @@ const fetchWithAuth = async (path: string, options: RequestInit = {}, skipConten
         if (accessToken) baseHeaders['Authorization'] = `Bearer ${accessToken}`;
         return fetch(`${API_URL}${path}`, {
             ...options,
+            // credentials: 'include' envia o session cookie HTTP-Only em todas as requisições.
+            // Necessário para autenticação via Firebase Session Cookies.
+            credentials: 'include',
             headers: { ...baseHeaders, ...options.headers },
         });
     };

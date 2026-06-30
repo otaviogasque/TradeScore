@@ -1,15 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { User } from '@/types';
-import { getCurrentUser, clearCurrentUser } from '@/lib/utils/storage';
-import { authService } from '@/features/auth/services/auth.service';
+import { useAuthContext } from '@/features/auth/contexts/AuthContext';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-    const [currentUser, setCurrentUser] = useState<User | null>(null);
+    const { currentUser, isLoading, logout } = useAuthContext();
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
     const router = useRouter();
@@ -17,17 +16,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const currentPage = pathname === '/' ? 'dashboard' : pathname.slice(1);
 
     useEffect(() => {
-        const user = getCurrentUser();
-        if (!user) {
+        if (!isLoading && !currentUser) {
             router.push('/login');
-        } else {
-            setCurrentUser(user);
         }
-    }, []);
+    }, [isLoading, currentUser, router]);
 
     const handleLogout = async () => {
-        await authService.logout();
-        clearCurrentUser();
+        await logout();
         router.push('/login');
     };
 
@@ -36,7 +31,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         setIsMobileSidebarOpen(false);
     };
 
-    if (!currentUser) return null;
+    if (isLoading || !currentUser) return null;
 
     return (
         <div className="flex flex-col h-screen bg-gray-50 overflow-hidden">

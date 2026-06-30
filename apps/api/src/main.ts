@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
+import * as cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -16,25 +17,26 @@ const logger = WinstonModule.createLogger({
   ],
 });
 
-// const ALLOWED_ORIGINS = process.env.FRONTEND_URL
-//   ? process.env.FRONTEND_URL.split(',').map((o) => o.trim())
-//   : ['https://trade-score-web.vercel.app', 'http://localhost:3000', 'http://localhost:6767'];
+// Origens permitidas — FRONTEND_URL pode ser lista separada por vírgula.
+// Credentials: true é obrigatório para que o browser envie cookies HTTP-Only cross-origin.
+// Em produção os domínios devem usar HTTPS (requisito de sameSite: 'none').
+function getAllowedOrigins(): string[] {
+  const fromEnv = process.env.FRONTEND_URL;
+  if (fromEnv) return fromEnv.split(',').map((o) => o.trim());
+  return ['http://localhost:3000', 'http://localhost:6767'];
+}
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger });
 
-  // CORS aberto — restringir por origem quando for para produção definitiva
-  app.use((req: any, res: any, next: any) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    if (req.method === 'OPTIONS') {
-      res.status(204).end();
-      return;
-    }
-    next();
+  app.enableCors({
+    origin: getAllowedOrigins(),
+    credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
+  app.use(cookieParser());
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.setGlobalPrefix('api');
   app.useGlobalPipes(

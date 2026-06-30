@@ -24,6 +24,7 @@ import { AuditModule } from '../audit/audit.module';
   ],
   controllers: [AuthController],
   providers: [LoginUseCase, LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy, SamlConfigGuard, FirebaseAdminService],
-  exports: [JwtModule],
+  // FirebaseAdminService exported so SessionCookieMiddleware (registered in AppModule) can inject it
+  exports: [JwtModule, FirebaseAdminService],
 })
 export class AuthModule {}

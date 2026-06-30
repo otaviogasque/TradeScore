@@ -1,9 +1,9 @@
 import { api, setTokens, clearTokens } from '@/lib/api/client';
-import { setCurrentUser, getCurrentUser } from '@/lib/utils/storage';
-import { auth } from '@/lib/firebase';
-import { SAMLAuthProvider, signInWithRedirect, signOut, onAuthStateChanged } from 'firebase/auth';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api';
 
 export const authService = {
+    // ─── Email + senha (JWT Bearer) ───────────────────────────────────────────
     login: async (email: string, password: string) => {
         try {
             const data = await api.post('/auth/login', { email, password });
@@ -14,42 +14,29 @@ export const authService = {
         }
     },
 
-    // Escuta mudanças no Firebase Auth — mais confiável que getRedirectResult.
-    // Funciona com bfcache e independe de /__/firebase/init.json.
-    // Retorna a função de unsubscribe para ser chamada no cleanup do useEffect.
-    listenToFirebaseAuth: (onUser: (user: any) => void, onError: (msg: string) => void) => {
-        return onAuthStateChanged(auth, async (firebaseUser) => {
-            if (!firebaseUser) return;
-            if (getCurrentUser()) return; // sessão já existe, não reprocessar
+    // ─── Firebase Session Cookie ──────────────────────────────────────────────
 
-            try {
-                const token = await firebaseUser.getIdToken();
-                const data = await api.post('/auth/firebase-session', { token });
-                setTokens(data.accessToken, data.refreshToken);
-                setCurrentUser(data.user);
-                sessionStorage.removeItem('sso_error');
-                onUser(data.user);
-            } catch (err: any) {
-                const msg = err?.code ?? err?.message ?? 'erro desconhecido';
-                sessionStorage.setItem('sso_error', msg);
-                onError(`Erro SSO: ${msg}`);
-            }
-        });
+    // Envia o idToken obtido do Firebase Client SDK ao backend.
+    // O backend valida, cria um cookie HTTP-Only de 24h e retorna { user }.
+    // credentials: 'include' no client.ts garante que o cookie seja armazenado.
+    sessionLogin: async (idToken: string) => {
+        const data = await api.post('/auth/session-login', { idToken });
+        return data.user;
     },
 
-    samlLogin: async () => {
-        const providerId = process.env.NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID?.trim();
-        if (!providerId) throw new Error('SAML provider não configurado');
-        const provider = new SAMLAuthProvider(providerId);
-        await signInWithRedirect(auth, provider);
-        return null;
-    },
-
+    // ─── Logout (limpa JWT + session cookie) ─────────────────────────────────
     logout: async () => {
-        try {
-            await api.post('/auth/logout', {});
-        } catch {}
-        await signOut(auth).catch(() => {}); // limpa estado Firebase para não re-logar
+        // Revoga o JWT (ignora erro se já expirado ou se o usuário é session-only)
+        try { await api.post('/auth/logout', {}); } catch {}
+        // Limpa o session cookie no servidor
+        try { await api.post('/auth/session-logout', {}); } catch {}
         clearTokens();
+    },
+
+    // ─── SAML direto (fallback sem Firebase SSO configurado) ─────────────────
+    // Redireciona o browser ao endpoint passport-saml no backend.
+    // Usar apenas quando signInWithPopup (Firebase) não estiver disponível.
+    samlLogin: () => {
+        window.location.href = `${API_URL}/auth/saml/login`;
     },
 };

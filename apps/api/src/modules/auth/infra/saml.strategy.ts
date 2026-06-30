@@ -1,7 +1,29 @@
 import { Injectable } from '@nestjs/common';
+import { PassportStrategy } from '@nestjs/passport';
+import { Strategy } from 'passport-saml';
 
-// Stub — does NOT extend PassportStrategy/passport-saml.
-// passport-saml throws at construction time when cert is empty, crashing the entire API on startup.
-// Real SAML handling (passport-saml strategy registration) should be added here when an IdP is configured.
 @Injectable()
-export class SamlStrategy {}
+export class SamlStrategy extends PassportStrategy(Strategy, 'saml') {
+  constructor() {
+    super(SamlStrategy.buildOptions());
+  }
+
+  // Static method avoids referencing `this` before super() in the constructor.
+  // Placeholder values are used when env vars are absent so the module loads without crashing;
+  // SamlConfigGuard blocks all SAML routes when SAML_ENTRY_POINT / SAML_CERT are not set.
+  private static buildOptions() {
+    return {
+      entryPoint: process.env.SAML_ENTRY_POINT || 'https://placeholder.example.com/sso',
+      issuer: process.env.SAML_ISSUER || 'tradescore',
+      callbackUrl:
+        process.env.SAML_CALLBACK_URL || 'http://localhost:3001/api/auth/saml/callback',
+      cert: process.env.SAML_CERT || 'placeholder',
+      wantAuthnResponseSigned: false,
+      disableRequestedAuthnContext: true,
+    };
+  }
+
+  async validate(profile: any): Promise<any> {
+    return profile;
+  }
+}

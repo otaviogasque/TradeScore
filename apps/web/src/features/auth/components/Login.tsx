@@ -5,6 +5,10 @@ import { User } from '@/types';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { authService } from '@/features/auth/services/auth.service';
 import { validateLoginForm, LoginFormErrors } from '@/features/auth/schemas/login-schema';
+import { setTokens } from '@/lib/api/client';
+import { setCurrentUser } from '@/lib/utils/storage';
+import { auth } from '@/lib/firebase';
+import { SAMLAuthProvider, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
@@ -27,17 +31,30 @@ export function Login({ onLogin }: LoginProps) {
     const [recoverySuccess, setRecoverySuccess] = useState(false);
 
     useEffect(() => {
-        const savedError = sessionStorage.getItem('sso_error');
-        if (savedError) {
-            setError(`Erro SSO: ${savedError}`);
-            sessionStorage.removeItem('sso_error');
+        // Tokens enviados pelo fluxo SAML direto (passport-saml no backend)
+        const params = new URLSearchParams(window.location.search);
+        const samlAccess = params.get('saml_access');
+        const samlRefresh = params.get('saml_refresh');
+        const samlUserEncoded = params.get('saml_user');
+
+        if (samlAccess && samlRefresh && samlUserEncoded) {
+            try {
+                const user = JSON.parse(atob(samlUserEncoded));
+                setTokens(samlAccess, samlRefresh);
+                setCurrentUser(user);
+                window.history.replaceState({}, '', '/login');
+                onLogin(user);
+            } catch {
+                setError('Erro ao processar login SSO. Tente novamente.');
+            }
+            return;
         }
 
-        const unsubscribe = authService.listenToFirebaseAuth(
-            (user) => onLogin(user),
-            (msg) => setError(msg),
-        );
-        return () => unsubscribe();
+        const savedError = sessionStorage.getItem('sso_error');
+        if (savedError) {
+            setError(savedError);
+            sessionStorage.removeItem('sso_error');
+        }
     }, []);
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -56,6 +73,36 @@ export function Login({ onLogin }: LoginProps) {
             setError('Email ou senha inválidos');
         } finally {
             setIsLoading(false);
+        }
+    };
+
+    // Fluxo Firebase Session Cookie:
+    // 1. signInWithPopup autentica no Firebase (SAML ou Google)
+    // 2. Obtém idToken
+    // 3. Backend valida e cria cookie HTTP-Only de 24h
+    // Sem redirecionamentos, sem bfcache, sem /__/firebase/init.json
+    const handleSsoLogin = async () => {
+        setIsSsoLoading(true);
+        setError('');
+        try {
+            const samlProviderId = process.env.NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID?.trim();
+            const provider = samlProviderId
+                ? new SAMLAuthProvider(samlProviderId)
+                : new GoogleAuthProvider();
+
+            const result = await signInWithPopup(auth, provider);
+            const idToken = await result.user.getIdToken();
+            const user = await authService.sessionLogin(idToken);
+            onLogin(user);
+        } catch (err: any) {
+            // Usuário fechou o popup — silencioso
+            if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+                return;
+            }
+            console.error('[SSO Error]', err?.code, err?.message);
+            setError(`Falha no login SSO: ${err?.message ?? err?.code ?? 'erro desconhecido'}`);
+        } finally {
+            setIsSsoLoading(false);
         }
     };
 
@@ -187,20 +234,7 @@ export function Login({ onLogin }: LoginProps) {
                     <button
                         type="button"
                         disabled={isSsoLoading}
-                        onClick={async () => {
-                            setIsSsoLoading(true);
-                            setError('');
-                            try {
-                                const user = await authService.samlLogin();
-                                if (user) onLogin(user);
-                                // null = redirect em andamento, aguarda retorno
-                            } catch (err: any) {
-                                console.error('[SSO Error]', err?.code, err?.message, err);
-                                setError(`Falha no login SSO: ${err?.message ?? err?.code ?? 'erro desconhecido'}`);
-                            } finally {
-                                setIsSsoLoading(false);
-                            }
-                        }}
+                        onClick={handleSsoLogin}
                         className="mt-4 w-full border border-gray-300 text-gray-700 py-3 rounded-md hover:bg-gray-50 transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         {isSsoLoading ? (
@@ -214,7 +248,7 @@ export function Login({ onLogin }: LoginProps) {
                                 <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                             </svg>
                         )}
-                        {isSsoLoading ? 'Entrando...' : 'Entrar com SSO'}
+                        {isSsoLoading ? 'Aguarde...' : 'Entrar com SSO'}
                     </button>
                 </div>
 

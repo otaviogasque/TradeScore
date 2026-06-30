@@ -21,6 +21,11 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest();
+
+    // SessionCookieMiddleware já validou o cookie e populou req.user.
+    // Não precisa de JWT Bearer nesse caso.
+    if (request.sessionUser) return true;
+
     const authHeader = request.headers['authorization'];
     if (authHeader) {
       const token = authHeader.split(' ')[1];
@@ -38,6 +43,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
         }
       }
     }
+
     return super.canActivate(context);
   }
 }
