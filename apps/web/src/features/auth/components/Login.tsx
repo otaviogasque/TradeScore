@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { User } from '@/types';
 import { useAuthContext } from '@/features/auth/contexts/AuthContext';
 import { authService } from '@/features/auth/services/auth.service';
 import { validateLoginForm, LoginFormErrors } from '@/features/auth/schemas/login-schema';
 import { setCurrentUser } from '@/lib/utils/storage';
 import { auth } from '@/lib/firebase';
-import { SAMLAuthProvider, signInWithRedirect, getRedirectResult } from 'firebase/auth';
+import { SAMLAuthProvider, signInWithPopup } from 'firebase/auth';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
@@ -32,32 +32,6 @@ export function Login({ onLogin }: LoginProps) {
     const [recoveryEmail, setRecoveryEmail] = useState('');
     const [recoverySuccess, setRecoverySuccess] = useState(false);
 
-    useEffect(() => {
-        // Fluxo SAML Firebase via redirect:
-        // Ao voltar do IdP o Firebase chama getRedirectResult com o resultado.
-        setIsSsoLoading(true);
-        console.log('[SAML] URL atual:', window.location.href);
-        console.log('[SAML] search params:', window.location.search);
-        getRedirectResult(auth)
-            .then(async (result) => {
-                console.log('[SAML] getRedirectResult:', result);
-                if (!result) { console.log('[SAML] result is null — nenhum redirect pendente'); return; }
-                console.log('[SAML] user:', result.user.email);
-                const idToken = await result.user.getIdToken();
-                console.log('[SAML] idToken obtido, chamando sessionLogin...');
-                const user = await sessionLogin(idToken);
-                console.log('[SAML] sessionLogin ok:', user);
-                onLogin(user);
-            })
-            .catch((err: any) => {
-                console.error('[SAML] erro:', err?.code, err?.message, err);
-                const code: string = err?.code ?? '';
-                if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-                if (err) setError(`Falha no login SAML: ${err?.message ?? code}`);
-            })
-            .finally(() => setIsSsoLoading(false));
-    }, []);
-
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError('');
@@ -77,17 +51,23 @@ export function Login({ onLogin }: LoginProps) {
         }
     };
 
-    // signInWithRedirect navega para fora da página (sem popup).
-    // Evita o bloqueio do Vercel que injeta COOP: same-origin impedindo popups.
-    // Ao voltar, getRedirectResult no useEffect acima captura o resultado.
-    const handleSamlLogin = () => {
+    const handleSamlLogin = async () => {
         setIsSsoLoading(true);
         setError('');
-        const provider = new SAMLAuthProvider(SAML_PROVIDER_ID);
-        signInWithRedirect(auth, provider).catch((err: any) => {
-            setError(`Falha ao iniciar login SAML: ${err?.message ?? 'erro desconhecido'}`);
+        try {
+            const provider = new SAMLAuthProvider(SAML_PROVIDER_ID);
+            const result = await signInWithPopup(auth, provider);
+            const idToken = await result.user.getIdToken();
+            const user = await sessionLogin(idToken);
+            onLogin(user);
+        } catch (err: any) {
+            const code: string = err?.code ?? '';
+            if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+                setError(`Falha no login SAML: ${err?.message ?? code}`);
+            }
+        } finally {
             setIsSsoLoading(false);
-        });
+        }
     };
 
     const handleRecovery = (e: React.FormEvent<HTMLFormElement>) => {
