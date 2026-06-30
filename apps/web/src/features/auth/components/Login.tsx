@@ -38,12 +38,17 @@ export function Login({ onLogin }: LoginProps) {
         setIsSsoLoading(true);
         getRedirectResult(auth)
             .then(async (result) => {
-                if (!result) return;
+                console.log('[SAML] getRedirectResult:', result);
+                if (!result) { console.log('[SAML] result is null — nenhum redirect pendente'); return; }
+                console.log('[SAML] user:', result.user.email);
                 const idToken = await result.user.getIdToken();
+                console.log('[SAML] idToken obtido, chamando sessionLogin...');
                 const user = await sessionLogin(idToken);
+                console.log('[SAML] sessionLogin ok:', user);
                 onLogin(user);
             })
             .catch((err: any) => {
+                console.error('[SAML] erro:', err?.code, err?.message, err);
                 const code: string = err?.code ?? '';
                 if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
                 if (err) setError(`Falha no login SAML: ${err?.message ?? code}`);
