@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api';
+const API_URL = typeof window !== 'undefined' ? '/api' : (process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api');
 
 // Mutex: bloqueia chamadas simultâneas ao /refresh (race condition em 401 concorrentes)
 let _refreshPromise: Promise<boolean> | null = null;
