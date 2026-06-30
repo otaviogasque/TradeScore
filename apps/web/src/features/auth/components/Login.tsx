@@ -8,7 +8,7 @@ import { validateLoginForm, LoginFormErrors } from '@/features/auth/schemas/logi
 import { setTokens } from '@/lib/api/client';
 import { setCurrentUser } from '@/lib/utils/storage';
 import { auth } from '@/lib/firebase';
-import { SAMLAuthProvider, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { SAMLAuthProvider, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
@@ -31,7 +31,7 @@ export function Login({ onLogin }: LoginProps) {
     const [recoverySuccess, setRecoverySuccess] = useState(false);
 
     useEffect(() => {
-        // Tokens enviados pelo fluxo SAML direto (passport-saml no backend)
+        // 1. Tokens enviados pelo fluxo SAML direto (passport-saml no backend)
         const params = new URLSearchParams(window.location.search);
         const samlAccess = params.get('saml_access');
         const samlRefresh = params.get('saml_refresh');
@@ -49,6 +49,24 @@ export function Login({ onLogin }: LoginProps) {
             }
             return;
         }
+
+        // 2. Resultado do signInWithRedirect (Firebase SSO)
+        // getRedirectResult só retorna algo quando a página acabou de ser carregada
+        // após um redirect do Firebase/IdP — em navegações normais retorna null.
+        setIsSsoLoading(true);
+        getRedirectResult(auth)
+            .then(async (result) => {
+                if (!result) return;
+                const idToken = await result.user.getIdToken();
+                const user = await sessionLogin(idToken);
+                onLogin(user);
+            })
+            .catch((err) => {
+                const code: string = err?.code ?? '';
+                if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+                if (err) setError(`Falha no login SSO: ${err?.message ?? code}`);
+            })
+            .finally(() => setIsSsoLoading(false));
 
         const savedError = sessionStorage.getItem('sso_error');
         if (savedError) {
@@ -76,35 +94,22 @@ export function Login({ onLogin }: LoginProps) {
         }
     };
 
-    // Fluxo Firebase Session Cookie:
-    // 1. signInWithPopup autentica no Firebase (SAML ou Google)
-    // 2. Obtém idToken
-    // 3. Backend valida e cria cookie HTTP-Only de 24h
-    // Sem redirecionamentos, sem bfcache, sem /__/firebase/init.json
-    const handleSsoLogin = async () => {
+    // Fluxo Firebase Session Cookie via redirect:
+    // 1. signInWithRedirect redireciona ao Firebase/IdP (sem popup, sem COOP)
+    // 2. Após autenticação o IdP redireciona de volta para esta página
+    // 3. getRedirectResult no useEffect acima captura o resultado e cria o session cookie
+    const handleSsoLogin = () => {
         setIsSsoLoading(true);
         setError('');
-        try {
-            const samlProviderId = process.env.NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID?.trim();
-            const provider = samlProviderId
-                ? new SAMLAuthProvider(samlProviderId)
-                : new GoogleAuthProvider();
-
-            const result = await signInWithPopup(auth, provider);
-            const idToken = await result.user.getIdToken();
-            // sessionLogin do contexto: persiste no localStorage E atualiza o estado React
-            const user = await sessionLogin(idToken);
-            onLogin(user);
-        } catch (err: any) {
-            // Usuário fechou o popup — silencioso
-            if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
-                return;
-            }
-            console.error('[SSO Error]', err?.code, err?.message);
-            setError(`Falha no login SSO: ${err?.message ?? err?.code ?? 'erro desconhecido'}`);
-        } finally {
+        const samlProviderId = process.env.NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID?.trim();
+        const provider = samlProviderId
+            ? new SAMLAuthProvider(samlProviderId)
+            : new GoogleAuthProvider();
+        // signInWithRedirect navega para fora — isSsoLoading fica true até a página sair
+        signInWithRedirect(auth, provider).catch((err: any) => {
+            setError(`Falha ao iniciar login SSO: ${err?.message ?? 'erro desconhecido'}`);
             setIsSsoLoading(false);
-        }
+        });
     };
 
     const handleRecovery = (e: React.FormEvent<HTMLFormElement>) => {
