@@ -106,7 +106,7 @@ export class AuthController {
 
   // ─── Firebase SAML (session cookie) ─────────────────────────────────────────
   // Recebe o idToken do Firebase Client SDK após autenticação SAML.
-  // Cria um session cookie HTTP-Only de 24h via Firebase Admin SDK.
+  // Verifica o token via Firebase REST API (não exige Firebase Admin SDK).
 
   @Public()
   @Throttle({ default: { limit: 20, ttl: 60000 } })
@@ -115,18 +115,29 @@ export class AuthController {
     @Body() body: { idToken: string },
     @Res({ passthrough: true }) res: Response,
   ) {
-    const sessionCookie = await this.firebaseAdminService.createSessionCookie(
-      body.idToken,
-      SESSION_MAX_AGE_MS,
+    const apiKey = process.env.FIREBASE_API_KEY;
+    if (!apiKey) throw new Error('FIREBASE_API_KEY não configurado');
+
+    const firebaseRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: body.idToken }),
+      },
     );
-    const decoded = await this.firebaseAdminService.verifyIdToken(body.idToken);
+    if (!firebaseRes.ok) {
+      throw new UnauthorizedException('Token Firebase inválido');
+    }
+    const firebaseData = await firebaseRes.json();
+    const firebaseUser = firebaseData.users?.[0];
+    if (!firebaseUser?.email) {
+      throw new UnauthorizedException('Email não encontrado no token Firebase');
+    }
+
     const tokens = await this.samlAuthUseCase.execute({
-      email: decoded.email,
-      displayName: decoded.name ?? decoded.email,
-    });
-    res.cookie('session', sessionCookie, {
-      ...cookieOpts(process.env.NODE_ENV === 'production'),
-      maxAge: SESSION_MAX_AGE_MS,
+      email: firebaseUser.email,
+      displayName: firebaseUser.displayName ?? firebaseUser.email,
     });
     return { user: tokens.user };
   }
