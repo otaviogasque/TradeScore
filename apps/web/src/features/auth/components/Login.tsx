@@ -36,6 +36,8 @@ export function Login({ onLogin }: LoginProps) {
         // Fluxo SAML Firebase via redirect:
         // Ao voltar do IdP o Firebase chama getRedirectResult com o resultado.
         setIsSsoLoading(true);
+        console.log('[SAML] URL atual:', window.location.href);
+        console.log('[SAML] search params:', window.location.search);
         getRedirectResult(auth)
             .then(async (result) => {
                 console.log('[SAML] getRedirectResult:', result);
