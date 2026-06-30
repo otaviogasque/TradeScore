@@ -70,30 +70,17 @@ export function Login({ onLogin }: LoginProps) {
         }
     };
 
-    // Utilizando signInWithPopup, pois a Vercel está com 'same-origin-allow-popups' ativado,
-    // permitindo o retorno do fluxo SAML sem as falhas do handler de redirect.
-    const handleSamlLogin = async () => {
+    // signInWithRedirect navega para fora da página (sem popup).
+    // Evita o bloqueio do Vercel que injeta COOP: same-origin impedindo popups.
+    // Ao voltar, getRedirectResult no useEffect acima captura o resultado.
+    const handleSamlLogin = () => {
         setIsSsoLoading(true);
         setError('');
-        try {
-            const { signInWithPopup } = await import('firebase/auth');
-            const provider = new SAMLAuthProvider(SAML_PROVIDER_ID);
-            const result = await signInWithPopup(auth, provider);
-            
-            if (result) {
-                const idToken = await result.user.getIdToken();
-                const user = await sessionLogin(idToken);
-                onLogin(user);
-            }
-        } catch (err: any) {
-            console.error('Erro no SAML:', err);
-            const code = err?.code ?? '';
-            if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-                setError(`Falha SAML: ${err?.message ?? code}`);
-            }
-        } finally {
+        const provider = new SAMLAuthProvider(SAML_PROVIDER_ID);
+        signInWithRedirect(auth, provider).catch((err: any) => {
+            setError(`Falha ao iniciar login SAML: ${err?.message ?? 'erro desconhecido'}`);
             setIsSsoLoading(false);
-        }
+        });
     };
 
     const handleRecovery = (e: React.FormEvent<HTMLFormElement>) => {
