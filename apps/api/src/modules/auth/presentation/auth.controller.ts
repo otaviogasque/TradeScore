@@ -78,6 +78,7 @@ export class AuthController {
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @HttpCode(204)
   @Post('refresh')
   async refresh(
     @Body() dto: RefreshTokenDto,
@@ -91,7 +92,6 @@ export class AuthController {
     const opts = cookieOpts(process.env.NODE_ENV === 'production');
     res.cookie('access_token', tokens.accessToken, { ...opts, maxAge: ACCESS_MAX_AGE_MS });
     res.cookie('refresh_token', tokens.refreshToken, { ...opts, maxAge: REFRESH_MAX_AGE_MS });
-    return { user: tokens.user };
   }
 
   @UseGuards(JwtAuthGuard)
