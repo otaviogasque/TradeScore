@@ -81,7 +81,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
                         className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition ${isCollapsed ? 'justify-center' : ''
                             } ${currentPage === item.id
                                 ? 'bg-[#111111] text-white'
-                                : 'text-[#050505] hover:bg-[#101828]'
+                                : 'text-[#4A5565] hover:bg-[#101828]'
                             }`}
                         title={isCollapsed ? item.label : ''}
                     >
