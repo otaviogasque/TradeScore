@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+﻿import { IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateDebtorDto {
@@ -70,7 +70,7 @@ export class CreateDebtorDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
-  debtAmount?: number;
+  totalDebt?: number;
 
   @IsOptional()
   @IsString()

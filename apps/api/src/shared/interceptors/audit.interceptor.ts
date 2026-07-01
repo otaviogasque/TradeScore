@@ -30,7 +30,7 @@ export class AuditInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const req = context.switchToHttp().getRequest();
-    const { method, url, user, params } = req;
+    const { method, url, user, params, headers, ip } = req;
 
     const action = METHOD_TO_ACTION[method];
     if (!action || !user) return next.handle();
@@ -40,7 +40,9 @@ export class AuditInterceptor implements NestInterceptor {
     const module = SEGMENT_TO_MODULE[segment];
     if (!module) return next.handle();
 
-    const base = { userId: user.id, module, entityId: params?.id ?? undefined };
+    const ipAddress: string = (headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ?? ip ?? 'unknown';
+    const entityType = segment;
+    const base = { userId: user.id, module, entityId: params?.id ?? undefined, entityType, ipAddress };
 
     return next.handle().pipe(
       tap(() => {

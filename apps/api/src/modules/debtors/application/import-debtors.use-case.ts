@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+﻿import { Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import { DebtorsRepository } from '../infra/debtors.repository';
 import { DEBTOR_STATUS_TO_PRISMA } from '../domain/debtors.entity';
@@ -38,10 +38,10 @@ const normalize = (key: string) =>
     .toLowerCase()
     .trim()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')   // remove acentos
-    .replace(/[★✓\*\.]/g, '')          // remove ★ . * ✓
+    .replace(/[Ì€-Í¯]/g, '')   // remove acentos
+    .replace(/[â˜…âœ“\*\.]/g, '')          // remove â˜… . * âœ“
     .replace(/[-\/]/g, '_')            // - e / viram _
-    .replace(/\s+/g, '_')              // espaços viram _
+    .replace(/\s+/g, '_')              // espaÃ§os viram _
     .replace(/_+/g, '_')               // colapsa __ em _
     .replace(/^_|_$/g, '');            // remove _ nas bordas
 
@@ -97,10 +97,10 @@ export class ImportDebtorsUseCase {
     const workbook = XLSX.read(fileBuffer, { type: 'buffer', cellDates: false });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
 
-    // Lê todas as linhas como arrays para detectar onde ficam os cabeçalhos reais
+    // LÃª todas as linhas como arrays para detectar onde ficam os cabeÃ§alhos reais
     const allRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
-    // Encontra a primeira linha que contém "nome" (ou variações) — pode ser linha 1 ou linha 4
+    // Encontra a primeira linha que contÃ©m "nome" (ou variaÃ§Ãµes) â€” pode ser linha 1 ou linha 4
     let headerRowIndex = 0;
     for (let i = 0; i < Math.min(allRows.length, 10); i++) {
       const normalized = allRows[i].map((c: any) => normalize(String(c)));
@@ -128,11 +128,11 @@ export class ImportDebtorsUseCase {
       const cpfCnpj = String(entry.cpf_cnpj ?? '').trim().replace(/[.\-\/]/g, '');
 
       if (!nome) {
-        results.errors.push({ row: rowNum, reason: 'Nome obrigatório' });
+        results.errors.push({ row: rowNum, reason: 'Nome obrigatÃ³rio' });
         continue;
       }
       if (!cpfCnpj) {
-        results.errors.push({ row: rowNum, reason: 'CPF/CNPJ obrigatório' });
+        results.errors.push({ row: rowNum, reason: 'CPF/CNPJ obrigatÃ³rio' });
         continue;
       }
 
@@ -157,7 +157,7 @@ export class ImportDebtorsUseCase {
           seller: String(entry.vendedor ?? '').trim() || undefined,
           notes: String(entry.observacoes ?? '').trim() || undefined,
           status: (prismaStatus as any) ?? 'ACTIVE',
-          debtAmount: parseNumber(entry.valor_divida),
+          totalDebt: parseNumber(entry.valor_divida),
           debtDate: parseDate(entry.data_divida) ? new Date(parseDate(entry.data_divida)!) : undefined,
           originalPurchaseAmount: parseNumber(entry.valor_compra_original),
           purchaseDate: parseDate(entry.data_compra) ? new Date(parseDate(entry.data_compra)!) : undefined,

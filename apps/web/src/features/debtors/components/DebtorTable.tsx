@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { Eye, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Debtor } from '@/features/debtors/types/debtor.types';
@@ -38,7 +38,7 @@ export function DebtorTable({
                     <span className="font-semibold text-gray-900">{totalCount}</span> resultado(s)
                 </p>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <label className="text-gray-600 text-sm whitespace-nowrap">Itens por página:</label>
+                    <label className="text-gray-600 text-sm whitespace-nowrap">Itens por pÃ¡gina:</label>
                     <select
                         value={itemsPerPage}
                         onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
@@ -63,10 +63,10 @@ export function DebtorTable({
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Email</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Telefone</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor Atualizado</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Vencido Há</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Última Atualização</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Vencido HÃ¡</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Ãšltima AtualizaÃ§Ã£o</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Criado por</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Ações</th>
+                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">AÃ§Ãµes</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
@@ -80,10 +80,10 @@ export function DebtorTable({
                                     <td className="px-6 py-4 text-gray-900">{debtor.name}</td>
                                     <td className="px-6 py-4 text-gray-600">{debtor.email}</td>
                                     <td className="px-6 py-4 text-gray-600">{formatPhone(debtor.phone)}</td>
-                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(debtor.debtAmount)}</td>
+                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(debtor.totalDebt)}</td>
                                     <td className="px-6 py-4 text-gray-600">{getDaysOverdue(debtor.debtDate)} dias</td>
                                     <td className="px-6 py-4 text-gray-600">{formatDate(debtor.updatedAt)}</td>
-                                    <td className="px-6 py-4 text-gray-600">{debtor.createdBy?.name ?? '—'}</td>
+                                    <td className="px-6 py-4 text-gray-600">{debtor.createdBy?.name ?? 'â€”'}</td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-center gap-2">
                                             <button
@@ -152,14 +152,14 @@ export function DebtorTable({
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Valor:</span>
-                                <span className="text-gray-900 font-semibold">{formatCurrency(debtor.debtAmount)}</span>
+                                <span className="text-gray-900 font-semibold">{formatCurrency(debtor.totalDebt)}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-gray-500">Vencido há:</span>
+                                <span className="text-gray-500">Vencido hÃ¡:</span>
                                 <span className="text-gray-900">{getDaysOverdue(debtor.debtDate)} dias</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-gray-500">Última atualização:</span>
+                                <span className="text-gray-500">Ãšltima atualizaÃ§Ã£o:</span>
                                 <span className="text-gray-900">{formatDate(debtor.updatedAt)}</span>
                             </div>
                             {debtor.createdBy && (

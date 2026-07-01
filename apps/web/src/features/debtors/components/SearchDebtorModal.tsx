@@ -157,7 +157,7 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
                                                     <div className="flex items-center justify-between">
                                                         <div>
                                                             <p className="text-gray-500 text-xs">Valor em Aberto</p>
-                                                            <p className="text-gray-900">{formatCurrency(debtor.debtAmount)}</p>
+                                                            <p className="text-gray-900">{formatCurrency(debtor.totalDebt)}</p>
                                                         </div>
                                                         <div className={`transition-opacity ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
                                                             {isSelected ? (

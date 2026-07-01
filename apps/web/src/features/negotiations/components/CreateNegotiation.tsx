@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { User, Debtor, PaymentMethod } from '@/types';
@@ -92,10 +92,10 @@ const CurrencyFormattedInput = ({
 
 export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
   const currentDebt = useMemo(() => {
-    if (!debtor.installments || debtor.installments.length === 0) return debtor.debtAmount;
+    if (!debtor.installments || debtor.installments.length === 0) return debtor.totalDebt;
     const totalFees = debtor.installments.reduce((sum, i) => sum + i.juros, 0);
     const totalFines = debtor.installments.reduce((sum, i) => sum + i.multa, 0);
-    return debtor.debtAmount + totalFees + totalFines;
+    return debtor.totalDebt + totalFees + totalFines;
   }, [debtor]);
 
   const isAdmin = currentUser.role === 'admin';
@@ -206,7 +206,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
       });
 
       auditService.create({
-        action: 'Criar Rascunho de Negociação',
+        action: 'Criar Rascunho de NegociaÃ§Ã£o',
         module: 'negociacoes',
         entityId: created.id,
         details: `Rascunho criado para ${debtor.name} - ${formatCurrency(totalNegociado)}`,
@@ -215,13 +215,13 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
       setSavedNegotiationId(created.id);
       toast.success('Rascunho salvo com sucesso!');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erro ao salvar negociação. Tente novamente.';
+      const msg = err instanceof Error ? err.message : 'Erro ao salvar negociaÃ§Ã£o. Tente novamente.';
       try { toast.error(JSON.parse(msg).message ?? msg); } catch { toast.error(msg); }
     }
   };
 
   const handleGeneratePaymentLinks = () => {
-    if (!savedNegotiationId) { toast.error('Por favor, salve a negociação como rascunho primeiro.'); return; }
+    if (!savedNegotiationId) { toast.error('Por favor, salve a negociaÃ§Ã£o como rascunho primeiro.'); return; }
     if (onNavigateToLinks) onNavigateToLinks(savedNegotiationId);
   };
 
@@ -256,15 +256,15 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
     const validityDate = new Date();
     validityDate.setDate(validityDate.getDate() + 30);
 
-    let summary = `Prezado ${debtor.name}, ${greeting}! 👋${nl}${nl}`;
-    summary += `💰 O valor em aberto atualizado hoje é ${formatCurrency(currentDebt)}.${nl}${nl}`;
-    summary += `🎯 Condições oferecidas:${nl}${nl}`;
+    let summary = `Prezado ${debtor.name}, ${greeting}! ðŸ‘‹${nl}${nl}`;
+    summary += `ðŸ’° O valor em aberto atualizado hoje Ã© ${formatCurrency(currentDebt)}.${nl}${nl}`;
+    summary += `ðŸŽ¯ CondiÃ§Ãµes oferecidas:${nl}${nl}`;
 
     paymentSimulations.forEach((sim, index) => {
-      summary += `${index + 1} - 💳 ${sim.installments}x de ${formatCurrency(sim.installmentValue)} via ${sim.paymentMethodName}${nl}${nl}`;
+      summary += `${index + 1} - ðŸ’³ ${sim.installments}x de ${formatCurrency(sim.installmentValue)} via ${sim.paymentMethodName}${nl}${nl}`;
     });
 
-    summary += `⏰ Condições válidas até ${formatDate(validityDate.toISOString())}.${nl}${nl}`;
+    summary += `â° CondiÃ§Ãµes vÃ¡lidas atÃ© ${formatDate(validityDate.toISOString())}.${nl}${nl}`;
     summary += `Att,${nl}${currentUser.name}`;
 
     navigator.clipboard.writeText(summary).then(() => {
@@ -288,17 +288,17 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-gray-900 text-[24px] font-semibold">Criar Negociação</h1>
+            <h1 className="text-gray-900 text-[24px] font-semibold">Criar NegociaÃ§Ã£o</h1>
             <p className="text-gray-600 text-lg mt-1">Aluno: <span className="font-semibold text-gray-900">{debtor.name}</span></p>
           </div>
         </div>
       </div>
 
       <div className="bg-white rounded-lg shadow p-6 mb-6">
-        <h2 className="text-gray-900 mb-4">Resumo da Dívida Atual</h2>
+        <h2 className="text-gray-900 mb-4">Resumo da DÃ­vida Atual</h2>
         <div className="grid grid-cols-4 gap-6">
           <div>
-            <p className="text-gray-500 text-sm mb-1">Valor Total da Dívida</p>
+            <p className="text-gray-500 text-sm mb-1">Valor Total da DÃ­vida</p>
             <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>
           </div>
           <div>
@@ -333,8 +333,8 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Forma de Pagamento</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">À vista</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Mín. Entrada (R$)</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Ã€ vista</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">MÃ­n. Entrada (R$)</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor Total (R$)</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Parcelas</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor Parcela (R$)</th>
@@ -349,7 +349,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
                     <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-1 rounded text-xs ${sim.isInstant ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
-                        {sim.isInstant ? 'SIM' : 'NÃO'}
+                        {sim.isInstant ? 'SIM' : 'NÃƒO'}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -420,7 +420,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
         ) : (
           <div className="text-center py-12 text-gray-500">
             <p>Nenhuma forma de pagamento adicionada ainda.</p>
-            <p className="text-sm mt-2">Clique em &quot;Adicionar Forma de Pagamento&quot; para começar.</p>
+            <p className="text-sm mt-2">Clique em &quot;Adicionar Forma de Pagamento&quot; para comeÃ§ar.</p>
           </div>
         )}
       </div>
@@ -433,14 +433,14 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
           <div className="flex gap-3">
             <Button variant="outline" icon={X} onClick={onBack}>Cancelar</Button>
             <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={savedNegotiationId !== null || paymentSimulations.length === 0}>
-              {savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
+              {savedNegotiationId ? 'Rascunho Salvo âœ“' : 'Salvar como Rascunho'}
             </Button>
             <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId}>
               Gerar Links de Pagamento
             </Button>
           </div>
         </div>
-        {savedNegotiationId && <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>}
+        {savedNegotiationId && <p className="text-green-600 text-sm text-right mt-2">âœ“ NegociaÃ§Ã£o salva! ID: {savedNegotiationId}</p>}
       </div>
 
       {savedNegotiationId && (

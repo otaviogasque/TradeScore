@@ -1,4 +1,4 @@
-import {
+﻿import {
   DEBTOR_STATUS_TO_PRISMA,
   DEBTOR_STATUS_FROM_PRISMA,
   toDebtorResponse,
@@ -23,7 +23,7 @@ describe('DEBTOR_STATUS_FROM_PRISMA', () => {
     expect(DEBTOR_STATUS_FROM_PRISMA['INACTIVE']).toBe('inativo');
   });
 
-  it('mapeamentos são inversos perfeitos entre si', () => {
+  it('mapeamentos sÃ£o inversos perfeitos entre si', () => {
     for (const [frontend, prisma] of Object.entries(DEBTOR_STATUS_TO_PRISMA)) {
       expect(DEBTOR_STATUS_FROM_PRISMA[prisma]).toBe(frontend);
     }
@@ -33,10 +33,10 @@ describe('DEBTOR_STATUS_FROM_PRISMA', () => {
 describe('toDebtorResponse', () => {
   const base = {
     id: 'abc-123',
-    name: 'João Silva',
+    name: 'JoÃ£o Silva',
     cpfCnpj: '123.456.789-00',
     status: 'ACTIVE',
-    debtAmount: '1500.50',
+    totalDebt: '1500.50',
     debtDate: new Date('2025-01-15'),
     originalPurchaseAmount: '3000.00',
     purchaseDate: new Date('2024-06-01'),
@@ -55,7 +55,7 @@ describe('toDebtorResponse', () => {
 
   it('converte Decimal para number', () => {
     const result = toDebtorResponse(base);
-    expect(result.debtAmount).toBe(1500.5);
+    expect(result.totalDebt).toBe(1500.5);
     expect(result.originalPurchaseAmount).toBe(3000);
     expect(result.installmentAmount).toBe(500);
     expect(result.accruedInterest).toBe(150.25);
@@ -72,15 +72,15 @@ describe('toDebtorResponse', () => {
   it('trata campos nulos/undefined sem erro', () => {
     const minimal = { id: 'x', name: 'Test', status: 'ACTIVE' };
     const result = toDebtorResponse(minimal);
-    expect(result.debtAmount).toBeNull();
+    expect(result.totalDebt).toBeNull();
     expect(result.debtDate).toBeNull();
     expect(result.originalPurchaseAmount).toBeNull();
   });
 
-  it('preserva campos não-mapeados inalterados', () => {
+  it('preserva campos nÃ£o-mapeados inalterados', () => {
     const result = toDebtorResponse(base);
     expect(result.id).toBe('abc-123');
-    expect(result.name).toBe('João Silva');
+    expect(result.name).toBe('JoÃ£o Silva');
     expect(result.cpfCnpj).toBe('123.456.789-00');
   });
 });

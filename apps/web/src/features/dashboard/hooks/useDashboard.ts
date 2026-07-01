@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+﻿import { useState, useEffect, useMemo } from 'react';
 import { DashboardKPIs, DashboardFilters } from '../types';
 import { dashboardService } from '../services/dashboard.service';
 
@@ -34,7 +34,7 @@ export function useDashboard(filters?: DashboardFilters) {
             if (d.installments?.length > 0) {
                 return sum + d.installments.reduce((a: number, i: any) => a + i.valor, 0);
             }
-            return sum + d.debtAmount;
+            return sum + d.totalDebt;
         }, 0);
         const activeNegotiations = filteredNegotiations.filter(
             (n: any) => n.status === 'em_negociacao' || n.status === 'acordado',

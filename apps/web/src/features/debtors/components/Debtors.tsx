@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { User } from '@/features/users/types/user.types';
@@ -124,8 +124,8 @@ export function Debtors({
                 matchesPeriodo = getDaysOverdue(debtor.debtDate) >= parseInt(advancedFilters.periodoInadimplencia);
             }
 
-            const matchesValorMin = !advancedFilters.valorMin || debtor.debtAmount >= parseFloat(advancedFilters.valorMin);
-            const matchesValorMax = !advancedFilters.valorMax || debtor.debtAmount <= parseFloat(advancedFilters.valorMax);
+            const matchesValorMin = !advancedFilters.valorMin || debtor.totalDebt >= parseFloat(advancedFilters.valorMin);
+            const matchesValorMax = !advancedFilters.valorMax || debtor.totalDebt <= parseFloat(advancedFilters.valorMax);
             const matchesDataInicio = !advancedFilters.dataInicio || new Date(debtor.debtDate) >= new Date(advancedFilters.dataInicio);
             const matchesDataFim = !advancedFilters.dataFim || new Date(debtor.debtDate) <= new Date(advancedFilters.dataFim);
 
@@ -240,9 +240,9 @@ export function Debtors({
 
     const handleExport = () => {
         const csvContent = [
-            ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de Inadimplência', 'Status', 'Data da Dívida'].join(','),
+            ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de InadimplÃªncia', 'Status', 'Data da DÃ­vida'].join(','),
             ...filteredDebtors.map(d =>
-                [d.name, d.email, d.phone, d.cpfCnpj, d.debtAmount, `${getDaysOverdue(d.debtDate)} dias`, d.status, d.debtDate].join(',')
+                [d.name, d.email, d.phone, d.cpfCnpj, d.totalDebt, `${getDaysOverdue(d.debtDate)} dias`, d.status, d.debtDate].join(',')
             ),
         ].join('\n');
 
@@ -257,7 +257,7 @@ export function Debtors({
     };
 
     const handleDelete = async (debtor: Debtor) => {
-        if (!window.confirm(`Remover "${debtor.name}"? Esta ação não pode ser desfeita.`)) return;
+        if (!window.confirm(`Remover "${debtor.name}"? Esta aÃ§Ã£o nÃ£o pode ser desfeita.`)) return;
         try {
             await debtorsService.remove(debtor.id);
             await refreshDebtors();
@@ -311,7 +311,7 @@ export function Debtors({
             <div className="mb-6 md:mb-8">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Gestão de Inadimplentes</h1>
+                        <h1 className="text-gray-900 text-[24px] font-semibold mb-2">GestÃ£o de Inadimplentes</h1>
                         <p className="text-gray-600 text-sm md:text-base">Listagem e busca de alunos inadimplentes</p>
                     </div>
                     <div className="flex gap-3">
@@ -347,17 +347,17 @@ export function Debtors({
                     />
                     <StatCard
                         label="Valor Total em Aberto"
-                        value={formatCurrency(filteredDebtors.reduce((sum, d) => sum + d.debtAmount, 0))}
+                        value={formatCurrency(filteredDebtors.reduce((sum, d) => sum + d.totalDebt, 0))}
                         icon={DollarSign}
                         variant="danger"
-                        description="Soma de todas as dívidas"
+                        description="Soma de todas as dÃ­vidas"
                     />
                     <StatCard
-                        label="Tempo Médio de Inadimplência"
+                        label="Tempo MÃ©dio de InadimplÃªncia"
                         value={`${Math.round(filteredDebtors.reduce((sum, d) => sum + getDaysOverdue(d.debtDate), 0) / (filteredDebtors.length || 1))} dias`}
                         icon={AlertTriangle}
                         variant="warning"
-                        description="Média geral"
+                        description="MÃ©dia geral"
                     />
                 </div>
             </div>

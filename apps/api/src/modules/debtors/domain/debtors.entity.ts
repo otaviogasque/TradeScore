@@ -1,4 +1,4 @@
-export const DEBTOR_STATUS_TO_PRISMA: Record<string, string> = {
+﻿export const DEBTOR_STATUS_TO_PRISMA: Record<string, string> = {
   ativo: 'ACTIVE',
   em_negociacao: 'IN_NEGOTIATION',
   acordado: 'AGREED',
@@ -28,7 +28,7 @@ export function toDebtorResponse(debtor: any) {
   return {
     ...debtor,
     status: DEBTOR_STATUS_FROM_PRISMA[debtor.status] ?? debtor.status,
-    debtAmount: toNumber(debtor.debtAmount),
+    totalDebt: toNumber(debtor.totalDebt),
     debtDate: toDateString(debtor.debtDate),
     originalPurchaseAmount: toNumber(debtor.originalPurchaseAmount),
     purchaseDate: toDateString(debtor.purchaseDate),

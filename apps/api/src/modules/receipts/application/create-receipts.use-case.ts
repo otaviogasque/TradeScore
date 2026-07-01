@@ -8,7 +8,8 @@ export class CreateReceiptsUseCase {
   constructor(private readonly receiptsRepository: ReceiptsRepository) {}
 
   async execute(dto: CreateReceiptDto) {
-    const receipt = await this.receiptsRepository.create(dto);
+    const mimeType = dto.fileUrl.split(';')[0].replace('data:', '');
+    const receipt = await this.receiptsRepository.create({ ...dto, mimeType });
     return toReceiptResponse(receipt);
   }
 }

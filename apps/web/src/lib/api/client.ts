@@ -1,75 +1,94 @@
+import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+
 const API_URL = typeof window !== 'undefined' ? '/api' : (process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api');
 
 // Mutex: bloqueia chamadas simultâneas ao /refresh (race condition em 401 concorrentes)
 let _refreshPromise: Promise<boolean> | null = null;
 
+const axiosInstance: AxiosInstance = axios.create({
+    baseURL: API_URL,
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json' },
+});
+
 const tryRefresh = (): Promise<boolean> => {
     if (_refreshPromise) return _refreshPromise;
-    _refreshPromise = (async () => {
-        try {
-            const res = await fetch(`${API_URL}/auth/refresh`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({}),
-            });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    })().finally(() => { _refreshPromise = null; });
+    _refreshPromise = axiosInstance
+        .post('/auth/refresh', {})
+        .then(() => true)
+        .catch(() => false)
+        .finally(() => { _refreshPromise = null; });
     return _refreshPromise;
 };
 
-const fetchWithAuth = async (path: string, options: RequestInit = {}, skipContentType = false): Promise<any> => {
-    const baseHeaders: Record<string, string> = skipContentType ? {} : { 'Content-Type': 'application/json' };
+// Loading state for global interceptor (S4 — tracks in-flight requests)
+let _pendingRequests = 0;
+const onRequestStart = () => { _pendingRequests++; };
+const onRequestEnd = () => { _pendingRequests = Math.max(0, _pendingRequests - 1); };
+export const isLoading = () => _pendingRequests > 0;
 
-    const makeRequest = () =>
-        fetch(`${API_URL}${path}`, {
-            ...options,
-            // credentials: 'include' envia os cookies HTTP-Only automaticamente em todas as requisições
-            credentials: 'include',
-            headers: { ...baseHeaders, ...options.headers },
-        });
+axiosInstance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    onRequestStart();
+    return config;
+});
 
-    let res = await makeRequest();
+axiosInstance.interceptors.response.use(
+    (response: AxiosResponse) => {
+        onRequestEnd();
+        return response;
+    },
+    async (error) => {
+        onRequestEnd();
 
-    if (res.status === 401) {
-        const refreshed = await tryRefresh();
-        if (!refreshed) {
-            if (typeof window !== 'undefined') {
-                localStorage.removeItem('currentUser');
-                window.location.href = '/login';
+        const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+
+        if (error.response?.status === 401 && !originalRequest._retry) {
+            originalRequest._retry = true;
+            const refreshed = await tryRefresh();
+
+            if (!refreshed) {
+                if (typeof window !== 'undefined') {
+                    localStorage.removeItem('currentUser');
+                    window.location.href = '/login';
+                }
+                return Promise.reject(new Error('Sessão expirada'));
             }
-            throw new Error('Sessão expirada');
-        }
-        res = await makeRequest();
-    }
 
-    if (!res.ok) throw new Error(await res.text());
-    if (res.status === 204 || res.headers.get('content-length') === '0') return null;
-    return res.json();
-};
+            return axiosInstance(originalRequest);
+        }
+
+        const message = error.response?.data
+            ? (typeof error.response.data === 'string' ? error.response.data : JSON.stringify(error.response.data))
+            : error.message;
+
+        return Promise.reject(new Error(message));
+    },
+);
+
+const unwrap = (response: AxiosResponse) => response.data ?? null;
 
 export const api = {
-    get: (path: string) => fetchWithAuth(path),
-    post: (path: string, body: unknown) => fetchWithAuth(path, {
-        method: 'POST',
-        body: JSON.stringify(body),
-    }),
-    put: (path: string, body: unknown) => fetchWithAuth(path, {
-        method: 'PUT',
-        body: JSON.stringify(body),
-    }),
-    patch: (path: string, body?: unknown) => fetchWithAuth(path, {
-        method: 'PATCH',
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    }),
-    delete: (path: string) => fetchWithAuth(path, { method: 'DELETE' }),
-    postMultipart: (path: string, body: FormData) => fetchWithAuth(path, { method: 'POST', body }, true),
+    get: (path: string) =>
+        axiosInstance.get(path).then(unwrap),
+
+    post: (path: string, body: unknown) =>
+        axiosInstance.post(path, body).then(unwrap),
+
+    put: (path: string, body: unknown) =>
+        axiosInstance.put(path, body).then(unwrap),
+
+    patch: (path: string, body?: unknown) =>
+        axiosInstance.patch(path, body ?? {}).then(unwrap),
+
+    delete: (path: string) =>
+        axiosInstance.delete(path).then(unwrap),
+
+    postMultipart: (path: string, body: FormData) =>
+        axiosInstance.post(path, body, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        }).then(unwrap),
 };
 
-// Limpa o estado local do usuário (não revoga cookies — isso é feito pelo backend no /logout)
 export const clearTokens = () => {
     if (typeof window !== 'undefined') {
         localStorage.removeItem('currentUser');

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+﻿import { useState, useEffect, useMemo } from 'react';
 import { Debtor, User, Negotiation, NegotiationInstallment, Receipt } from '@/types';
 import { usersService } from '@/features/users/services/users.service';
 import { auditService } from '@/features/audit/services/audit.service';
@@ -50,9 +50,9 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
     const installmentStats = useMemo((): InstallmentStats => {
         if (!debtor.installments || debtor.installments.length === 0) {
             return {
-                totalOriginal: debtor.debtAmount,
+                totalOriginal: debtor.totalDebt,
                 totalPaid: 0,
-                totalPending: debtor.debtAmount,
+                totalPending: debtor.totalDebt,
                 totalOverdue: 0,
                 pendingCount: 0,
                 paidCount: 0,
@@ -65,7 +65,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
         const pending = debtor.installments.filter(i => i.status === 'pendente');
         const overdue = debtor.installments.filter(i => i.status === 'atrasado');
         return {
-            totalOriginal: debtor.debtAmount,
+            totalOriginal: debtor.totalDebt,
             totalPaid: paid.reduce((sum, i) => sum + i.valor, 0),
             totalPending: pending.reduce((sum, i) => sum + i.valor, 0),
             totalOverdue: overdue.reduce((sum, i) => sum + i.valor, 0),
@@ -75,12 +75,12 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
             totalFees: debtor.installments.reduce((sum, i) => sum + i.juros, 0),
             totalFines: debtor.installments.reduce((sum, i) => sum + i.multa, 0),
         };
-    }, [debtor.installments, debtor.debtAmount]);
+    }, [debtor.installments, debtor.totalDebt]);
 
     const minNegotiationValue = useMemo(() => {
-        if (negotiations.length === 0) return debtor.debtAmount * 0.7;
+        if (negotiations.length === 0) return debtor.totalDebt * 0.7;
         return Math.min(...negotiations.map(n => n.proposedAmount));
-    }, [negotiations, debtor.debtAmount]);
+    }, [negotiations, debtor.totalDebt]);
 
     const currentDebt = useMemo(() => {
         const unpaid = debtor.installments?.filter(i => i.status !== 'pago') || [];
@@ -185,7 +185,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
 
         const updatedInstallments = negotiation.negotiationInstallments.map((inst: NegotiationInstallment) => {
             if (inst.id !== installment.id) return inst;
-            return { ...inst, status: 'pago', paidAt: new Date().toISOString(), paymentMethod: 'Aprovação Manual' };
+            return { ...inst, status: 'pago', paidAt: new Date().toISOString(), paymentMethod: 'AprovaÃ§Ã£o Manual' };
         });
 
         const amountRecovered = updatedInstallments
@@ -217,7 +217,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
         } catch { /* optimistic update already applied */ }
 
         auditService.create({
-            action: 'Aprovação Manual',
+            action: 'AprovaÃ§Ã£o Manual',
             module: 'negociacoes',
             entityId: debtor.id,
             details: `Parcela ${installment.numero} aprovada manualmente para ${debtor.name}`,

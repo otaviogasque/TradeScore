@@ -1,4 +1,4 @@
-export type DebtorStatus = 'ativo' | 'em_negociacao' | 'acordado' | 'quitado' | 'inativo';
+﻿export type DebtorStatus = 'ativo' | 'em_negociacao' | 'acordado' | 'quitado' | 'inativo';
 
 export type InstallmentStatus = 'pendente' | 'pago' | 'atrasado' | 'cancelado';
 
@@ -32,7 +32,7 @@ export interface Debtor {
     seller?: string;
     notes?: string;
     status: DebtorStatus;
-    debtAmount: number;
+    totalDebt: number;
     debtDate: string;
     installments?: Installment[];
     originalPurchaseAmount?: number;

@@ -54,7 +54,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
     };
 
     const handleCopyLink = async (link: PaymentLink) => {
-        const success = await copyToClipboard(link.link);
+        const success = await copyToClipboard(link.url);
         if (success) {
             setCopiedLinkId(link.id);
             setTimeout(() => setCopiedLinkId(null), 2000);
@@ -81,7 +81,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
             `📅 Vencimento: ${link.expiresAt ? formatDate(link.expiresAt) : '-'}`,
             '',
             '🔗 *Link de Pagamento:*',
-            link.link,
+            link.url,
             '',
             '⚠️ *Importante:*',
             `• Este link expira em ${formatDate(link.expiresAt || '')}`,
@@ -219,11 +219,11 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center gap-2">
                                                     <code className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-700 max-w-[200px] truncate">
-                                                        {link.link}
+                                                        {link.url}
                                                     </code>
 
                                                     <a
-                                                        href={link.link}
+                                                        href={link.url}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="text-blue-600 hover:text-blue-700"

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { User, Debtor, NegotiationInstallment, Receipt } from '@/types';
@@ -121,11 +121,11 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                                 className="flex-1 sm:flex-initial w-full sm:w-auto"
                                 disabled={lockedByOther}
                             >
-                                <span className="hidden sm:inline">Registrar Negociação</span>
-                                <span className="sm:hidden">Nova Negociação</span>
+                                <span className="hidden sm:inline">Registrar NegociaÃ§Ã£o</span>
+                                <span className="sm:hidden">Nova NegociaÃ§Ã£o</span>
                             </Button>
                             {lockedByOther && (
-                                <p className="text-xs text-red-500">Em negociação por {lockedByName}</p>
+                                <p className="text-xs text-red-500">Em negociaÃ§Ã£o por {lockedByName}</p>
                             )}
                         </div>
                     </div>
@@ -139,14 +139,14 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                     <p className="text-gray-900 text-2xl">{formatCurrency(installmentStats.totalOriginal)}</p>
                 </div>
                 <div className="bg-white rounded-lg shadow p-6 border-l-4 border-red-500">
-                    <p className="text-gray-600 text-sm mb-2">Dívida Atual</p>
+                    <p className="text-gray-600 text-sm mb-2">DÃ­vida Atual</p>
                     <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>
                     <p className="text-gray-500 text-xs mt-1">Incluindo juros e multas</p>
                 </div>
                 <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
-                    <p className="text-gray-600 text-sm mb-2">Negociação Disponível</p>
+                    <p className="text-gray-600 text-sm mb-2">NegociaÃ§Ã£o DisponÃ­vel</p>
                     <p className="text-green-600 text-2xl">{formatCurrency(minNegotiationValue)}</p>
-                    <p className="text-gray-500 text-xs mt-1">Menor valor disponível</p>
+                    <p className="text-gray-500 text-xs mt-1">Menor valor disponÃ­vel</p>
                 </div>
             </div>
 
@@ -158,36 +158,36 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                     <div><p className="text-gray-500 text-sm">Email</p><p className="text-gray-900 break-all">{debtor.email}</p></div>
                     <div><p className="text-gray-500 text-sm">Telefone</p><p className="text-gray-900">{formatPhone(debtor.phone)}</p></div>
                     <div><p className="text-gray-500 text-sm">CPF/CNPJ</p><p className="text-gray-900">{formatCPFCNPJ(debtor.cpfCnpj)}</p></div>
-                    <div><p className="text-gray-500 text-sm">Profissão</p><p className="text-gray-900">{debtor.profession || '-'}</p></div>
+                    <div><p className="text-gray-500 text-sm">ProfissÃ£o</p><p className="text-gray-900">{debtor.profession || '-'}</p></div>
                     <div className="sm:col-span-2">
-                        <p className="text-gray-500 text-sm">Endereço Completo</p>
+                        <p className="text-gray-500 text-sm">EndereÃ§o Completo</p>
                         <p className="text-gray-900">{debtor.address}, {debtor.city} - {debtor.state}, {debtor.zipCode}</p>
                     </div>
-                    <div><p className="text-gray-500 text-sm">País</p><p className="text-gray-900">{debtor.country || '-'}</p></div>
+                    <div><p className="text-gray-500 text-sm">PaÃ­s</p><p className="text-gray-900">{debtor.country || '-'}</p></div>
                 </div>
             </div>
 
-            {/* Dados de Inadimplência */}
+            {/* Dados de InadimplÃªncia */}
             <div className="bg-white rounded-lg shadow mb-6">
                 <button
                     onClick={() => setShowDebtSection(!showDebtSection)}
                     className="w-full p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition-colors"
                 >
-                    <h2 className="text-gray-900 text-[18px] md:text-[20px] font-semibold">Dados de Inadimplência</h2>
+                    <h2 className="text-gray-900 text-[18px] md:text-[20px] font-semibold">Dados de InadimplÃªncia</h2>
                     {showDebtSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                 </button>
                 {showDebtSection && (
                     <div className="px-4 md:px-6 pb-4 md:pb-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                             <div><p className="text-gray-500 text-sm">Produto Adquirido</p><p className="text-gray-900">{debtor.product || '-'}</p></div>
-                            <div><p className="text-gray-500 text-sm">Valor Original da Compra</p><p className="text-gray-900">{formatCurrency(debtor.debtAmount)}</p></div>
+                            <div><p className="text-gray-500 text-sm">Valor Original da Compra</p><p className="text-gray-900">{formatCurrency(debtor.totalDebt)}</p></div>
                             <div><p className="text-gray-500 text-sm">Data da Compra</p><p className="text-gray-900">{formatDate(debtor.debtDate)}</p></div>
-                            <div><p className="text-gray-500 text-sm">Tempo de Inadimplência</p><p className="text-gray-900">{getDaysOverdue(debtor.debtDate)} dias</p></div>
+                            <div><p className="text-gray-500 text-sm">Tempo de InadimplÃªncia</p><p className="text-gray-900">{getDaysOverdue(debtor.debtDate)} dias</p></div>
                             <div><p className="text-gray-500 text-sm">Parcelas Pendentes</p><p className="text-gray-900">{installmentStats.pendingCount + installmentStats.overdueCount}</p></div>
                             <div><p className="text-gray-500 text-sm">Valor das Parcelas Pendentes</p><p className="text-gray-900">{formatCurrency(installmentStats.totalPending + installmentStats.totalOverdue)}</p></div>
                             <div><p className="text-gray-500 text-sm">Juros Acumulados</p><p className="text-gray-900">{formatCurrency(installmentStats.totalFees)}</p></div>
                             <div><p className="text-gray-500 text-sm">Total de Multas</p><p className="text-gray-900">{formatCurrency(installmentStats.totalFines)}</p></div>
-                            <div><p className="text-gray-500 text-sm">Valor Total da Dívida Atualizado</p><p className="text-red-600 text-xl">{formatCurrency(currentDebt)}</p></div>
+                            <div><p className="text-gray-500 text-sm">Valor Total da DÃ­vida Atualizado</p><p className="text-red-600 text-xl">{formatCurrency(currentDebt)}</p></div>
                         </div>
                     </div>
                 )}

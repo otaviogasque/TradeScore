@@ -148,7 +148,7 @@ model Debtor {
   seller      String?
   notes       String?
   status                 DebtorStatus @default(ACTIVE)
-  debtAmount             Decimal?     @db.Decimal(12, 2)
+  totalDebt              Decimal?     @map("debtAmount") @db.Decimal(12, 2)
   debtDate               DateTime?
   originalPurchaseAmount Decimal?     @db.Decimal(12, 2)
   purchaseDate           DateTime?
@@ -166,6 +166,7 @@ model Debtor {
 
   negotiations Negotiation[]
   debtorNotes  DebtorNote[]
+  debtItems    DebtItem[]
   createdBy    User?         @relation("DebtorCreatedBy", fields: [createdById], references: [id])
 
   @@index([cpfCnpj])
@@ -208,7 +209,7 @@ model PaymentLink {
   debtorId      String?
   installmentId String?
   nome          String?
-  link          String
+  url           String            @map("link")
   amount        Decimal           @db.Decimal(12, 2)
   paymentMethod String?
   status        PaymentLinkStatus @default(PENDING)
@@ -233,6 +234,7 @@ model Receipt {
   uploadedById  String?
   fileUrl       String
   fileName      String
+  mimeType      String?
   status        ReceiptStatus @default(PENDING)
   uploadedAt    DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -248,13 +250,16 @@ model Receipt {
 }
 
 model ActivityLog {
-  id        String   @id @default(uuid())
-  userId    String
-  action    String
-  module    String
-  entityId  String?
-  details   String?
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid())
+  userId     String
+  action     String
+  module     String
+  entityId   String?
+  entityType String?
+  oldValue   Json?
+  ipAddress  String?
+  details    String?
+  createdAt  DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id])
 
@@ -378,4 +383,17 @@ model NegotiationNote {
 
   @@index([negotiationId])
   @@map("negotiation_notes")
+}
+
+model DebtItem {
+  id        String   @id @default(uuid())
+  debtorId  String
+  dueDate   DateTime
+  amount    Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now())
+
+  debtor Debtor @relation(fields: [debtorId], references: [id], onDelete: Cascade)
+
+  @@index([debtorId])
+  @@map("debt_items")
 }
