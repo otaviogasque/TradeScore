@@ -4,7 +4,7 @@ import { UpdateNegotiationDto } from '../presentation/update-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { CommissionsRepository } from '../../commissions/infra/commissions.repository';
-import { DEFAULT_COMMISSION_RATE } from '../../commissions/domain/commission.entity';
+import { DEFAULT_COMMISSION_PERCENTAGE } from '../../commissions/domain/commission.entity';
 
 @Injectable()
 export class UpdateNegotiationUseCase {
@@ -32,13 +32,17 @@ export class UpdateNegotiationUseCase {
       ).catch(() => {});
 
       const userId = (existing as any).createdById;
+      const paymentMethod: string = (existing as any).debtor?.paymentMethod ?? '';
       if (userId) {
-        const commissionRate = await this.commissionsRepository.findRate(userId);
-        const rate = commissionRate ? Number(commissionRate.rate) : DEFAULT_COMMISSION_RATE;
+        const rule = paymentMethod
+          ? await this.commissionsRepository.findRuleByPaymentMethod(paymentMethod)
+          : null;
+        const rate = rule ? Number(rule.percentage) : DEFAULT_COMMISSION_PERCENTAGE;
         const recovered = Number((negotiation as any).amountRecovered ?? (negotiation as any).proposedAmount ?? 0);
         this.commissionsRepository.createCommission({
           negotiationId: id,
           userId,
+          paymentMethod,
           amount: (recovered * rate) / 100,
           rate,
         }).catch(() => {});
