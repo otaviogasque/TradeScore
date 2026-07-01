@@ -56,18 +56,30 @@ function generateTempPassword(): string {
 
 export function Users({ currentUser }: UsersProps) {
     const [users, setUsersState] = useState<User[]>([]);
+    const [total, setTotal] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(25);
     const [showModal, setShowModal] = useState(false);
     const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     const [isResettingPassword, setIsResettingPassword] = useState(false);
 
-    useEffect(() => {
-        usersService.list().then(data => setUsersState(data)).catch(() => {});
-    }, []);
-    const [editingUser, setEditingUser] = useState<User | null>(null);
+    const fetchUsers = (page: number, limit: number) => {
+        usersService.list(page, limit)
+            .then((res: any) => {
+                setUsersState(res.data ?? res);
+                setTotal(res.total ?? res.length ?? 0);
+                setTotalPages(res.totalPages ?? 1);
+            })
+            .catch(() => {});
+    };
 
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(25);
+    useEffect(() => {
+        fetchUsers(currentPage, itemsPerPage);
+    }, [currentPage, itemsPerPage]);
+
+    const [editingUser, setEditingUser] = useState<User | null>(null);
 
     const [formData, setFormData] = useState({
         name: '',
@@ -194,8 +206,7 @@ export function Users({ currentUser }: UsersProps) {
                     entityId: newUser.id,
                     details: `Criado novo usuário: ${newUser.name}`,
                 });
-                const fresh = await usersService.list();
-                setUsersState(fresh);
+                fetchUsers(currentPage, itemsPerPage);
                 setRevealedPassword(createdPassword);
                 toast.success(`Usuário ${formData.name} criado`);
                 return;
@@ -213,10 +224,7 @@ export function Users({ currentUser }: UsersProps) {
         setShowModal(false);
     };
 
-    const indexOfLastItem = currentPage * itemsPerPage;
-    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-    const currentItems = users.slice(indexOfFirstItem, indexOfLastItem);
-    const totalPages = Math.ceil(users.length / itemsPerPage);
+    const currentItems = users;
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
@@ -237,7 +245,7 @@ export function Users({ currentUser }: UsersProps) {
             {/* Pagination Info and Controls */}
             <div className="mb-4 flex items-center justify-between">
                 <p className="text-gray-600">
-                    Exibindo <span className="font-semibold text-gray-900">{currentItems.length}</span> de <span className="font-semibold text-gray-900">{users.length}</span> resultado(s)
+                    Exibindo <span className="font-semibold text-gray-900">{currentItems.length}</span> de <span className="font-semibold text-gray-900">{total}</span> resultado(s)
                 </p>
 
                 <div className="flex items-center gap-4">
@@ -248,6 +256,7 @@ export function Users({ currentUser }: UsersProps) {
                             onChange={(e) => {
                                 setItemsPerPage(Number(e.target.value));
                                 setCurrentPage(1);
+                                fetchUsers(1, Number(e.target.value));
                             }}
                             className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >

@@ -1,7 +1,7 @@
 import { api } from '@/lib/api/client';
 
 export const usersService = {
-    list: () => api.get('/users'),
+    list: (page = 1, limit = 25) => api.get(`/users?page=${page}&limit=${limit}`),
 
     create: (data: any) => api.post('/users', data),
 

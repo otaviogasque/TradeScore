@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { CreateUsersUseCase } from '../application/create-users.use-case';
 import { ListUsersUseCase } from '../application/list-users.use-case';
 import { GetUserUseCase } from '../application/get-user.use-case';
@@ -20,8 +20,10 @@ export class UsersController {
 
   @Get()
   @Roles('ADMIN', 'DEV', 'MANAGER')
-  list() {
-    return this.listUsersUseCase.execute();
+  list(@Query('page') page?: string, @Query('limit') limit?: string) {
+    const p = Math.max(1, parseInt(page ?? '1', 10) || 1);
+    const l = Math.min(100, Math.max(1, parseInt(limit ?? '25', 10) || 25));
+    return this.listUsersUseCase.execute(p, l);
   }
 
   @Get(':id')
