@@ -89,6 +89,7 @@ export const getRoleLabel = (role: string): string => {
         operador: 'Operador',
         gestor: 'Gestor',
         admin: 'Administrador',
+        dev: 'Dev',
     };
     return labels[role] || role;
 };
@@ -98,6 +99,7 @@ export const getRoleBadgeColor = (role: string): string => {
         operador: 'bg-blue-100 text-blue-700',
         gestor: 'bg-purple-100 text-purple-700',
         admin: 'bg-red-100 text-red-700',
+        dev: 'bg-emerald-100 text-emerald-700',
     };
     return colors[role] || 'bg-gray-100 text-gray-700';
 };
