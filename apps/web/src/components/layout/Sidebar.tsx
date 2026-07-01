@@ -68,7 +68,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
     return (
         <div className={`bg-black text-white flex flex-col h-full transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-56'}`}>
             {/* Logo */}
-            <div className={`border-b border-white/10 flex items-center ${isCollapsed ? 'justify-center px-3 py-4' : 'px-4 py-4'}`}>
+            <div className="border-b border-white/10 flex items-center justify-center px-4 py-4">
                 {isCollapsed ? <LogoStar /> : <LogoFull />}
             </div>
 
