@@ -71,9 +71,9 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 border-b border-gray-200">
                     <div>
-                        <h2 className="text-gray-900">Selecionar Aluno para Negocia��o</h2>
+                        <h2 className="text-gray-900">Selecionar Aluno para Negociação</h2>
                         <p className="text-gray-600 text-sm mt-1">
-                            Selecione um aluno inadimplente para iniciar uma nova negocia��o
+                            Selecione um aluno inadimplente para iniciar uma nova negociação
                         </p>
                     </div>
                     <button
@@ -108,8 +108,8 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
                         <div className="text-center py-12">
                             <p className="text-gray-500">
                                 {searchTerm
-                                    ? 'Nenhum aluno encontrado com os crit�rios de busca'
-                                    : 'Nenhum aluno inadimplente dispon�vel para negocia��o'}
+                                    ? 'Nenhum aluno encontrado com os critérios de busca'
+                                    : 'Nenhum aluno inadimplente disponível para negociação'}
                             </p>
                         </div>
                     ) : (

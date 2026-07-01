@@ -132,7 +132,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
 
     return [
       { name: 'Inadimplente', value: distribution.ativo, color: '#ef4444' },
-      { name: 'Em Negocia��o', value: distribution.em_negociacao, color: '#f59e0b' },
+      { name: 'Em Negociação', value: distribution.em_negociacao, color: '#f59e0b' },
       { name: 'Parcialmente Pago', value: distribution.acordado, color: '#3b82f6' },
       { name: 'Adimplente', value: distribution.quitado, color: '#10b981' },
       { name: 'Inativo', value: distribution.inativo, color: '#6b7280' },
@@ -147,40 +147,40 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
     const currentDate = new Date().toLocaleDateString('pt-BR');
 
     const csvContent = [
-      ['=== RELAT�RIO DE M�TRICAS - TRADESTARS ==='],
-      [`Data de Exporta��o: ${currentDate}`],
+      ['=== RELATÓRIO DE MÉTRICAS - TRADESTARS ==='],
+      [`Data de Exportação: ${currentDate}`],
       [`Gestor: ${managerName}`],
       [`Exportado por: ${currentUser.name}`],
       [''],
       ['=== INDICADORES PRINCIPAIS ==='],
-      ['M�trica', 'Valor'],
+      ['Métrica', 'Valor'],
       ['Total de Inadimplentes', kpis.totalDebtors],
       ['Valor Total em Atraso', formatCurrency(kpis.totalDebt)],
-      ['Negocia��es Ativas', kpis.activeNegotiations],
-      ['Recuperado no M�s Atual', formatCurrency(kpis.recoveredThisMonth)],
-      ['Crescimento vs M�s Anterior', `${kpis.recoveryGrowth >= 0 ? '+' : ''}${kpis.recoveryGrowth.toFixed(1)}%`],
+      ['Negociações Ativas', kpis.activeNegotiations],
+      ['Recuperado no Mês Atual', formatCurrency(kpis.recoveredThisMonth)],
+      ['Crescimento vs Mês Anterior', `${kpis.recoveryGrowth >= 0 ? '+' : ''}${kpis.recoveryGrowth.toFixed(1)}%`],
       [''],
-      ['=== DISTRIBUI��O POR STATUS ==='],
+      ['=== DISTRIBUIÇÃO POR STATUS ==='],
       ['Status', 'Quantidade'],
       ...statusDistribution.map(s => [s.name, s.value]),
       [''],
-      ['=== EVOLU��O DOS �LTIMOS 6 MESES ==='],
-      ['M�s', 'Inadimpl�ncia (R$)', 'Recuperado (R$)'],
+      ['=== EVOLUÇÃO DOS ÚLTIMOS 6 MESES ==='],
+      ['Mês', 'Inadimplência (R$)', 'Recuperado (R$)'],
       ...chartData.map(d => [
         d.month,
         `R$ ${(d.inadimplencia * 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
         `R$ ${(d.recuperado * 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       ]),
       [''],
-      ['=== M�TRICAS DE DESEMPENHO ==='],
+      ['=== MÉTRICAS DE DESEMPENHO ==='],
       ['Indicador', 'Percentual'],
-      ['Taxa de Recupera��o', `${kpis.totalDebt > 0 ? ((kpis.recoveredThisMonth / kpis.totalDebt) * 100).toFixed(1) : 0}%`],
-      ['Taxa de Negocia��o', `${kpis.totalDebtors > 0 ? ((kpis.activeNegotiations / kpis.totalDebtors) * 100).toFixed(1) : 0}%`],
+      ['Taxa de Recuperação', `${kpis.totalDebt > 0 ? ((kpis.recoveredThisMonth / kpis.totalDebt) * 100).toFixed(1) : 0}%`],
+      ['Taxa de Negociação', `${kpis.totalDebtors > 0 ? ((kpis.activeNegotiations / kpis.totalDebtors) * 100).toFixed(1) : 0}%`],
       [''],
       ['=== RESUMO FINANCEIRO ==='],
       ['Item', 'Valor'],
-      ['Total em D�vida', formatCurrency(kpis.totalDebt)],
-      ['Recuperado no M�s', formatCurrency(kpis.recoveredThisMonth)],
+      ['Total em Dívida', formatCurrency(kpis.totalDebt)],
+      ['Recuperado no Mês', formatCurrency(kpis.recoveredThisMonth)],
       ['Saldo Pendente', formatCurrency(kpis.totalDebt - kpis.recoveredThisMonth)],
     ].map(row => row.join(';')).join('\n');
 
@@ -199,7 +199,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
           <div>
             <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Dashboard</h1>
-            <p className="text-gray-600 text-sm md:text-base">Vis�o Geral da Carteira de Inadimplentes</p>
+            <p className="text-gray-600 text-sm md:text-base">Visão Geral da Carteira de Inadimplentes</p>
           </div>
           <div className="flex gap-3">
             <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 md:flex-initial">
@@ -211,7 +211,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
               <span className="sm:hidden">Buscar</span>
             </Button>
             <Button variant="primary" size="md" icon={Plus} onClick={onCreateDebtor} className="flex-1 md:flex-initial">
-              <span className="hidden sm:inline">Nova Inadimpl�ncia</span>
+              <span className="hidden sm:inline">Nova Inadimplência</span>
               <span className="sm:hidden">Nova</span>
             </Button>
           </div>
@@ -247,7 +247,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           </div>
           <p className="text-gray-600 text-sm mb-1">Total de Inadimplentes</p>
           <p className="text-gray-900 text-[24px]">{kpis.totalDebtors}</p>
-          <p className="text-gray-500 text-xs mt-2">Alunos ativos e em negocia��o</p>
+          <p className="text-gray-500 text-xs mt-2">Alunos ativos e em negociação</p>
         </div>
 
         <div className="bg-white rounded-lg shadow p-6 border-l-4 border-red-500">
@@ -263,16 +263,16 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           <div className="flex items-center justify-between mb-2">
             <div className="p-3 bg-orange-100 rounded-lg"><TrendingUp className="w-6 h-6 text-orange-600" /></div>
           </div>
-          <p className="text-gray-600 text-sm mb-1">Negocia��es Ativas</p>
+          <p className="text-gray-600 text-sm mb-1">Negociações Ativas</p>
           <p className="text-gray-900 text-[24px]">{kpis.activeNegotiations}</p>
-          <p className="text-gray-500 text-xs mt-2">Em negocia��o ou acordadas</p>
+          <p className="text-gray-500 text-xs mt-2">Em negociação ou acordadas</p>
         </div>
 
         <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
           <div className="flex items-center justify-between mb-2">
             <div className="p-3 bg-green-100 rounded-lg"><Wallet className="w-6 h-6 text-green-600" /></div>
           </div>
-          <p className="text-gray-600 text-sm mb-1">Recuperado no M�s</p>
+          <p className="text-gray-600 text-sm mb-1">Recuperado no Mês</p>
           <p className="text-green-600 text-[24px]">{formatCurrency(kpis.recoveredThisMonth)}</p>
           <div className="flex items-center gap-1 mt-2">
             {kpis.recoveryGrowth >= 0 ? (
@@ -280,21 +280,21 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
             ) : (
               <><ArrowDown className="w-4 h-4 text-red-600" /><span className="text-red-600 text-xs">{kpis.recoveryGrowth.toFixed(1)}%</span></>
             )}
-            <span className="text-gray-500 text-xs ml-1">vs m�s anterior</span>
+            <span className="text-gray-500 text-xs ml-1">vs mês anterior</span>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6">
         <div className="bg-white rounded-lg shadow p-4 md:p-6">
-          <h2 className="text-gray-900 mb-4 text-base md:text-lg">Evolu��o da Inadimpl�ncia</h2>
+          <h2 className="text-gray-900 mb-4 text-base md:text-lg">Evolução da Inadimplência</h2>
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
               <XAxis dataKey="month" stroke="#6b7280" style={{ fontSize: '12px' }} />
               <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} tickFormatter={(value) => `${value}k`} />
               <Tooltip formatter={(value: any) => [`R$ ${(value * 1000).toLocaleString('pt-BR')}`, '']} contentStyle={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px' }} />
-              <Legend wrapperStyle={{ fontSize: '12px' }} formatter={(value) => value === 'inadimplencia' ? 'Inadimpl�ncia' : 'Recuperado'} />
+              <Legend wrapperStyle={{ fontSize: '12px' }} formatter={(value) => value === 'inadimplencia' ? 'Inadimplência' : 'Recuperado'} />
               <Line type="monotone" dataKey="inadimplencia" stroke="#ef4444" strokeWidth={2} dot={{ fill: '#ef4444', r: 4 }} activeDot={{ r: 6 }} />
               <Line type="monotone" dataKey="recuperado" stroke="#10b981" strokeWidth={2} dot={{ fill: '#10b981', r: 4 }} activeDot={{ r: 6 }} />
             </LineChart>
@@ -302,7 +302,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
         </div>
 
         <div className="bg-white rounded-lg shadow p-4 md:p-6">
-          <h2 className="text-gray-900 mb-4 text-base md:text-lg">Distribui��o por Status</h2>
+          <h2 className="text-gray-900 mb-4 text-base md:text-lg">Distribuição por Status</h2>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={statusDistribution}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -336,7 +336,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-gray-600 text-sm">Taxa de Recupera��o</span>
+                <span className="text-gray-600 text-sm">Taxa de Recuperação</span>
                 <span className="text-gray-900 text-sm md:text-base">{kpis.totalDebt > 0 ? ((kpis.recoveredThisMonth / kpis.totalDebt) * 100).toFixed(1) : 0}%</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
@@ -345,7 +345,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-gray-600 text-sm">Negocia��es/Total</span>
+                <span className="text-gray-600 text-sm">Negociações/Total</span>
                 <span className="text-gray-900 text-sm md:text-base">{kpis.totalDebtors > 0 ? ((kpis.activeNegotiations / kpis.totalDebtors) * 100).toFixed(1) : 0}%</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
@@ -359,11 +359,11 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           <h3 className="text-gray-700 mb-4 text-sm md:text-base">Resumo Financeiro</h3>
           <div className="space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-gray-200">
-              <span className="text-gray-600 text-sm">Total em D�vida</span>
+              <span className="text-gray-600 text-sm">Total em Dívida</span>
               <span className="text-red-600 text-sm md:text-base">{formatCurrency(kpis.totalDebt)}</span>
             </div>
             <div className="flex items-center justify-between pb-3 border-b border-gray-200">
-              <span className="text-gray-600 text-sm">Recuperado no M�s</span>
+              <span className="text-gray-600 text-sm">Recuperado no Mês</span>
               <span className="text-green-600 text-sm md:text-base">{formatCurrency(kpis.recoveredThisMonth)}</span>
             </div>
             <div className="flex items-center justify-between">
