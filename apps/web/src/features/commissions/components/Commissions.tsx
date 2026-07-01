@@ -37,7 +37,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const [showRuleModal, setShowRuleModal] = useState(false);
   const [editingRule, setEditingRule] = useState<CommissionRule | null>(null);
   const [rulePaymentMethod, setRulePaymentMethod] = useState('');
-  const [rulePercentage, setRulePercentage] = useState<number>(5);
+  const [rulePercentageStr, setRulePercentageStr] = useState<string>('5');
+  const rulePercentage = parseFloat(rulePercentageStr) || 0;
   const [isSavingRule, setIsSavingRule] = useState(false);
 
   const fetchData = async () => {
@@ -104,14 +105,14 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const openNewRule = () => {
     setEditingRule(null);
     setRulePaymentMethod('');
-    setRulePercentage(5);
+    setRulePercentageStr('');
     setShowRuleModal(true);
   };
 
   const openEditRule = (rule: CommissionRule) => {
     setEditingRule(rule);
     setRulePaymentMethod(rule.paymentMethod);
-    setRulePercentage(Number(rule.percentage));
+    setRulePercentageStr(String(Number(rule.percentage)));
     setShowRuleModal(true);
   };
 
@@ -322,8 +323,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
             min="0"
             max="100"
             step="0.01"
-            value={rulePercentage}
-            onChange={(e) => setRulePercentage(parseFloat(e.target.value) || 0)}
+            value={rulePercentageStr}
+            onChange={(e) => setRulePercentageStr(e.target.value)}
           />
           {rulePercentage > 0 && (
             <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
