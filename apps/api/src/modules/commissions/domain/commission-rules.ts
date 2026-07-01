@@ -1,16 +1,16 @@
-export const MIN_COMMISSION_RATE = 0;
-export const MAX_COMMISSION_RATE = 100;
-export const DEFAULT_COMMISSION_RATE = 5;
+export const MIN_PERCENTAGE = 0;
+export const MAX_PERCENTAGE = 100;
+export const DEFAULT_COMMISSION_PERCENTAGE = 5;
 
-export function validateCommissionRate(rate: number): string[] {
+export function validatePercentage(percentage: number): string[] {
   const errors: string[] = [];
-  if (rate < MIN_COMMISSION_RATE || rate > MAX_COMMISSION_RATE) {
-    errors.push(`Taxa de comissão deve estar entre ${MIN_COMMISSION_RATE}% e ${MAX_COMMISSION_RATE}%`);
+  if (percentage < MIN_PERCENTAGE || percentage > MAX_PERCENTAGE) {
+    errors.push(`Percentual deve estar entre ${MIN_PERCENTAGE}% e ${MAX_PERCENTAGE}%`);
   }
   return errors;
 }
 
-export function calculateCommission(amountRecovered: number, rate: number): number {
-  if (amountRecovered <= 0 || rate <= 0) return 0;
-  return Math.round((amountRecovered * rate) / 100 * 100) / 100;
+export function calculateCommission(amountRecovered: number, percentage: number): number {
+  if (amountRecovered <= 0 || percentage <= 0) return 0;
+  return Math.round(((amountRecovered * percentage) / 100) * 100) / 100;
 }

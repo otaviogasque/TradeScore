@@ -1,11 +1,11 @@
-import { DEFAULT_COMMISSION_RATE } from '../domain/commission.entity';
+import { DEFAULT_COMMISSION_PERCENTAGE } from '../domain/commission.entity';
 
 export class CommissionMapper {
   static toDomain(prismaRecord: any) {
     return {
       ...prismaRecord,
       totalRecovered: prismaRecord.totalRecovered != null ? Number(prismaRecord.totalRecovered) : 0,
-      commissionRate: prismaRecord.commissionRate ?? DEFAULT_COMMISSION_RATE,
+      effectiveRate: prismaRecord.effectiveRate ?? DEFAULT_COMMISSION_PERCENTAGE,
       commission: prismaRecord.commission != null ? Number(prismaRecord.commission) : 0,
     };
   }

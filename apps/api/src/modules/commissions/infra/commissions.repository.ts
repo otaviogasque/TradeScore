@@ -15,30 +15,43 @@ export class CommissionsRepository {
     if (userId) where.createdById = userId;
     return this.prisma.negotiation.findMany({
       where,
-      include: { createdBy: { select: { id: true, name: true } } },
+      include: {
+        createdBy: { select: { id: true, name: true } },
+        debtor: { select: { paymentMethod: true } },
+      },
     });
   }
 
-  findRate(userId: string) {
-    return this.prisma.commissionRate.findUnique({ where: { userId } });
+  findAllRules() {
+    return this.prisma.commissionRule.findMany({ orderBy: { paymentMethod: 'asc' } });
   }
 
-  findAllRates() {
-    return this.prisma.commissionRate.findMany();
+  findRuleByPaymentMethod(paymentMethod: string) {
+    return this.prisma.commissionRule.findUnique({ where: { paymentMethod } });
   }
 
-  upsertRate(userId: string, rate: number) {
-    return this.prisma.commissionRate.upsert({
-      where: { userId },
-      update: { rate },
-      create: { userId, rate },
+  upsertRule(paymentMethod: string, percentage: number) {
+    return this.prisma.commissionRule.upsert({
+      where: { paymentMethod },
+      update: { percentage },
+      create: { paymentMethod, percentage },
     });
   }
 
-  createCommission(data: { negotiationId: string; userId: string; amount: number; rate: number }) {
+  deleteRule(paymentMethod: string) {
+    return this.prisma.commissionRule.delete({ where: { paymentMethod } });
+  }
+
+  createCommission(data: {
+    negotiationId: string;
+    userId: string;
+    paymentMethod: string;
+    amount: number;
+    rate: number;
+  }) {
     return this.prisma.commission.upsert({
       where: { negotiationId: data.negotiationId },
-      update: { amount: data.amount, rate: data.rate },
+      update: { amount: data.amount, rate: data.rate, paymentMethod: data.paymentMethod },
       create: data,
     });
   }

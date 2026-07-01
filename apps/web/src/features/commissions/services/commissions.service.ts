@@ -6,6 +6,8 @@ export const commissionsService = {
         return api.get(`/commissions${query ? `?${query}` : ''}`);
     },
 
-    updateRate: (userId: string, rate: number) =>
-        api.put('/commissions/rate', { userId, rate }),
+    listRules: () => api.get('/commissions/rules'),
+
+    upsertRule: (paymentMethod: string, percentage: number) =>
+        api.put('/commissions/rules', { paymentMethod, percentage }),
 };
