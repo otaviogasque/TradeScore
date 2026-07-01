@@ -324,7 +324,10 @@ export function Commissions({ currentUser }: CommissionsProps) {
             max="100"
             step="0.01"
             value={rulePercentageStr}
-            onChange={(e) => setRulePercentageStr(e.target.value)}
+            onChange={(e) => {
+              const num = parseFloat(e.target.value);
+              setRulePercentageStr(!isNaN(num) && num > 100 ? '100' : e.target.value);
+            }}
           />
           {rulePercentage > 0 && (
             <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
