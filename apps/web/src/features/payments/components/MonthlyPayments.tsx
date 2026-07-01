@@ -107,7 +107,7 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
 
     const handleViewLink = (linkId: string) => {
         const link = allLinks.find(l => l.id === linkId);
-        if (link) window.open(link.link, '_blank');
+        if (link) window.open(link.url, '_blank');
     };
 
     const handleConfirmPayment = async (payment: PaymentData) => {

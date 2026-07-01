@@ -11,7 +11,8 @@
     "test:cov": "jest --coverage",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "ts-node prisma/seed.ts"
+    "prisma:seed": "ts-node prisma/seed.ts",
+    "sync:users": "ts-node -r tsconfig-paths/register src/scripts/sync-users.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
@@ -24,6 +25,7 @@
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/throttler": "^6.5.0",
     "@prisma/client": "^6.0.0",
+    "@supabase/supabase-js": "^2.110.0",
     "@types/multer": "^2.1.0",
     "@types/passport-saml": "^1.1.7",
     "bcrypt": "^6.0.0",
