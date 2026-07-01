@@ -12,9 +12,10 @@
 
 import 'reflect-metadata';
 import { createClient } from '@supabase/supabase-js';
-import { PrismaClient, UserRole } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
+import { resolveRole } from './resolve-role';
 
 // ─── Configuração ─────────────────────────────────────────────────────────────
 
@@ -26,18 +27,6 @@ if (!SOURCE_URL || !SOURCE_KEY) {
     'ERRO: defina SOURCE_SUPABASE_URL e SOURCE_SUPABASE_KEY no .env antes de executar.'
   );
   process.exit(1);
-}
-
-// ─── Mapeamento de perfis ──────────────────────────────────────────────────────
-
-const CEO_EMAIL = 'pipo@tradestars.com.br';
-
-function resolveRole(email: string, sector: string | null, sourceRole: string): UserRole {
-  if (email === CEO_EMAIL) return UserRole.ADMIN;
-  if (sector?.toUpperCase() === 'TEI') return UserRole.DEV;
-  const normalized = sourceRole?.trim() ?? '';
-  if (normalized === 'Líder') return UserRole.MANAGER;
-  return UserRole.OPERATOR;
 }
 
 // ─── Tipo do usuário de origem ─────────────────────────────────────────────────
