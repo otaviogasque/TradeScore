@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { User } from '@/features/users/types/user.types';
@@ -240,7 +240,7 @@ export function Debtors({
 
     const handleExport = () => {
         const csvContent = [
-            ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de InadimplÃªncia', 'Status', 'Data da DÃ­vida'].join(','),
+            ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de Inadimplência', 'Status', 'Data da Dívida'].join(','),
             ...filteredDebtors.map(d =>
                 [d.name, d.email, d.phone, d.cpfCnpj, d.totalDebt, `${getDaysOverdue(d.debtDate)} dias`, d.status, d.debtDate].join(',')
             ),
@@ -257,7 +257,7 @@ export function Debtors({
     };
 
     const handleDelete = async (debtor: Debtor) => {
-        if (!window.confirm(`Remover "${debtor.name}"? Esta aÃ§Ã£o nÃ£o pode ser desfeita.`)) return;
+        if (!window.confirm(`Remover "${debtor.name}"? Esta ação não pode ser desfeita.`)) return;
         try {
             await debtorsService.remove(debtor.id);
             await refreshDebtors();
@@ -311,7 +311,7 @@ export function Debtors({
             <div className="mb-6 md:mb-8">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-gray-900 text-[24px] font-semibold mb-2">GestÃ£o de Inadimplentes</h1>
+                        <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Gestão de Inadimplentes</h1>
                         <p className="text-gray-600 text-sm md:text-base">Listagem e busca de alunos inadimplentes</p>
                     </div>
                     <div className="flex gap-3">
@@ -350,14 +350,14 @@ export function Debtors({
                         value={formatCurrency(filteredDebtors.reduce((sum, d) => sum + d.totalDebt, 0))}
                         icon={DollarSign}
                         variant="danger"
-                        description="Soma de todas as dÃ­vidas"
+                        description="Soma de todas as dívidas"
                     />
                     <StatCard
-                        label="Tempo MÃ©dio de InadimplÃªncia"
+                        label="Tempo Médio de Inadimplência"
                         value={`${Math.round(filteredDebtors.reduce((sum, d) => sum + getDaysOverdue(d.debtDate), 0) / (filteredDebtors.length || 1))} dias`}
                         icon={AlertTriangle}
                         variant="warning"
-                        description="MÃ©dia geral"
+                        description="Média geral"
                     />
                 </div>
             </div>

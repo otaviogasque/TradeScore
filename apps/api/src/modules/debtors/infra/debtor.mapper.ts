@@ -1,4 +1,4 @@
-﻿import { DEBTOR_STATUS_FROM_PRISMA, DEBTOR_STATUS_TO_PRISMA } from '../domain/debtors.entity';
+import { DEBTOR_STATUS_FROM_PRISMA, DEBTOR_STATUS_TO_PRISMA } from '../domain/debtors.entity';
 
 export class DebtorMapper {
   static toDomain(prismaRecord: any) {

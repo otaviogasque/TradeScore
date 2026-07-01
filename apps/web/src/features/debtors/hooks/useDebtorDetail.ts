@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Debtor, User, Negotiation, NegotiationInstallment, Receipt } from '@/types';
 import { usersService } from '@/features/users/services/users.service';
 import { auditService } from '@/features/audit/services/audit.service';
@@ -185,7 +185,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
 
         const updatedInstallments = negotiation.negotiationInstallments.map((inst: NegotiationInstallment) => {
             if (inst.id !== installment.id) return inst;
-            return { ...inst, status: 'pago', paidAt: new Date().toISOString(), paymentMethod: 'AprovaÃ§Ã£o Manual' };
+            return { ...inst, status: 'pago', paidAt: new Date().toISOString(), paymentMethod: 'Aprovação Manual' };
         });
 
         const amountRecovered = updatedInstallments
@@ -217,7 +217,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
         } catch { /* optimistic update already applied */ }
 
         auditService.create({
-            action: 'AprovaÃ§Ã£o Manual',
+            action: 'Aprovação Manual',
             module: 'negociacoes',
             entityId: debtor.id,
             details: `Parcela ${installment.numero} aprovada manualmente para ${debtor.name}`,

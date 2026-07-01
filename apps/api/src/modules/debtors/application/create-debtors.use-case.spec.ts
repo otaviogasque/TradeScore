@@ -1,4 +1,4 @@
-﻿import { CreateDebtorsUseCase } from './create-debtors.use-case';
+import { CreateDebtorsUseCase } from './create-debtors.use-case';
 import { DebtorsRepository } from '../infra/debtors.repository';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 
@@ -58,7 +58,7 @@ describe('CreateDebtorsUseCase', () => {
     );
   });
 
-  it('nÃ£o envia status quando ausente no DTO', async () => {
+  it('não envia status quando ausente no DTO', async () => {
     const dto = { name: 'Test', cpfCnpj: '000' };
     await useCase.execute(dto as any, 'usr-001');
 

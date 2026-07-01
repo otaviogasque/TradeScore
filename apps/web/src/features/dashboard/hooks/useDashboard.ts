@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { DashboardKPIs, DashboardFilters } from '../types';
 import { dashboardService } from '../services/dashboard.service';
 

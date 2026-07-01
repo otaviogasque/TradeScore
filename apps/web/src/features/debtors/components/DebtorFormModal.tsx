@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 // v2
 import { useState } from 'react';
 import { Debtor, DebtorStatus } from '@/features/debtors/types/debtor.types';
@@ -16,123 +16,123 @@ import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 const PRODUCTS = ['Tribo', 'Aldeia', 'Upgrade'];
 const PAYMENT_METHODS = [
     'Asaas',
-    'Bic Angola Ã  Vista',
+    'Bic Angola à Vista',
     'Bic Angola Parcelado',
     'Boleto',
     'Boleto Entrada a Pagar',
     'Boleto Parcelado',
     'Boleto Parcelado 1x',
-    'CartÃ£o de CrÃ©dito',
-    'CartÃ£o de CrÃ©dito - Asaas',
-    'CartÃ£o de CrÃ©dito - Asaas - Ã  Vista - Manual',
-    'CartÃ£o de CrÃ©dito - Asaas - Manual',
-    'CartÃ£o de CrÃ©dito - Ã€ Vista - GetNet - Manual',
-    'CartÃ£o de CrÃ©dito - Cielo',
-    'CartÃ£o de CrÃ©dito - Cielo - Ã  Vista - Manual',
-    'CartÃ£o de CrÃ©dito - Cielo - Manual',
-    'CartÃ£o de CrÃ©dito - Cielo Recorrente - Manual',
-    'CartÃ£o de CrÃ©dito - GetNet - Manual',
-    'CartÃ£o de CrÃ©dito Ã  Vista - Asaas',
-    'CartÃ£o de CrÃ©dito Ã  Vista - Cielo',
-    'CartÃ£o de DÃ©bito - GetNet - Manual',
+    'Cartão de Crédito',
+    'Cartão de Crédito - Asaas',
+    'Cartão de Crédito - Asaas - à Vista - Manual',
+    'Cartão de Crédito - Asaas - Manual',
+    'Cartão de Crédito - À Vista - GetNet - Manual',
+    'Cartão de Crédito - Cielo',
+    'Cartão de Crédito - Cielo - à Vista - Manual',
+    'Cartão de Crédito - Cielo - Manual',
+    'Cartão de Crédito - Cielo Recorrente - Manual',
+    'Cartão de Crédito - GetNet - Manual',
+    'Cartão de Crédito à Vista - Asaas',
+    'Cartão de Crédito à Vista - Cielo',
+    'Cartão de Débito - GetNet - Manual',
     'CC Recorrente',
-    'Criptomoeda Ã  Vista',
+    'Criptomoeda à Vista',
     'Dinheiro',
-    'JapÃ£o',
+    'Japão',
     'Meios Alternativos',
     'PayPal',
-    'Paypal Ã  Vista',
+    'Paypal à Vista',
     'Paypal Parcelado',
     'Paypal Parcelado - Manual',
     'PIX GetNet Maquineta',
-    'PIX ItaÃº',
+    'PIX Itaú',
     'PIX Rede Maquineta',
     'PIX Santander',
     'Principia',
-    'Principia Ã  Vista',
-    'Remessa Online Ã  Vista',
+    'Principia à Vista',
+    'Remessa Online à Vista',
     'Remessa Online Parcelado',
     'Outros',
 ];
 const COUNTRIES = [
-    'AfeganistÃ£o', 'Ãfrica do Sul', 'AlbÃ¢nia', 'Alemanha', 'Andorra', 'Angola', 'AntÃ­gua e Barbuda',
-    'ArÃ¡bia Saudita', 'ArgÃ©lia', 'Argentina', 'ArmÃªnia', 'AustrÃ¡lia', 'Ãustria', 'AzerbaijÃ£o',
-    'Bahamas', 'Bangladesh', 'Barbados', 'Barein', 'BÃ©lgica', 'Belize', 'Benin', 'BielorrÃºssia',
-    'BolÃ­via', 'BÃ³snia e Herzegovina', 'Botsuana', 'Brasil', 'Brunei', 'BulgÃ¡ria', 'Burquina Fasso',
-    'Burundi', 'ButÃ£o', 'Cabo Verde', 'CamarÃµes', 'Camboja', 'CanadÃ¡', 'Catar', 'CazaquistÃ£o',
-    'Chade', 'Chile', 'China', 'Chipre', 'ColÃ´mbia', 'Comores', 'Congo', 'Coreia do Norte',
-    'Coreia do Sul', 'Costa do Marfim', 'Costa Rica', 'CroÃ¡cia', 'Cuba', 'Dinamarca', 'Djibuti',
-    'Dominica', 'Egito', 'El Salvador', 'Emirados Ãrabes Unidos', 'Equador', 'Eritreia', 'EslovÃ¡quia',
-    'EslovÃªnia', 'Espanha', 'Estados Unidos', 'EstÃ´nia', 'EtiÃ³pia', 'Fiji', 'Filipinas', 'FinlÃ¢ndia',
-    'FranÃ§a', 'GabÃ£o', 'GÃ¢mbia', 'Gana', 'GeÃ³rgia', 'Granada', 'GrÃ©cia', 'Guatemala', 'Guiana',
-    'GuinÃ©', 'GuinÃ©-Bissau', 'GuinÃ© Equatorial', 'Haiti', 'Honduras', 'Hungria', 'IÃªmen', 'Ãndia',
-    'IndonÃ©sia', 'IrÃ£', 'Iraque', 'Irlanda', 'IslÃ¢ndia', 'Israel', 'ItÃ¡lia', 'Jamaica', 'JapÃ£o',
-    'JordÃ¢nia', 'KÃªnia', 'Kiribati', 'Kosovo', 'Kuwait', 'Laos', 'Lesoto', 'LetÃ´nia', 'LÃ­bano',
-    'LibÃ©ria', 'LÃ­bia', 'Liechtenstein', 'LituÃ¢nia', 'Luxemburgo', 'MacedÃ´nia do Norte', 'Madagascar',
-    'MalÃ¡sia', 'Malawi', 'Maldivas', 'Mali', 'Malta', 'Marrocos', 'MaurÃ­cio', 'MauritÃ¢nia', 'MÃ©xico',
-    'MicronÃ©sia', 'MoÃ§ambique', 'MoldÃ¡via', 'MÃ´naco', 'MongÃ³lia', 'Montenegro', 'Myanmar', 'NamÃ­bia',
-    'Nauru', 'Nepal', 'NicarÃ¡gua', 'NÃ­ger', 'NigÃ©ria', 'Noruega', 'Nova ZelÃ¢ndia', 'OmÃ£', 'PaÃ­ses Baixos',
-    'Palau', 'Palestina', 'PanamÃ¡', 'Papua Nova GuinÃ©', 'PaquistÃ£o', 'Paraguai', 'Peru', 'PolÃ´nia',
-    'Portugal', 'QuÃªnia', 'QuirguistÃ£o', 'Reino Unido', 'RepÃºblica Centro-Africana',
-    'RepÃºblica DemocrÃ¡tica do Congo', 'RepÃºblica Dominicana', 'RepÃºblica Tcheca', 'RomÃªnia', 'Ruanda',
-    'RÃºssia', 'SalomÃ£o', 'Samoa', 'San Marino', 'Santa LÃºcia', 'SÃ£o CristÃ³vÃ£o e NÃ©vis',
-    'SÃ£o TomÃ© e PrÃ­ncipe', 'SÃ£o Vicente e Granadinas', 'Senegal', 'Serra Leoa', 'SÃ©rvia', 'Seychelles',
-    'Singapura', 'SÃ­ria', 'SomÃ¡lia', 'Sri Lanka', 'SudÃ£o', 'SudÃ£o do Sul', 'SuÃ©cia', 'SuÃ­Ã§a',
-    'Suriname', 'TailÃ¢ndia', 'TanzÃ¢nia', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad e Tobago', 'TunÃ­sia',
-    'TurcomenistÃ£o', 'Turquia', 'Tuvalu', 'UcrÃ¢nia', 'Uganda', 'Uruguai', 'UzbequistÃ£o', 'Vanuatu',
-    'Vaticano', 'Venezuela', 'VietnÃ£', 'ZÃ¢mbia', 'ZimbÃ¡bue',
+    'Afeganistão', 'África do Sul', 'Albânia', 'Alemanha', 'Andorra', 'Angola', 'Antígua e Barbuda',
+    'Arábia Saudita', 'Argélia', 'Argentina', 'Armênia', 'Austrália', 'Áustria', 'Azerbaijão',
+    'Bahamas', 'Bangladesh', 'Barbados', 'Barein', 'Bélgica', 'Belize', 'Benin', 'Bielorrússia',
+    'Bolívia', 'Bósnia e Herzegovina', 'Botsuana', 'Brasil', 'Brunei', 'Bulgária', 'Burquina Fasso',
+    'Burundi', 'Butão', 'Cabo Verde', 'Camarões', 'Camboja', 'Canadá', 'Catar', 'Cazaquistão',
+    'Chade', 'Chile', 'China', 'Chipre', 'Colômbia', 'Comores', 'Congo', 'Coreia do Norte',
+    'Coreia do Sul', 'Costa do Marfim', 'Costa Rica', 'Croácia', 'Cuba', 'Dinamarca', 'Djibuti',
+    'Dominica', 'Egito', 'El Salvador', 'Emirados Árabes Unidos', 'Equador', 'Eritreia', 'Eslováquia',
+    'Eslovênia', 'Espanha', 'Estados Unidos', 'Estônia', 'Etiópia', 'Fiji', 'Filipinas', 'Finlândia',
+    'França', 'Gabão', 'Gâmbia', 'Gana', 'Geórgia', 'Granada', 'Grécia', 'Guatemala', 'Guiana',
+    'Guiné', 'Guiné-Bissau', 'Guiné Equatorial', 'Haiti', 'Honduras', 'Hungria', 'Iêmen', 'Índia',
+    'Indonésia', 'Irã', 'Iraque', 'Irlanda', 'Islândia', 'Israel', 'Itália', 'Jamaica', 'Japão',
+    'Jordânia', 'Kênia', 'Kiribati', 'Kosovo', 'Kuwait', 'Laos', 'Lesoto', 'Letônia', 'Líbano',
+    'Libéria', 'Líbia', 'Liechtenstein', 'Lituânia', 'Luxemburgo', 'Macedônia do Norte', 'Madagascar',
+    'Malásia', 'Malawi', 'Maldivas', 'Mali', 'Malta', 'Marrocos', 'Maurício', 'Mauritânia', 'México',
+    'Micronésia', 'Moçambique', 'Moldávia', 'Mônaco', 'Mongólia', 'Montenegro', 'Myanmar', 'Namíbia',
+    'Nauru', 'Nepal', 'Nicarágua', 'Níger', 'Nigéria', 'Noruega', 'Nova Zelândia', 'Omã', 'Países Baixos',
+    'Palau', 'Palestina', 'Panamá', 'Papua Nova Guiné', 'Paquistão', 'Paraguai', 'Peru', 'Polônia',
+    'Portugal', 'Quênia', 'Quirguistão', 'Reino Unido', 'República Centro-Africana',
+    'República Democrática do Congo', 'República Dominicana', 'República Tcheca', 'Romênia', 'Ruanda',
+    'Rússia', 'Salomão', 'Samoa', 'San Marino', 'Santa Lúcia', 'São Cristóvão e Névis',
+    'São Tomé e Príncipe', 'São Vicente e Granadinas', 'Senegal', 'Serra Leoa', 'Sérvia', 'Seychelles',
+    'Singapura', 'Síria', 'Somália', 'Sri Lanka', 'Sudão', 'Sudão do Sul', 'Suécia', 'Suíça',
+    'Suriname', 'Tailândia', 'Tanzânia', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad e Tobago', 'Tunísia',
+    'Turcomenistão', 'Turquia', 'Tuvalu', 'Ucrânia', 'Uganda', 'Uruguai', 'Uzbequistão', 'Vanuatu',
+    'Vaticano', 'Venezuela', 'Vietnã', 'Zâmbia', 'Zimbábue',
 ];
 
 const COUNTRY_CODES: Record<string, string> = {
-    'AfeganistÃ£o': 'af', 'Ãfrica do Sul': 'za', 'AlbÃ¢nia': 'al', 'Alemanha': 'de',
-    'Andorra': 'ad', 'Angola': 'ao', 'AntÃ­gua e Barbuda': 'ag', 'ArÃ¡bia Saudita': 'sa',
-    'ArgÃ©lia': 'dz', 'Argentina': 'ar', 'ArmÃªnia': 'am', 'AustrÃ¡lia': 'au',
-    'Ãustria': 'at', 'AzerbaijÃ£o': 'az', 'Bahamas': 'bs', 'Bangladesh': 'bd',
-    'Barbados': 'bb', 'Barein': 'bh', 'BÃ©lgica': 'be', 'Belize': 'bz',
-    'Benin': 'bj', 'BielorrÃºssia': 'by', 'BolÃ­via': 'bo', 'BÃ³snia e Herzegovina': 'ba',
-    'Botsuana': 'bw', 'Brasil': 'br', 'Brunei': 'bn', 'BulgÃ¡ria': 'bg',
-    'Burquina Fasso': 'bf', 'Burundi': 'bi', 'ButÃ£o': 'bt', 'Cabo Verde': 'cv',
-    'CamarÃµes': 'cm', 'Camboja': 'kh', 'CanadÃ¡': 'ca', 'Catar': 'qa',
-    'CazaquistÃ£o': 'kz', 'Chade': 'td', 'Chile': 'cl', 'China': 'cn',
-    'Chipre': 'cy', 'ColÃ´mbia': 'co', 'Comores': 'km', 'Congo': 'cg',
+    'Afeganistão': 'af', 'África do Sul': 'za', 'Albânia': 'al', 'Alemanha': 'de',
+    'Andorra': 'ad', 'Angola': 'ao', 'Antígua e Barbuda': 'ag', 'Arábia Saudita': 'sa',
+    'Argélia': 'dz', 'Argentina': 'ar', 'Armênia': 'am', 'Austrália': 'au',
+    'Áustria': 'at', 'Azerbaijão': 'az', 'Bahamas': 'bs', 'Bangladesh': 'bd',
+    'Barbados': 'bb', 'Barein': 'bh', 'Bélgica': 'be', 'Belize': 'bz',
+    'Benin': 'bj', 'Bielorrússia': 'by', 'Bolívia': 'bo', 'Bósnia e Herzegovina': 'ba',
+    'Botsuana': 'bw', 'Brasil': 'br', 'Brunei': 'bn', 'Bulgária': 'bg',
+    'Burquina Fasso': 'bf', 'Burundi': 'bi', 'Butão': 'bt', 'Cabo Verde': 'cv',
+    'Camarões': 'cm', 'Camboja': 'kh', 'Canadá': 'ca', 'Catar': 'qa',
+    'Cazaquistão': 'kz', 'Chade': 'td', 'Chile': 'cl', 'China': 'cn',
+    'Chipre': 'cy', 'Colômbia': 'co', 'Comores': 'km', 'Congo': 'cg',
     'Coreia do Norte': 'kp', 'Coreia do Sul': 'kr', 'Costa do Marfim': 'ci', 'Costa Rica': 'cr',
-    'CroÃ¡cia': 'hr', 'Cuba': 'cu', 'Dinamarca': 'dk', 'Djibuti': 'dj',
-    'Dominica': 'dm', 'Egito': 'eg', 'El Salvador': 'sv', 'Emirados Ãrabes Unidos': 'ae',
-    'Equador': 'ec', 'Eritreia': 'er', 'EslovÃ¡quia': 'sk', 'EslovÃªnia': 'si',
-    'Espanha': 'es', 'Estados Unidos': 'us', 'EstÃ´nia': 'ee', 'EtiÃ³pia': 'et',
-    'Fiji': 'fj', 'Filipinas': 'ph', 'FinlÃ¢ndia': 'fi', 'FranÃ§a': 'fr',
-    'GabÃ£o': 'ga', 'GÃ¢mbia': 'gm', 'Gana': 'gh', 'GeÃ³rgia': 'ge',
-    'Granada': 'gd', 'GrÃ©cia': 'gr', 'Guatemala': 'gt', 'Guiana': 'gy',
-    'GuinÃ©': 'gn', 'GuinÃ©-Bissau': 'gw', 'GuinÃ© Equatorial': 'gq', 'Haiti': 'ht',
-    'Honduras': 'hn', 'Hungria': 'hu', 'IÃªmen': 'ye', 'Ãndia': 'in',
-    'IndonÃ©sia': 'id', 'IrÃ£': 'ir', 'Iraque': 'iq', 'Irlanda': 'ie',
-    'IslÃ¢ndia': 'is', 'Israel': 'il', 'ItÃ¡lia': 'it', 'Jamaica': 'jm',
-    'JapÃ£o': 'jp', 'JordÃ¢nia': 'jo', 'KÃªnia': 'ke', 'Kiribati': 'ki',
+    'Croácia': 'hr', 'Cuba': 'cu', 'Dinamarca': 'dk', 'Djibuti': 'dj',
+    'Dominica': 'dm', 'Egito': 'eg', 'El Salvador': 'sv', 'Emirados Árabes Unidos': 'ae',
+    'Equador': 'ec', 'Eritreia': 'er', 'Eslováquia': 'sk', 'Eslovênia': 'si',
+    'Espanha': 'es', 'Estados Unidos': 'us', 'Estônia': 'ee', 'Etiópia': 'et',
+    'Fiji': 'fj', 'Filipinas': 'ph', 'Finlândia': 'fi', 'França': 'fr',
+    'Gabão': 'ga', 'Gâmbia': 'gm', 'Gana': 'gh', 'Geórgia': 'ge',
+    'Granada': 'gd', 'Grécia': 'gr', 'Guatemala': 'gt', 'Guiana': 'gy',
+    'Guiné': 'gn', 'Guiné-Bissau': 'gw', 'Guiné Equatorial': 'gq', 'Haiti': 'ht',
+    'Honduras': 'hn', 'Hungria': 'hu', 'Iêmen': 'ye', 'Índia': 'in',
+    'Indonésia': 'id', 'Irã': 'ir', 'Iraque': 'iq', 'Irlanda': 'ie',
+    'Islândia': 'is', 'Israel': 'il', 'Itália': 'it', 'Jamaica': 'jm',
+    'Japão': 'jp', 'Jordânia': 'jo', 'Kênia': 'ke', 'Kiribati': 'ki',
     'Kosovo': 'xk', 'Kuwait': 'kw', 'Laos': 'la', 'Lesoto': 'ls',
-    'LetÃ´nia': 'lv', 'LÃ­bano': 'lb', 'LibÃ©ria': 'lr', 'LÃ­bia': 'ly',
-    'Liechtenstein': 'li', 'LituÃ¢nia': 'lt', 'Luxemburgo': 'lu', 'MacedÃ´nia do Norte': 'mk',
-    'Madagascar': 'mg', 'MalÃ¡sia': 'my', 'Malawi': 'mw', 'Maldivas': 'mv',
-    'Mali': 'ml', 'Malta': 'mt', 'Marrocos': 'ma', 'MaurÃ­cio': 'mu',
-    'MauritÃ¢nia': 'mr', 'MÃ©xico': 'mx', 'MicronÃ©sia': 'fm', 'MoÃ§ambique': 'mz',
-    'MoldÃ¡via': 'md', 'MÃ´naco': 'mc', 'MongÃ³lia': 'mn', 'Montenegro': 'me',
-    'Myanmar': 'mm', 'NamÃ­bia': 'na', 'Nauru': 'nr', 'Nepal': 'np',
-    'NicarÃ¡gua': 'ni', 'NÃ­ger': 'ne', 'NigÃ©ria': 'ng', 'Noruega': 'no',
-    'Nova ZelÃ¢ndia': 'nz', 'OmÃ£': 'om', 'PaÃ­ses Baixos': 'nl', 'Palau': 'pw',
-    'Palestina': 'ps', 'PanamÃ¡': 'pa', 'Papua Nova GuinÃ©': 'pg', 'PaquistÃ£o': 'pk',
-    'Paraguai': 'py', 'Peru': 'pe', 'PolÃ´nia': 'pl', 'Portugal': 'pt',
-    'QuÃªnia': 'ke', 'QuirguistÃ£o': 'kg', 'Reino Unido': 'gb', 'RepÃºblica Centro-Africana': 'cf',
-    'RepÃºblica DemocrÃ¡tica do Congo': 'cd', 'RepÃºblica Dominicana': 'do', 'RepÃºblica Tcheca': 'cz', 'RomÃªnia': 'ro',
-    'Ruanda': 'rw', 'RÃºssia': 'ru', 'SalomÃ£o': 'sb', 'Samoa': 'ws',
-    'San Marino': 'sm', 'Santa LÃºcia': 'lc', 'SÃ£o CristÃ³vÃ£o e NÃ©vis': 'kn', 'SÃ£o TomÃ© e PrÃ­ncipe': 'st',
-    'SÃ£o Vicente e Granadinas': 'vc', 'Senegal': 'sn', 'Serra Leoa': 'sl', 'SÃ©rvia': 'rs',
-    'Seychelles': 'sc', 'Singapura': 'sg', 'SÃ­ria': 'sy', 'SomÃ¡lia': 'so',
-    'Sri Lanka': 'lk', 'SudÃ£o': 'sd', 'SudÃ£o do Sul': 'ss', 'SuÃ©cia': 'se',
-    'SuÃ­Ã§a': 'ch', 'Suriname': 'sr', 'TailÃ¢ndia': 'th', 'TanzÃ¢nia': 'tz',
+    'Letônia': 'lv', 'Líbano': 'lb', 'Libéria': 'lr', 'Líbia': 'ly',
+    'Liechtenstein': 'li', 'Lituânia': 'lt', 'Luxemburgo': 'lu', 'Macedônia do Norte': 'mk',
+    'Madagascar': 'mg', 'Malásia': 'my', 'Malawi': 'mw', 'Maldivas': 'mv',
+    'Mali': 'ml', 'Malta': 'mt', 'Marrocos': 'ma', 'Maurício': 'mu',
+    'Mauritânia': 'mr', 'México': 'mx', 'Micronésia': 'fm', 'Moçambique': 'mz',
+    'Moldávia': 'md', 'Mônaco': 'mc', 'Mongólia': 'mn', 'Montenegro': 'me',
+    'Myanmar': 'mm', 'Namíbia': 'na', 'Nauru': 'nr', 'Nepal': 'np',
+    'Nicarágua': 'ni', 'Níger': 'ne', 'Nigéria': 'ng', 'Noruega': 'no',
+    'Nova Zelândia': 'nz', 'Omã': 'om', 'Países Baixos': 'nl', 'Palau': 'pw',
+    'Palestina': 'ps', 'Panamá': 'pa', 'Papua Nova Guiné': 'pg', 'Paquistão': 'pk',
+    'Paraguai': 'py', 'Peru': 'pe', 'Polônia': 'pl', 'Portugal': 'pt',
+    'Quênia': 'ke', 'Quirguistão': 'kg', 'Reino Unido': 'gb', 'República Centro-Africana': 'cf',
+    'República Democrática do Congo': 'cd', 'República Dominicana': 'do', 'República Tcheca': 'cz', 'Romênia': 'ro',
+    'Ruanda': 'rw', 'Rússia': 'ru', 'Salomão': 'sb', 'Samoa': 'ws',
+    'San Marino': 'sm', 'Santa Lúcia': 'lc', 'São Cristóvão e Névis': 'kn', 'São Tomé e Príncipe': 'st',
+    'São Vicente e Granadinas': 'vc', 'Senegal': 'sn', 'Serra Leoa': 'sl', 'Sérvia': 'rs',
+    'Seychelles': 'sc', 'Singapura': 'sg', 'Síria': 'sy', 'Somália': 'so',
+    'Sri Lanka': 'lk', 'Sudão': 'sd', 'Sudão do Sul': 'ss', 'Suécia': 'se',
+    'Suíça': 'ch', 'Suriname': 'sr', 'Tailândia': 'th', 'Tanzânia': 'tz',
     'Timor-Leste': 'tl', 'Togo': 'tg', 'Tonga': 'to', 'Trinidad e Tobago': 'tt',
-    'TunÃ­sia': 'tn', 'TurcomenistÃ£o': 'tm', 'Turquia': 'tr', 'Tuvalu': 'tv',
-    'UcrÃ¢nia': 'ua', 'Uganda': 'ug', 'Uruguai': 'uy', 'UzbequistÃ£o': 'uz',
-    'Vanuatu': 'vu', 'Vaticano': 'va', 'Venezuela': 've', 'VietnÃ£': 'vn',
-    'ZÃ¢mbia': 'zm', 'ZimbÃ¡bue': 'zw',
+    'Tunísia': 'tn', 'Turcomenistão': 'tm', 'Turquia': 'tr', 'Tuvalu': 'tv',
+    'Ucrânia': 'ua', 'Uganda': 'ug', 'Uruguai': 'uy', 'Uzbequistão': 'uz',
+    'Vanuatu': 'vu', 'Vaticano': 'va', 'Venezuela': 've', 'Vietnã': 'vn',
+    'Zâmbia': 'zm', 'Zimbábue': 'zw',
 };
 
 interface ZipResult { city: string; state: string; address?: string; source: string; }
@@ -225,7 +225,7 @@ function initFormData(debtor: Debtor | null) {
     };
 }
 
-const FALLBACK_FOUR = ['Portugal', 'Angola', 'Estados Unidos', 'JapÃ£o'];
+const FALLBACK_FOUR = ['Portugal', 'Angola', 'Estados Unidos', 'Japão'];
 
 function getTopCountries(debtors: Debtor[]): string[] {
     const freq: Record<string, number> = {};
@@ -289,7 +289,7 @@ export function DebtorFormModal({
             const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
             const data = await res.json();
             if (data.erro) {
-                setCepError('CEP nÃ£o encontrado');
+                setCepError('CEP não encontrado');
                 setAddressLockedByCep(false);
             } else {
                 setFormData(prev => ({
@@ -304,7 +304,7 @@ export function DebtorFormModal({
                 }));
                 setFormErrors(prev => ({ ...prev, address: undefined, city: undefined, state: undefined, zipCode: undefined }));
                 setAddressLockedByCep(true);
-                setCepNote('EndereÃ§o preenchido via CEP â€” edite o CEP para alterar');
+                setCepNote('Endereço preenchido via CEP — edite o CEP para alterar');
             }
         } catch {
             setCepError('Erro ao buscar CEP');
@@ -320,7 +320,7 @@ export function DebtorFormModal({
 
         const countryCode = COUNTRY_CODES[formData.country];
         if (!countryCode) {
-            setCepNote('Busca automÃ¡tica nÃ£o disponÃ­vel para este paÃ­s â€” preencha manualmente');
+            setCepNote('Busca automática não disponível para este país — preencha manualmente');
             return;
         }
 
@@ -332,14 +332,14 @@ export function DebtorFormModal({
                 ?? (await lookupZippopotam(formData.zipCode, countryCode));
 
             if (!result) {
-                setCepError('CÃ³digo postal nÃ£o encontrado â€” preencha manualmente');
+                setCepError('Código postal não encontrado — preencha manualmente');
             } else {
                 setFormData(prev => ({ ...prev, city: result.city, state: result.state }));
                 setFormErrors(prev => ({ ...prev, city: undefined, state: undefined, zipCode: undefined }));
-                setCepNote(`Cidade e estado preenchidos via ${result.source} â€” insira o logradouro manualmente`);
+                setCepNote(`Cidade e estado preenchidos via ${result.source} — insira o logradouro manualmente`);
             }
         } catch {
-            setCepError('Erro ao buscar cÃ³digo postal');
+            setCepError('Erro ao buscar código postal');
         } finally {
             setCepLoading(false);
         }
@@ -353,7 +353,7 @@ export function DebtorFormModal({
         setAddressLockedByCep(false);
     };
 
-    // CÃ¡lculos do Resumo
+    // Cálculos do Resumo
     const originalAmount = parseFloat(formData.originalPurchaseAmount) || 0;
     const paidInstallmentsNum = parseInt(formData.paidInstallments) || 0;
     const totalInstallments = parseInt(formData.originalInstallments) || 0;
@@ -468,7 +468,7 @@ export function DebtorFormModal({
 
                     <form onSubmit={handleSubmit} className="space-y-6">
 
-                        {/* SeÃ§Ã£o 1: Dados Pessoais */}
+                        {/* Seção 1: Dados Pessoais */}
                         <div>
                             <h3 className="text-gray-700 mb-4">Dados Pessoais</h3>
                             <div className="grid grid-cols-2 gap-4">
@@ -530,14 +530,14 @@ export function DebtorFormModal({
                             </div>
                         </div>
 
-                        {/* SeÃ§Ã£o 2: EndereÃ§o */}
+                        {/* Seção 2: Endereço */}
                         <div>
-                            <h3 className="text-gray-700 mb-4">EndereÃ§o</h3>
-                            {/* CEP primeiro â€” auto-preenche os demais campos via ViaCEP */}
+                            <h3 className="text-gray-700 mb-4">Endereço</h3>
+                            {/* CEP primeiro — auto-preenche os demais campos via ViaCEP */}
                             <div className="grid grid-cols-3 gap-4">
                                 <div className="col-span-2">
                                     <FloatingLabelCombobox
-                                        label="PaÃ­s"
+                                        label="País"
                                         value={formData.country}
                                         onChange={handleCountryChange}
                                         options={COUNTRIES}
@@ -546,7 +546,7 @@ export function DebtorFormModal({
                                 </div>
                                 <div>
                                     <FloatingLabelInput
-                                        label={formData.country && formData.country !== 'Brasil' ? 'CÃ³digo Postal' : 'CEP'}
+                                        label={formData.country && formData.country !== 'Brasil' ? 'Código Postal' : 'CEP'}
                                         type="text"
                                         value={formData.zipCode}
                                         onChange={(e) => handleCepChange(e.target.value)}
@@ -556,7 +556,7 @@ export function DebtorFormModal({
                                         placeholder={!formData.country || formData.country === 'Brasil' ? '00000-000' : ''}
                                     />
                                     {cepLoading && (
-                                        <p className="text-xs text-blue-500 mt-1 ml-1">Buscando endereÃ§oâ€¦</p>
+                                        <p className="text-xs text-blue-500 mt-1 ml-1">Buscando endereço…</p>
                                     )}
                                     {cepError && !cepLoading && (
                                         <p className="text-xs text-red-500 mt-1 ml-1">{cepError}</p>
@@ -569,7 +569,7 @@ export function DebtorFormModal({
                             <div className="grid grid-cols-1 gap-4 mt-4">
                                 <div>
                                     <FloatingLabelInput
-                                        label="EndereÃ§o (Logradouro)"
+                                        label="Endereço (Logradouro)"
                                         type="text"
                                         value={formData.address}
                                         onChange={(e) => setField('address', e.target.value)}
@@ -581,7 +581,7 @@ export function DebtorFormModal({
                             </div>
                             <div className="grid grid-cols-3 gap-4 mt-4">
                                 <FloatingLabelInput
-                                    label="NÃºmero"
+                                    label="Número"
                                     type="text"
                                     value={formData.number}
                                     onChange={(e) => setField('number', e.target.value)}
@@ -616,7 +616,7 @@ export function DebtorFormModal({
                             </div>
                         </div>
 
-                        {/* SeÃ§Ã£o 3: Dados da Compra Original */}
+                        {/* Seção 3: Dados da Compra Original */}
                         <div>
                             <h3 className="text-gray-700 mb-4">Dados da Compra Original</h3>
                             <div className="grid grid-cols-3 gap-4">
@@ -670,7 +670,7 @@ export function DebtorFormModal({
                                     />
                                 )}
                                 <FloatingLabelInput
-                                    label="NÃºmero de Parcelas Originais"
+                                    label="Número de Parcelas Originais"
                                     type="number"
                                     min="1"
                                     value={formData.originalInstallments}
@@ -688,12 +688,12 @@ export function DebtorFormModal({
                             </div>
                         </div>
 
-                        {/* SeÃ§Ã£o 4: InadimplÃªncia */}
+                        {/* Seção 4: Inadimplência */}
                         <div>
-                            <h3 className="text-gray-700 mb-4">InadimplÃªncia</h3>
+                            <h3 className="text-gray-700 mb-4">Inadimplência</h3>
                             <div className="grid grid-cols-3 gap-4">
                                 <FloatingLabelInput
-                                    label="Data de InÃ­cio da InadimplÃªncia"
+                                    label="Data de Início da Inadimplência"
                                     type="date"
                                     value={formData.defaultStartDate}
                                     onChange={(e) => setField('defaultStartDate', e.target.value)}
@@ -702,7 +702,7 @@ export function DebtorFormModal({
                                     error={formErrors.defaultStartDate}
                                 />
                                 <FloatingLabelInput
-                                    label="NÃºmero de Parcelas Pagas"
+                                    label="Número de Parcelas Pagas"
                                     type="number"
                                     min="0"
                                     value={formData.paidInstallments}
@@ -724,16 +724,16 @@ export function DebtorFormModal({
                             </div>
                         </div>
 
-                        {/* SeÃ§Ã£o 5: Resumo (Apenas Leitura) */}
+                        {/* Seção 5: Resumo (Apenas Leitura) */}
                         <div className="bg-gray-50 rounded-lg p-6 border-2 border-gray-200">
                             <h3 className="text-gray-700 mb-4">Resumo</h3>
                             <div className="grid grid-cols-3 gap-6">
                                 <div>
-                                    <label className="text-gray-600 text-sm block mb-1">Valor Total da DÃ­vida Calculado</label>
+                                    <label className="text-gray-600 text-sm block mb-1">Valor Total da Dívida Calculado</label>
                                     <div className="text-gray-900 text-lg font-semibold">{formatCurrency(totalDebt)}</div>
                                 </div>
                                 <div>
-                                    <label className="text-gray-600 text-sm block mb-1">NÃºmero de Parcelas Pendentes</label>
+                                    <label className="text-gray-600 text-sm block mb-1">Número de Parcelas Pendentes</label>
                                     <div className="text-gray-900 text-lg font-semibold">{pendingInstallments} parcelas</div>
                                 </div>
                                 <div>
@@ -743,12 +743,12 @@ export function DebtorFormModal({
                             </div>
                             <div className="mt-4 pt-4 border-t border-gray-300">
                                 <p className="text-sm text-gray-600">
-                                    <strong>CÃ¡lculo:</strong> Valor Original ({formatCurrency(originalAmount)}) + Juros ({formatCurrency(interest)}) + Multas ({formatCurrency(penaltiesNum)}) - Pago ({formatCurrency(paidAmount)})
+                                    <strong>Cálculo:</strong> Valor Original ({formatCurrency(originalAmount)}) + Juros ({formatCurrency(interest)}) + Multas ({formatCurrency(penaltiesNum)}) - Pago ({formatCurrency(paidAmount)})
                                 </p>
                             </div>
                         </div>
 
-                        {/* BotÃµes de AÃ§Ã£o */}
+                        {/* Botões de Ação */}
                         <div className="flex gap-3 justify-end pt-4 border-t">
                             <Button type="button" variant="outline" icon={X} onClick={handleCancel}>
                                 Cancelar

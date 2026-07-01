@@ -1,4 +1,4 @@
-﻿export const DEBTOR_STATUS_TO_PRISMA: Record<string, string> = {
+export const DEBTOR_STATUS_TO_PRISMA: Record<string, string> = {
   ativo: 'ACTIVE',
   em_negociacao: 'IN_NEGOTIATION',
   acordado: 'AGREED',

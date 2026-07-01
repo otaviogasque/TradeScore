@@ -1,4 +1,4 @@
-﻿export type DebtorStatus = 'ativo' | 'em_negociacao' | 'acordado' | 'quitado' | 'inativo';
+export type DebtorStatus = 'ativo' | 'em_negociacao' | 'acordado' | 'quitado' | 'inativo';
 
 export type InstallmentStatus = 'pendente' | 'pago' | 'atrasado' | 'cancelado';
 

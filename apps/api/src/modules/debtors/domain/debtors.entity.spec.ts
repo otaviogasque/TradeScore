@@ -1,4 +1,4 @@
-﻿import {
+import {
   DEBTOR_STATUS_TO_PRISMA,
   DEBTOR_STATUS_FROM_PRISMA,
   toDebtorResponse,
@@ -23,7 +23,7 @@ describe('DEBTOR_STATUS_FROM_PRISMA', () => {
     expect(DEBTOR_STATUS_FROM_PRISMA['INACTIVE']).toBe('inativo');
   });
 
-  it('mapeamentos sÃ£o inversos perfeitos entre si', () => {
+  it('mapeamentos são inversos perfeitos entre si', () => {
     for (const [frontend, prisma] of Object.entries(DEBTOR_STATUS_TO_PRISMA)) {
       expect(DEBTOR_STATUS_FROM_PRISMA[prisma]).toBe(frontend);
     }
@@ -33,7 +33,7 @@ describe('DEBTOR_STATUS_FROM_PRISMA', () => {
 describe('toDebtorResponse', () => {
   const base = {
     id: 'abc-123',
-    name: 'JoÃ£o Silva',
+    name: 'João Silva',
     cpfCnpj: '123.456.789-00',
     status: 'ACTIVE',
     totalDebt: '1500.50',
@@ -77,10 +77,10 @@ describe('toDebtorResponse', () => {
     expect(result.originalPurchaseAmount).toBeNull();
   });
 
-  it('preserva campos nÃ£o-mapeados inalterados', () => {
+  it('preserva campos não-mapeados inalterados', () => {
     const result = toDebtorResponse(base);
     expect(result.id).toBe('abc-123');
-    expect(result.name).toBe('JoÃ£o Silva');
+    expect(result.name).toBe('João Silva');
     expect(result.cpfCnpj).toBe('123.456.789-00');
   });
 });
