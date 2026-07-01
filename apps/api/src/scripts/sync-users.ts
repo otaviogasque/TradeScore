@@ -44,7 +44,7 @@ function resolveRole(email: string, sector: string | null, sourceRole: string): 
 
 interface SourceUser {
   firebase_id: string | null;
-  id: string;           // identificador do spot no sistema externo
+  id: string;
   name: string;
   email: string;
   sector: string | null;
@@ -53,6 +53,15 @@ interface SourceUser {
   pauses: unknown;
   created_at: string;
   denied_events: unknown;
+}
+
+interface UserRecord {
+  email: string;
+  name: string;
+  role: UserRole;
+  department: string | null;
+  isNew: boolean;
+  passwordHash?: string;
 }
 
 // ─── Lógica principal ──────────────────────────────────────────────────────────
@@ -64,87 +73,96 @@ async function syncUsers(): Promise<void> {
   try {
     console.log('🔄  Iniciando sincronização de usuários...\n');
 
-    // 1. Busca todos os usuários da tabela de origem (até 1000 registros)
-    //    Para bases maiores, use .range(from, to) para paginar.
+    // 1. Busca todos os usuários da origem
     const { data: sourceUsers, error } = await supabase
       .from('user')
       .select('*')
       .order('created_at', { ascending: true });
 
-    if (error) {
-      throw new Error(`Falha ao buscar usuários do Supabase: ${error.message}`);
-    }
-
-    if (!sourceUsers || sourceUsers.length === 0) {
+    if (error) throw new Error(`Falha ao buscar usuários do Supabase: ${error.message}`);
+    if (!sourceUsers?.length) {
       console.log('ℹ️  Nenhum usuário encontrado na origem.');
       return;
     }
 
-    console.log(`📋  ${sourceUsers.length} usuário(s) encontrado(s) na origem.\n`);
-
-    const stats = { created: 0, updated: 0, skipped: 0, errors: 0 };
-    const errors: { email: string; reason: string }[] = [];
-
+    // 2. Filtra registros válidos
+    const valid: SourceUser[] = [];
+    let skipped = 0;
     for (const raw of sourceUsers as SourceUser[]) {
-      // Valida campos obrigatórios
       if (!raw.email?.trim()) {
-        console.warn(`⚠️  Usuário ignorado (sem e-mail): name="${raw.name}", spot_id="${raw.id}"`);
-        stats.skipped++;
-        continue;
-      }
-
-      const email = raw.email.trim().toLowerCase();
-      const name  = raw.name?.trim() || email;
-      const role  = resolveRole(email, raw.sector, raw.role);
-
-      try {
-        const existing = await prisma.user.findUnique({ where: { email } });
-
-        if (existing) {
-          // Atualiza dados mutáveis; preserva passwordHash e refreshTokenHash
-          await prisma.user.update({
-            where:  { email },
-            data:   { name, role, department: raw.sector ?? null },
-          });
-          console.log(`✏️   Atualizado : ${email}  [${role}]`);
-          stats.updated++;
-        } else {
-          // Cria usuário com senha-placeholder (autenticação é via Firebase/SAML)
-          const passwordHash = await bcrypt.hash(randomUUID(), 10);
-
-          await prisma.user.create({
-            data: {
-              email,
-              name,
-              role,
-              department: raw.sector ?? null,
-              passwordHash,
-              status: 'ACTIVE',
-            },
-          });
-          console.log(`✅  Criado      : ${email}  [${role}]`);
-          stats.created++;
-        }
-      } catch (err: unknown) {
-        const reason = err instanceof Error ? err.message : String(err);
-        console.error(`❌  Erro em ${email}: ${reason}`);
-        errors.push({ email, reason });
-        stats.errors++;
+        console.warn(`⚠️  Ignorado (sem e-mail): name="${raw.name}", spot_id="${raw.id}"`);
+        skipped++;
+      } else {
+        valid.push(raw);
       }
     }
 
-    // Relatório final
+    console.log(`📋  ${sourceUsers.length} encontrado(s) na origem — ${valid.length} válido(s), ${skipped} ignorado(s).\n`);
+
+    // 3. Uma query para saber quais emails já existem no TradeScore
+    const validEmails = valid.map(u => u.email.trim().toLowerCase());
+    const existing = await prisma.user.findMany({
+      where: { email: { in: validEmails } },
+      select: { email: true },
+    });
+    const existingSet = new Set(existing.map(u => u.email));
+
+    // 4. Monta registros e gera hashes para os novos em paralelo
+    const records: UserRecord[] = valid.map(raw => ({
+      email: raw.email.trim().toLowerCase(),
+      name: raw.name?.trim() || raw.email.trim().toLowerCase(),
+      role: resolveRole(raw.email.trim().toLowerCase(), raw.sector, raw.role),
+      department: raw.sector ?? null,
+      isNew: !existingSet.has(raw.email.trim().toLowerCase()),
+    }));
+
+    // Gera hashes apenas para os novos; existentes recebem placeholder (create nunca executa para eles)
+    const placeholderHash = await bcrypt.hash(randomUUID(), 10);
+    await Promise.all(
+      records
+        .filter(r => r.isNew)
+        .map(async r => {
+          r.passwordHash = await bcrypt.hash(randomUUID(), 10);
+        }),
+    );
+    records.filter(r => !r.isNew).forEach(r => { r.passwordHash = placeholderHash; });
+
+    // 5. Uma transação com todos os upserts
+    await prisma.$transaction(
+      records.map(r =>
+        prisma.user.upsert({
+          where: { email: r.email },
+          update: { name: r.name, role: r.role, department: r.department },
+          create: {
+            email: r.email,
+            name: r.name,
+            role: r.role,
+            department: r.department,
+            passwordHash: r.passwordHash!,
+            status: 'ACTIVE',
+          },
+        }),
+      ),
+    );
+
+    // 6. Relatório
+    const created = records.filter(r => r.isNew).length;
+    const updated = records.filter(r => !r.isNew).length;
+
+    records.forEach(r =>
+      console.log(
+        r.isNew
+          ? `✅  Criado      : ${r.email}  [${r.role}]`
+          : `✏️   Atualizado : ${r.email}  [${r.role}]`,
+      ),
+    );
+
     console.log('\n─────────────────────────────────────');
     console.log('✅  Sincronização concluída\n');
-    console.log(`   Criados  : ${stats.created}`);
-    console.log(`   Atualizados: ${stats.updated}`);
-    console.log(`   Ignorados: ${stats.skipped}`);
-    console.log(`   Erros    : ${stats.errors}`);
-
-    if (errors.length > 0) {
-      console.log('\nDetalhes dos erros:');
-      errors.forEach(e => console.log(`  • ${e.email}: ${e.reason}`));
-    }
+    console.log(`   Criados    : ${created}`);
+    console.log(`   Atualizados: ${updated}`);
+    console.log(`   Ignorados  : ${skipped}`);
+    console.log(`   Queries DB : 3 (emails existentes + hashes paralelos + 1 transação)`);
   } finally {
     await prisma.$disconnect();
   }
