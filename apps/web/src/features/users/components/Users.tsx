@@ -31,16 +31,27 @@ const PERMISSION_LABELS: Record<string, string> = {
     view_reports: 'Visualizar Relatórios',
 };
 
+function secureRandom(max: number): number {
+    const array = new Uint32Array(1);
+    crypto.getRandomValues(array);
+    return array[0] % max;
+}
+
 function generateTempPassword(): string {
     const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     const lower = 'abcdefghjkmnpqrstuvwxyz';
     const digits = '23456789';
     const symbols = '@#$!';
     const all = upper + lower + digits + symbols;
-    const pick = (s: string) => s[Math.floor(Math.random() * s.length)];
+    const pick = (s: string) => s[secureRandom(s.length)];
     const base = [pick(upper), pick(lower), pick(digits), pick(symbols)];
     for (let i = 0; i < 6; i++) base.push(pick(all));
-    return base.sort(() => Math.random() - 0.5).join('');
+    // Fisher-Yates com fonte segura
+    for (let i = base.length - 1; i > 0; i--) {
+        const j = secureRandom(i + 1);
+        [base[i], base[j]] = [base[j], base[i]];
+    }
+    return base.join('');
 }
 
 export function Users({ currentUser }: UsersProps) {
