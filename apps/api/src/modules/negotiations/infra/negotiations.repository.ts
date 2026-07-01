@@ -55,4 +55,23 @@ export class NegotiationsRepository {
       include: { createdBy: { select: { id: true, name: true } } },
     });
   }
+
+  findNotesByNegotiationId(negotiationId: string) {
+    return this.prisma.negotiationNote.findMany({
+      where: { negotiationId },
+      include: { user: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  createNote(negotiationId: string, userId: string, content: string) {
+    return this.prisma.negotiationNote.create({
+      data: { negotiationId, userId, content },
+      include: { user: { select: { id: true, name: true } } },
+    });
+  }
+
+  deleteNote(noteId: string) {
+    return this.prisma.negotiationNote.delete({ where: { id: noteId } });
+  }
 }

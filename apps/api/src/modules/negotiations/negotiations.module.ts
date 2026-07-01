@@ -6,6 +6,9 @@ import { GetNegotiationUseCase } from './application/get-negotiation.use-case';
 import { UpdateNegotiationUseCase } from './application/update-negotiation.use-case';
 import { CloseNegotiationUseCase } from './application/close-negotiation.use-case';
 import { DeleteNegotiationUseCase } from './application/delete-negotiation.use-case';
+import { ListNegotiationNotesUseCase } from './application/list-negotiation-notes.use-case';
+import { CreateNegotiationNoteUseCase } from './application/create-negotiation-note.use-case';
+import { DeleteNegotiationNoteUseCase } from './application/delete-negotiation-note.use-case';
 import { NegotiationsRepository } from './infra/negotiations.repository';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CommissionsModule } from '../commissions/commissions.module';
@@ -20,6 +23,9 @@ import { CommissionsModule } from '../commissions/commissions.module';
     UpdateNegotiationUseCase,
     CloseNegotiationUseCase,
     DeleteNegotiationUseCase,
+    ListNegotiationNotesUseCase,
+    CreateNegotiationNoteUseCase,
+    DeleteNegotiationNoteUseCase,
     NegotiationsRepository,
   ],
   exports: [NegotiationsRepository],

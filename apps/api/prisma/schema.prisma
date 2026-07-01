@@ -77,6 +77,7 @@ model User {
   reports           Report[]
   commissions       Commission[]
   debtorNotes       DebtorNote[]
+  negotiationNotes  NegotiationNote[]
 
   @@map("users")
 }
@@ -189,11 +190,12 @@ model Negotiation {
   updatedAt        DateTime          @updatedAt
   deletedAt        DateTime?
 
-  debtor       Debtor        @relation(fields: [debtorId], references: [id])
-  createdBy    User          @relation(fields: [createdById], references: [id])
-  paymentLinks PaymentLink[]
-  receipts     Receipt[]
-  commission   Commission?
+  debtor           Debtor             @relation(fields: [debtorId], references: [id])
+  createdBy        User               @relation(fields: [createdById], references: [id])
+  paymentLinks     PaymentLink[]
+  receipts         Receipt[]
+  commission       Commission?
+  negotiationNotes NegotiationNote[]
 
   @@index([debtorId])
   @@index([status])
@@ -362,4 +364,18 @@ model DebtorNote {
 
   @@index([debtorId])
   @@map("debtor_notes")
+}
+
+model NegotiationNote {
+  id            String   @id @default(uuid())
+  negotiationId String
+  userId        String
+  content       String
+  createdAt     DateTime @default(now())
+
+  negotiation Negotiation @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@index([negotiationId])
+  @@map("negotiation_notes")
 }

@@ -14,4 +14,13 @@ export const negotiationsService = {
 
     checkLock: (debtorId: string): Promise<{ lockedById: string | null; lockedByName: string | null }> =>
         api.get(`/negotiations/lock?debtorId=${debtorId}`),
+
+    listNotes: (negotiationId: string) =>
+        api.get(`/negotiations/${negotiationId}/notes`),
+
+    createNote: (negotiationId: string, content: string) =>
+        api.post(`/negotiations/${negotiationId}/notes`, { content }),
+
+    deleteNote: (negotiationId: string, noteId: string) =>
+        api.delete(`/negotiations/${negotiationId}/notes/${noteId}`),
 };

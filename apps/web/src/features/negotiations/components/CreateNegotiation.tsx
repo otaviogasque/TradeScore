@@ -12,6 +12,7 @@ import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } 
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { AddPaymentMethodModal } from './AddPaymentMethodModal';
+import { NegotiationNotes } from './NegotiationNotes';
 import { settingsService } from '@/features/settings/services/settings.service';
 
 interface CreateNegotiationProps {
@@ -441,6 +442,14 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
         </div>
         {savedNegotiationId && <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>}
       </div>
+
+      {savedNegotiationId && (
+        <NegotiationNotes
+          negotiationId={savedNegotiationId}
+          currentUserId={currentUser.id}
+          isAdmin={isAdmin}
+        />
+      )}
 
       <AddPaymentMethodModal
         isOpen={showAddPaymentMethodModal}

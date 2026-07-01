@@ -7,9 +7,13 @@ import { GetNegotiationUseCase } from '../application/get-negotiation.use-case';
 import { UpdateNegotiationUseCase } from '../application/update-negotiation.use-case';
 import { CloseNegotiationUseCase } from '../application/close-negotiation.use-case';
 import { DeleteNegotiationUseCase } from '../application/delete-negotiation.use-case';
+import { ListNegotiationNotesUseCase } from '../application/list-negotiation-notes.use-case';
+import { CreateNegotiationNoteUseCase } from '../application/create-negotiation-note.use-case';
+import { DeleteNegotiationNoteUseCase } from '../application/delete-negotiation-note.use-case';
 import { CreateNegotiationDto } from './create-negotiation.dto';
 import { UpdateNegotiationDto } from './update-negotiation.dto';
 import { CloseNegotiationDto } from './close-negotiation.dto';
+import { CreateNegotiationNoteDto } from './create-negotiation-note.dto';
 
 @Controller('negotiations')
 export class NegotiationsController {
@@ -20,6 +24,9 @@ export class NegotiationsController {
     private readonly updateNegotiationUseCase: UpdateNegotiationUseCase,
     private readonly closeNegotiationUseCase: CloseNegotiationUseCase,
     private readonly deleteNegotiationUseCase: DeleteNegotiationUseCase,
+    private readonly listNotesUseCase: ListNegotiationNotesUseCase,
+    private readonly createNoteUseCase: CreateNegotiationNoteUseCase,
+    private readonly deleteNoteUseCase: DeleteNegotiationNoteUseCase,
   ) {}
 
   @Get()
@@ -66,5 +73,25 @@ export class NegotiationsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteNegotiationUseCase.execute(id);
+  }
+
+  @Get(':id/notes')
+  listNotes(@Param('id') id: string) {
+    return this.listNotesUseCase.execute(id);
+  }
+
+  @Post(':id/notes')
+  createNote(
+    @Param('id') id: string,
+    @Body() dto: CreateNegotiationNoteDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.createNoteUseCase.execute(id, user.id, dto.content);
+  }
+
+  @Delete(':id/notes/:noteId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteNote(@Param('noteId') noteId: string) {
+    return this.deleteNoteUseCase.execute(noteId);
   }
 }
