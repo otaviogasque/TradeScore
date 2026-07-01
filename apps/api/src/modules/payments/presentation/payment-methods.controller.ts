@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { ListPaymentMethodsUseCase } from '../application/list-payment-methods.use-case';
@@ -23,19 +23,19 @@ export class PaymentMethodsController {
   }
 
   @Post()
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'DEV')
   create(@Body() dto: CreatePaymentMethodDto, @CurrentUser() user: { id: string }) {
     return this.createUseCase.execute({ ...dto, createdById: user.id });
   }
 
   @Put(':id')
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'DEV')
   update(@Param('id') id: string, @Body() dto: UpdatePaymentMethodDto) {
     return this.updateUseCase.execute(id, dto);
   }
 
   @Delete(':id')
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'DEV')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteUseCase.execute(id);

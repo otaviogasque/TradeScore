@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateNegotiationsUseCase } from '../application/create-negotiations.use-case';
@@ -57,19 +57,19 @@ export class NegotiationsController {
   }
 
   @Put(':id')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdateNegotiationDto) {
     return this.updateNegotiationUseCase.execute(id, dto);
   }
 
   @Put(':id/close')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   close(@Param('id') id: string, @Body() dto: CloseNegotiationDto) {
     return this.closeNegotiationUseCase.execute(id, dto.reason);
   }
 
   @Delete(':id')
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'DEV')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteNegotiationUseCase.execute(id);

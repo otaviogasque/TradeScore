@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
@@ -48,7 +48,7 @@ export class DebtorsController {
   }
 
   @Post('import')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   @UseInterceptors(FileInterceptor('file'))
   importDebtors(
     @UploadedFile() file: { buffer: Buffer; originalname: string },
@@ -58,13 +58,13 @@ export class DebtorsController {
   }
 
   @Put(':id')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdateDebtorDto) {
     return this.updateDebtorUseCase.execute(id, dto);
   }
 
   @Delete(':id')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteDebtorUseCase.execute(id);

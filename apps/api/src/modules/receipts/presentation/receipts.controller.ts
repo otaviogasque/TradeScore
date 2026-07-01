@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+﻿import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CreateReceiptsUseCase } from '../application/create-receipts.use-case';
@@ -27,7 +27,7 @@ export class ReceiptsController {
   }
 
   @Patch(':id/status')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   updateStatus(@Param('id') id: string, @Body() dto: UpdateReceiptStatusDto) {
     return this.updateReceiptStatusUseCase.execute(id, dto.status);
   }
