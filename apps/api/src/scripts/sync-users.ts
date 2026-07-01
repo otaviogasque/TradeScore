@@ -30,20 +30,15 @@ if (!SOURCE_URL || !SOURCE_KEY) {
 
 // ─── Mapeamento de perfis ──────────────────────────────────────────────────────
 
-/**
- * Adapte este mapa conforme os roles da sua organização.
- * Roles do sistema externo → UserRole do TradeScore (ADMIN | MANAGER | OPERATOR)
- */
-const ROLE_MAP: Record<string, UserRole> = {
-  Admin:       UserRole.ADMIN,
-  Dev:         UserRole.ADMIN,
-  Líder:       UserRole.MANAGER,
-  'Co-Líder':  UserRole.MANAGER,
-  Colaborador: UserRole.OPERATOR,
-  Qualidade:   UserRole.OPERATOR, // ajuste para MANAGER se necessário
-};
+const CEO_EMAIL = 'pipo@tradestars.com.br';
 
-const DEFAULT_ROLE: UserRole = UserRole.OPERATOR;
+function resolveRole(email: string, sector: string | null, sourceRole: string): UserRole {
+  if (email === CEO_EMAIL) return UserRole.ADMIN;
+  if (sector?.toUpperCase() === 'TEI') return UserRole.DEV;
+  const normalized = sourceRole?.trim() ?? '';
+  if (normalized === 'Líder') return UserRole.MANAGER;
+  return UserRole.OPERATOR;
+}
 
 // ─── Tipo do usuário de origem ─────────────────────────────────────────────────
 
@@ -100,11 +95,7 @@ async function syncUsers(): Promise<void> {
 
       const email = raw.email.trim().toLowerCase();
       const name  = raw.name?.trim() || email;
-      const role  = ROLE_MAP[raw.role] ?? DEFAULT_ROLE;
-
-      if (!ROLE_MAP[raw.role]) {
-        console.warn(`⚠️  Role desconhecido "${raw.role}" para ${email} — usando ${DEFAULT_ROLE}`);
-      }
+      const role  = resolveRole(email, raw.sector, raw.role);
 
       try {
         const existing = await prisma.user.findUnique({ where: { email } });

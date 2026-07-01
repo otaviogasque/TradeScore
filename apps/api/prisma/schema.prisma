@@ -20,6 +20,7 @@ enum UserRole {
   ADMIN
   MANAGER
   OPERATOR
+  DEV
 }
 
 enum DebtorStatus {
