@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { User, UserRole } from '@/features/users/types/user.types';
 import { usersService } from '@/features/users/services/users.service';
 import { auditService } from '@/features/audit/services/audit.service';
@@ -8,7 +8,7 @@ import { validateUserForm, UserFormErrors } from '@/features/users/schemas/user-
 import { toast } from 'sonner';
 import { canCreateInModule, canEditInModule } from '@/lib/utils/permissions';
 import { getRoleLabel } from '@/lib/utils/formatters';
-import { Plus, X, ChevronLeft, ChevronRight, Copy, Check, RefreshCw, Shield } from 'lucide-react';
+import { Plus, X, ChevronLeft, ChevronRight, Copy, Check, RefreshCw, Shield, Search } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
 
@@ -60,13 +60,15 @@ export function Users({ currentUser }: UsersProps) {
     const [totalPages, setTotalPages] = useState(1);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
+    const [search, setSearch] = useState('');
     const [showModal, setShowModal] = useState(false);
     const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     const [isResettingPassword, setIsResettingPassword] = useState(false);
+    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const fetchUsers = (page: number, limit: number) => {
-        usersService.list(page, limit)
+    const fetchUsers = (page: number, limit: number, q?: string) => {
+        usersService.list(page, limit, q)
             .then((res: any) => {
                 setUsersState(res.data ?? res);
                 setTotal(res.total ?? res.length ?? 0);
@@ -76,8 +78,18 @@ export function Users({ currentUser }: UsersProps) {
     };
 
     useEffect(() => {
-        fetchUsers(currentPage, itemsPerPage);
+        fetchUsers(currentPage, itemsPerPage, search);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentPage, itemsPerPage]);
+
+    const handleSearchChange = (value: string) => {
+        setSearch(value);
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        debounceRef.current = setTimeout(() => {
+            setCurrentPage(1);
+            fetchUsers(1, itemsPerPage, value);
+        }, 300);
+    };
 
     const [editingUser, setEditingUser] = useState<User | null>(null);
 
@@ -241,6 +253,18 @@ export function Users({ currentUser }: UsersProps) {
                 )}
             </div>
 
+            {/* Search */}
+            <div className="mb-4 relative max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <input
+                    type="text"
+                    placeholder="Buscar por nome, e-mail ou time..."
+                    value={search}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                />
+            </div>
+
             {/* Pagination Info and Controls */}
             <div className="mb-4 flex items-center justify-between">
                 <p className="text-gray-600">
@@ -255,7 +279,7 @@ export function Users({ currentUser }: UsersProps) {
                             onChange={(e) => {
                                 setItemsPerPage(Number(e.target.value));
                                 setCurrentPage(1);
-                                fetchUsers(1, Number(e.target.value));
+                                fetchUsers(1, Number(e.target.value), search);
                             }}
                             className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >
