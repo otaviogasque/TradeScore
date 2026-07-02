@@ -14,6 +14,16 @@ interface AuditProps {
     currentUser: User;
 }
 
+// Aliases legados gravados antes da normalização dos módulos
+const MODULE_NORMALIZE: Record<string, string> = {
+    'inadimplentes': 'devedores',
+    'negociacoes': 'negociações',
+    'auth': 'autenticação',
+    'Autenticação': 'autenticação',
+};
+
+const normalizeModule = (m: string) => MODULE_NORMALIZE[m] ?? m;
+
 const MODULE_LABELS: Record<string, string> = {
     'devedores': 'Devedores',
     'negociações': 'Negociações',
@@ -24,7 +34,7 @@ const MODULE_LABELS: Record<string, string> = {
     'relatórios': 'Relatórios',
     'comprovantes': 'Comprovantes',
     'notificações': 'Notificações',
-    'auth': 'Autenticação',
+    'autenticação': 'Autenticação',
 };
 
 const ACTION_VARIANTS: Record<string, 'success' | 'info' | 'danger' | 'warning' | 'purple' | 'default'> = {
@@ -56,7 +66,9 @@ export function Audit({ currentUser }: AuditProps) {
 
     useEffect(() => {
         auditService.list()
-            .then((data: ActivityLog[]) => setLogs(data))
+            .then((data: ActivityLog[]) =>
+                setLogs(data.map(l => ({ ...l, module: normalizeModule(l.module) })))
+            )
             .catch(() => setLogs([]))
             .finally(() => setIsLoading(false));
     }, []);
