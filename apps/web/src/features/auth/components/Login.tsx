@@ -35,7 +35,7 @@ export function Login({ onLogin }: LoginProps) {
         } catch (err: any) {
             const code: string = err?.code ?? '';
             if (code !== 'auth/popup-closed-by-user') {
-                setError('Falha ao entrar com Google. Tente novamente.');
+                setError(`Falha ao entrar. Código: ${code || 'desconhecido'}`);
             }
         } finally {
             setIsLoading(false);
