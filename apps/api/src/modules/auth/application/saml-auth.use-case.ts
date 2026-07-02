@@ -9,6 +9,7 @@ const ROLE_MAP: Record<string, string> = {
   ADMIN: 'admin',
   MANAGER: 'gestor',
   OPERATOR: 'operador',
+  DEV: 'dev',
 };
 
 @Injectable()
@@ -25,6 +26,10 @@ export class SamlAuthUseCase {
 
     const name = this.extractName(profile) || email;
     const user = await this.authRepository.findOrCreateBySaml(email, name);
+
+    if (user.status === 'INACTIVE') {
+      throw new UnauthorizedException('Usuário desativado');
+    }
 
     const payload = { sub: user.id, email: user.email, role: user.role };
 
