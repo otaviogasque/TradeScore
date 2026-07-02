@@ -9,3 +9,7 @@ export function resolveRole(email: string, sector: string | null, sourceRole: st
   if (normalized === 'Líder') return UserRole.MANAGER;
   return UserRole.OPERATOR;
 }
+
+export function resolveStatus(email: string): 'ACTIVE' | 'INACTIVE' {
+  return email.endsWith('.desativado') ? 'INACTIVE' : 'ACTIVE';
+}

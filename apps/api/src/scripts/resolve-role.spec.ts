@@ -1,5 +1,5 @@
 import { UserRole } from '@prisma/client';
-import { CEO_EMAIL, resolveRole } from './resolve-role';
+import { CEO_EMAIL, resolveRole, resolveStatus } from './resolve-role';
 
 describe('resolveRole', () => {
   // ─── CEO ────────────────────────────────────────────────────────────────────
@@ -80,6 +80,29 @@ describe('resolveRole', () => {
       expect(resolveRole('x@tradestars.com.br', null, '')).toBe(UserRole.OPERATOR);
     });
   });
+
+  // ─── resolveStatus ───────────────────────────────────────────────────────────
+
+describe('resolveStatus', () => {
+  it('retorna INACTIVE para email com sufixo .desativado', () => {
+    expect(resolveStatus('di01@tradestars.com.br.desativado')).toBe('INACTIVE');
+    expect(resolveStatus('ld10@tradestars.com.br.desativado')).toBe('INACTIVE');
+  });
+
+  it('retorna ACTIVE para email normal', () => {
+    expect(resolveStatus('pipo@tradestars.com.br')).toBe('ACTIVE');
+    expect(resolveStatus('di05@tradestars.com.br')).toBe('ACTIVE');
+  });
+
+  it('não confunde .desativado no meio do email com sufixo', () => {
+    expect(resolveStatus('desativado@tradestars.com.br')).toBe('ACTIVE');
+    expect(resolveStatus('user.desativado@tradestars.com.br')).toBe('ACTIVE');
+  });
+
+  it('é case-sensitive — .DESATIVADO maiúsculo não é detectado', () => {
+    expect(resolveStatus('di01@tradestars.com.br.DESATIVADO')).toBe('ACTIVE');
+  });
+});
 
   // ─── Precedência ─────────────────────────────────────────────────────────────
 

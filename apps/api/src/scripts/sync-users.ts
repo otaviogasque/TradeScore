@@ -12,10 +12,10 @@
 
 import 'reflect-metadata';
 import { createClient } from '@supabase/supabase-js';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
-import { resolveRole } from './resolve-role';
+import { resolveRole, resolveStatus } from './resolve-role';
 
 // ─── Configuração ─────────────────────────────────────────────────────────────
 
@@ -48,6 +48,7 @@ interface UserRecord {
   email: string;
   name: string;
   role: UserRole;
+  status: 'ACTIVE' | 'INACTIVE';
   department: string | null;
   isNew: boolean;
   passwordHash?: string;
@@ -97,13 +98,17 @@ async function syncUsers(): Promise<void> {
     const existingSet = new Set(existing.map(u => u.email));
 
     // 4. Monta registros e gera hashes para os novos em paralelo
-    const records: UserRecord[] = valid.map(raw => ({
-      email: raw.email.trim().toLowerCase(),
-      name: raw.name?.trim() || raw.email.trim().toLowerCase(),
-      role: resolveRole(raw.email.trim().toLowerCase(), raw.sector, raw.role),
-      department: raw.sector ?? null,
-      isNew: !existingSet.has(raw.email.trim().toLowerCase()),
-    }));
+    const records: UserRecord[] = valid.map(raw => {
+      const email = raw.email.trim().toLowerCase();
+      return {
+        email,
+        name: raw.name?.trim() || email,
+        role: resolveRole(email, raw.sector, raw.role),
+        status: resolveStatus(email),
+        department: raw.sector ?? null,
+        isNew: !existingSet.has(email),
+      };
+    });
 
     // Gera hashes apenas para os novos; existentes recebem placeholder (create nunca executa para eles)
     const placeholderHash = await bcrypt.hash(randomUUID(), 10);
@@ -121,14 +126,14 @@ async function syncUsers(): Promise<void> {
       records.map(r =>
         prisma.user.upsert({
           where: { email: r.email },
-          update: { name: r.name, role: r.role, department: r.department },
+          update: { name: r.name, role: r.role, status: r.status, department: r.department },
           create: {
             email: r.email,
             name: r.name,
             role: r.role,
+            status: r.status,
             department: r.department,
             passwordHash: r.passwordHash!,
-            status: 'ACTIVE',
           },
         }),
       ),
