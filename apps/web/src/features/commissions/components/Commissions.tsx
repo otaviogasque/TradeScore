@@ -62,7 +62,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
   };
 
   useEffect(() => {
-    if (!isOperator) usersService.list().then(data => setUsersState(data)).catch(() => {});
+    if (!isOperator) usersService.listAll().then(data => setUsersState(data)).catch(() => {});
   }, [isOperator]);
 
   useEffect(() => {

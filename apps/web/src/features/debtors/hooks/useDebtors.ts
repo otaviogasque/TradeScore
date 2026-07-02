@@ -14,7 +14,7 @@ export function useDebtors() {
         setIsLoading(true);
         const [debtorResult, userResult] = await Promise.allSettled([
             debtorsService.list(),
-            usersService.list(),
+            usersService.listAll(),
         ]);
         if (debtorResult.status === 'fulfilled') setDebtorsState(debtorResult.value);
         else setError('Erro ao carregar dados');

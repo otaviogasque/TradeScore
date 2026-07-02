@@ -35,7 +35,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
     useEffect(() => {
         negotiationsService.list({ debtorId: debtor.id }).then(data => setNegotiations(data)).catch(() => {});
         negotiationsService.checkLock(debtor.id).then(data => setLockInfo(data)).catch(() => {});
-        usersService.list().then(data => setUsersState(data)).catch(() => {});
+        usersService.listAll().then(data => setUsersState(data)).catch(() => {});
         debtorsService.listNotes(debtor.id).then((data: ApiNote[]) => setApiNotes(data)).catch(() => {});
     }, [debtor.id]);
 

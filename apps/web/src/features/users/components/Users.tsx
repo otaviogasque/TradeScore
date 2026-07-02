@@ -212,8 +212,7 @@ export function Users({ currentUser }: UsersProps) {
                 return;
             }
 
-            const fresh = await usersService.list();
-            setUsersState(fresh);
+            fetchUsers(currentPage, itemsPerPage);
             toast.success(`Usuário ${formData.name} atualizado`);
         } catch (err: any) {
             const msg = err?.message || 'Erro ao salvar usuário. Verifique os dados e tente novamente.';

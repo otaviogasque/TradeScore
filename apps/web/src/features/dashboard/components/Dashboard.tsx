@@ -24,7 +24,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
   useEffect(() => {
     dashboardService.getDebtors().then(data => setAllDebtors(data)).catch(() => {});
     dashboardService.getNegotiations().then(data => setAllNegotiations(data)).catch(() => {});
-    usersService.list().then(data => setAllUsers(data)).catch(() => {});
+    usersService.listAll().then(data => setAllUsers(data)).catch(() => {});
   }, []);
 
   const managers = allUsers.filter((u: any) => u.role === 'admin' || u.role === 'gestor');
