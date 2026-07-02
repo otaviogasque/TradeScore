@@ -18,6 +18,7 @@ interface UsersProps {
 
 const ROLE_PERMISSIONS: Record<string, string[]> = {
     admin: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'manage_users', 'view_reports'],
+    dev: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'manage_users', 'view_reports'],
     gestor: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'view_reports'],
     operador: ['create_negotiation', 'generate_links', 'view_reports'],
 };
@@ -432,6 +433,7 @@ export function Users({ currentUser }: UsersProps) {
                                         <option value="operador">Operador</option>
                                         <option value="gestor">Gestor</option>
                                         <option value="admin">Administrador</option>
+                                        <option value="dev">Dev</option>
                                     </FloatingLabelSelect>
                                 </div>
 
