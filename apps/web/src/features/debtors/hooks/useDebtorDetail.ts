@@ -99,7 +99,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
             await debtorsService.update(debtor.id, { status: 'quitado' });
             auditService.create({
                 action: 'Marcar como Adimplente',
-                module: 'inadimplentes',
+                module: 'devedores',
                 entityId: debtor.id,
                 details: `Marcado como adimplente: ${debtor.name}`,
             });
@@ -115,7 +115,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
             setApiNotes(prev => [...prev, created]);
             auditService.create({
                 action: 'Adicionar Nota',
-                module: 'inadimplentes',
+                module: 'devedores',
                 entityId: debtor.id,
                 details: `Nota adicionada para: ${debtor.name}`,
             });
@@ -218,7 +218,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
 
         auditService.create({
             action: 'Aprovação Manual',
-            module: 'negociacoes',
+            module: 'negociações',
             entityId: debtor.id,
             details: `Parcela ${installment.numero} aprovada manualmente para ${debtor.name}`,
         });

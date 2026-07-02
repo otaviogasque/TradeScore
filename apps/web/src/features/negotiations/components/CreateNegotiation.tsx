@@ -207,7 +207,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
 
       auditService.create({
         action: 'Criar Rascunho de Negociação',
-        module: 'negociacoes',
+        module: 'negociações',
         entityId: created.id,
         details: `Rascunho criado para ${debtor.name} - ${formatCurrency(totalNegociado)}`,
       });

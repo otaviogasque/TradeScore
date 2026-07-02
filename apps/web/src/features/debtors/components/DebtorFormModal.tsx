@@ -421,7 +421,7 @@ export function DebtorFormModal({
                 await debtorsService.update(editingDebtor.id, payload);
                 auditService.create({
                     action: 'Editar',
-                    module: 'inadimplentes',
+                    module: 'devedores',
                     entityId: editingDebtor.id,
                     details: `Editado inadimplente: ${formData.name}`,
                 });
@@ -430,7 +430,7 @@ export function DebtorFormModal({
                 const newDebtor = await debtorsService.create(payload);
                 auditService.create({
                     action: 'Criar',
-                    module: 'inadimplentes',
+                    module: 'devedores',
                     entityId: newDebtor.id,
                     details: `Criado novo inadimplente: ${newDebtor.name}`,
                 });

@@ -60,7 +60,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
             setTimeout(() => setCopiedLinkId(null), 2000);
             auditService.create({
                 action: 'Copiar Link de Pagamento',
-                module: 'negociacoes',
+                module: 'negociações',
                 entityId: link.id,
                 details: `Link copiado: ${link.nome}`,
             });
@@ -101,7 +101,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
             setTimeout(() => setCopiedWhatsApp(null), 2000);
             auditService.create({
                 action: 'Compartilhar Link WhatsApp',
-                module: 'negociacoes',
+                module: 'negociações',
                 entityId: link.id,
                 details: `Link compartilhado via WhatsApp: ${link.nome}`,
             });

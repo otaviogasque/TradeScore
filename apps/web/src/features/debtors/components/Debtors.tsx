@@ -253,7 +253,7 @@ export function Debtors({
         a.download = `inadimplentes_${new Date().toISOString().split('T')[0]}.csv`;
         a.click();
 
-        auditService.create({ action: 'Exportar', module: 'inadimplentes', details: `Exportados ${filteredDebtors.length} inadimplentes` });
+        auditService.create({ action: 'Exportar', module: 'devedores', details: `Exportados ${filteredDebtors.length} inadimplentes` });
     };
 
     const handleDelete = async (debtor: Debtor) => {

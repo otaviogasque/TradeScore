@@ -176,7 +176,7 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
 
         auditService.create({
             action: 'Exportar Negociações',
-            module: 'negociacoes',
+            module: 'negociações',
             details: `Exportadas ${filteredNegotiations.length} negociações`,
         });
     };
