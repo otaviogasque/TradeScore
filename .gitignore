@@ -1,9 +1,9 @@
 node_modules
 
-# env
-.env
-.env.local
-.env.*.local
+# env — nunca commitar segredos; apenas .env.example é permitido
+.env*
+!.env.example
+!**/.env.example
 
 # build output
 dist/

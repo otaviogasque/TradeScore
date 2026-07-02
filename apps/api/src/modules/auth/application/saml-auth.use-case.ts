@@ -21,14 +21,17 @@ export class SamlAuthUseCase {
   ) {}
 
   async execute(profile: any): Promise<AuthTokens> {
-    const email = this.extractEmail(profile);
+    const raw = this.extractEmail(profile);
+    const email = this.validateEmail(raw);
     if (!email) throw new UnauthorizedException('Email não encontrado no perfil SAML');
 
     const name = this.extractName(profile) || email;
     const user = await this.authRepository.findOrCreateBySaml(email, name);
 
     if (user.status === 'INACTIVE') {
-      throw new UnauthorizedException('Usuário desativado');
+      throw new UnauthorizedException(
+        'Sua conta não está ativa. Entre em contato com o administrador.',
+      );
     }
 
     const payload = { sub: user.id, email: user.email, role: user.role };
@@ -65,6 +68,14 @@ export class SamlAuthUseCase {
       profile?.nameID ||
       ''
     );
+  }
+
+  private validateEmail(candidate: string): string | null {
+    if (!candidate) return null;
+    const normalized = candidate.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (!emailRegex.test(normalized)) return null;
+    return normalized;
   }
 
   private extractName(profile: any): string {

@@ -18,8 +18,9 @@ export class SamlStrategy extends PassportStrategy(Strategy, 'saml') {
       callbackUrl:
         process.env.SAML_CALLBACK_URL || 'http://localhost:3001/api/auth/saml/callback',
       cert: process.env.SAML_CERT || 'placeholder',
-      wantAuthnResponseSigned: false,
-      disableRequestedAuthnContext: true,
+      wantAuthnResponseSigned: true,
+      wantAssertionsSigned: true,
+      disableRequestedAuthnContext: false,
     };
   }
 

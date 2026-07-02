@@ -35,9 +35,9 @@ export class NegotiationsController {
     @Query('debtorId') debtorId?: string,
     @Query('status') status?: string,
   ) {
-    // when viewing a specific debtor's profile, return all negotiations (no operator scoping)
-    // so the frontend can detect if another operator already has an active negotiation
-    const createdById = user.role === 'OPERATOR' && !debtorId ? user.id : undefined;
+    // OPERATORs are always scoped to their own negotiations — even when filtering by debtorId.
+    // To check whether a debtor is locked by another operator, use GET /negotiations/lock?debtorId=.
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
     return this.listNegotiationsUseCase.execute(debtorId, status, createdById);
   }
 
@@ -91,7 +91,10 @@ export class NegotiationsController {
 
   @Delete(':id/notes/:noteId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  deleteNote(@Param('noteId') noteId: string) {
-    return this.deleteNoteUseCase.execute(noteId);
+  deleteNote(
+    @Param('noteId') noteId: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.deleteNoteUseCase.execute(noteId, user.id, user.role);
   }
 }

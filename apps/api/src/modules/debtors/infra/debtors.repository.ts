@@ -6,7 +6,7 @@ import { DEBTOR_STATUS_TO_PRISMA } from '../domain/debtors.entity';
 export class DebtorsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(status?: string, search?: string, createdById?: string) {
+  async findAll(status?: string, search?: string, createdById?: string, page = 1, limit = 25) {
     const AND: any[] = [{ deletedAt: null }];
     if (status) AND.push({ status: DEBTOR_STATUS_TO_PRISMA[status] ?? status });
     if (search) {
@@ -26,11 +26,19 @@ export class DebtorsRepository {
         ],
       });
     }
-    return this.prisma.debtor.findMany({
-      where: { AND },
-      include: { createdBy: { select: { id: true, name: true } } },
-      orderBy: { createdAt: 'desc' },
-    });
+    const where = { AND };
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      this.prisma.debtor.findMany({
+        where,
+        include: { createdBy: { select: { id: true, name: true } } },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.debtor.count({ where }),
+    ]);
+    return { data, total };
   }
 
   findById(id: string) {

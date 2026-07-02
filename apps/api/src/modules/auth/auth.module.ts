@@ -17,8 +17,12 @@ import { AuditModule } from '../audit/audit.module';
   imports: [
     PassportModule,
     JwtModule.register({
-      secret: process.env.JWT_SECRET ?? 'secret',
-      signOptions: { expiresIn: '2h' },
+      secret: (() => {
+        const s = process.env.JWT_SECRET;
+        if (!s) throw new Error('JWT_SECRET environment variable is not set');
+        return s;
+      })(),
+      signOptions: { expiresIn: (process.env.JWT_TTL ?? '2h') as '2h' },
     }),
     AuditModule,
   ],

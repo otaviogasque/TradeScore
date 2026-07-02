@@ -117,6 +117,20 @@ describe('SamlAuthUseCase', () => {
       await useCase.execute({ email: 'desativado@tradestars.com.br', displayName: 'Fulano' }).catch(() => {});
       expect(mockAuthRepository.saveRefreshTokenHash).not.toHaveBeenCalled();
     });
+
+    it('bloqueia primeiro login — novo usuário criado como INACTIVE aguarda aprovação', async () => {
+      // Simula findOrCreateBySaml retornando usuário recém-criado como INACTIVE
+      (mockAuthRepository.findOrCreateBySaml as jest.Mock).mockResolvedValue({
+        ...mockActiveUser,
+        email: 'novo@tradestars.com.br',
+        status: 'INACTIVE',
+      });
+      await expect(
+        useCase.execute({ email: 'novo@tradestars.com.br', displayName: 'Novo Colaborador' }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockJwtService.sign).not.toHaveBeenCalled();
+      expect(mockAuthRepository.saveRefreshTokenHash).not.toHaveBeenCalled();
+    });
   });
 
   // ─── Email ausente ────────────────────────────────────────────────────────────
@@ -132,6 +146,27 @@ describe('SamlAuthUseCase', () => {
 
     it('não chama findOrCreateBySaml quando email está ausente', async () => {
       await useCase.execute({}).catch(() => {});
+      expect(mockAuthRepository.findOrCreateBySaml).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── Validação de formato de email ───────────────────────────────────────────
+
+  describe('validação de formato de email', () => {
+    it('lança UnauthorizedException quando nameID não é um email válido', async () => {
+      await expect(useCase.execute({ nameID: 'nao-e-um-email' })).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('lança UnauthorizedException quando nameID é apenas um nome de usuário sem domínio', async () => {
+      await expect(useCase.execute({ nameID: 'joaosilva' })).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('lança UnauthorizedException quando email do profile está malformado', async () => {
+      await expect(useCase.execute({ email: 'nao@' })).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('não chama findOrCreateBySaml para email malformado no nameID', async () => {
+      await useCase.execute({ nameID: 'not-an-email' }).catch(() => {});
       expect(mockAuthRepository.findOrCreateBySaml).not.toHaveBeenCalled();
     });
   });
@@ -161,6 +196,14 @@ describe('SamlAuthUseCase', () => {
       expect(mockAuthRepository.findOrCreateBySaml).toHaveBeenCalledWith(
         'joao@tradestars.com.br',
         'joao@tradestars.com.br',
+      );
+    });
+
+    it('normaliza email para lowercase antes de prosseguir', async () => {
+      await useCase.execute({ email: 'JOAO@TRADESTARS.COM.BR', displayName: 'João' });
+      expect(mockAuthRepository.findOrCreateBySaml).toHaveBeenCalledWith(
+        'joao@tradestars.com.br',
+        expect.any(String),
       );
     });
   });

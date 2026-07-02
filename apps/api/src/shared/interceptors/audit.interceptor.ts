@@ -52,7 +52,7 @@ export class AuditInterceptor implements NestInterceptor {
       }),
       catchError(err => {
         this.auditRepository
-          .create({ ...base, action: 'Falha', details: `${method} ${url} — ${err?.message ?? 'erro'}` })
+          .create({ ...base, action: 'Falha', details: `${method} ${url} — Falha ao processar solicitação` })
           .catch(e => this.logger.warn(`Falha ao registrar auditoria de erro: ${e?.message}`));
         return throwError(() => err);
       }),

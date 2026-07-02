@@ -71,6 +71,10 @@ export class NegotiationsRepository {
     });
   }
 
+  findNoteById(noteId: string) {
+    return this.prisma.negotiationNote.findUnique({ where: { id: noteId } });
+  }
+
   deleteNote(noteId: string) {
     return this.prisma.negotiationNote.delete({ where: { id: noteId } });
   }

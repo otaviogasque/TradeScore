@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import { DebtorsRepository } from '../infra/debtors.repository';
 import { DEBTOR_STATUS_TO_PRISMA } from '../domain/debtors.entity';
+import { isValidEmail, isValidCpfOrCnpj } from '../domain/debtors.validators';
 
 interface ImportRow {
   nome?: string;
@@ -73,6 +74,9 @@ function parseNumber(v: any): number | undefined {
   return isNaN(n) ? undefined : n;
 }
 
+const trunc = (s: string | undefined, max: number): string | undefined =>
+  s?.substring(0, max) || undefined;
+
 function parseDate(v: any): string | undefined {
   if (!v) return undefined;
   if (typeof v === 'number') {
@@ -126,6 +130,7 @@ export class ImportDebtorsUseCase {
 
       const nome = String(entry.nome ?? '').trim();
       const cpfCnpj = String(entry.cpf_cnpj ?? '').trim().replace(/[.\-\/]/g, '');
+      const email = String(entry.email ?? '').trim() || undefined;
 
       if (!nome) {
         results.errors.push({ row: rowNum, reason: 'Nome obrigatório' });
@@ -135,27 +140,35 @@ export class ImportDebtorsUseCase {
         results.errors.push({ row: rowNum, reason: 'CPF/CNPJ obrigatório' });
         continue;
       }
+      if (!isValidCpfOrCnpj(cpfCnpj)) {
+        results.errors.push({ row: rowNum, reason: 'CPF/CNPJ inválido' });
+        continue;
+      }
+      if (email && !isValidEmail(email)) {
+        results.errors.push({ row: rowNum, reason: 'Email inválido' });
+        continue;
+      }
 
       const statusKey = String(entry.status ?? '').trim().toLowerCase();
       const prismaStatus = DEBTOR_STATUS_TO_PRISMA[statusKey];
 
       try {
         await this.debtorsRepository.create({
-          name: nome,
-          cpfCnpj,
-          email: String(entry.email ?? '').trim() || undefined,
-          phone: String(entry.telefone ?? '').trim() || undefined,
-          ddi: String(entry.ddi ?? '').trim() || undefined,
-          address: String(entry.endereco ?? '').trim() || undefined,
-          city: String(entry.cidade ?? '').trim() || undefined,
-          state: String(entry.estado ?? '').trim() || undefined,
-          zipCode: String(entry.cep ?? '').trim() || undefined,
-          country: String(entry.pais ?? '').trim() || undefined,
-          profession: String(entry.profissao ?? '').trim() || undefined,
-          product: String(entry.produto ?? '').trim() || undefined,
-          tag: String(entry.etiqueta ?? '').trim() || undefined,
-          seller: String(entry.vendedor ?? '').trim() || undefined,
-          notes: String(entry.observacoes ?? '').trim() || undefined,
+          name: trunc(nome, 255)!,
+          cpfCnpj: trunc(cpfCnpj, 30)!,
+          email: trunc(email, 255),
+          phone: trunc(String(entry.telefone ?? '').trim() || undefined, 30),
+          ddi: trunc(String(entry.ddi ?? '').trim() || undefined, 10),
+          address: trunc(String(entry.endereco ?? '').trim() || undefined, 500),
+          city: trunc(String(entry.cidade ?? '').trim() || undefined, 100),
+          state: trunc(String(entry.estado ?? '').trim() || undefined, 100),
+          zipCode: trunc(String(entry.cep ?? '').trim() || undefined, 20),
+          country: trunc(String(entry.pais ?? '').trim() || undefined, 100),
+          profession: trunc(String(entry.profissao ?? '').trim() || undefined, 255),
+          product: trunc(String(entry.produto ?? '').trim() || undefined, 255),
+          tag: trunc(String(entry.etiqueta ?? '').trim() || undefined, 100),
+          seller: trunc(String(entry.vendedor ?? '').trim() || undefined, 255),
+          notes: trunc(String(entry.observacoes ?? '').trim() || undefined, 5000),
           status: (prismaStatus as any) ?? 'ACTIVE',
           totalDebt: parseNumber(entry.valor_divida),
           debtDate: parseDate(entry.data_divida) ? new Date(parseDate(entry.data_divida)!) : undefined,
@@ -175,7 +188,7 @@ export class ImportDebtorsUseCase {
         if (err?.code === 'P2002') {
           results.skipped++;
         } else {
-          results.errors.push({ row: rowNum, reason: err?.message ?? 'Erro desconhecido' });
+          results.errors.push({ row: rowNum, reason: 'Erro ao importar registro' });
         }
       }
     }

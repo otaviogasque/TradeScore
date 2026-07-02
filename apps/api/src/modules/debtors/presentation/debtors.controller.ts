@@ -1,5 +1,6 @@
 ﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateDebtorsUseCase } from '../application/create-debtors.use-case';
@@ -31,10 +32,16 @@ export class DebtorsController {
 
   @Get()
   list(
+    @CurrentUser() user: { id: string; role: string },
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.listDebtorsUseCase.execute(status, search);
+    const p = Math.max(1, parseInt(page ?? '1', 10) || 1);
+    const l = Math.min(100, Math.max(1, parseInt(limit ?? '25', 10) || 25));
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listDebtorsUseCase.execute(status, search, createdById, p, l);
   }
 
   @Get(':id')
@@ -49,7 +56,8 @@ export class DebtorsController {
 
   @Post('import')
   @Roles('ADMIN', 'DEV', 'MANAGER')
-  @UseInterceptors(FileInterceptor('file'))
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   importDebtors(
     @UploadedFile() file: { buffer: Buffer; originalname: string },
     @CurrentUser() user: { id: string },

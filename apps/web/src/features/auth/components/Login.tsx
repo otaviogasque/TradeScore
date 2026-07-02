@@ -12,8 +12,11 @@ interface LoginProps {
     onLogin: (user: User) => void;
 }
 
-const SAML_PROVIDER_ID = process.env.NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID?.trim()
-    ?? 'saml.sistema-depositos-google-workspace';
+const SAML_PROVIDER_ID = (() => {
+    const v = process.env.NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID?.trim();
+    if (!v) throw new Error('NEXT_PUBLIC_FIREBASE_SAML_PROVIDER_ID is not configured');
+    return v;
+})();
 
 export function Login({ onLogin }: LoginProps) {
     const { sessionLogin } = useAuthContext();

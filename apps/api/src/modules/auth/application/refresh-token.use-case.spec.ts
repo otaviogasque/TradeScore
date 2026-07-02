@@ -1,14 +1,17 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
+import { createHash } from 'crypto';
 import { RefreshTokenUseCase } from './refresh-token.use-case';
 import { AuthRepository } from '../infra/auth.repository';
+
+const VALID_TOKEN = 'valid_refresh_token';
+const VALID_TOKEN_HASH = createHash('sha256').update(VALID_TOKEN).digest('hex');
 
 const mockUser = {
   id: 'usr-001',
   email: 'admin@test.com',
   role: 'ADMIN',
-  refreshTokenHash: 'stored_hash',
+  refreshTokenHash: VALID_TOKEN_HASH,
 };
 
 const mockAuthRepository: Partial<AuthRepository> = {
@@ -39,10 +42,8 @@ describe('RefreshTokenUseCase', () => {
       role: 'ADMIN',
     });
     (mockAuthRepository.findById as jest.Mock).mockResolvedValue(mockUser);
-    jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-    jest.spyOn(bcrypt, 'hash').mockResolvedValue('new_hashed_refresh' as never);
 
-    const result = await useCase.execute('valid_refresh_token');
+    const result = await useCase.execute(VALID_TOKEN);
 
     expect(result.accessToken).toBe('new_mock_token');
     expect(result.refreshToken).toBe('new_mock_token');
@@ -55,14 +56,12 @@ describe('RefreshTokenUseCase', () => {
       role: 'ADMIN',
     });
     (mockAuthRepository.findById as jest.Mock).mockResolvedValue(mockUser);
-    jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-    jest.spyOn(bcrypt, 'hash').mockResolvedValue('new_hashed_refresh' as never);
 
-    await useCase.execute('valid_refresh_token');
+    await useCase.execute(VALID_TOKEN);
 
     expect(mockAuthRepository.saveRefreshTokenHash).toHaveBeenCalledWith(
       'usr-001',
-      'new_hashed_refresh',
+      expect.any(String),
     );
   });
 
@@ -98,7 +97,6 @@ describe('RefreshTokenUseCase', () => {
       role: 'ADMIN',
     });
     (mockAuthRepository.findById as jest.Mock).mockResolvedValue(mockUser);
-    jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
     await expect(useCase.execute('token_adulterado')).rejects.toThrow(UnauthorizedException);
   });

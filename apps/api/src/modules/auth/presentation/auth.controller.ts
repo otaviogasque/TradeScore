@@ -115,8 +115,11 @@ export class AuthController {
     @Body() body: { idToken: string },
     @Res({ passthrough: true }) res: Response,
   ) {
-    const apiKey = process.env.FIREBASE_API_KEY;
-    if (!apiKey) throw new Error('FIREBASE_API_KEY não configurado');
+    const apiKey = process.env.FIREBASE_API_KEY?.trim();
+    // Firebase Web API keys always start with 'AIza' and are ≥35 chars
+    if (!apiKey || !apiKey.startsWith('AIza') || apiKey.length < 35) {
+      throw new Error('FIREBASE_API_KEY inválida ou não configurada');
+    }
 
     const firebaseRes = await fetch(
       `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`,

@@ -398,3 +398,4 @@ model DebtItem {
   @@index([debtorId])
   @@map("debt_items")
 }
+
