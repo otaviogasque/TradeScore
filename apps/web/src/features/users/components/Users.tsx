@@ -236,11 +236,7 @@ export function Users({ currentUser }: UsersProps) {
         setShowModal(false);
     };
 
-    const ALLOWED_DEPARTMENTS = ['tei', 'cobrança', 'cobranca', 'cobrança'];
-    const currentItems = users.filter(u => {
-        const dept = (u.department ?? '').toLowerCase();
-        return ALLOWED_DEPARTMENTS.some(d => dept === d) || u.role === 'admin';
-    });
+    const currentItems = users;
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
