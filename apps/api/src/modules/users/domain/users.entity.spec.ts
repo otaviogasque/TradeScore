@@ -1,26 +1,42 @@
+import { UserRole } from '@prisma/client';
 import { ROLE_TO_PRISMA, ROLE_FROM_PRISMA, toUserResponse } from './users.entity';
 
-describe('ROLE_TO_PRISMA', () => {
-  it('mapeia todos os roles do frontend para o Prisma', () => {
-    expect(ROLE_TO_PRISMA['admin']).toBe('ADMIN');
-    expect(ROLE_TO_PRISMA['gestor']).toBe('MANAGER');
-    expect(ROLE_TO_PRISMA['operador']).toBe('OPERATOR');
+// Todos os valores do enum Prisma — qualquer role novo aparece aqui automaticamente
+const ALL_PRISMA_ROLES = Object.values(UserRole);
+const ALL_FRONTEND_ROLES = Object.keys(ROLE_TO_PRISMA);
+
+// ─── Contratos de completude ───────────────────────────────────────────────────
+
+describe('Contrato: ROLE_FROM_PRISMA cobre todos os UserRole do Prisma', () => {
+  it.each(ALL_PRISMA_ROLES)('role Prisma "%s" tem mapeamento para frontend', (prismaRole) => {
+    expect(ROLE_FROM_PRISMA[prismaRole]).toBeDefined();
   });
+});
+
+describe('Contrato: ROLE_TO_PRISMA é inverso perfeito de ROLE_FROM_PRISMA', () => {
+  it.each(ALL_PRISMA_ROLES)('round-trip "%s" → frontend → Prisma retorna o valor original', (prismaRole) => {
+    const frontend = ROLE_FROM_PRISMA[prismaRole];
+    expect(ROLE_TO_PRISMA[frontend]).toBe(prismaRole);
+  });
+});
+
+// ─── Mapeamentos explícitos ────────────────────────────────────────────────────
+
+describe('ROLE_TO_PRISMA', () => {
+  it('mapeia admin → ADMIN', () => expect(ROLE_TO_PRISMA['admin']).toBe('ADMIN'));
+  it('mapeia gestor → MANAGER', () => expect(ROLE_TO_PRISMA['gestor']).toBe('MANAGER'));
+  it('mapeia operador → OPERATOR', () => expect(ROLE_TO_PRISMA['operador']).toBe('OPERATOR'));
+  it('mapeia dev → DEV', () => expect(ROLE_TO_PRISMA['dev']).toBe('DEV'));
 });
 
 describe('ROLE_FROM_PRISMA', () => {
-  it('mapeia todos os roles do Prisma para o frontend', () => {
-    expect(ROLE_FROM_PRISMA['ADMIN']).toBe('admin');
-    expect(ROLE_FROM_PRISMA['MANAGER']).toBe('gestor');
-    expect(ROLE_FROM_PRISMA['OPERATOR']).toBe('operador');
-  });
-
-  it('mapeamentos são inversos perfeitos entre si', () => {
-    for (const [frontend, prisma] of Object.entries(ROLE_TO_PRISMA)) {
-      expect(ROLE_FROM_PRISMA[prisma]).toBe(frontend);
-    }
-  });
+  it('mapeia ADMIN → admin', () => expect(ROLE_FROM_PRISMA['ADMIN']).toBe('admin'));
+  it('mapeia MANAGER → gestor', () => expect(ROLE_FROM_PRISMA['MANAGER']).toBe('gestor'));
+  it('mapeia OPERATOR → operador', () => expect(ROLE_FROM_PRISMA['OPERATOR']).toBe('operador'));
+  it('mapeia DEV → dev', () => expect(ROLE_FROM_PRISMA['DEV']).toBe('dev'));
 });
+
+// ─── toUserResponse ───────────────────────────────────────────────────────────
 
 describe('toUserResponse', () => {
   const base = {
@@ -35,19 +51,20 @@ describe('toUserResponse', () => {
   };
 
   it('remove passwordHash da resposta', () => {
-    const result = toUserResponse(base);
-    expect('passwordHash' in result).toBe(false);
+    expect('passwordHash' in toUserResponse(base)).toBe(false);
   });
 
   it('remove refreshTokenHash da resposta', () => {
-    const result = toUserResponse(base);
-    expect('refreshTokenHash' in result).toBe(false);
+    expect('refreshTokenHash' in toUserResponse(base)).toBe(false);
   });
 
-  it('converte role Prisma para frontend', () => {
-    expect(toUserResponse(base).role).toBe('admin');
-    expect(toUserResponse({ ...base, role: 'MANAGER' }).role).toBe('gestor');
-    expect(toUserResponse({ ...base, role: 'OPERATOR' }).role).toBe('operador');
+  it.each([
+    ['ADMIN', 'admin'],
+    ['MANAGER', 'gestor'],
+    ['OPERATOR', 'operador'],
+    ['DEV', 'dev'],
+  ])('converte role Prisma "%s" para frontend "%s"', (prismaRole, expected) => {
+    expect(toUserResponse({ ...base, role: prismaRole }).role).toBe(expected);
   });
 
   it('preserva campos não-sensíveis inalterados', () => {
@@ -59,7 +76,6 @@ describe('toUserResponse', () => {
   });
 
   it('role desconhecido passa através sem alteração', () => {
-    const result = toUserResponse({ ...base, role: 'SUPER_ADMIN' });
-    expect(result.role).toBe('SUPER_ADMIN');
+    expect(toUserResponse({ ...base, role: 'SUPER_ADMIN' }).role).toBe('SUPER_ADMIN');
   });
 });
