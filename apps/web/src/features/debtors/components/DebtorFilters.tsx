@@ -171,6 +171,7 @@ export function DebtorFilters({
                                 selectedValues={advancedFilters.paises}
                                 onChange={(values) => setFilter('paises', values)}
                                 placeholder="Todos os países"
+                                searchable
                             />
                             <MultiSelect
                                 label="Etiqueta"
