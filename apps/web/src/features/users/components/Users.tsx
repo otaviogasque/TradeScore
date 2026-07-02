@@ -55,10 +55,13 @@ function generateTempPassword(): string {
     return base.join('');
 }
 
+const ALLOWED_DEPARTMENTS = ['tei', 'cobrança', 'cobranca'];
+const isVisible = (u: User) =>
+    ALLOWED_DEPARTMENTS.some(d => (u.department ?? '').toLowerCase() === d) ||
+    u.role === 'admin';
+
 export function Users({ currentUser }: UsersProps) {
     const [users, setUsersState] = useState<User[]>([]);
-    const [total, setTotal] = useState(0);
-    const [totalPages, setTotalPages] = useState(1);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
     const [search, setSearch] = useState('');
@@ -68,27 +71,29 @@ export function Users({ currentUser }: UsersProps) {
     const [isResettingPassword, setIsResettingPassword] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const fetchUsers = (page: number, limit: number, q?: string) => {
-        usersService.list(page, limit, q)
+    const fetchUsers = (q?: string) => {
+        usersService.list(1, 1000, q)
             .then((res: any) => {
-                setUsersState(res.data ?? res);
-                setTotal(res.total ?? res.length ?? 0);
-                setTotalPages(res.totalPages ?? 1);
+                const all: User[] = Array.isArray(res) ? res : (res?.data ?? []);
+                const filtered = all
+                    .filter(isVisible)
+                    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+                setUsersState(filtered);
+                setCurrentPage(1);
             })
             .catch(() => {});
     };
 
     useEffect(() => {
-        fetchUsers(currentPage, itemsPerPage, search);
+        fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentPage, itemsPerPage]);
+    }, []);
 
     const handleSearchChange = (value: string) => {
         setSearch(value);
         if (debounceRef.current) clearTimeout(debounceRef.current);
         debounceRef.current = setTimeout(() => {
-            setCurrentPage(1);
-            fetchUsers(1, itemsPerPage, value);
+            fetchUsers(value || undefined);
         }, 300);
     };
 
@@ -219,13 +224,13 @@ export function Users({ currentUser }: UsersProps) {
                     entityId: newUser.id,
                     details: `Criado novo usuário: ${newUser.name}`,
                 });
-                fetchUsers(currentPage, itemsPerPage);
+                fetchUsers(search || undefined);
                 setRevealedPassword(createdPassword);
                 toast.success(`Usuário ${formData.name} criado`);
                 return;
             }
 
-            fetchUsers(currentPage, itemsPerPage);
+            fetchUsers(search || undefined);
             toast.success(`Usuário ${formData.name} atualizado`);
         } catch (err: any) {
             const msg = err?.message || 'Erro ao salvar usuário. Verifique os dados e tente novamente.';
@@ -236,7 +241,10 @@ export function Users({ currentUser }: UsersProps) {
         setShowModal(false);
     };
 
-    const currentItems = users;
+    const total = users.length;
+    const totalPages = Math.ceil(total / itemsPerPage) || 1;
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const currentItems = users.slice(startIndex, startIndex + itemsPerPage);
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
@@ -280,7 +288,6 @@ export function Users({ currentUser }: UsersProps) {
                             onChange={(e) => {
                                 setItemsPerPage(Number(e.target.value));
                                 setCurrentPage(1);
-                                fetchUsers(1, Number(e.target.value), search);
                             }}
                             className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >
