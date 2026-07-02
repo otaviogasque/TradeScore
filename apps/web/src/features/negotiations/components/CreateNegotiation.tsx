@@ -105,6 +105,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
   const [simulationErrors, setSimulationErrors] = useState<Record<string, NegotiationFormErrors>>({});
   const [showAddPaymentMethodModal, setShowAddPaymentMethodModal] = useState(false);
   const [savedNegotiationId, setSavedNegotiationId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
 
   useEffect(() => {
@@ -180,6 +181,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
   };
 
   const handleSaveDraft = async () => {
+    if (isSaving) return;
     if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento.'); return; }
 
     const newErrors: Record<string, NegotiationFormErrors> = {};
@@ -193,6 +195,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
     }
     if (Object.keys(newErrors).length > 0) { setSimulationErrors(newErrors); return; }
     setSimulationErrors({});
+    setIsSaving(true);
 
     try {
       const created = await negotiationsService.create({
@@ -217,6 +220,8 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erro ao salvar negociação. Tente novamente.';
       try { toast.error(JSON.parse(msg).message ?? msg); } catch { toast.error(msg); }
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -432,8 +437,8 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
           </Button>
           <div className="flex gap-3">
             <Button variant="outline" icon={X} onClick={onBack}>Cancelar</Button>
-            <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={savedNegotiationId !== null || paymentSimulations.length === 0}>
-              {savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
+            <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={isSaving || savedNegotiationId !== null || paymentSimulations.length === 0}>
+              {isSaving ? 'Salvando...' : savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
             </Button>
             <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId}>
               Gerar Links de Pagamento

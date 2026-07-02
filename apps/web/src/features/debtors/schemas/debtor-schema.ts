@@ -23,7 +23,7 @@ export type DebtorFormErrors = Partial<Record<
     'name' | 'email' | 'phone' | 'cpfCnpj' | 'totalDebt' | 'debtDate' |
     'address' | 'city' | 'state' | 'zipCode' |
     'originalPurchaseAmount' | 'purchaseDate' | 'originalInstallments' |
-    'installmentAmount' | 'defaultStartDate',
+    'installmentAmount' | 'defaultStartDate' | 'paidInstallments',
     string
 >>;
 
@@ -37,7 +37,13 @@ export function validateDebtorForm(data: Record<string, string>): DebtorFormErro
 
     if (!data.phone?.trim()) errors.phone = 'Telefone é obrigatório';
 
-    if (!data.cpfCnpj?.trim()) errors.cpfCnpj = 'CPF é obrigatório';
+    if (!data.cpfCnpj?.trim()) {
+        errors.cpfCnpj = 'CPF/CNPJ é obrigatório';
+    } else {
+        const digits = data.cpfCnpj.replace(/\D/g, '');
+        if (digits.length !== 11 && digits.length !== 14)
+            errors.cpfCnpj = 'CPF deve ter 11 dígitos ou CNPJ deve ter 14 dígitos';
+    }
 
     if (!data.address?.trim()) errors.address = 'Endereço é obrigatório';
     if (!data.city?.trim()) errors.city = 'Cidade é obrigatória';
@@ -56,6 +62,13 @@ export function validateDebtorForm(data: Record<string, string>): DebtorFormErro
         errors.installmentAmount = 'Valor da parcela é obrigatório';
 
     if (!data.defaultStartDate) errors.defaultStartDate = 'Data de início das parcelas é obrigatória';
+
+    if (data.paidInstallments && data.originalInstallments) {
+        const paid = parseInt(data.paidInstallments);
+        const original = parseInt(data.originalInstallments);
+        if (!isNaN(paid) && !isNaN(original) && paid > original)
+            errors.paidInstallments = `Parcelas pagas não podem ser maiores que as originais (${original})`;
+    }
 
     return errors;
 }

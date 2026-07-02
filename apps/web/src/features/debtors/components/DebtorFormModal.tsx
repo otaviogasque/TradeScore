@@ -254,6 +254,7 @@ export function DebtorFormModal({
 }: DebtorFormModalProps) {
     const [formData, setFormData] = useState(initFormData(editingDebtor));
     const [formErrors, setFormErrors] = useState<DebtorFormErrors>({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [cepLoading, setCepLoading] = useState(false);
     const [cepError, setCepError] = useState('');
     const [cepNote, setCepNote] = useState('');
@@ -376,6 +377,7 @@ export function DebtorFormModal({
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (isSubmitting) return;
 
         const errors = validateDebtorForm(formData as Record<string, string>);
         if (Object.keys(errors).length > 0) {
@@ -383,6 +385,7 @@ export function DebtorFormModal({
             return;
         }
         setFormErrors({});
+        setIsSubmitting(true);
 
         const payload = {
             name: formData.name,
@@ -444,6 +447,7 @@ export function DebtorFormModal({
             } catch {
                 toast.error(msg);
             }
+            setIsSubmitting(false);
             return;
         }
 
@@ -753,8 +757,8 @@ export function DebtorFormModal({
                             <Button type="button" variant="outline" icon={X} onClick={handleCancel}>
                                 Cancelar
                             </Button>
-                            <Button type="submit" variant="primary">
-                                Salvar
+                            <Button type="submit" variant="primary" disabled={isSubmitting}>
+                                {isSubmitting ? 'Salvando...' : 'Salvar'}
                             </Button>
                         </div>
                     </form>

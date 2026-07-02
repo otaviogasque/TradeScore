@@ -260,6 +260,10 @@ export function Debtors({
         if (!window.confirm(`Remover "${debtor.name}"? Esta ação não pode ser desfeita.`)) return;
         try {
             await debtorsService.remove(debtor.id);
+            if (selectedDebtor?.id === debtor.id) {
+                setSelectedDebtor(null);
+                setShowDetailView(false);
+            }
             await refreshDebtors();
         } catch {
             alert('Erro ao remover o devedor. Tente novamente.');
