@@ -12,9 +12,10 @@ import { DeleteNegotiationNoteUseCase } from './application/delete-negotiation-n
 import { NegotiationsRepository } from './infra/negotiations.repository';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CommissionsModule } from '../commissions/commissions.module';
+import { DebtorsModule } from '../debtors/debtors.module';
 
 @Module({
-  imports: [NotificationsModule, CommissionsModule],
+  imports: [NotificationsModule, CommissionsModule, DebtorsModule],
   controllers: [NegotiationsController],
   providers: [
     CreateNegotiationsUseCase,

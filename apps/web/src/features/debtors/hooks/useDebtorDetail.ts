@@ -31,6 +31,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
     const [users, setUsersState] = useState<User[]>([]);
     const [apiNotes, setApiNotes] = useState<ApiNote[]>([]);
     const [lockInfo, setLockInfo] = useState<{ lockedById: string | null; lockedByName: string | null }>({ lockedById: null, lockedByName: null });
+    const [approvingIds, setApprovingIds] = useState<Set<string>>(new Set());
 
     useEffect(() => {
         negotiationsService.list({ debtorId: debtor.id }).then(data => setNegotiations(data)).catch(() => {});
@@ -180,6 +181,8 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
     };
 
     const handleManualApproval = async (installment: NegotiationInstallment, negotiationId: string) => {
+        if (approvingIds.has(installment.id)) return;
+
         const negotiation = negotiations.find(n => n.id === negotiationId);
         if (!negotiation || !negotiation.negotiationInstallments) return;
 
@@ -194,6 +197,8 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
         const remainingBalance = negotiation.proposedAmount - amountRecovered;
         const allPaid = updatedInstallments.every((i: NegotiationInstallment) => i.status === 'pago');
         const newStatus = allPaid ? 'concluido' : negotiation.status;
+
+        setApprovingIds(prev => new Set([...prev, installment.id]));
 
         setNegotiations(prev => prev.map(n => {
             if (n.id !== negotiationId) return n;
@@ -215,6 +220,9 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
             });
             if (allPaid) await debtorsService.update(debtor.id, { status: 'quitado' });
         } catch { /* optimistic update already applied */ }
+        finally {
+            setApprovingIds(prev => { const s = new Set(prev); s.delete(installment.id); return s; });
+        }
 
         auditService.create({
             action: 'Aprovação Manual',
@@ -262,6 +270,7 @@ export function useDebtorDetail(debtor: Debtor, currentUser: User, onBack: () =>
         minNegotiationValue,
         currentDebt,
         canMarkAsPaid,
+        approvingIds,
         getDaysOverdue,
         handleMarkAsPaid,
         handleSaveNotes,

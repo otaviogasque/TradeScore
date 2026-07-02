@@ -1,5 +1,9 @@
+import { NotFoundException, ConflictException } from '@nestjs/common';
 import { CreateNegotiationsUseCase } from './create-negotiations.use-case';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
+import { DebtorsRepository } from '../../debtors/infra/debtors.repository';
+
+const mockDebtor = { id: 'dbt-001', name: 'João Silva' };
 
 const mockCreatedNeg = {
   id: 'neg-001',
@@ -24,12 +28,20 @@ const mockRepo: Partial<NegotiationsRepository> = {
   findActiveByDebtor: jest.fn().mockResolvedValue(null),
 };
 
+const mockDebtorsRepo: Partial<DebtorsRepository> = {
+  findById: jest.fn().mockResolvedValue(mockDebtor),
+};
+
 describe('CreateNegotiationsUseCase', () => {
   let useCase: CreateNegotiationsUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new CreateNegotiationsUseCase(mockRepo as NegotiationsRepository);
+    (mockDebtorsRepo.findById as jest.Mock).mockResolvedValue(mockDebtor);
+    useCase = new CreateNegotiationsUseCase(
+      mockRepo as NegotiationsRepository,
+      mockDebtorsRepo as DebtorsRepository,
+    );
   });
 
   it('cria negociação e retorna resposta mapeada', async () => {
@@ -100,5 +112,28 @@ describe('CreateNegotiationsUseCase', () => {
     expect(call.discountAmount).toBe(300);
     expect(call.discountPercent).toBe(30);
     expect(call.notes).toBe('Condições especiais acordadas');
+  });
+
+  // ── F-09: Verificação de existência do inadimplente ───────────────────────
+
+  it('lança NotFoundException quando debtorId não existe', async () => {
+    (mockDebtorsRepo.findById as jest.Mock).mockResolvedValue(null);
+
+    const dto = { debtorId: 'nao-existe', originalAmount: 1000, proposedAmount: 800 };
+
+    await expect(useCase.execute(dto as any, 'usr-001', 'ADMIN'))
+      .rejects.toThrow(NotFoundException);
+
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('lança ConflictException quando operador tenta negociar débito já em andamento com outro', async () => {
+    const activeNeg = { createdById: 'outro-usr', createdBy: { name: 'Maria' } };
+    (mockRepo.findActiveByDebtor as jest.Mock).mockResolvedValue(activeNeg);
+
+    const dto = { debtorId: 'dbt-001', originalAmount: 1000, proposedAmount: 800 };
+
+    await expect(useCase.execute(dto as any, 'usr-001', 'OPERATOR'))
+      .rejects.toThrow(ConflictException);
   });
 });

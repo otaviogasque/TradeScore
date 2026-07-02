@@ -1,6 +1,6 @@
 'use client';
 // v2
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Debtor, DebtorStatus } from '@/features/debtors/types/debtor.types';
 import { User } from '@/features/users/types/user.types';
 import { debtorsService } from '@/features/debtors/services/debtors.service';
@@ -259,6 +259,7 @@ export function DebtorFormModal({
     const [cepError, setCepError] = useState('');
     const [cepNote, setCepNote] = useState('');
     const [addressLockedByCep, setAddressLockedByCep] = useState(false);
+    const cepAbortRef = useRef<AbortController | null>(null);
 
     const priorityCountries = ['Brasil', ...getTopCountries(existingDebtors)];
 
@@ -285,9 +286,13 @@ export function DebtorFormModal({
 
         if (digits.length < 8) { setAddressLockedByCep(false); return; }
 
+        cepAbortRef.current?.abort();
+        const ctrl = new AbortController();
+        cepAbortRef.current = ctrl;
+
         setCepLoading(true);
         try {
-            const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+            const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`, { signal: ctrl.signal });
             const data = await res.json();
             if (data.erro) {
                 setCepError('CEP não encontrado');
@@ -307,9 +312,11 @@ export function DebtorFormModal({
                 setAddressLockedByCep(true);
                 setCepNote('Endereço preenchido via CEP — edite o CEP para alterar');
             }
-        } catch {
-            setCepError('Erro ao buscar CEP');
-            setAddressLockedByCep(false);
+        } catch (err: any) {
+            if (err?.name !== 'AbortError') {
+                setCepError('Erro ao buscar CEP');
+                setAddressLockedByCep(false);
+            }
         } finally {
             setCepLoading(false);
         }
