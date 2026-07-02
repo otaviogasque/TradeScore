@@ -3,12 +3,10 @@
 import { useState, useEffect } from 'react';
 import { User, PaymentMethod } from '@/types';
 import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
-import { settingsService } from '@/features/settings/services/settings.service';
 import { canCreateInModule, canDeleteInModule, canEditInModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Plus, CheckCircle, XCircle, ChevronLeft, ChevronRight, Save } from 'lucide-react';
+import { Plus, CheckCircle, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
 import { PaymentMethodModal, PaymentMethodPayload } from './PaymentMethodModal';
 
 interface PaymentMethodsProps {
@@ -21,29 +19,12 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
-    const [expirationDays, setExpirationDays] = useState('7');
-    const [savingExpiration, setSavingExpiration] = useState(false);
 
     useEffect(() => {
         paymentMethodsService.list().then((data: PaymentMethod[]) => {
             setPaymentMethodsState(data);
         }).catch(() => {});
-
-        settingsService.getAll().then((data) => {
-            if (data.payment_link_expiration_days) {
-                setExpirationDays(data.payment_link_expiration_days);
-            }
-        }).catch(() => {});
     }, []);
-
-    const handleSaveExpiration = async () => {
-        setSavingExpiration(true);
-        try {
-            await settingsService.update('payment_link_expiration_days', expirationDays);
-        } finally {
-            setSavingExpiration(false);
-        }
-    };
 
     const handleCreate = () => {
         setEditingMethod(null);
@@ -94,24 +75,6 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                         Nova Forma de Pagamento
                     </Button>
                 )}
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-6 mb-6">
-                <h2 className="text-gray-900 font-semibold mb-4">Configurações de Link de Pagamento</h2>
-                <div className="flex items-end gap-4">
-                    <div className="w-72">
-                        <FloatingLabelInput
-                            label="Expiração do Link de Pagamento (dias)"
-                            type="number"
-                            min="1"
-                            value={expirationDays}
-                            onChange={(e) => setExpirationDays(e.target.value.replace(/\D/g, ''))}
-                        />
-                    </div>
-                    <Button variant="primary" size="md" icon={Save} onClick={handleSaveExpiration} disabled={savingExpiration}>
-                        {savingExpiration ? 'Salvando...' : 'Salvar'}
-                    </Button>
-                </div>
             </div>
 
             <div className="mb-4 flex items-center justify-between">
