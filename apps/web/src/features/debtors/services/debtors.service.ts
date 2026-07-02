@@ -1,9 +1,11 @@
 ﻿import { api } from '@/lib/api/client';
 
 export const debtorsService = {
-    list: (params?: { status?: string; search?: string }) => {
+    list: async (params?: { status?: string; search?: string }): Promise<any[]> => {
         const query = new URLSearchParams(params as any).toString();
-        return api.get(`/debtors${query ? `?${query}` : ''}`);
+        const res = await api.get(`/debtors${query ? `?${query}` : ''}`);
+        // API returns { data, total, page, limit, totalPages } — extract the array
+        return Array.isArray(res) ? res : (res?.data ?? []);
     },
 
     get: (id: string) => api.get(`/debtors/${id}`),
