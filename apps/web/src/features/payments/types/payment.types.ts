@@ -19,7 +19,7 @@ export interface PaymentLink {
     nome: string;
     valor: number;
     status: PaymentStatus;
-    link: string;
+    url: string;
     paymentMethod?: string;
     expiresAt?: string;
     createdBy?: string;

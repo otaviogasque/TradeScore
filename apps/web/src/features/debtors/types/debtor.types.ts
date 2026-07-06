@@ -19,6 +19,7 @@ export interface Debtor {
     name: string;
     email: string;
     phone: string;
+    ddi?: string;
     cpfCnpj: string;
     address: string;
     city: string;
@@ -31,7 +32,7 @@ export interface Debtor {
     seller?: string;
     notes?: string;
     status: DebtorStatus;
-    debtAmount: number;
+    totalDebt: number;
     debtDate: string;
     installments?: Installment[];
     originalPurchaseAmount?: number;
@@ -43,7 +44,7 @@ export interface Debtor {
     paidInstallments?: number;
     accruedInterest?: number;
     penalties?: number;
-    createdBy?: string;
+    createdBy?: { id: string; name: string } | null;
     createdAt: string;
     updatedAt: string;
 }

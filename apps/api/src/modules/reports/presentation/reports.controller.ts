@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+﻿import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
@@ -6,7 +6,7 @@ import { GetReportSummaryUseCase } from '../application/get-report-summary.use-c
 import { ListReportsUseCase } from '../application/list-reports.use-case';
 
 @UseGuards(JwtAuthGuard)
-@Roles('ADMIN', 'MANAGER')
+@Roles('ADMIN', 'DEV', 'MANAGER')
 @Controller('reports')
 export class ReportsController {
   constructor(

@@ -25,11 +25,15 @@ interface DebtorDetailProps {
 
 export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: DebtorDetailProps) {
     const {
-        negotiations, localReceipts, stickyNotes,
+        negotiations, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt, canMarkAsPaid,
-        getDaysOverdue, handleMarkAsPaid, handleSaveNotes,
+        getDaysOverdue, handleMarkAsPaid, handleSaveNotes, handleDeleteNote,
         confirmUploadReceipt, handleViewReceipt, handleManualApproval, getRoleColor,
     } = useDebtorDetail(debtor, currentUser, onBack);
+
+    const isOperator = currentUser.role === 'operador';
+    const lockedByOther = isOperator && !!lockInfo.lockedById && lockInfo.lockedById !== currentUser.id;
+    const lockedByName = lockInfo.lockedByName;
 
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [showDebtSection, setShowDebtSection] = useState(true);
@@ -109,10 +113,21 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                                 Editar
                             </Button>
                         )}
-                        <Button variant="primary" icon={Plus} onClick={() => onCreateNegotiation?.(debtor)} className="flex-1 sm:flex-initial w-full sm:w-auto">
-                            <span className="hidden sm:inline">Registrar Negociação</span>
-                            <span className="sm:hidden">Nova Negociação</span>
-                        </Button>
+                        <div className="flex flex-col items-end gap-1">
+                            <Button
+                                variant="primary"
+                                icon={Plus}
+                                onClick={() => onCreateNegotiation?.(debtor)}
+                                className="flex-1 sm:flex-initial w-full sm:w-auto"
+                                disabled={lockedByOther}
+                            >
+                                <span className="hidden sm:inline">Registrar Negociação</span>
+                                <span className="sm:hidden">Nova Negociação</span>
+                            </Button>
+                            {lockedByOther && (
+                                <p className="text-xs text-red-500">Em negociação por {lockedByName}</p>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -165,7 +180,7 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                     <div className="px-4 md:px-6 pb-4 md:pb-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                             <div><p className="text-gray-500 text-sm">Produto Adquirido</p><p className="text-gray-900">{debtor.product || '-'}</p></div>
-                            <div><p className="text-gray-500 text-sm">Valor Original da Compra</p><p className="text-gray-900">{formatCurrency(debtor.debtAmount)}</p></div>
+                            <div><p className="text-gray-500 text-sm">Valor Original da Compra</p><p className="text-gray-900">{formatCurrency(debtor.totalDebt)}</p></div>
                             <div><p className="text-gray-500 text-sm">Data da Compra</p><p className="text-gray-900">{formatDate(debtor.debtDate)}</p></div>
                             <div><p className="text-gray-500 text-sm">Tempo de Inadimplência</p><p className="text-gray-900">{getDaysOverdue(debtor.debtDate)} dias</p></div>
                             <div><p className="text-gray-500 text-sm">Parcelas Pendentes</p><p className="text-gray-900">{installmentStats.pendingCount + installmentStats.overdueCount}</p></div>
@@ -193,6 +208,8 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                 onUploadReceipt={handleUploadReceipt}
                 onViewReceipt={handleViewReceiptById}
                 onManualApproval={handleOpenManualApproval}
+                lockedByOther={lockedByOther}
+                lockedByName={lockedByName}
             />
 
             <DebtorNotesModal
@@ -201,6 +218,8 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                 stickyNotes={stickyNotes}
                 getRoleColor={getRoleColor}
                 onSaveNote={handleSaveNotes}
+                onDeleteNote={handleDeleteNote}
+                currentUser={currentUser}
             />
 
             <DebtorReceiptUploadModal

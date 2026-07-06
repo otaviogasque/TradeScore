@@ -8,7 +8,7 @@ const mockCreatedDebtor = {
   cpfCnpj: '111.222.333-44',
   email: 'maria@test.com',
   status: 'ACTIVE',
-  debtAmount: '2500.00',
+  totalDebt: '2500.00',
   debtDate: new Date('2025-03-01'),
   originalPurchaseAmount: null,
   purchaseDate: null,
@@ -46,7 +46,7 @@ describe('CreateDebtorsUseCase', () => {
       createdById: 'usr-001',
     }));
     expect(result.status).toBe('ativo');
-    expect(result.debtAmount).toBe(2500);
+    expect(result.totalDebt).toBe(2500);
   });
 
   it('converte status frontend para Prisma ao persistir', async () => {

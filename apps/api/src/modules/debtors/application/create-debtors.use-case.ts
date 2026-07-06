@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { DebtorsRepository } from '../infra/debtors.repository';
 import { CreateDebtorDto } from '../presentation/create-debtor.dto';
 import { DEBTOR_STATUS_TO_PRISMA, toDebtorResponse } from '../domain/debtors.entity';
@@ -20,6 +20,7 @@ export class CreateDebtorsUseCase {
       cpfCnpj: dto.cpfCnpj,
       email: dto.email,
       phone: dto.phone,
+      ddi: dto.ddi,
       address: dto.address,
       city: dto.city,
       state: dto.state,
@@ -31,7 +32,7 @@ export class CreateDebtorsUseCase {
       seller: dto.seller,
       notes: dto.notes,
       status: dto.status ? (DEBTOR_STATUS_TO_PRISMA[dto.status] as any) : undefined,
-      debtAmount: dto.debtAmount,
+      totalDebt: dto.totalDebt,
       debtDate: dto.debtDate ? new Date(dto.debtDate) : undefined,
       originalPurchaseAmount: dto.originalPurchaseAmount,
       purchaseDate: dto.purchaseDate ? new Date(dto.purchaseDate) : undefined,
@@ -48,7 +49,7 @@ export class CreateDebtorsUseCase {
       if (err?.code === 'P2002') {
         throw new ResourceConflictException('Já existe um inadimplente com este CPF/CNPJ');
       }
-      throw err;
+      throw new InternalServerErrorException('Erro ao processar a solicitação');
     }
     const response = toDebtorResponse(debtor);
     this.notificationsService.notifyManagers(

@@ -6,14 +6,27 @@ import { NEGOTIATION_STATUS_TO_PRISMA } from '../domain/negotiations.entity';
 export class NegotiationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(debtorId?: string, status?: string) {
+  findAll(debtorId?: string, status?: string, createdById?: string) {
     const where: any = { deletedAt: null };
     if (debtorId) where.debtorId = debtorId;
     if (status) where.status = NEGOTIATION_STATUS_TO_PRISMA[status] ?? status;
+    if (createdById) where.createdById = createdById;
     return this.prisma.negotiation.findMany({
       where,
       include: { createdBy: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  findActiveByDebtor(debtorId: string) {
+    const where: any = {
+      debtorId,
+      deletedAt: null,
+      status: { notIn: ['CANCELLED', 'COMPLETED'] },
+    };
+    return this.prisma.negotiation.findFirst({
+      where,
+      include: { createdBy: { select: { id: true, name: true } } },
     });
   }
 
@@ -41,5 +54,28 @@ export class NegotiationsRepository {
       data,
       include: { createdBy: { select: { id: true, name: true } } },
     });
+  }
+
+  findNotesByNegotiationId(negotiationId: string) {
+    return this.prisma.negotiationNote.findMany({
+      where: { negotiationId },
+      include: { user: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  createNote(negotiationId: string, userId: string, content: string) {
+    return this.prisma.negotiationNote.create({
+      data: { negotiationId, userId, content },
+      include: { user: { select: { id: true, name: true } } },
+    });
+  }
+
+  findNoteById(noteId: string) {
+    return this.prisma.negotiationNote.findUnique({ where: { id: noteId } });
+  }
+
+  deleteNote(noteId: string) {
+    return this.prisma.negotiationNote.delete({ where: { id: noteId } });
   }
 }

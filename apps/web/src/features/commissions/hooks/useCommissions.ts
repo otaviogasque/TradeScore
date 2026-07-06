@@ -1,35 +1,42 @@
 import { useState, useEffect } from 'react';
-import { UserCommission, CommissionFilters } from '../types';
+import { UserCommission, CommissionRule, CommissionFilters } from '../types';
 import { commissionsService } from '../services/commissions.service';
 
 export function useCommissions(filters?: CommissionFilters) {
     const [userCommissions, setUserCommissions] = useState<UserCommission[]>([]);
+    const [rules, setRules] = useState<CommissionRule[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const fetchCommissions = async () => {
+    const fetchData = async () => {
         setIsLoading(true);
         try {
-            const data = await commissionsService.list({
-                startDate: filters?.startDate,
-                endDate: filters?.endDate,
-                userId: filters?.userId !== 'all' ? filters?.userId : undefined,
-            });
-            setUserCommissions(data);
+            const [commissionsData, rulesData] = await Promise.all([
+                commissionsService.list({
+                    startDate: filters?.startDate,
+                    endDate: filters?.endDate,
+                    userId: filters?.userId !== 'all' ? filters?.userId : undefined,
+                }),
+                commissionsService.listRules(),
+            ]);
+            setUserCommissions(commissionsData);
+            setRules(rulesData);
         } catch {
             setUserCommissions([]);
+            setRules([]);
         } finally {
             setIsLoading(false);
         }
     };
 
     useEffect(() => {
-        fetchCommissions();
+        fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters?.startDate, filters?.endDate, filters?.userId]);
 
-    const updateRate = async (userId: string, rate: number) => {
-        await commissionsService.updateRate(userId, rate);
-        await fetchCommissions();
+    const upsertRule = async (paymentMethod: string, percentage: number) => {
+        await commissionsService.upsertRule(paymentMethod, percentage);
+        await fetchData();
     };
 
-    return { userCommissions, isLoading, updateRate };
+    return { userCommissions, rules, isLoading, upsertRule };
 }

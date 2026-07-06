@@ -36,7 +36,7 @@ describe('toDebtorResponse', () => {
     name: 'João Silva',
     cpfCnpj: '123.456.789-00',
     status: 'ACTIVE',
-    debtAmount: '1500.50',
+    totalDebt: '1500.50',
     debtDate: new Date('2025-01-15'),
     originalPurchaseAmount: '3000.00',
     purchaseDate: new Date('2024-06-01'),
@@ -55,7 +55,7 @@ describe('toDebtorResponse', () => {
 
   it('converte Decimal para number', () => {
     const result = toDebtorResponse(base);
-    expect(result.debtAmount).toBe(1500.5);
+    expect(result.totalDebt).toBe(1500.5);
     expect(result.originalPurchaseAmount).toBe(3000);
     expect(result.installmentAmount).toBe(500);
     expect(result.accruedInterest).toBe(150.25);
@@ -72,7 +72,7 @@ describe('toDebtorResponse', () => {
   it('trata campos nulos/undefined sem erro', () => {
     const minimal = { id: 'x', name: 'Test', status: 'ACTIVE' };
     const result = toDebtorResponse(minimal);
-    expect(result.debtAmount).toBeNull();
+    expect(result.totalDebt).toBeNull();
     expect(result.debtDate).toBeNull();
     expect(result.originalPurchaseAmount).toBeNull();
   });

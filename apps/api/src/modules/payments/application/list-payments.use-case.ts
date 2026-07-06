@@ -6,8 +6,8 @@ import { toPaymentResponse } from '../domain/payments.entity';
 export class ListPaymentsUseCase {
   constructor(private readonly paymentsRepository: PaymentsRepository) {}
 
-  async execute(debtorId?: string, negotiationId?: string, status?: string) {
-    const payments = await this.paymentsRepository.findAll(debtorId, negotiationId, status);
+  async execute(debtorId?: string, negotiationId?: string, status?: string, createdById?: string) {
+    const payments = await this.paymentsRepository.findAll(debtorId, negotiationId, status, createdById);
     return payments.map(toPaymentResponse);
   }
 }

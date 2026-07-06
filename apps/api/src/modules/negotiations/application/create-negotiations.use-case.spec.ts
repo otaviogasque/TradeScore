@@ -1,5 +1,9 @@
+import { NotFoundException, ConflictException } from '@nestjs/common';
 import { CreateNegotiationsUseCase } from './create-negotiations.use-case';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
+import { DebtorsRepository } from '../../debtors/infra/debtors.repository';
+
+const mockDebtor = { id: 'dbt-001', name: 'João Silva' };
 
 const mockCreatedNeg = {
   id: 'neg-001',
@@ -21,6 +25,11 @@ const mockCreatedNeg = {
 
 const mockRepo: Partial<NegotiationsRepository> = {
   create: jest.fn().mockResolvedValue(mockCreatedNeg),
+  findActiveByDebtor: jest.fn().mockResolvedValue(null),
+};
+
+const mockDebtorsRepo: Partial<DebtorsRepository> = {
+  findById: jest.fn().mockResolvedValue(mockDebtor),
 };
 
 describe('CreateNegotiationsUseCase', () => {
@@ -28,7 +37,11 @@ describe('CreateNegotiationsUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new CreateNegotiationsUseCase(mockRepo as NegotiationsRepository);
+    (mockDebtorsRepo.findById as jest.Mock).mockResolvedValue(mockDebtor);
+    useCase = new CreateNegotiationsUseCase(
+      mockRepo as NegotiationsRepository,
+      mockDebtorsRepo as DebtorsRepository,
+    );
   });
 
   it('cria negociação e retorna resposta mapeada', async () => {
@@ -39,7 +52,8 @@ describe('CreateNegotiationsUseCase', () => {
       installments: 3,
     };
 
-    const result = await useCase.execute(dto as any, 'usr-001');
+    const result = await useCase.execute(dto as any, 'usr-001', 'ADMIN');
+
 
     expect(mockRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       debtorId: 'dbt-001',
@@ -61,7 +75,7 @@ describe('CreateNegotiationsUseCase', () => {
       status: 'em_andamento',
     };
 
-    await useCase.execute(dto as any, 'usr-001');
+    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
 
     expect(mockRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'IN_PROGRESS' }),
@@ -75,7 +89,7 @@ describe('CreateNegotiationsUseCase', () => {
       proposedAmount: 800,
     };
 
-    await useCase.execute(dto as any, 'usr-001');
+    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
 
     expect(mockRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ installments: 1 }),
@@ -92,11 +106,34 @@ describe('CreateNegotiationsUseCase', () => {
       notes: 'Condições especiais acordadas',
     };
 
-    await useCase.execute(dto as any, 'usr-001');
+    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
 
     const call = (mockRepo.create as jest.Mock).mock.calls[0][0];
     expect(call.discountAmount).toBe(300);
     expect(call.discountPercent).toBe(30);
     expect(call.notes).toBe('Condições especiais acordadas');
+  });
+
+  // ── F-09: Verificação de existência do inadimplente ───────────────────────
+
+  it('lança NotFoundException quando debtorId não existe', async () => {
+    (mockDebtorsRepo.findById as jest.Mock).mockResolvedValue(null);
+
+    const dto = { debtorId: 'nao-existe', originalAmount: 1000, proposedAmount: 800 };
+
+    await expect(useCase.execute(dto as any, 'usr-001', 'ADMIN'))
+      .rejects.toThrow(NotFoundException);
+
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('lança ConflictException quando operador tenta negociar débito já em andamento com outro', async () => {
+    const activeNeg = { createdById: 'outro-usr', createdBy: { name: 'Maria' } };
+    (mockRepo.findActiveByDebtor as jest.Mock).mockResolvedValue(activeNeg);
+
+    const dto = { debtorId: 'dbt-001', originalAmount: 1000, proposedAmount: 800 };
+
+    await expect(useCase.execute(dto as any, 'usr-001', 'OPERATOR'))
+      .rejects.toThrow(ConflictException);
   });
 });

@@ -1,99 +1,96 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api';
+import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 
-// Access token mantido apenas em memória — não persiste no localStorage (mitiga XSS)
-// Em page reload o primeiro request 401 dispara refreshAccessToken automaticamente
-let _inMemoryAccessToken: string | null = null;
+const API_URL = typeof window !== 'undefined' ? '/api' : (process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api');
 
-const getAccessToken = () => _inMemoryAccessToken;
+// Mutex: bloqueia chamadas simultâneas ao /refresh (race condition em 401 concorrentes)
+let _refreshPromise: Promise<boolean> | null = null;
 
-const getRefreshToken = () => {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem('refreshToken');
+const axiosInstance: AxiosInstance = axios.create({
+    baseURL: API_URL,
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json' },
+});
+
+const tryRefresh = (): Promise<boolean> => {
+    if (_refreshPromise) return _refreshPromise;
+    _refreshPromise = axiosInstance
+        .post('/auth/refresh', {})
+        .then(() => true)
+        .catch(() => false)
+        .finally(() => { _refreshPromise = null; });
+    return _refreshPromise;
 };
 
-const setTokens = (accessToken: string, refreshToken: string) => {
-    _inMemoryAccessToken = accessToken;
-    // Refresh token persiste para manter sessão entre reloads
-    localStorage.setItem('refreshToken', refreshToken);
-    // Cookie lido pelo proxy/middleware (Edge Runtime não acessa localStorage nem variáveis de módulo)
-    document.cookie = `access_token=${accessToken}; path=/; max-age=604800`;
-};
+// Loading state for global interceptor (S4 — tracks in-flight requests)
+let _pendingRequests = 0;
+const onRequestStart = () => { _pendingRequests++; };
+const onRequestEnd = () => { _pendingRequests = Math.max(0, _pendingRequests - 1); };
+export const isLoading = () => _pendingRequests > 0;
 
-const clearTokens = () => {
-    _inMemoryAccessToken = null;
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('currentUser');
-    document.cookie = 'access_token=; path=/; max-age=0';
-};
+axiosInstance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    onRequestStart();
+    return config;
+});
 
-const refreshAccessToken = async (): Promise<string | null> => {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return null;
+axiosInstance.interceptors.response.use(
+    (response: AxiosResponse) => {
+        onRequestEnd();
+        return response;
+    },
+    async (error) => {
+        onRequestEnd();
 
-    try {
-        const res = await fetch(`${API_URL}/auth/refresh`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken }),
-        });
+        const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
 
-        if (!res.ok) {
-            clearTokens();
-            window.location.href = '/login';
-            return null;
+        if (error.response?.status === 401 && !originalRequest._retry) {
+            originalRequest._retry = true;
+            const refreshed = await tryRefresh();
+
+            if (!refreshed) {
+                if (typeof window !== 'undefined') {
+                    localStorage.removeItem('currentUser');
+                    window.location.href = '/login';
+                }
+                return Promise.reject(new Error('Sessão expirada'));
+            }
+
+            return axiosInstance(originalRequest);
         }
 
-        const data = await res.json();
-        setTokens(data.accessToken, data.refreshToken);
-        return data.accessToken;
-    } catch {
-        clearTokens();
-        return null;
-    }
-};
+        const message = error.response?.data
+            ? (typeof error.response.data === 'string' ? error.response.data : JSON.stringify(error.response.data))
+            : error.message;
 
-const fetchWithAuth = async (path: string, options: RequestInit = {}): Promise<any> => {
-    let token = getAccessToken();
+        return Promise.reject(new Error(message));
+    },
+);
 
-    const makeRequest = async (accessToken: string | null) => {
-        return fetch(`${API_URL}${path}`, {
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-                ...options.headers,
-            },
-        });
-    };
-
-    let res = await makeRequest(token);
-
-    if (res.status === 401) {
-        token = await refreshAccessToken();
-        if (!token) throw new Error('Sessão expirada');
-        res = await makeRequest(token);
-    }
-
-    if (!res.ok) throw new Error(await res.text());
-    if (res.status === 204 || res.headers.get('content-length') === '0') return null;
-    return res.json();
-};
+const unwrap = (response: AxiosResponse) => response.data ?? null;
 
 export const api = {
-    get: (path: string) => fetchWithAuth(path),
-    post: (path: string, body: unknown) => fetchWithAuth(path, {
-        method: 'POST',
-        body: JSON.stringify(body),
-    }),
-    put: (path: string, body: unknown) => fetchWithAuth(path, {
-        method: 'PUT',
-        body: JSON.stringify(body),
-    }),
-    patch: (path: string, body?: unknown) => fetchWithAuth(path, {
-        method: 'PATCH',
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    }),
-    delete: (path: string) => fetchWithAuth(path, { method: 'DELETE' }),
+    get: (path: string) =>
+        axiosInstance.get(path).then(unwrap),
+
+    post: (path: string, body: unknown) =>
+        axiosInstance.post(path, body).then(unwrap),
+
+    put: (path: string, body: unknown) =>
+        axiosInstance.put(path, body).then(unwrap),
+
+    patch: (path: string, body?: unknown) =>
+        axiosInstance.patch(path, body ?? {}).then(unwrap),
+
+    delete: (path: string) =>
+        axiosInstance.delete(path).then(unwrap),
+
+    postMultipart: (path: string, body: FormData) =>
+        axiosInstance.post(path, body, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        }).then(unwrap),
 };
 
-export { setTokens, clearTokens };
+export const clearTokens = () => {
+    if (typeof window !== 'undefined') {
+        localStorage.removeItem('currentUser');
+    }
+};

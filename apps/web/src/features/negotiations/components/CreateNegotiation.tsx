@@ -12,6 +12,8 @@ import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } 
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { AddPaymentMethodModal } from './AddPaymentMethodModal';
+import { NegotiationNotes } from './NegotiationNotes';
+import { settingsService } from '@/features/settings/services/settings.service';
 
 interface CreateNegotiationProps {
   debtor: Debtor;
@@ -90,23 +92,30 @@ const CurrencyFormattedInput = ({
 
 export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
   const currentDebt = useMemo(() => {
-    if (!debtor.installments || debtor.installments.length === 0) return debtor.debtAmount;
+    if (!debtor.installments || debtor.installments.length === 0) return debtor.totalDebt;
     const totalFees = debtor.installments.reduce((sum, i) => sum + i.juros, 0);
     const totalFines = debtor.installments.reduce((sum, i) => sum + i.multa, 0);
-    return debtor.debtAmount + totalFees + totalFines;
+    return debtor.totalDebt + totalFees + totalFines;
   }, [debtor]);
 
   const isAdmin = currentUser.role === 'admin';
-  const maxDiscountPercent = isAdmin ? 100 : 10;
+  const [maxDiscountPercent, setMaxDiscountPercent] = useState(isAdmin ? 100 : 10);
 
   const [paymentSimulations, setPaymentSimulations] = useState<PaymentSimulation[]>([]);
   const [simulationErrors, setSimulationErrors] = useState<Record<string, NegotiationFormErrors>>({});
   const [showAddPaymentMethodModal, setShowAddPaymentMethodModal] = useState(false);
   const [savedNegotiationId, setSavedNegotiationId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
 
   useEffect(() => {
     paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
+    if (!isAdmin) {
+      settingsService.getAll().then((settings: Record<string, string>) => {
+        const configured = parseFloat(settings['max_discount_percent']);
+        if (!isNaN(configured) && configured >= 0) setMaxDiscountPercent(configured);
+      }).catch(() => {});
+    }
   }, []);
 
   const availablePaymentMethods = useMemo(() => {
@@ -172,6 +181,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
   };
 
   const handleSaveDraft = async () => {
+    if (isSaving) return;
     if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento.'); return; }
 
     const newErrors: Record<string, NegotiationFormErrors> = {};
@@ -185,6 +195,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
     }
     if (Object.keys(newErrors).length > 0) { setSimulationErrors(newErrors); return; }
     setSimulationErrors({});
+    setIsSaving(true);
 
     try {
       const created = await negotiationsService.create({
@@ -199,7 +210,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
 
       auditService.create({
         action: 'Criar Rascunho de Negociação',
-        module: 'negociacoes',
+        module: 'negociações',
         entityId: created.id,
         details: `Rascunho criado para ${debtor.name} - ${formatCurrency(totalNegociado)}`,
       });
@@ -209,6 +220,8 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erro ao salvar negociação. Tente novamente.';
       try { toast.error(JSON.parse(msg).message ?? msg); } catch { toast.error(msg); }
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -424,8 +437,8 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
           </Button>
           <div className="flex gap-3">
             <Button variant="outline" icon={X} onClick={onBack}>Cancelar</Button>
-            <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={savedNegotiationId !== null || paymentSimulations.length === 0}>
-              {savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
+            <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={isSaving || savedNegotiationId !== null || paymentSimulations.length === 0}>
+              {isSaving ? 'Salvando...' : savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
             </Button>
             <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId}>
               Gerar Links de Pagamento
@@ -434,6 +447,14 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
         </div>
         {savedNegotiationId && <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>}
       </div>
+
+      {savedNegotiationId && (
+        <NegotiationNotes
+          negotiationId={savedNegotiationId}
+          currentUserId={currentUser.id}
+          isAdmin={isAdmin}
+        />
+      )}
 
       <AddPaymentMethodModal
         isOpen={showAddPaymentMethodModal}

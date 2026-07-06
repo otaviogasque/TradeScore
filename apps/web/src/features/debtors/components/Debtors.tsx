@@ -8,13 +8,14 @@ import { debtorsService } from '@/features/debtors/services/debtors.service';
 import { useDebtors } from '@/features/debtors/hooks/useDebtors';
 import { canCreateInModule, canDeleteInModule, canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, Plus, Download, DollarSign, AlertTriangle } from 'lucide-react';
+import { Users, Plus, Download, Upload, DollarSign, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
 import { DebtorFilters, AdvancedFilters } from '@/features/debtors/components/DebtorFilters';
 import { DebtorTable } from '@/features/debtors/components/DebtorTable';
 import { DebtorFormModal } from '@/features/debtors/components/DebtorFormModal';
 import { DebtorDetail } from '@/features/debtors/components/DebtorDetail';
+import { DebtorImportModal } from '@/features/debtors/components/DebtorImportModal';
 import { CreateNegotiation } from '@/features/negotiations/components/CreateNegotiation';
 import { PaymentLinks } from '@/features/payments/components/PaymentLinks';
 
@@ -53,6 +54,7 @@ export function Debtors({
 
     // View state
     const [showModal, setShowModal] = useState(false);
+    const [showImportModal, setShowImportModal] = useState(false);
     const [showDetailView, setShowDetailView] = useState(false);
     const [showCreateNegotiation, setShowCreateNegotiation] = useState(false);
     const [showPaymentLinks, setShowPaymentLinks] = useState(false);
@@ -122,8 +124,8 @@ export function Debtors({
                 matchesPeriodo = getDaysOverdue(debtor.debtDate) >= parseInt(advancedFilters.periodoInadimplencia);
             }
 
-            const matchesValorMin = !advancedFilters.valorMin || debtor.debtAmount >= parseFloat(advancedFilters.valorMin);
-            const matchesValorMax = !advancedFilters.valorMax || debtor.debtAmount <= parseFloat(advancedFilters.valorMax);
+            const matchesValorMin = !advancedFilters.valorMin || debtor.totalDebt >= parseFloat(advancedFilters.valorMin);
+            const matchesValorMax = !advancedFilters.valorMax || debtor.totalDebt <= parseFloat(advancedFilters.valorMax);
             const matchesDataInicio = !advancedFilters.dataInicio || new Date(debtor.debtDate) >= new Date(advancedFilters.dataInicio);
             const matchesDataFim = !advancedFilters.dataFim || new Date(debtor.debtDate) <= new Date(advancedFilters.dataFim);
 
@@ -240,7 +242,7 @@ export function Debtors({
         const csvContent = [
             ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de Inadimplência', 'Status', 'Data da Dívida'].join(','),
             ...filteredDebtors.map(d =>
-                [d.name, d.email, d.phone, d.cpfCnpj, d.debtAmount, `${getDaysOverdue(d.debtDate)} dias`, d.status, d.debtDate].join(',')
+                [d.name, d.email, d.phone, d.cpfCnpj, d.totalDebt, `${getDaysOverdue(d.debtDate)} dias`, d.status, d.debtDate].join(',')
             ),
         ].join('\n');
 
@@ -251,13 +253,17 @@ export function Debtors({
         a.download = `inadimplentes_${new Date().toISOString().split('T')[0]}.csv`;
         a.click();
 
-        auditService.create({ action: 'Exportar', module: 'inadimplentes', details: `Exportados ${filteredDebtors.length} inadimplentes` });
+        auditService.create({ action: 'Exportar', module: 'devedores', details: `Exportados ${filteredDebtors.length} inadimplentes` });
     };
 
     const handleDelete = async (debtor: Debtor) => {
         if (!window.confirm(`Remover "${debtor.name}"? Esta ação não pode ser desfeita.`)) return;
         try {
             await debtorsService.remove(debtor.id);
+            if (selectedDebtor?.id === debtor.id) {
+                setSelectedDebtor(null);
+                setShowDetailView(false);
+            }
             await refreshDebtors();
         } catch {
             alert('Erro ao remover o devedor. Tente novamente.');
@@ -320,6 +326,12 @@ export function Debtors({
                             </Button>
                         )}
                         {canCreateInModule(currentUser.role, 'debtors') && (
+                            <Button variant="outline" size="md" icon={Upload} onClick={() => setShowImportModal(true)} className="flex-1 md:flex-initial">
+                                <span className="hidden sm:inline">Importar</span>
+                                <span className="sm:hidden">Import</span>
+                            </Button>
+                        )}
+                        {canCreateInModule(currentUser.role, 'debtors') && (
                             <Button variant="primary" size="md" icon={Plus} onClick={handleCreate} className="flex-1 md:flex-initial">
                                 <span className="hidden sm:inline">Novo Inadimplente</span>
                                 <span className="sm:hidden">Novo</span>
@@ -339,7 +351,7 @@ export function Debtors({
                     />
                     <StatCard
                         label="Valor Total em Aberto"
-                        value={formatCurrency(filteredDebtors.reduce((sum, d) => sum + d.debtAmount, 0))}
+                        value={formatCurrency(filteredDebtors.reduce((sum, d) => sum + d.totalDebt, 0))}
                         icon={DollarSign}
                         variant="danger"
                         description="Soma de todas as dívidas"
@@ -387,6 +399,13 @@ export function Debtors({
                     onClose={handleModalClose}
                     onSuccess={handleModalSuccess}
                     onBackToDetail={handleBackToDetail}
+                />
+            )}
+
+            {showImportModal && (
+                <DebtorImportModal
+                    onClose={() => setShowImportModal(false)}
+                    onSuccess={refreshDebtors}
                 />
             )}
         </div>

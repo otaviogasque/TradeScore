@@ -19,4 +19,13 @@ export class AuthRepository {
       data: { refreshTokenHash: hash },
     });
   }
+
+  async findOrCreateBySaml(email: string, name: string) {
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) return existing;
+    // New SAML users start as INACTIVE — an admin must activate them before first access.
+    return this.prisma.user.create({
+      data: { email, name, passwordHash: '', role: 'OPERATOR', status: 'INACTIVE' },
+    });
+  }
 }

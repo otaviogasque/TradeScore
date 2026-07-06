@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { FileText, Search, X, Plus, ChevronDown, ChevronUp } from 'lucide-react';
+import { FileText, Search, X, Plus, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 interface StickyNote {
+    id: string;
+    userId: string;
     date: string;
     author: string;
     content: string;
@@ -16,9 +18,11 @@ interface DebtorNotesModalProps {
     stickyNotes: StickyNote[];
     getRoleColor: (author: string) => { bg: string; text: string; border: string };
     onSaveNote: (note: string) => Promise<void>;
+    onDeleteNote?: (noteId: string) => Promise<void>;
+    currentUser?: { id: string; role: string };
 }
 
-export function DebtorNotesModal({ isOpen, onClose, stickyNotes, getRoleColor, onSaveNote }: DebtorNotesModalProps) {
+export function DebtorNotesModal({ isOpen, onClose, stickyNotes, getRoleColor, onSaveNote, onDeleteNote, currentUser }: DebtorNotesModalProps) {
     const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
     const [newNote, setNewNote] = useState('');
     const [searchNotes, setSearchNotes] = useState('');
@@ -46,6 +50,18 @@ export function DebtorNotesModal({ isOpen, onClose, stickyNotes, getRoleColor, o
         if (!newNote.trim()) return;
         await onSaveNote(newNote);
         setNewNote('');
+    };
+
+    const handleDelete = async (e: React.MouseEvent, noteId: string) => {
+        e.stopPropagation();
+        if (!onDeleteNote) return;
+        if (!confirm('Tem certeza que deseja deletar esta nota?')) return;
+        await onDeleteNote(noteId);
+    };
+
+    const canDelete = (note: StickyNote) => {
+        if (!currentUser || !onDeleteNote) return false;
+        return currentUser.role === 'admin' || currentUser.role === 'gestor' || currentUser.id === note.userId;
     };
 
     return (
@@ -142,6 +158,15 @@ export function DebtorNotesModal({ isOpen, onClose, stickyNotes, getRoleColor, o
                                                                 <p className="text-sm font-semibold" style={{ color: '#1F2937' }}>{note.author}</p>
                                                                 <div className="flex items-center gap-2">
                                                                     <p className="text-xs" style={{ color: '#6B7280' }}>{note.date}</p>
+                                                                    {canDelete(note) && (
+                                                                        <button
+                                                                            onClick={(e) => handleDelete(e, note.id)}
+                                                                            className="p-1 text-gray-400 hover:text-red-500 transition-colors rounded"
+                                                                            title="Deletar nota"
+                                                                        >
+                                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                                        </button>
+                                                                    )}
                                                                     <ChevronDown className="w-4 h-4 text-gray-400 group-hover:text-gray-600 transition-colors" />
                                                                 </div>
                                                             </div>
@@ -154,6 +179,15 @@ export function DebtorNotesModal({ isOpen, onClose, stickyNotes, getRoleColor, o
                                                                 <p className="font-semibold" style={{ color: '#1F2937' }}>{note.author}</p>
                                                                 <div className="flex items-center gap-2">
                                                                     <p className="text-xs" style={{ color: '#6B7280' }}>{note.date}</p>
+                                                                    {canDelete(note) && (
+                                                                        <button
+                                                                            onClick={(e) => handleDelete(e, note.id)}
+                                                                            className="p-1 text-gray-400 hover:text-red-500 transition-colors rounded"
+                                                                            title="Deletar nota"
+                                                                        >
+                                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                                        </button>
+                                                                    )}
                                                                     <ChevronUp className="w-4 h-4 text-gray-600" />
                                                                 </div>
                                                             </div>

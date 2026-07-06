@@ -15,6 +15,8 @@ interface DebtorNegotiationsProps {
     onUploadReceipt: (installment: NegotiationInstallment, negotiationId: string) => void;
     onViewReceipt: (receiptId: string) => void;
     onManualApproval: (installment: NegotiationInstallment, negotiationId: string) => void;
+    lockedByOther?: boolean;
+    lockedByName?: string | null;
 }
 
 function getStatusBadge(status: string) {
@@ -61,6 +63,8 @@ export function DebtorNegotiations({
     onUploadReceipt,
     onViewReceipt,
     onManualApproval,
+    lockedByOther,
+    lockedByName,
 }: DebtorNegotiationsProps) {
     const [expandedNegotiations, setExpandedNegotiations] = useState<string[]>([]);
 
@@ -85,10 +89,18 @@ export function DebtorNegotiations({
 
             {negotiations.length === 0 ? (
                 <div className="p-8 text-center text-gray-500">
-                    <p>Nenhuma negociação registrada ainda.</p>
-                    <Button variant="primary" icon={Plus} onClick={onCreateNegotiation} className="mt-4">
-                        Iniciar Primeira Negociação
-                    </Button>
+                    {lockedByOther ? (
+                        <p className="text-red-500">
+                            Em negociação por <strong>{lockedByName}</strong>
+                        </p>
+                    ) : (
+                        <>
+                            <p>Nenhuma negociação registrada ainda.</p>
+                            <Button variant="primary" icon={Plus} onClick={onCreateNegotiation} className="mt-4">
+                                Iniciar Primeira Negociação
+                            </Button>
+                        </>
+                    )}
                 </div>
             ) : (
                 <div className="divide-y divide-gray-200">

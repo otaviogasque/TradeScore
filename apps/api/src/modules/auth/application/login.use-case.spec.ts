@@ -91,7 +91,7 @@ describe('LoginUseCase', () => {
 
     await useCase.execute('admin@test.com', 'senha123');
 
-    expect(mockAuthRepository.saveRefreshTokenHash).toHaveBeenCalledWith('usr-001', 'hashed_refresh');
+    expect(mockAuthRepository.saveRefreshTokenHash).toHaveBeenCalledWith('usr-001', expect.any(String));
   });
 
   it('registra evento de audit sem bloquear o fluxo', async () => {

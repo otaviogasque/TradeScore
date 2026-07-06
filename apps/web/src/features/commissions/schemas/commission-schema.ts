@@ -4,16 +4,16 @@ export interface CommissionFilterSchema {
     userId?: string;
 }
 
-export interface CommissionRateSchema {
-    userId: string;
-    rate: number;
+export interface CommissionRuleSchema {
+    paymentMethod: string;
+    percentage: number;
 }
 
-export const validateCommissionRateSchema = (data: CommissionRateSchema): string[] => {
+export const validateCommissionRuleSchema = (data: CommissionRuleSchema): string[] => {
     const errors: string[] = [];
-    if (!data.userId) errors.push('Usuário é obrigatório');
-    if (data.rate == null || data.rate < 0 || data.rate > 100) {
-        errors.push('Taxa de comissão deve ser entre 0 e 100');
+    if (!data.paymentMethod?.trim()) errors.push('Método de pagamento é obrigatório');
+    if (data.percentage == null || data.percentage < 0 || data.percentage > 100) {
+        errors.push('Percentual deve ser entre 0 e 100');
     }
     return errors;
 };

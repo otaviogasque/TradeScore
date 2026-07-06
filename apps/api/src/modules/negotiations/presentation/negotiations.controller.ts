@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateNegotiationsUseCase } from '../application/create-negotiations.use-case';
@@ -7,9 +7,13 @@ import { GetNegotiationUseCase } from '../application/get-negotiation.use-case';
 import { UpdateNegotiationUseCase } from '../application/update-negotiation.use-case';
 import { CloseNegotiationUseCase } from '../application/close-negotiation.use-case';
 import { DeleteNegotiationUseCase } from '../application/delete-negotiation.use-case';
+import { ListNegotiationNotesUseCase } from '../application/list-negotiation-notes.use-case';
+import { CreateNegotiationNoteUseCase } from '../application/create-negotiation-note.use-case';
+import { DeleteNegotiationNoteUseCase } from '../application/delete-negotiation-note.use-case';
 import { CreateNegotiationDto } from './create-negotiation.dto';
 import { UpdateNegotiationDto } from './update-negotiation.dto';
 import { CloseNegotiationDto } from './close-negotiation.dto';
+import { CreateNegotiationNoteDto } from './create-negotiation-note.dto';
 
 @Controller('negotiations')
 export class NegotiationsController {
@@ -20,11 +24,26 @@ export class NegotiationsController {
     private readonly updateNegotiationUseCase: UpdateNegotiationUseCase,
     private readonly closeNegotiationUseCase: CloseNegotiationUseCase,
     private readonly deleteNegotiationUseCase: DeleteNegotiationUseCase,
+    private readonly listNotesUseCase: ListNegotiationNotesUseCase,
+    private readonly createNoteUseCase: CreateNegotiationNoteUseCase,
+    private readonly deleteNoteUseCase: DeleteNegotiationNoteUseCase,
   ) {}
 
   @Get()
-  list(@Query('debtorId') debtorId?: string, @Query('status') status?: string) {
-    return this.listNegotiationsUseCase.execute(debtorId, status);
+  list(
+    @CurrentUser() user: { id: string; role: string },
+    @Query('debtorId') debtorId?: string,
+    @Query('status') status?: string,
+  ) {
+    // OPERATORs are always scoped to their own negotiations — even when filtering by debtorId.
+    // To check whether a debtor is locked by another operator, use GET /negotiations/lock?debtorId=.
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listNegotiationsUseCase.execute(debtorId, status, createdById);
+  }
+
+  @Get('lock')
+  getLock(@Query('debtorId') debtorId: string) {
+    return this.listNegotiationsUseCase.getActiveLock(debtorId);
   }
 
   @Get(':id')
@@ -33,26 +52,49 @@ export class NegotiationsController {
   }
 
   @Post()
-  create(@Body() dto: CreateNegotiationDto, @CurrentUser() user: { id: string }) {
-    return this.createNegotiationsUseCase.execute(dto, user.id);
+  create(@Body() dto: CreateNegotiationDto, @CurrentUser() user: { id: string; role: string }) {
+    return this.createNegotiationsUseCase.execute(dto, user.id, user.role);
   }
 
   @Put(':id')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdateNegotiationDto) {
     return this.updateNegotiationUseCase.execute(id, dto);
   }
 
   @Put(':id/close')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   close(@Param('id') id: string, @Body() dto: CloseNegotiationDto) {
     return this.closeNegotiationUseCase.execute(id, dto.reason);
   }
 
   @Delete(':id')
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'DEV')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteNegotiationUseCase.execute(id);
+  }
+
+  @Get(':id/notes')
+  listNotes(@Param('id') id: string) {
+    return this.listNotesUseCase.execute(id);
+  }
+
+  @Post(':id/notes')
+  createNote(
+    @Param('id') id: string,
+    @Body() dto: CreateNegotiationNoteDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.createNoteUseCase.execute(id, user.id, dto.content);
+  }
+
+  @Delete(':id/notes/:noteId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteNote(
+    @Param('noteId') noteId: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.deleteNoteUseCase.execute(noteId, user.id, user.role);
   }
 }

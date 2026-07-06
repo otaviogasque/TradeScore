@@ -3,10 +3,10 @@ export interface LoginRequest {
     password: string;
 }
 
+// O backend define tokens como cookies HTTP-Only.
+// A resposta de login retorna apenas o objeto user — nenhum token no body.
 export interface LoginResponse {
     user: AuthUser;
-    accessToken: string;
-    refreshToken: string;
 }
 
 export interface AuthUser {
@@ -15,8 +15,4 @@ export interface AuthUser {
     email: string;
     role: string;
     department?: string;
-}
-
-export interface RefreshTokenRequest {
-    refreshToken: string;
 }

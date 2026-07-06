@@ -1,6 +1,6 @@
 'use client';
-
-import { useState } from 'react';
+// v2
+import { useState, useRef } from 'react';
 import { Debtor, DebtorStatus } from '@/features/debtors/types/debtor.types';
 import { User } from '@/features/users/types/user.types';
 import { debtorsService } from '@/features/debtors/services/debtors.service';
@@ -187,7 +187,7 @@ const KNOWN_PAYMENT_METHODS = PAYMENT_METHODS;
 function initFormData(debtor: Debtor | null) {
     if (!debtor) {
         return {
-            name: '', cpfCnpj: '', email: '', phone: '',
+            name: '', cpfCnpj: '', email: '', ddi: '', phone: '',
             address: '', number: '', complement: '',
             city: '', state: '', zipCode: '', country: '',
             product: '', paymentMethod: '', paymentMethodOther: '',
@@ -202,6 +202,7 @@ function initFormData(debtor: Debtor | null) {
         name: debtor.name,
         cpfCnpj: debtor.cpfCnpj,
         email: debtor.email,
+        ddi: debtor.ddi || '',
         phone: debtor.phone,
         address: debtor.address,
         number: '',
@@ -253,10 +254,12 @@ export function DebtorFormModal({
 }: DebtorFormModalProps) {
     const [formData, setFormData] = useState(initFormData(editingDebtor));
     const [formErrors, setFormErrors] = useState<DebtorFormErrors>({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [cepLoading, setCepLoading] = useState(false);
     const [cepError, setCepError] = useState('');
     const [cepNote, setCepNote] = useState('');
     const [addressLockedByCep, setAddressLockedByCep] = useState(false);
+    const cepAbortRef = useRef<AbortController | null>(null);
 
     const priorityCountries = ['Brasil', ...getTopCountries(existingDebtors)];
 
@@ -283,9 +286,13 @@ export function DebtorFormModal({
 
         if (digits.length < 8) { setAddressLockedByCep(false); return; }
 
+        cepAbortRef.current?.abort();
+        const ctrl = new AbortController();
+        cepAbortRef.current = ctrl;
+
         setCepLoading(true);
         try {
-            const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+            const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`, { signal: ctrl.signal });
             const data = await res.json();
             if (data.erro) {
                 setCepError('CEP não encontrado');
@@ -305,9 +312,11 @@ export function DebtorFormModal({
                 setAddressLockedByCep(true);
                 setCepNote('Endereço preenchido via CEP — edite o CEP para alterar');
             }
-        } catch {
-            setCepError('Erro ao buscar CEP');
-            setAddressLockedByCep(false);
+        } catch (err: any) {
+            if (err?.name !== 'AbortError') {
+                setCepError('Erro ao buscar CEP');
+                setAddressLockedByCep(false);
+            }
         } finally {
             setCepLoading(false);
         }
@@ -375,6 +384,7 @@ export function DebtorFormModal({
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (isSubmitting) return;
 
         const errors = validateDebtorForm(formData as Record<string, string>);
         if (Object.keys(errors).length > 0) {
@@ -382,11 +392,13 @@ export function DebtorFormModal({
             return;
         }
         setFormErrors({});
+        setIsSubmitting(true);
 
         const payload = {
             name: formData.name,
             cpfCnpj: formData.cpfCnpj,
             email: formData.email || undefined,
+            ddi: formData.ddi || undefined,
             phone: formData.phone || undefined,
             address: [
                 formData.address,
@@ -398,7 +410,7 @@ export function DebtorFormModal({
             zipCode: formData.zipCode || undefined,
             country: formData.country || undefined,
             status: (editingDebtor?.status ?? 'ativo') as DebtorStatus,
-            debtAmount: totalDebt > 0 ? totalDebt : undefined,
+            totalDebt: totalDebt > 0 ? totalDebt : undefined,
             debtDate: editingDebtor?.debtDate ?? formData.defaultStartDate ?? new Date().toISOString().split('T')[0],
             product: formData.product || undefined,
             originalPurchaseAmount: formData.originalPurchaseAmount ? parseFloat(formData.originalPurchaseAmount) : undefined,
@@ -419,7 +431,7 @@ export function DebtorFormModal({
                 await debtorsService.update(editingDebtor.id, payload);
                 auditService.create({
                     action: 'Editar',
-                    module: 'inadimplentes',
+                    module: 'devedores',
                     entityId: editingDebtor.id,
                     details: `Editado inadimplente: ${formData.name}`,
                 });
@@ -428,7 +440,7 @@ export function DebtorFormModal({
                 const newDebtor = await debtorsService.create(payload);
                 auditService.create({
                     action: 'Criar',
-                    module: 'inadimplentes',
+                    module: 'devedores',
                     entityId: newDebtor.id,
                     details: `Criado novo inadimplente: ${newDebtor.name}`,
                 });
@@ -442,6 +454,7 @@ export function DebtorFormModal({
             } catch {
                 toast.error(msg);
             }
+            setIsSubmitting(false);
             return;
         }
 
@@ -488,19 +501,39 @@ export function DebtorFormModal({
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-4 mt-4">
+                                <div className="flex gap-2">
+                                    <div className="w-24 shrink-0">
+                                        <FloatingLabelInput
+                                            label="DDI"
+                                            type="text"
+                                            value={formData.ddi}
+                                            onChange={(e) => setField('ddi', e.target.value.replace(/\D/g, '').slice(0, 3))}
+                                            placeholder="55"
+                                        />
+                                    </div>
+                                    <div className="flex-1">
+                                        <FloatingLabelInput
+                                            label="Telefone"
+                                            type="tel"
+                                            value={formData.phone}
+                                            onChange={(e) => setField('phone', e.target.value.replace(/[^0-9\s\-()]/g, '').slice(0, 15 - (formData.ddi?.length || 0)))}
+                                            required
+                                            error={formErrors.phone}
+                                        />
+                                    </div>
+                                </div>
                                 <FloatingLabelInput
-                                    label="Telefone"
-                                    type="tel"
-                                    value={formData.phone}
-                                    onChange={(e) => setField('phone', e.target.value)}
-                                    required
-                                    error={formErrors.phone}
-                                />
-                                <FloatingLabelInput
-                                    label="CPF/CNPJ"
+                                    label="CPF"
                                     type="text"
                                     value={formData.cpfCnpj}
-                                    onChange={(e) => setField('cpfCnpj', e.target.value)}
+                                    onChange={(e) => {
+                                        const digits = e.target.value.replace(/\D/g, '').slice(0, 11);
+                                        let formatted = digits;
+                                        if (digits.length > 9) formatted = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6,9)}-${digits.slice(9)}`;
+                                        else if (digits.length > 6) formatted = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6)}`;
+                                        else if (digits.length > 3) formatted = `${digits.slice(0,3)}.${digits.slice(3)}`;
+                                        setField('cpfCnpj', formatted);
+                                    }}
                                     required
                                     disabled={!!editingDebtor}
                                     error={formErrors.cpfCnpj}
@@ -513,6 +546,15 @@ export function DebtorFormModal({
                             <h3 className="text-gray-700 mb-4">Endereço</h3>
                             {/* CEP primeiro — auto-preenche os demais campos via ViaCEP */}
                             <div className="grid grid-cols-3 gap-4">
+                                <div className="col-span-2">
+                                    <FloatingLabelCombobox
+                                        label="País"
+                                        value={formData.country}
+                                        onChange={handleCountryChange}
+                                        options={COUNTRIES}
+                                        priorityOptions={priorityCountries}
+                                    />
+                                </div>
                                 <div>
                                     <FloatingLabelInput
                                         label={formData.country && formData.country !== 'Brasil' ? 'Código Postal' : 'CEP'}
@@ -533,15 +575,6 @@ export function DebtorFormModal({
                                     {cepNote && !cepLoading && !cepError && (
                                         <p className="text-xs text-gray-400 mt-1 ml-1">{cepNote}</p>
                                     )}
-                                </div>
-                                <div className="col-span-2">
-                                    <FloatingLabelCombobox
-                                        label="País"
-                                        value={formData.country}
-                                        onChange={handleCountryChange}
-                                        options={COUNTRIES}
-                                        priorityOptions={priorityCountries}
-                                    />
                                 </div>
                             </div>
                             <div className="grid grid-cols-1 gap-4 mt-4">
@@ -731,8 +764,8 @@ export function DebtorFormModal({
                             <Button type="button" variant="outline" icon={X} onClick={handleCancel}>
                                 Cancelar
                             </Button>
-                            <Button type="submit" variant="primary">
-                                Salvar
+                            <Button type="submit" variant="primary" disabled={isSubmitting}>
+                                {isSubmitting ? 'Salvando...' : 'Salvar'}
                             </Button>
                         </div>
                     </form>

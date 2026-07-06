@@ -1,18 +1,18 @@
-import { Negotiation } from '@/types';
+export interface CommissionRule {
+    id: string;
+    paymentMethod: string;
+    percentage: number;
+    createdAt: string;
+    updatedAt: string;
+}
 
 export interface UserCommission {
     userId: string;
     userName: string;
     totalNegotiations: number;
     totalRecovered: number;
+    effectiveRate: number;
     commission: number;
-    commissionRate: number;
-    negotiations: Negotiation[];
-}
-
-export interface CommissionRate {
-    userId: string;
-    rate: number;
 }
 
 export interface CommissionFilters {

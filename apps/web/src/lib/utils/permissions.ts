@@ -62,6 +62,19 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         reports:         { module: 'reports',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         notifications:   { module: 'notifications',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
     },
+    dev: {
+        dashboard:       { module: 'dashboard',       canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        debtors:         { module: 'debtors',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        negotiations:    { module: 'negotiations',    canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        payment_links:   { module: 'payment_links',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        payment_methods: { module: 'payment_methods', canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        receipts:        { module: 'receipts',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        settings:        { module: 'settings',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        users:           { module: 'users',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        audit:           { module: 'audit',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        reports:         { module: 'reports',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        notifications:   { module: 'notifications',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+    },
 };
 
 export const hasPermission = (role: UserRole, module: ModuleName, action: keyof Omit<Permission, 'module'>): boolean => {

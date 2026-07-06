@@ -2,16 +2,19 @@ export enum UserRole {
   ADMIN = 'ADMIN',
   MANAGER = 'MANAGER',
   OPERATOR = 'OPERATOR',
+  DEV = 'DEV',
 }
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.ADMIN]: 'Administrador',
   [UserRole.MANAGER]: 'Gestor',
   [UserRole.OPERATOR]: 'Operador',
+  [UserRole.DEV]: 'Dev',
 };
 
 export const ROLE_HIERARCHY: Record<UserRole, number> = {
-  [UserRole.ADMIN]: 3,
+  [UserRole.ADMIN]: 4,
+  [UserRole.DEV]: 3,
   [UserRole.MANAGER]: 2,
   [UserRole.OPERATOR]: 1,
 };

@@ -11,6 +11,7 @@ interface DebtorModalProps {
     name: string;
     cpfCnpj: string;
     email: string;
+    ddi: string;
     phone: string;
     address: string;
     city: string;
@@ -97,18 +98,31 @@ export function DebtorModal({
                 />
               </div>
               <div className="grid grid-cols-2 gap-4 mt-4">
-                <FloatingLabelInput
-                  label="Telefone"
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  required
-                />
+                <div className="flex gap-2">
+                  <div className="w-24 shrink-0">
+                    <FloatingLabelInput
+                      label="DDI"
+                      type="text"
+                      value={formData.ddi}
+                      onChange={(e) => setFormData({ ...formData, ddi: e.target.value.replace(/\D/g, '').slice(0, 3) })}
+                      placeholder="55"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <FloatingLabelInput
+                      label="Telefone"
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/[^0-9\s\-()]/g, '').slice(0, 15 - (formData.ddi?.length || 0)) })}
+                      required
+                    />
+                  </div>
+                </div>
                 <FloatingLabelInput
                   label="CPF"
                   type="text"
                   value={formData.cpfCnpj}
-                  onChange={(e) => setFormData({ ...formData, cpfCnpj: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, cpfCnpj: e.target.value.replace(/[^0-9.\-/]/g, '') })}
                   required
                 />
               </div>

@@ -7,7 +7,7 @@ export class DebtorMapper {
     return {
       ...prismaRecord,
       status: DEBTOR_STATUS_FROM_PRISMA[prismaRecord.status] ?? prismaRecord.status,
-      debtAmount: toNum(prismaRecord.debtAmount),
+      totalDebt: toNum(prismaRecord.totalDebt),
       debtDate: toDate(prismaRecord.debtDate),
       originalPurchaseAmount: toNum(prismaRecord.originalPurchaseAmount),
       purchaseDate: toDate(prismaRecord.purchaseDate),

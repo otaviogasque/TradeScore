@@ -3,12 +3,15 @@ import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { UpdateNegotiationDto } from '../presentation/update-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
 import { NotificationsService } from '../../notifications/application/notifications.service';
+import { CommissionsRepository } from '../../commissions/infra/commissions.repository';
+import { DEFAULT_COMMISSION_PERCENTAGE } from '../../commissions/domain/commission.entity';
 
 @Injectable()
 export class UpdateNegotiationUseCase {
   constructor(
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly notificationsService: NotificationsService,
+    private readonly commissionsRepository: CommissionsRepository,
   ) {}
 
   async execute(id: string, dto: UpdateNegotiationDto) {
@@ -27,6 +30,23 @@ export class UpdateNegotiationUseCase {
         'Acordo fechado',
         `Negociação com ${(existing as any).debtor?.name ?? 'devedor'} chegou a um acordo.`,
       ).catch(() => {});
+
+      const userId = (existing as any).createdById;
+      const paymentMethod: string = (existing as any).debtor?.paymentMethod ?? '';
+      if (userId) {
+        const rule = paymentMethod
+          ? await this.commissionsRepository.findRuleByPaymentMethod(paymentMethod)
+          : null;
+        const rate = rule ? Number(rule.percentage) : DEFAULT_COMMISSION_PERCENTAGE;
+        const recovered = Number((negotiation as any).amountRecovered ?? (negotiation as any).proposedAmount ?? 0);
+        this.commissionsRepository.createCommission({
+          negotiationId: id,
+          userId,
+          paymentMethod,
+          amount: (recovered * rate) / 100,
+          rate,
+        }).catch(() => {});
+      }
     }
 
     return response;

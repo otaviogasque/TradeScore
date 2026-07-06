@@ -21,6 +21,10 @@ export class UpdateDebtorDto {
 
   @IsOptional()
   @IsString()
+  ddi?: string;
+
+  @IsOptional()
+  @IsString()
   address?: string;
 
   @IsOptional()
@@ -67,7 +71,7 @@ export class UpdateDebtorDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
-  debtAmount?: number;
+  totalDebt?: number;
 
   @IsOptional()
   @IsString()

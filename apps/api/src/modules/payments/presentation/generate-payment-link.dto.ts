@@ -19,7 +19,7 @@ export class GeneratePaymentLinkDto {
 
   @IsOptional()
   @IsString()
-  link?: string;
+  url?: string;
 
   @Type(() => Number)
   @IsNumber()

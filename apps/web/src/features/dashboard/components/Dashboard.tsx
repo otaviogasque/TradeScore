@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { User } from '@/types';
@@ -24,7 +24,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
   useEffect(() => {
     dashboardService.getDebtors().then(data => setAllDebtors(data)).catch(() => {});
     dashboardService.getNegotiations().then(data => setAllNegotiations(data)).catch(() => {});
-    usersService.list().then(data => setAllUsers(data)).catch(() => {});
+    usersService.listAll().then(data => setAllUsers(data)).catch(() => {});
   }, []);
 
   const managers = allUsers.filter((u: any) => u.role === 'admin' || u.role === 'gestor');
@@ -50,7 +50,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           const totalWithFees = d.installments.reduce((acc: number, inst: any) => acc + inst.valor, 0);
           return sum + totalWithFees;
         }
-        return sum + d.debtAmount;
+        return sum + d.totalDebt;
       }, 0);
 
     const activeNegotiations = negotiations.filter(
@@ -96,7 +96,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           const debtDate = new Date(d.debtDate);
           return debtDate <= date && (d.status === 'ativo' || d.status === 'em_negociacao');
         })
-        .reduce((sum: number, d: any) => sum + d.debtAmount, 0);
+        .reduce((sum: number, d: any) => sum + d.totalDebt, 0);
 
       const monthRecovered = negotiations
         .filter((n: any) => {

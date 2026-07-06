@@ -13,14 +13,14 @@ export class GeneratePaymentLinkUseCase {
       ? new Date(dto.expiresAt)
       : calculateDefaultExpiration(dto.expirationDays ?? 7);
 
-    const link = dto.link ?? this.buildInternalLink(dto.negotiationId, dto.installmentId);
+    const url = dto.url ?? this.buildInternalLink(dto.negotiationId, dto.installmentId);
 
     const payment = await this.paymentsRepository.create({
       negotiationId: dto.negotiationId,
       debtorId: dto.debtorId,
       installmentId: dto.installmentId,
       nome: dto.nome,
-      link,
+      url,
       amount: dto.valor,
       paymentMethod: dto.paymentMethod,
       status: 'PENDING',

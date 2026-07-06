@@ -12,18 +12,14 @@ export function useDebtors() {
 
     const loadData = async () => {
         setIsLoading(true);
-        try {
-            const [debtorData, userData] = await Promise.all([
-                debtorsService.list(),
-                usersService.list(),
-            ]);
-            setDebtorsState(debtorData);
-            setSellers(userData);
-        } catch {
-            setError('Erro ao carregar dados');
-        } finally {
-            setIsLoading(false);
-        }
+        const [debtorResult, userResult] = await Promise.allSettled([
+            debtorsService.list(),
+            usersService.listAll(),
+        ]);
+        if (debtorResult.status === 'fulfilled') setDebtorsState(debtorResult.value);
+        else setError('Erro ao carregar dados');
+        if (userResult.status === 'fulfilled') setSellers(userResult.value);
+        setIsLoading(false);
     };
 
     const refreshDebtors = async () => {

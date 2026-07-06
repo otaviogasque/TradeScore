@@ -6,8 +6,14 @@ import { toUserResponse } from '../domain/users.entity';
 export class ListUsersUseCase {
   constructor(private readonly usersRepository: UsersRepository) {}
 
-  async execute() {
-    const users = await this.usersRepository.findAll();
-    return users.map(toUserResponse);
+  async execute(page = 1, limit = 25, search?: string) {
+    const { data, total } = await this.usersRepository.findAll(page, limit, search);
+    return {
+      data: data.map(toUserResponse),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 }
