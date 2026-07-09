@@ -9,6 +9,15 @@ export type InstallmentStatusDraft = 'PENDING' | 'OVERDUE';
 export interface InstallmentDraft {
   sourceRow: InadimplenteSourceRow;
   sequenceNumber: number;
+  /**
+   * true quando a origem grava parcela=0 (visto em ~38% da tabela, sempre
+   * junto com parcelas_total=0): cobranças recorrentes/financiadas por
+   * terceiro (Provi, PayPal recorrente, cheque negativado etc.) que a origem
+   * simplesmente não numera — não é dado ausente/inválido. NÃO tratar como
+   * "parcela única" (1/1): isso é uma suposição de negócio que ainda não foi
+   * validada com o time financeiro. sequenceNumber permanece 0 neste caso.
+   */
+  isUnnumbered: boolean;
   dueDate: Date;
   amount: number;
   status: InstallmentStatusDraft;
@@ -77,9 +86,10 @@ export function mapRowToInstallmentDraft(row: InadimplenteSourceRow): Installmen
   }
 
   const sequenceNumber = Number.parseInt(row.installmentNumber ?? '', 10);
-  if (!Number.isFinite(sequenceNumber) || sequenceNumber <= 0) {
+  if (!Number.isFinite(sequenceNumber) || sequenceNumber < 0) {
     return { ok: false, rejection: { sourceRow: row, reason: 'parcela ausente ou não numérica' } };
   }
+  const isUnnumbered = sequenceNumber === 0;
 
   const amount =
     row.amountCents != null ? row.amountCents / 100 : row.amount != null ? row.amount : null;
@@ -91,7 +101,7 @@ export function mapRowToInstallmentDraft(row: InadimplenteSourceRow): Installmen
 
   return {
     ok: true,
-    installment: { sourceRow: row, sequenceNumber, dueDate, amount, status },
+    installment: { sourceRow: row, sequenceNumber, isUnnumbered, dueDate, amount, status },
   };
 }
 
