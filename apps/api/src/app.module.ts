@@ -14,6 +14,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { FinancialTitlesModule } from './modules/financial-titles/financial-titles.module';
+import { FinancialSyncModule } from './modules/financial-sync/financial-sync.module';
 import { NegotiationsModule } from './modules/negotiations/negotiations.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ReceiptsModule } from './modules/receipts/receipts.module';
@@ -38,6 +39,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     UsersModule,
     CustomersModule,
     FinancialTitlesModule,
+    FinancialSyncModule,
     NegotiationsModule,
     PaymentsModule,
     ReceiptsModule,

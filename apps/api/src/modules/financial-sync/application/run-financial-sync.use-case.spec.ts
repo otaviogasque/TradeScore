@@ -1,0 +1,198 @@
+import { ConflictException } from '@nestjs/common';
+import { RunFinancialSyncUseCase } from './run-financial-sync.use-case';
+import { BigQueryInadimplentesAdapter } from '../infra/bigquery-inadimplentes.adapter';
+import { SyncRunsRepository } from '../infra/sync-runs.repository';
+import { SyncSourceRecordsRepository } from '../infra/sync-source-records.repository';
+import { CustomersRepository } from '../../customers/infra/customers.repository';
+import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
+import { InadimplenteSourceRow } from '../domain/inadimplente-source-row';
+
+function makeRow(overrides: Partial<InadimplenteSourceRow> = {}): InadimplenteSourceRow {
+  return {
+    id: 'row-1',
+    realId: 'mysql-pk-1',
+    dueDate: '2026-08-01',
+    daysOverdue: 0,
+    customerName: 'João Silva',
+    description: 'Curso X',
+    paymentMethod: 'pix',
+    costCenter: 'Vendas',
+    unit: 'SP',
+    installmentNumber: '1',
+    totalInstallments: '2',
+    amount: 150,
+    amountCents: 15000,
+    isWrittenOff: 0,
+    profile: 'lead',
+    email: 'joao@example.com',
+    phone: '11999999999',
+    loadedAt: '2026-07-09T10:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('RunFinancialSyncUseCase', () => {
+  let adapter: Partial<BigQueryInadimplentesAdapter>;
+  let syncRunsRepository: Partial<SyncRunsRepository>;
+  let syncSourceRecordsRepository: Partial<SyncSourceRecordsRepository>;
+  let customersRepository: Partial<CustomersRepository>;
+  let financialTitlesRepository: Partial<FinancialTitlesRepository>;
+  let useCase: RunFinancialSyncUseCase;
+
+  beforeEach(() => {
+    adapter = { fetchAll: jest.fn().mockResolvedValue([]) };
+    syncRunsRepository = {
+      findRunning: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: 'run-1' }),
+      finish: jest.fn().mockResolvedValue({ id: 'run-1', status: 'COMPLETED' }),
+    };
+    syncSourceRecordsRepository = {
+      findCreatedExternalIds: jest.fn().mockResolvedValue(new Set()),
+      findFinancialTitleIdsByGroupKeys: jest.fn().mockResolvedValue(new Map()),
+      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+    };
+    customersRepository = {
+      findByIdentity: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: 'cst-1', name: 'João Silva' }),
+    };
+    financialTitlesRepository = {
+      create: jest.fn().mockResolvedValue({
+        id: 'title-1',
+        installments: [
+          { id: 'inst-1', sequenceNumber: 1 },
+          { id: 'inst-2', sequenceNumber: 2 },
+        ],
+      }),
+      addInstallments: jest.fn().mockResolvedValue([{ id: 'inst-3', sequenceNumber: 3 }]),
+      markWrittenOff: jest.fn().mockResolvedValue({}),
+    };
+
+    useCase = new RunFinancialSyncUseCase(
+      adapter as BigQueryInadimplentesAdapter,
+      syncRunsRepository as SyncRunsRepository,
+      syncSourceRecordsRepository as SyncSourceRecordsRepository,
+      customersRepository as CustomersRepository,
+      financialTitlesRepository as FinancialTitlesRepository,
+    );
+  });
+
+  it('lança ConflictException quando já há uma sincronização em execução', async () => {
+    (syncRunsRepository.findRunning as jest.Mock).mockResolvedValue({ id: 'run-0' });
+
+    await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow(ConflictException);
+    expect(syncRunsRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('cria customer + título novo quando o grupo nunca foi visto', async () => {
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([
+      makeRow({ id: 'r1', realId: 'mysql-1', installmentNumber: '1' }),
+      makeRow({ id: 'r2', realId: 'mysql-2', installmentNumber: '2' }),
+    ]);
+
+    const result = await useCase.execute('INITIAL_LOAD');
+
+    expect(customersRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'João Silva', email: 'joao@example.com' }),
+    );
+    expect(financialTitlesRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: 'cst-1', totalInstallments: 2 }),
+    );
+    expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'CREATED', externalId: 'mysql-1', installmentId: 'inst-1' }),
+        expect.objectContaining({ action: 'CREATED', externalId: 'mysql-2', installmentId: 'inst-2' }),
+      ]),
+    );
+    expect(syncRunsRepository.finish).toHaveBeenCalledWith(
+      'run-1',
+      expect.objectContaining({ status: 'COMPLETED', createdCount: 2, skippedCount: 0, errorCount: 0 }),
+    );
+    expect(result.status).toBe('concluido');
+  });
+
+  it('reaproveita customer existente via findByIdentity em vez de criar duplicado', async () => {
+    (customersRepository.findByIdentity as jest.Mock).mockResolvedValue({ id: 'cst-existente' });
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([makeRow({ id: 'r1' })]);
+
+    await useCase.execute('INITIAL_LOAD');
+
+    expect(customersRepository.create).not.toHaveBeenCalled();
+    expect(financialTitlesRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: 'cst-existente' }),
+    );
+  });
+
+  it('pula (SKIPPED_EXISTING) linhas já processadas em execução anterior', async () => {
+    (syncSourceRecordsRepository.findCreatedExternalIds as jest.Mock).mockResolvedValue(
+      new Set(['mysql-1']),
+    );
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([makeRow({ id: 'r1', realId: 'mysql-1' })]);
+
+    await useCase.execute('DAILY_INCREMENTAL');
+
+    expect(financialTitlesRepository.create).not.toHaveBeenCalled();
+    expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ action: 'SKIPPED_EXISTING', externalId: 'mysql-1' }),
+    ]);
+  });
+
+  it('anexa parcelas novas a um título já existente para o mesmo groupKey', async () => {
+    (syncSourceRecordsRepository.findFinancialTitleIdsByGroupKeys as jest.Mock).mockImplementation(
+      async (_source: string, groupKeys: string[]) => {
+        const map = new Map<string, string>();
+        map.set(groupKeys[0], 'title-existente');
+        return map;
+      },
+    );
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([makeRow({ id: 'r3', realId: 'mysql-3', installmentNumber: '3' })]);
+
+    await useCase.execute('DAILY_INCREMENTAL');
+
+    expect(financialTitlesRepository.create).not.toHaveBeenCalled();
+    expect(financialTitlesRepository.addInstallments).toHaveBeenCalledWith(
+      'title-existente',
+      expect.arrayContaining([expect.objectContaining({ sequenceNumber: 3 })]),
+    );
+    expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({
+        action: 'CREATED',
+        financialTitleId: 'title-existente',
+        installmentId: 'inst-3',
+      }),
+    ]);
+  });
+
+  it('marca isWrittenOff no título quando eh_distrato=1 em qualquer linha do grupo', async () => {
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([makeRow({ id: 'r1', isWrittenOff: 1 })]);
+
+    await useCase.execute('INITIAL_LOAD');
+
+    expect(financialTitlesRepository.markWrittenOff).toHaveBeenCalledWith('title-1');
+  });
+
+  it('registra linhas rejeitadas como ERROR no ledger sem interromper o restante', async () => {
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([
+      makeRow({ id: 'r1', realId: 'mysql-1', dueDate: null }),
+      makeRow({ id: 'r2', realId: 'mysql-2', installmentNumber: '1' }),
+    ]);
+
+    await useCase.execute('INITIAL_LOAD');
+
+    expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'ERROR', externalId: 'mysql-1' }),
+      ]),
+    );
+  });
+
+  it('marca o SyncRun como FAILED e propaga o erro quando o adapter falha', async () => {
+    (adapter.fetchAll as jest.Mock).mockRejectedValue(new Error('BigQuery indisponível'));
+
+    await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow('BigQuery indisponível');
+
+    expect(syncRunsRepository.finish).toHaveBeenCalledWith(
+      'run-1',
+      expect.objectContaining({ status: 'FAILED', errorMessage: 'BigQuery indisponível' }),
+    );
+  });
+});

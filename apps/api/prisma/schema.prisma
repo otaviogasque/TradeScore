@@ -235,8 +235,9 @@ model FinancialTitle {
   updatedAt         DateTime             @updatedAt
   deletedAt         DateTime?
 
-  customer     Customer      @relation(fields: [customerId], references: [id])
-  installments Installment[]
+  customer          Customer           @relation(fields: [customerId], references: [id])
+  installments      Installment[]
+  syncSourceRecords SyncSourceRecord[]
 
   @@index([customerId])
   @@index([status])
@@ -407,20 +408,31 @@ model SyncRun {
 }
 
 model SyncSourceRecord {
-  id            String           @id @default(uuid())
-  syncRunId     String
-  sourceSystem  String
-  externalId    String
-  action        SyncRecordAction
-  installmentId String?
-  rawPayload    Json
-  errorMessage  String?
-  createdAt     DateTime         @default(now())
+  id               String           @id @default(uuid())
+  syncRunId        String
+  sourceSystem     String
+  // Identificador técnico do registro na origem (ex.: real_id do BigQuery,
+  // que identifica cada parcela individualmente) — usado como chave de
+  // idempotência/rastreabilidade da sincronização.
+  externalId       String
+  // Chave de agrupamento calculada pela FinancialTitleGroupingStrategy do
+  // adapter (não é um campo da origem) — existe apenas para o adapter
+  // resolver, em execuções futuras, qual FinancialTitle já representa aquele
+  // agrupamento. FinancialTitle/Installment nunca leem este campo.
+  externalGroupId  String?
+  action           SyncRecordAction
+  financialTitleId String?
+  installmentId    String?
+  rawPayload       Json
+  errorMessage     String?
+  createdAt        DateTime         @default(now())
 
-  syncRun     SyncRun      @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
-  installment Installment? @relation(fields: [installmentId], references: [id])
+  syncRun        SyncRun         @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+  financialTitle FinancialTitle? @relation(fields: [financialTitleId], references: [id])
+  installment    Installment?    @relation(fields: [installmentId], references: [id])
 
   @@index([sourceSystem, externalId])
+  @@index([sourceSystem, externalGroupId])
   @@index([syncRunId])
   @@map("sync_source_records")
 }

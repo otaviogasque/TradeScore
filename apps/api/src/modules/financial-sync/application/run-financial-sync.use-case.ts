@@ -1,0 +1,222 @@
+import { ConflictException, Injectable } from '@nestjs/common';
+import { SyncRunType } from '@prisma/client';
+import { BigQueryInadimplentesAdapter } from '../infra/bigquery-inadimplentes.adapter';
+import { SyncRunsRepository } from '../infra/sync-runs.repository';
+import { SyncSourceRecordInput, SyncSourceRecordsRepository } from '../infra/sync-source-records.repository';
+import { CustomersRepository } from '../../customers/infra/customers.repository';
+import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
+import {
+  externalIdFor,
+  GroupedInadimplenteTitle,
+  InstallmentDraft,
+  groupInadimplenteRows,
+} from '../domain/financial-sync.mapper';
+import { BIGQUERY_INADIMPLENTES_SOURCE } from '../domain/inadimplente-source-row';
+import { toSyncRunResponse } from '../domain/sync-run.entity';
+
+@Injectable()
+export class RunFinancialSyncUseCase {
+  constructor(
+    private readonly adapter: BigQueryInadimplentesAdapter,
+    private readonly syncRunsRepository: SyncRunsRepository,
+    private readonly syncSourceRecordsRepository: SyncSourceRecordsRepository,
+    private readonly customersRepository: CustomersRepository,
+    private readonly financialTitlesRepository: FinancialTitlesRepository,
+  ) {}
+
+  async execute(type: SyncRunType, triggeredById?: string) {
+    const running = await this.syncRunsRepository.findRunning();
+    if (running) {
+      throw new ConflictException('Já existe uma sincronização em execução.');
+    }
+
+    const syncRun = await this.syncRunsRepository.create({ type, triggeredById });
+
+    let createdCount = 0;
+    let skippedCount = 0;
+    let errorCount = 0;
+    const ledger: SyncSourceRecordInput[] = [];
+
+    try {
+      const rows = await this.adapter.fetchAll();
+      const { groups, rejections } = groupInadimplenteRows(rows);
+
+      for (const rejection of rejections) {
+        errorCount++;
+        ledger.push({
+          syncRunId: syncRun.id,
+          sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,
+          externalId: externalIdFor(rejection.sourceRow),
+          action: 'ERROR',
+          rawPayload: rejection.sourceRow,
+          errorMessage: rejection.reason,
+        });
+      }
+
+      const allExternalIds = groups.flatMap((group) =>
+        group.installments.map((installment) => externalIdFor(installment.sourceRow)),
+      );
+      const alreadyCreated = await this.syncSourceRecordsRepository.findCreatedExternalIds(
+        BIGQUERY_INADIMPLENTES_SOURCE,
+        allExternalIds,
+      );
+
+      const groupKeys = groups.map((group) => group.groupKey);
+      const existingTitleByGroupKey = await this.syncSourceRecordsRepository.findFinancialTitleIdsByGroupKeys(
+        BIGQUERY_INADIMPLENTES_SOURCE,
+        groupKeys,
+      );
+
+      for (const group of groups) {
+        const { newInstallments, skippedInstallments } = this.splitByIdempotency(group, alreadyCreated);
+
+        for (const installment of skippedInstallments) {
+          skippedCount++;
+          ledger.push({
+            syncRunId: syncRun.id,
+            sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,
+            externalId: externalIdFor(installment.sourceRow),
+            externalGroupId: group.groupKey,
+            action: 'SKIPPED_EXISTING',
+            rawPayload: installment.sourceRow,
+          });
+        }
+
+        if (newInstallments.length === 0) continue;
+
+        const existingTitleId = existingTitleByGroupKey.get(group.groupKey);
+
+        if (existingTitleId) {
+          await this.appendToExistingTitle(existingTitleId, group, newInstallments, syncRun.id, ledger);
+        } else {
+          await this.createCustomerAndTitle(group, newInstallments, syncRun.id, ledger);
+        }
+        createdCount += newInstallments.length;
+      }
+
+      await this.syncSourceRecordsRepository.createMany(ledger);
+
+      const finished = await this.syncRunsRepository.finish(syncRun.id, {
+        status: 'COMPLETED',
+        totalRecords: rows.length,
+        createdCount,
+        skippedCount,
+        errorCount,
+      });
+      return toSyncRunResponse(finished);
+    } catch (error: any) {
+      await this.syncSourceRecordsRepository.createMany(ledger);
+      await this.syncRunsRepository.finish(syncRun.id, {
+        status: 'FAILED',
+        createdCount,
+        skippedCount,
+        errorCount,
+        errorMessage: error?.message ?? 'Erro desconhecido durante a sincronização',
+      });
+      throw error;
+    }
+  }
+
+  private splitByIdempotency(group: GroupedInadimplenteTitle, alreadyCreated: Set<string>) {
+    const newInstallments: InstallmentDraft[] = [];
+    const skippedInstallments: InstallmentDraft[] = [];
+    for (const installment of group.installments) {
+      if (alreadyCreated.has(externalIdFor(installment.sourceRow))) skippedInstallments.push(installment);
+      else newInstallments.push(installment);
+    }
+    return { newInstallments, skippedInstallments };
+  }
+
+  private async appendToExistingTitle(
+    financialTitleId: string,
+    group: GroupedInadimplenteTitle,
+    newInstallments: InstallmentDraft[],
+    syncRunId: string,
+    ledger: SyncSourceRecordInput[],
+  ) {
+    const created = await this.financialTitlesRepository.addInstallments(
+      financialTitleId,
+      newInstallments.map((installment) => ({
+        sequenceNumber: installment.sequenceNumber,
+        dueDate: installment.dueDate,
+        amount: installment.amount,
+        status: installment.status,
+      })),
+    );
+    if (group.title.isWrittenOff) {
+      await this.financialTitlesRepository.markWrittenOff(financialTitleId);
+    }
+
+    const draftBySequence = new Map(newInstallments.map((i) => [i.sequenceNumber, i]));
+    for (const installmentRow of created) {
+      const draft = draftBySequence.get(installmentRow.sequenceNumber);
+      if (!draft) continue;
+      ledger.push({
+        syncRunId,
+        sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,
+        externalId: externalIdFor(draft.sourceRow),
+        externalGroupId: group.groupKey,
+        action: 'CREATED',
+        financialTitleId,
+        installmentId: installmentRow.id,
+        rawPayload: draft.sourceRow,
+      });
+    }
+  }
+
+  private async createCustomerAndTitle(
+    group: GroupedInadimplenteTitle,
+    newInstallments: InstallmentDraft[],
+    syncRunId: string,
+    ledger: SyncSourceRecordInput[],
+  ) {
+    let customer = await this.customersRepository.findByIdentity({
+      email: group.customerIdentity.email ?? undefined,
+      phone: group.customerIdentity.phone ?? undefined,
+    });
+    if (!customer) {
+      customer = await this.customersRepository.create({
+        name: group.customerIdentity.name,
+        email: group.customerIdentity.email,
+        phone: group.customerIdentity.phone,
+        tag: group.customerIdentity.profile,
+      });
+    }
+
+    const totalAmount = newInstallments.reduce((sum, installment) => sum + installment.amount, 0);
+    const title = await this.financialTitlesRepository.create({
+      customerId: customer.id,
+      description: group.title.description ?? undefined,
+      costCenter: group.title.costCenter ?? undefined,
+      unit: group.title.unit ?? undefined,
+      paymentMethod: group.title.paymentMethod ?? undefined,
+      totalInstallments: newInstallments.length,
+      totalAmount,
+      installments: newInstallments.map((installment) => ({
+        sequenceNumber: installment.sequenceNumber,
+        dueDate: installment.dueDate,
+        amount: installment.amount,
+        status: installment.status,
+      })),
+    });
+    if (group.title.isWrittenOff) {
+      await this.financialTitlesRepository.markWrittenOff(title.id);
+    }
+
+    const draftBySequence = new Map(newInstallments.map((i) => [i.sequenceNumber, i]));
+    for (const installmentRow of title.installments) {
+      const draft = draftBySequence.get(installmentRow.sequenceNumber);
+      if (!draft) continue;
+      ledger.push({
+        syncRunId,
+        sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,
+        externalId: externalIdFor(draft.sourceRow),
+        externalGroupId: group.groupKey,
+        action: 'CREATED',
+        financialTitleId: title.id,
+        installmentId: installmentRow.id,
+        rawPayload: draft.sourceRow,
+      });
+    }
+  }
+}

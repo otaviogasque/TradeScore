@@ -47,6 +47,26 @@ export class CustomersRepository {
     return this.prisma.customer.create({ data });
   }
 
+  /**
+   * Dedupe usada pelo adapter de sincronização: email tem prioridade sobre
+   * telefone; nome nunca é usado como chave (alta taxa de falso positivo).
+   */
+  async findByIdentity(identity: { email?: string; phone?: string }) {
+    if (identity.email) {
+      const byEmail = await this.prisma.customer.findFirst({
+        where: { email: { equals: identity.email, mode: 'insensitive' }, deletedAt: null },
+      });
+      if (byEmail) return byEmail;
+    }
+    if (identity.phone) {
+      const byPhone = await this.prisma.customer.findFirst({
+        where: { phone: identity.phone, deletedAt: null },
+      });
+      if (byPhone) return byPhone;
+    }
+    return null;
+  }
+
   update(id: string, data: any) {
     return this.prisma.customer.update({ where: { id }, data });
   }

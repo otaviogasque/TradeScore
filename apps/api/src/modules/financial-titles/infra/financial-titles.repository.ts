@@ -13,7 +13,12 @@ export class FinancialTitlesRepository {
     paymentMethod?: string;
     totalInstallments: number;
     totalAmount?: number;
-    installments: { sequenceNumber: number; dueDate: Date; amount: number }[];
+    installments: {
+      sequenceNumber: number;
+      dueDate: Date;
+      amount: number;
+      status?: 'PENDING' | 'OVERDUE';
+    }[];
   }) {
     const { installments, ...titleData } = data;
     return this.prisma.financialTitle.create({
@@ -44,6 +49,27 @@ export class FinancialTitlesRepository {
     return this.prisma.installment.findMany({
       where: { financialTitleId, deletedAt: null },
       orderBy: { sequenceNumber: 'asc' },
+    });
+  }
+
+  addInstallments(
+    financialTitleId: string,
+    installments: {
+      sequenceNumber: number;
+      dueDate: Date;
+      amount: number;
+      status: 'PENDING' | 'OVERDUE';
+    }[],
+  ) {
+    return this.prisma.installment.createManyAndReturn({
+      data: installments.map((installment) => ({ ...installment, financialTitleId })),
+    });
+  }
+
+  markWrittenOff(financialTitleId: string) {
+    return this.prisma.financialTitle.update({
+      where: { id: financialTitleId },
+      data: { isWrittenOff: true },
     });
   }
 }
