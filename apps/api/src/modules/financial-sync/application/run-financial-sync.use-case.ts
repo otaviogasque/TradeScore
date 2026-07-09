@@ -14,6 +14,19 @@ import {
 import { BIGQUERY_INADIMPLENTES_SOURCE } from '../domain/inadimplente-source-row';
 import { toSyncRunResponse } from '../domain/sync-run.entity';
 
+/**
+ * Correlaciona um installment recém-persistido de volta ao seu draft de
+ * origem. sequenceNumber sozinho não é único dentro do grupo quando a linha
+ * é "não numerada" (isUnnumbered — parcela=0 na origem): um mesmo título pode
+ * ter várias parcelas com sequenceNumber=0, uma por vencimento. Usar
+ * sequenceNumber+dueDate evita colapsar essas parcelas na mesma entrada do
+ * ledger (o que quebraria a idempotência da sincronização nas próximas
+ * execuções).
+ */
+function installmentCorrelationKey(part: { sequenceNumber: number; dueDate: Date | string }): string {
+  return `${part.sequenceNumber}|${new Date(part.dueDate).getTime()}`;
+}
+
 @Injectable()
 export class RunFinancialSyncUseCase {
   constructor(
@@ -147,9 +160,9 @@ export class RunFinancialSyncUseCase {
       await this.financialTitlesRepository.markWrittenOff(financialTitleId);
     }
 
-    const draftBySequence = new Map(newInstallments.map((i) => [i.sequenceNumber, i]));
+    const draftByKey = new Map(newInstallments.map((i) => [installmentCorrelationKey(i), i]));
     for (const installmentRow of created) {
-      const draft = draftBySequence.get(installmentRow.sequenceNumber);
+      const draft = draftByKey.get(installmentCorrelationKey(installmentRow));
       if (!draft) continue;
       ledger.push({
         syncRunId,
@@ -203,9 +216,9 @@ export class RunFinancialSyncUseCase {
       await this.financialTitlesRepository.markWrittenOff(title.id);
     }
 
-    const draftBySequence = new Map(newInstallments.map((i) => [i.sequenceNumber, i]));
+    const draftByKey = new Map(newInstallments.map((i) => [installmentCorrelationKey(i), i]));
     for (const installmentRow of title.installments) {
-      const draft = draftBySequence.get(installmentRow.sequenceNumber);
+      const draft = draftByKey.get(installmentCorrelationKey(installmentRow));
       if (!draft) continue;
       ledger.push({
         syncRunId,

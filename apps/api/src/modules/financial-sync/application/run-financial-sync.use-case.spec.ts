@@ -59,11 +59,13 @@ describe('RunFinancialSyncUseCase', () => {
       create: jest.fn().mockResolvedValue({
         id: 'title-1',
         installments: [
-          { id: 'inst-1', sequenceNumber: 1 },
-          { id: 'inst-2', sequenceNumber: 2 },
+          { id: 'inst-1', sequenceNumber: 1, dueDate: new Date('2026-08-01') },
+          { id: 'inst-2', sequenceNumber: 2, dueDate: new Date('2026-08-01') },
         ],
       }),
-      addInstallments: jest.fn().mockResolvedValue([{ id: 'inst-3', sequenceNumber: 3 }]),
+      addInstallments: jest
+        .fn()
+        .mockResolvedValue([{ id: 'inst-3', sequenceNumber: 3, dueDate: new Date('2026-08-01') }]),
       markWrittenOff: jest.fn().mockResolvedValue({}),
     };
 
@@ -160,6 +162,43 @@ describe('RunFinancialSyncUseCase', () => {
         installmentId: 'inst-3',
       }),
     ]);
+  });
+
+  it('correlaciona corretamente parcelas não numeradas (mesmo sequenceNumber=0) por dueDate, sem colapsar nem trocar externalId no ledger', async () => {
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([
+      makeRow({
+        id: 'r1',
+        realId: 'mysql-1',
+        installmentNumber: '0',
+        totalInstallments: '0',
+        dueDate: '2026-01-10',
+      }),
+      makeRow({
+        id: 'r2',
+        realId: 'mysql-2',
+        installmentNumber: '0',
+        totalInstallments: '0',
+        dueDate: '2026-02-10',
+      }),
+    ]);
+    // Repositório devolve em ordem diferente da entrada para garantir que a
+    // correlação não depende de posição no array, só de sequenceNumber+dueDate.
+    (financialTitlesRepository.create as jest.Mock).mockResolvedValue({
+      id: 'title-1',
+      installments: [
+        { id: 'inst-fev', sequenceNumber: 0, dueDate: new Date('2026-02-10') },
+        { id: 'inst-jan', sequenceNumber: 0, dueDate: new Date('2026-01-10') },
+      ],
+    });
+
+    await useCase.execute('INITIAL_LOAD');
+
+    expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'CREATED', externalId: 'mysql-1', installmentId: 'inst-jan' }),
+        expect.objectContaining({ action: 'CREATED', externalId: 'mysql-2', installmentId: 'inst-fev' }),
+      ]),
+    );
   });
 
   it('marca isWrittenOff no título quando eh_distrato=1 em qualquer linha do grupo', async () => {

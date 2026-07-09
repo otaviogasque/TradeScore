@@ -73,6 +73,25 @@ describe('mapRowToInstallmentDraft', () => {
     expect(mapRowToInstallmentDraft(makeRow({ installmentNumber: 'abc' })).ok).toBe(false);
   });
 
+  it('rejeita quando parcela é negativa', () => {
+    expect(mapRowToInstallmentDraft(makeRow({ installmentNumber: '-1' })).ok).toBe(false);
+  });
+
+  it('aceita parcela=0 como não numerada pela origem (não rejeita)', () => {
+    const result = mapRowToInstallmentDraft(makeRow({ installmentNumber: '0', totalInstallments: '0' }));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.installment.sequenceNumber).toBe(0);
+      expect(result.installment.isUnnumbered).toBe(true);
+    }
+  });
+
+  it('marca isUnnumbered=false quando a parcela vem numerada pela origem', () => {
+    const result = mapRowToInstallmentDraft(makeRow({ installmentNumber: '1' }));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.installment.isUnnumbered).toBe(false);
+  });
+
   it('rejeita quando valor e valor_cents estão ausentes', () => {
     expect(mapRowToInstallmentDraft(makeRow({ amount: null, amountCents: null })).ok).toBe(false);
   });
@@ -143,5 +162,18 @@ describe('groupInadimplenteRows', () => {
     const { groups, rejections } = groupInadimplenteRows(rows);
     expect(groups[0].installments).toHaveLength(1);
     expect(rejections).toHaveLength(1);
+  });
+
+  it('mantém todas as parcelas não numeradas (parcela=0) do mesmo grupo, sem descartar nenhuma', () => {
+    const rows = [
+      makeRow({ id: 'r1', realId: 'mysql-1', installmentNumber: '0', totalInstallments: '0', dueDate: '2026-01-10' }),
+      makeRow({ id: 'r2', realId: 'mysql-2', installmentNumber: '0', totalInstallments: '0', dueDate: '2026-02-10' }),
+      makeRow({ id: 'r3', realId: 'mysql-3', installmentNumber: '0', totalInstallments: '0', dueDate: '2026-03-10' }),
+    ];
+    const { groups, rejections } = groupInadimplenteRows(rows);
+    expect(rejections).toHaveLength(0);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].installments).toHaveLength(3);
+    expect(groups[0].installments.every((i) => i.isUnnumbered)).toBe(true);
   });
 });
