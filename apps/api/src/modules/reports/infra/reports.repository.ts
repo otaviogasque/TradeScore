@@ -6,15 +6,15 @@ export class ReportsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async getSummary() {
-    const [totalDebtors, totalNegotiations, totalPayments, amountAgg] = await Promise.all([
-      this.prisma.debtor.count(),
+    const [totalCustomers, totalNegotiations, totalPayments, amountAgg] = await Promise.all([
+      this.prisma.customer.count(),
       this.prisma.negotiation.count(),
       this.prisma.paymentLink.count({ where: { status: 'PAID' } }),
       this.prisma.negotiation.aggregate({ _sum: { amountRecovered: true, proposedAmount: true } }),
     ]);
 
     return {
-      totalDebtors,
+      totalCustomers,
       totalNegotiations,
       totalPayments,
       amountRecovered: amountAgg._sum.amountRecovered,
@@ -22,8 +22,8 @@ export class ReportsRepository {
     };
   }
 
-  async getDebtorsByStatus() {
-    const grouped = await this.prisma.debtor.groupBy({
+  async getFinancialTitlesByStatus() {
+    const grouped = await this.prisma.financialTitle.groupBy({
       by: ['status'],
       _count: { _all: true },
     });

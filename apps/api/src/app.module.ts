@@ -12,7 +12,8 @@ import { PrismaModule } from './infra/prisma/prisma.module';
 import { BigQueryModule } from './infra/bigquery/bigquery.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
-import { DebtorsModule } from './modules/debtors/debtors.module';
+import { CustomersModule } from './modules/customers/customers.module';
+import { FinancialTitlesModule } from './modules/financial-titles/financial-titles.module';
 import { NegotiationsModule } from './modules/negotiations/negotiations.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ReceiptsModule } from './modules/receipts/receipts.module';
@@ -35,7 +36,8 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     BigQueryModule,
     AuthModule,
     UsersModule,
-    DebtorsModule,
+    CustomersModule,
+    FinancialTitlesModule,
     NegotiationsModule,
     PaymentsModule,
     ReceiptsModule,
