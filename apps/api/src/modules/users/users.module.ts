@@ -5,11 +5,20 @@ import { ListUsersUseCase } from './application/list-users.use-case';
 import { GetUserUseCase } from './application/get-user.use-case';
 import { UpdateUserUseCase } from './application/update-user.use-case';
 import { DeleteUserUseCase } from './application/delete-user.use-case';
+import { SyncSpotUsersUseCase } from './application/sync-spot-users.use-case';
 import { UsersRepository } from './infra/users.repository';
 
 @Module({
   controllers: [UsersController],
-  providers: [CreateUsersUseCase, ListUsersUseCase, GetUserUseCase, UpdateUserUseCase, DeleteUserUseCase, UsersRepository],
+  providers: [
+    CreateUsersUseCase,
+    ListUsersUseCase,
+    GetUserUseCase,
+    UpdateUserUseCase,
+    DeleteUserUseCase,
+    SyncSpotUsersUseCase,
+    UsersRepository,
+  ],
   exports: [UsersRepository],
 })
 export class UsersModule {}
