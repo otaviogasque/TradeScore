@@ -3,7 +3,7 @@
 import { useState, useRef } from 'react';
 import { Upload, Download, X, CheckCircle, AlertCircle, Info } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { debtorsService } from '@/features/debtors/services/debtors.service';
+import { customersService } from '@/features/customers/services/customers.service';
 
 interface ImportResult {
     created: number;
@@ -23,7 +23,7 @@ function downloadTemplate() {
     a.click();
 }
 
-export function DebtorImportModal({ onClose, onSuccess }: Props) {
+export function CustomerImportModal({ onClose, onSuccess }: Props) {
     const [file, setFile] = useState<File | null>(null);
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState<ImportResult | null>(null);
@@ -57,7 +57,7 @@ export function DebtorImportModal({ onClose, onSuccess }: Props) {
         setLoading(true);
         setError(null);
         try {
-            const res = await debtorsService.importCSV(file);
+            const res = await customersService.importCSV(file);
             setResult(res);
             if (res.created > 0) onSuccess();
         } catch (err: any) {

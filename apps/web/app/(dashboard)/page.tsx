@@ -22,7 +22,7 @@ export default function DashboardPage() {
         <Dashboard
             currentUser={currentUser}
             onNavigate={(page) => router.push(`/${page}`)}
-            onCreateDebtor={() => router.push('/debtors')}
+            onCreateCustomer={() => router.push('/customers')}
         />
     );
 }

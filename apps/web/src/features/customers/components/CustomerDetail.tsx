@@ -1,35 +1,36 @@
 'use client';
 
-import { useState } from 'react';
-import { User, Debtor, NegotiationInstallment, Receipt } from '@/types';
+import { useState, useMemo } from 'react';
+import { User } from '@/types';
+import { Customer } from '@/features/customers/types/customer.types';
 import { canEditInModule } from '@/lib/utils/permissions';
-import { formatCurrency, formatDate, formatPhone, formatCPFCNPJ, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
-import { ArrowLeft, Edit2, FileText, CheckCircle, ChevronDown, ChevronUp, Plus } from 'lucide-react';
+import { formatCurrency, formatPhone, formatCPFCNPJ, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
+import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { useDebtorDetail } from '@/features/debtors/hooks/useDebtorDetail';
-import { DebtorInstallments } from '@/features/debtors/components/DebtorInstallments';
-import { DebtorNegotiations } from '@/features/debtors/components/DebtorNegotiations';
-import { DebtorNotesModal } from '@/features/debtors/components/DebtorNotesModal';
-import { DebtorReceiptUploadModal } from '@/features/debtors/components/DebtorReceiptUploadModal';
-import { DebtorViewReceiptModal } from '@/features/debtors/components/DebtorViewReceiptModal';
-import { DebtorManualApprovalModal } from '@/features/debtors/components/DebtorManualApprovalModal';
+import { useCustomerDetail } from '@/features/customers/hooks/useCustomerDetail';
+import { CustomerInstallments } from '@/features/customers/components/CustomerInstallments';
+import { CustomerNegotiations } from '@/features/customers/components/CustomerNegotiations';
+import { CustomerNotesModal } from '@/features/customers/components/CustomerNotesModal';
+import { CustomerReceiptUploadModal } from '@/features/customers/components/CustomerReceiptUploadModal';
+import { CustomerViewReceiptModal } from '@/features/customers/components/CustomerViewReceiptModal';
+import { CustomerManualApprovalModal } from '@/features/customers/components/CustomerManualApprovalModal';
 
-interface DebtorDetailProps {
-    debtor: Debtor;
+interface CustomerDetailProps {
+    customer: Customer;
     currentUser: User;
     onBack: () => void;
-    onEdit: (debtor: Debtor) => void;
-    onCreateNegotiation?: (debtor: Debtor) => void;
-    onShowPaymentLinks?: (debtor: Debtor) => void;
+    onEdit: (customer: Customer) => void;
+    onCreateNegotiation?: (customer: Customer) => void;
+    onShowPaymentLinks?: (customer: Customer) => void;
 }
 
-export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: DebtorDetailProps) {
+export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: CustomerDetailProps) {
     const {
-        negotiations, lockInfo, localReceipts, stickyNotes,
-        installmentStats, minNegotiationValue, currentDebt, canMarkAsPaid,
-        getDaysOverdue, handleMarkAsPaid, handleSaveNotes, handleDeleteNote,
+        negotiations, titles, lockInfo, localReceipts, stickyNotes,
+        installmentStats, minNegotiationValue, currentDebt,
+        getDaysOverdue, handleSaveNotes, handleDeleteNote,
         confirmUploadReceipt, handleViewReceipt, handleManualApproval, getRoleColor,
-    } = useDebtorDetail(debtor, currentUser, onBack);
+    } = useCustomerDetail(customer, currentUser, onBack);
 
     const isOperator = currentUser.role === 'operador';
     const lockedByOther = isOperator && !!lockInfo.lockedById && lockInfo.lockedById !== currentUser.id;
@@ -38,49 +39,50 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [showDebtSection, setShowDebtSection] = useState(true);
 
-    // Receipt upload
+    // Receipt upload (por negociação — o backend ainda não vincula parcelas
+    // individuais a uma negociação, ver useCustomerDetail)
     const [showReceiptModal, setShowReceiptModal] = useState(false);
-    const [selectedInstallment, setSelectedInstallment] = useState<NegotiationInstallment | null>(null);
-    const [selectedNegotiationId, setSelectedNegotiationId] = useState('');
+    const [negotiationIdForReceipt, setNegotiationIdForReceipt] = useState('');
 
     // View receipt
-    const [viewingReceipt, setViewingReceipt] = useState<Receipt | null>(null);
+    const [viewingReceiptId, setViewingReceiptId] = useState<string | null>(null);
 
-    // Manual approval
+    // Manual approval (por negociação)
     const [showManualApprovalModal, setShowManualApprovalModal] = useState(false);
-    const [installmentForApproval, setInstallmentForApproval] = useState<NegotiationInstallment | null>(null);
     const [negotiationIdForApproval, setNegotiationIdForApproval] = useState('');
 
-    const handleUploadReceipt = (installment: NegotiationInstallment, negotiationId: string) => {
-        setSelectedInstallment(installment);
-        setSelectedNegotiationId(negotiationId);
+    const originalAmount = useMemo(
+        () => titles.reduce((sum, t) => sum + (t.totalAmount ?? 0), 0),
+        [titles],
+    );
+
+    const allInstallments = useMemo(() => titles.flatMap(t => t.installments ?? []), [titles]);
+
+    const handleUploadReceipt = (negotiationId: string) => {
+        setNegotiationIdForReceipt(negotiationId);
         setShowReceiptModal(true);
     };
 
     const handleConfirmReceipt = async (file: File, fileData: string) => {
-        if (!selectedInstallment || !selectedNegotiationId) return;
-        await confirmUploadReceipt(selectedInstallment, selectedNegotiationId, file, fileData);
+        if (!negotiationIdForReceipt) return;
+        await confirmUploadReceipt(negotiationIdForReceipt, file, fileData);
         setShowReceiptModal(false);
-        setSelectedInstallment(null);
-        setSelectedNegotiationId('');
+        setNegotiationIdForReceipt('');
     };
 
     const handleViewReceiptById = (receiptId: string) => {
-        const receipt = handleViewReceipt(receiptId);
-        if (receipt) setViewingReceipt(receipt);
+        setViewingReceiptId(receiptId);
     };
 
-    const handleOpenManualApproval = (installment: NegotiationInstallment, negotiationId: string) => {
-        setInstallmentForApproval(installment);
+    const handleOpenManualApproval = (negotiationId: string) => {
         setNegotiationIdForApproval(negotiationId);
         setShowManualApprovalModal(true);
     };
 
     const handleConfirmManualApproval = async () => {
-        if (!installmentForApproval || !negotiationIdForApproval) return;
-        await handleManualApproval(installmentForApproval, negotiationIdForApproval);
+        if (!negotiationIdForApproval) return;
+        await handleManualApproval(negotiationIdForApproval);
         setShowManualApprovalModal(false);
-        setInstallmentForApproval(null);
         setNegotiationIdForApproval('');
     };
 
@@ -93,23 +95,17 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                         <button onClick={onBack} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Voltar">
                             <ArrowLeft className="w-5 h-5" />
                         </button>
-                        <h1 className="text-gray-900 text-[20px] md:text-[24px] font-semibold truncate">{debtor.name}</h1>
+                        <h1 className="text-gray-900 text-[20px] md:text-[24px] font-semibold truncate">{customer.name}</h1>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 md:gap-3 justify-end">
-                        <span className={`px-3 py-1 rounded-full text-xs md:text-sm ${getStatusColor(debtor.status)}`}>
-                            Status: {getStatusLabel(debtor.status)}
+                        <span className={`px-3 py-1 rounded-full text-xs md:text-sm ${getStatusColor(customer.status)}`}>
+                            Status: {getStatusLabel(customer.status)}
                         </span>
-                        {canMarkAsPaid && currentUser.role !== 'operador' && (
-                            <Button variant="outline" icon={CheckCircle} onClick={handleMarkAsPaid} className="border-green-600 text-green-600 hover:bg-green-50 flex-1 sm:flex-initial">
-                                <span className="hidden sm:inline">Marcar como Adimplente</span>
-                                <span className="sm:hidden">Adimplente</span>
-                            </Button>
-                        )}
                         <Button variant="outline" icon={FileText} onClick={() => setShowNotesModal(true)} className="flex-1 sm:flex-initial">
                             Notas
                         </Button>
-                        {canEditInModule(currentUser.role, 'debtors') && (
-                            <Button variant="outline" icon={Edit2} onClick={() => onEdit(debtor)} className="flex-1 sm:flex-initial">
+                        {canEditInModule(currentUser.role, 'customers') && (
+                            <Button variant="outline" icon={Edit2} onClick={() => onEdit(customer)} className="flex-1 sm:flex-initial">
                                 Editar
                             </Button>
                         )}
@@ -117,7 +113,7 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                             <Button
                                 variant="primary"
                                 icon={Plus}
-                                onClick={() => onCreateNegotiation?.(debtor)}
+                                onClick={() => onCreateNegotiation?.(customer)}
                                 className="flex-1 sm:flex-initial w-full sm:w-auto"
                                 disabled={lockedByOther}
                             >
@@ -135,13 +131,13 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-6">
                 <div className="bg-white rounded-lg shadow p-6">
-                    <p className="text-gray-600 text-sm mb-2">Valor Original</p>
-                    <p className="text-gray-900 text-2xl">{formatCurrency(installmentStats.totalOriginal)}</p>
+                    <p className="text-gray-600 text-sm mb-2">Valor Original dos Títulos</p>
+                    <p className="text-gray-900 text-2xl">{formatCurrency(originalAmount)}</p>
                 </div>
                 <div className="bg-white rounded-lg shadow p-6 border-l-4 border-red-500">
                     <p className="text-gray-600 text-sm mb-2">Dívida Atual</p>
                     <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>
-                    <p className="text-gray-500 text-xs mt-1">Incluindo juros e multas</p>
+                    <p className="text-gray-500 text-xs mt-1">Soma das parcelas em aberto</p>
                 </div>
                 <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
                     <p className="text-gray-600 text-sm mb-2">Negociação Disponível</p>
@@ -154,57 +150,53 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
             <div className="bg-white rounded-lg shadow p-4 md:p-6 mb-6">
                 <h2 className="text-gray-900 mb-4 text-[18px] md:text-[20px] font-semibold">Dados Pessoais</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-                    <div><p className="text-gray-500 text-sm">Nome Completo</p><p className="text-gray-900">{debtor.name}</p></div>
-                    <div><p className="text-gray-500 text-sm">Email</p><p className="text-gray-900 break-all">{debtor.email}</p></div>
-                    <div><p className="text-gray-500 text-sm">Telefone</p><p className="text-gray-900">{formatPhone(debtor.phone)}</p></div>
-                    <div><p className="text-gray-500 text-sm">CPF/CNPJ</p><p className="text-gray-900">{formatCPFCNPJ(debtor.cpfCnpj)}</p></div>
-                    <div><p className="text-gray-500 text-sm">Profissão</p><p className="text-gray-900">{debtor.profession || '-'}</p></div>
+                    <div><p className="text-gray-500 text-sm">Nome Completo</p><p className="text-gray-900">{customer.name}</p></div>
+                    <div><p className="text-gray-500 text-sm">Email</p><p className="text-gray-900 break-all">{customer.email ?? '-'}</p></div>
+                    <div><p className="text-gray-500 text-sm">Telefone</p><p className="text-gray-900">{customer.phone ? formatPhone(customer.phone) : '-'}</p></div>
+                    <div><p className="text-gray-500 text-sm">CPF/CNPJ</p><p className="text-gray-900">{customer.cpfCnpj ? formatCPFCNPJ(customer.cpfCnpj) : '-'}</p></div>
+                    <div><p className="text-gray-500 text-sm">Profissão</p><p className="text-gray-900">{customer.profession || '-'}</p></div>
                     <div className="sm:col-span-2">
                         <p className="text-gray-500 text-sm">Endereço Completo</p>
-                        <p className="text-gray-900">{debtor.address}, {debtor.city} - {debtor.state}, {debtor.zipCode}</p>
+                        <p className="text-gray-900">{customer.address}, {customer.city} - {customer.state}, {customer.zipCode}</p>
                     </div>
-                    <div><p className="text-gray-500 text-sm">País</p><p className="text-gray-900">{debtor.country || '-'}</p></div>
+                    <div><p className="text-gray-500 text-sm">País</p><p className="text-gray-900">{customer.country || '-'}</p></div>
                 </div>
             </div>
 
-            {/* Dados de Inadimplência */}
+            {/* Resumo de Títulos */}
             <div className="bg-white rounded-lg shadow mb-6">
                 <button
                     onClick={() => setShowDebtSection(!showDebtSection)}
                     className="w-full p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition-colors"
                 >
-                    <h2 className="text-gray-900 text-[18px] md:text-[20px] font-semibold">Dados de Inadimplência</h2>
+                    <h2 className="text-gray-900 text-[18px] md:text-[20px] font-semibold">Resumo de Títulos</h2>
                     {showDebtSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                 </button>
                 {showDebtSection && (
                     <div className="px-4 md:px-6 pb-4 md:pb-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-                            <div><p className="text-gray-500 text-sm">Produto Adquirido</p><p className="text-gray-900">{debtor.product || '-'}</p></div>
-                            <div><p className="text-gray-500 text-sm">Valor Original da Compra</p><p className="text-gray-900">{formatCurrency(debtor.totalDebt)}</p></div>
-                            <div><p className="text-gray-500 text-sm">Data da Compra</p><p className="text-gray-900">{formatDate(debtor.debtDate)}</p></div>
-                            <div><p className="text-gray-500 text-sm">Tempo de Inadimplência</p><p className="text-gray-900">{getDaysOverdue(debtor.debtDate)} dias</p></div>
+                            <div><p className="text-gray-500 text-sm">Títulos em Aberto</p><p className="text-gray-900">{customer.titlesCount}</p></div>
+                            <div><p className="text-gray-500 text-sm">Tempo de Inadimplência</p><p className="text-gray-900">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</p></div>
                             <div><p className="text-gray-500 text-sm">Parcelas Pendentes</p><p className="text-gray-900">{installmentStats.pendingCount + installmentStats.overdueCount}</p></div>
                             <div><p className="text-gray-500 text-sm">Valor das Parcelas Pendentes</p><p className="text-gray-900">{formatCurrency(installmentStats.totalPending + installmentStats.totalOverdue)}</p></div>
-                            <div><p className="text-gray-500 text-sm">Juros Acumulados</p><p className="text-gray-900">{formatCurrency(installmentStats.totalFees)}</p></div>
-                            <div><p className="text-gray-500 text-sm">Total de Multas</p><p className="text-gray-900">{formatCurrency(installmentStats.totalFines)}</p></div>
                             <div><p className="text-gray-500 text-sm">Valor Total da Dívida Atualizado</p><p className="text-red-600 text-xl">{formatCurrency(currentDebt)}</p></div>
                         </div>
                     </div>
                 )}
             </div>
 
-            <DebtorInstallments
-                installments={debtor.installments || []}
+            <CustomerInstallments
+                installments={allInstallments}
                 installmentStats={installmentStats}
                 currentDebt={currentDebt}
             />
 
-            <DebtorNegotiations
-                debtor={debtor}
+            <CustomerNegotiations
+                customer={customer}
                 negotiations={negotiations}
                 localReceipts={localReceipts}
-                onCreateNegotiation={() => onCreateNegotiation?.(debtor)}
-                onShowPaymentLinks={() => onShowPaymentLinks?.(debtor)}
+                onCreateNegotiation={() => onCreateNegotiation?.(customer)}
+                onShowPaymentLinks={() => onShowPaymentLinks?.(customer)}
                 onUploadReceipt={handleUploadReceipt}
                 onViewReceipt={handleViewReceiptById}
                 onManualApproval={handleOpenManualApproval}
@@ -212,7 +204,7 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                 lockedByName={lockedByName}
             />
 
-            <DebtorNotesModal
+            <CustomerNotesModal
                 isOpen={showNotesModal}
                 onClose={() => setShowNotesModal(false)}
                 stickyNotes={stickyNotes}
@@ -222,29 +214,25 @@ export function DebtorDetail({ debtor, currentUser, onBack, onEdit, onCreateNego
                 currentUser={currentUser}
             />
 
-            <DebtorReceiptUploadModal
+            <CustomerReceiptUploadModal
                 isOpen={showReceiptModal}
-                installment={selectedInstallment}
                 onClose={() => {
                     setShowReceiptModal(false);
-                    setSelectedInstallment(null);
-                    setSelectedNegotiationId('');
+                    setNegotiationIdForReceipt('');
                 }}
                 onConfirm={handleConfirmReceipt}
             />
 
-            <DebtorViewReceiptModal
-                isOpen={viewingReceipt !== null}
-                receipt={viewingReceipt}
-                onClose={() => setViewingReceipt(null)}
+            <CustomerViewReceiptModal
+                isOpen={viewingReceiptId !== null}
+                receipt={viewingReceiptId ? handleViewReceipt(viewingReceiptId) : null}
+                onClose={() => setViewingReceiptId(null)}
             />
 
-            <DebtorManualApprovalModal
+            <CustomerManualApprovalModal
                 isOpen={showManualApprovalModal}
-                installment={installmentForApproval}
                 onClose={() => {
                     setShowManualApprovalModal(false);
-                    setInstallmentForApproval(null);
                     setNegotiationIdForApproval('');
                 }}
                 onConfirm={handleConfirmManualApproval}

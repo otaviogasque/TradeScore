@@ -2,18 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import { Upload, X, FileText, CheckCircle } from 'lucide-react';
-import { NegotiationInstallment } from '@/types';
-import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
 
-interface DebtorReceiptUploadModalProps {
+interface CustomerReceiptUploadModalProps {
     isOpen: boolean;
-    installment: NegotiationInstallment | null;
     onClose: () => void;
     onConfirm: (file: File, fileData: string) => Promise<void>;
 }
 
-export function DebtorReceiptUploadModal({ isOpen, installment, onClose, onConfirm }: DebtorReceiptUploadModalProps) {
+export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: CustomerReceiptUploadModalProps) {
     const [uploadedFile, setUploadedFile] = useState<File | null>(null);
     const [filePreview, setFilePreview] = useState<string>('');
     const [showConfirmStep, setShowConfirmStep] = useState(false);
@@ -71,7 +68,7 @@ export function DebtorReceiptUploadModal({ isOpen, installment, onClose, onConfi
         reader.readAsDataURL(uploadedFile);
     };
 
-    if (!isOpen || !installment) return null;
+    if (!isOpen) return null;
 
     if (showConfirmStep) {
         return (
@@ -83,28 +80,6 @@ export function DebtorReceiptUploadModal({ isOpen, installment, onClose, onConfi
                             <button onClick={() => setShowConfirmStep(false)} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Fechar">
                                 <X className="w-5 h-5" />
                             </button>
-                        </div>
-
-                        <div className="bg-blue-50 rounded-lg p-4 mb-6">
-                            <h3 className="text-gray-700 mb-3">Informações da Parcela</h3>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <p className="text-gray-600 text-sm">Número da Parcela</p>
-                                    <p className="text-gray-900">Parcela nº {installment.numero}</p>
-                                </div>
-                                <div>
-                                    <p className="text-gray-600 text-sm">Valor</p>
-                                    <p className="text-gray-900">{formatCurrency(installment.valor)}</p>
-                                </div>
-                                <div>
-                                    <p className="text-gray-600 text-sm">Vencimento</p>
-                                    <p className="text-gray-900">{installment.dueDate ? formatDate(installment.dueDate) : '-'}</p>
-                                </div>
-                                <div>
-                                    <p className="text-gray-600 text-sm">Forma de Pagamento</p>
-                                    <p className="text-gray-900">{installment.paymentMethod || '-'}</p>
-                                </div>
-                            </div>
                         </div>
 
                         {uploadedFile && (
@@ -150,19 +125,6 @@ export function DebtorReceiptUploadModal({ isOpen, installment, onClose, onConfi
                         <button onClick={onClose} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Fechar">
                             <X className="w-5 h-5" />
                         </button>
-                    </div>
-
-                    <div className="bg-blue-50 rounded-lg p-4 mb-6">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-700 text-sm">Parcela nº {installment.numero}</p>
-                                <p className="text-gray-900 text-lg">{formatCurrency(installment.valor)}</p>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-gray-700 text-sm">Vencimento</p>
-                                <p className="text-gray-900">{installment.dueDate ? formatDate(installment.dueDate) : '-'}</p>
-                            </div>
-                        </div>
                     </div>
 
                     {!uploadedFile ? (

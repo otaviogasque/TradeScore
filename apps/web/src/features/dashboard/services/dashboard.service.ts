@@ -1,12 +1,12 @@
-import { api } from '@/lib/api/client';
+import { customersService } from '@/features/customers/services/customers.service';
+import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
+import { Customer } from '@/features/customers/types/customer.types';
+import { Negotiation } from '@/features/negotiations/types/negotiation.types';
 
 export const dashboardService = {
-    getDebtors: async (): Promise<any[]> => {
-        const res = await api.get('/debtors?page=1&limit=1000');
-        return Array.isArray(res) ? res : (res?.data ?? []);
-    },
-    getNegotiations: async (): Promise<any[]> => {
-        const res = await api.get('/negotiations');
-        return Array.isArray(res) ? res : (res?.data ?? []);
+    getCustomers: (): Promise<Customer[]> => customersService.list({ limit: 1000 }) as Promise<Customer[]>,
+    getNegotiations: async (): Promise<Negotiation[]> => {
+        const res = await negotiationsService.list();
+        return Array.isArray(res) ? res : (res as any)?.data ?? [];
     },
 };

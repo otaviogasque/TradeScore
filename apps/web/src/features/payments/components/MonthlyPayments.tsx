@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { User, PaymentLink, Negotiation, Debtor } from '@/types';
+import { User, PaymentLink, Negotiation, Customer } from '@/types';
 import { paymentsService } from '@/features/payments/services/payments.service';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
-import { debtorsService } from '@/features/debtors/services/debtors.service';
+import { customersService } from '@/features/customers/services/customers.service';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { MonthlyPaymentsTable, PaymentData } from './MonthlyPaymentsTable';
@@ -12,12 +12,12 @@ import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 
 interface MonthlyPaymentsProps {
     currentUser: User;
-    onViewDebtor?: (debtorId: string) => void;
+    onViewCustomer?: (customerId: string) => void;
 }
 
 const MONTH_NAMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
-export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsProps) {
+export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPaymentsProps) {
     const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [currentPage, setCurrentPage] = useState(1);
@@ -27,7 +27,7 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
 
     const [allLinks, setAllLinks] = useState<PaymentLink[]>([]);
     const [allNegotiations, setAllNegotiations] = useState<Negotiation[]>([]);
-    const [allDebtors, setAllDebtors] = useState<Debtor[]>([]);
+    const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
 
     const canManage = currentUser.role === 'admin' || currentUser.role === 'gestor';
 
@@ -38,48 +38,39 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
     useEffect(() => {
         fetchLinks();
         negotiationsService.list().then(data => setAllNegotiations(data)).catch(() => {});
-        debtorsService.list().then(data => setAllDebtors(data)).catch(() => {});
+        customersService.list().then(data => setAllCustomers(data)).catch(() => {});
     }, []);
 
     const monthlyPayments = useMemo(() => {
         const payments: PaymentData[] = [];
 
         allLinks.forEach(link => {
-            let dueDate = link.expiresAt;
-
-            if (link.installmentId) {
-                const negotiation = allNegotiations.find(n => n.id === link.negotiationId);
-                if (negotiation && negotiation.negotiationInstallments) {
-                    const installment = negotiation.negotiationInstallments.find((i: { id: string; dueDate?: string }) => i.id === link.installmentId);
-                    if (installment && installment.dueDate) {
-                        dueDate = installment.dueDate;
-                    }
-                }
-            }
-
+            // paymentPlanInstallmentId nunca é populado hoje (sem funcionalidade de
+            // plano de pagamento por trás) — o vencimento efetivo do link vem só de expiresAt.
+            const dueDate = link.expiresAt;
             if (!dueDate) return;
             const paymentDate = new Date(dueDate);
             if (paymentDate.getMonth() !== selectedMonth || paymentDate.getFullYear() !== selectedYear) return;
 
             const negotiation = allNegotiations.find(n => n.id === link.negotiationId);
-            const debtor = allDebtors.find(d => d.id === link.debtorId);
+            const customer = negotiation ? allCustomers.find(c => c.id === negotiation.customerId) : undefined;
 
             payments.push({
                 id: link.id,
                 status: link.status,
                 dueDate,
-                debtorName: debtor?.name || 'Desconhecido',
+                customerName: customer?.name || 'Desconhecido',
                 attendantName: negotiation?.createdByName || 'N/A',
-                value: link.valor,
+                value: link.valor ?? 0,
                 negotiationId: link.negotiationId,
                 linkId: link.id,
                 hasReceipt: false,
-                debtorId: link.debtorId,
+                customerId: negotiation?.customerId || '',
             });
         });
 
         return payments.sort((a, b) => new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime());
-    }, [allLinks, allNegotiations, allDebtors, selectedMonth, selectedYear]);
+    }, [allLinks, allNegotiations, allCustomers, selectedMonth, selectedYear]);
 
     const summary = useMemo(() => ({
         total: monthlyPayments.length,
@@ -115,7 +106,7 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
         try {
             await paymentsService.update(payment.linkId, { status: 'pago', paidAt: new Date().toISOString() });
             fetchLinks();
-            setReceiptModal({ negotiationId: payment.negotiationId, debtorName: payment.debtorName });
+            setReceiptModal({ negotiationId: payment.negotiationId, debtorName: payment.customerName });
         } catch {
             // silently ignore — user can retry
         } finally {
@@ -235,9 +226,9 @@ export function MonthlyPayments({ currentUser, onViewDebtor }: MonthlyPaymentsPr
                 confirmingId={confirmingId}
                 onPageChange={setCurrentPage}
                 onItemsPerPageChange={(perPage) => { setItemsPerPage(perPage); setCurrentPage(1); }}
-                onViewNegotiation={(debtorId) => onViewDebtor && onViewDebtor(debtorId)}
+                onViewNegotiation={(customerId) => onViewCustomer && onViewCustomer(customerId)}
                 onViewLink={handleViewLink}
-                onViewReceipt={(negotiationId, debtorName) => setReceiptModal({ negotiationId, debtorName })}
+                onViewReceipt={(negotiationId, customerName) => setReceiptModal({ negotiationId, debtorName: customerName })}
                 onConfirmPayment={handleConfirmPayment}
             />
 

@@ -1,24 +1,24 @@
 'use client';
 
 import { Eye, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Debtor } from '@/features/debtors/types/debtor.types';
+import { Customer } from '@/features/customers/types/customer.types';
 import { formatCurrency, formatDate, formatPhone, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
 
-interface DebtorTableProps {
-    debtors: Debtor[];
+interface CustomerTableProps {
+    customers: Customer[];
     totalCount: number;
     currentPage: number;
     itemsPerPage: number;
     totalPages: number;
     onPageChange: (page: number) => void;
     onItemsPerPageChange: (count: number) => void;
-    onViewDetails: (debtor: Debtor) => void;
-    getDaysOverdue: (debtDate: string) => number;
-    onDelete?: (debtor: Debtor) => void;
+    onViewDetails: (customer: Customer) => void;
+    getDaysOverdue: (dueDate: string | null) => number;
+    onDelete?: (customer: Customer) => void;
 }
 
-export function DebtorTable({
-    debtors,
+export function CustomerTable({
+    customers,
     totalCount,
     currentPage,
     itemsPerPage,
@@ -28,13 +28,13 @@ export function DebtorTable({
     onViewDetails,
     getDaysOverdue,
     onDelete,
-}: DebtorTableProps) {
+}: CustomerTableProps) {
     return (
         <>
             {/* Pagination Info and Controls */}
             <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <p className="text-gray-600 text-sm">
-                    Exibindo <span className="font-semibold text-gray-900">{debtors.length}</span> de{' '}
+                    Exibindo <span className="font-semibold text-gray-900">{customers.length}</span> de{' '}
                     <span className="font-semibold text-gray-900">{totalCount}</span> resultado(s)
                 </p>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -70,24 +70,24 @@ export function DebtorTable({
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
-                            {debtors.map(debtor => (
-                                <tr key={debtor.id} className="hover:bg-gray-50">
+                            {customers.map(customer => (
+                                <tr key={customer.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
-                                        <span className={`px-3 py-1 rounded-full text-sm ${getStatusColor(debtor.status)}`}>
-                                            {getStatusLabel(debtor.status)}
+                                        <span className={`px-3 py-1 rounded-full text-sm ${getStatusColor(customer.status)}`}>
+                                            {getStatusLabel(customer.status)}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-gray-900">{debtor.name}</td>
-                                    <td className="px-6 py-4 text-gray-600">{debtor.email}</td>
-                                    <td className="px-6 py-4 text-gray-600">{formatPhone(debtor.phone)}</td>
-                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(debtor.totalDebt)}</td>
-                                    <td className="px-6 py-4 text-gray-600">{getDaysOverdue(debtor.debtDate)} dias</td>
-                                    <td className="px-6 py-4 text-gray-600">{formatDate(debtor.updatedAt)}</td>
-                                    <td className="px-6 py-4 text-gray-600">{debtor.createdBy?.name ?? '—'}</td>
+                                    <td className="px-6 py-4 text-gray-900">{customer.name}</td>
+                                    <td className="px-6 py-4 text-gray-600">{customer.email ?? '—'}</td>
+                                    <td className="px-6 py-4 text-gray-600">{customer.phone ? formatPhone(customer.phone) : '—'}</td>
+                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(customer.openAmount)}</td>
+                                    <td className="px-6 py-4 text-gray-600">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</td>
+                                    <td className="px-6 py-4 text-gray-600">{formatDate(customer.updatedAt)}</td>
+                                    <td className="px-6 py-4 text-gray-600">{customer.createdBy?.name ?? '—'}</td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-center gap-2">
                                             <button
-                                                onClick={() => onViewDetails(debtor)}
+                                                onClick={() => onViewDetails(customer)}
                                                 className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg"
                                                 title="Abrir Perfil"
                                             >
@@ -95,7 +95,7 @@ export function DebtorTable({
                                             </button>
                                             {onDelete && (
                                                 <button
-                                                    onClick={() => onDelete(debtor)}
+                                                    onClick={() => onDelete(customer)}
                                                     className="p-2 text-red-500 hover:bg-red-50 rounded-lg"
                                                     title="Remover"
                                                 >
@@ -113,18 +113,18 @@ export function DebtorTable({
 
             {/* Mobile Cards */}
             <div className="lg:hidden space-y-4 mb-6">
-                {debtors.map(debtor => (
-                    <div key={debtor.id} className="bg-white rounded-lg shadow p-4">
+                {customers.map(customer => (
+                    <div key={customer.id} className="bg-white rounded-lg shadow p-4">
                         <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
-                                <h3 className="font-semibold text-gray-900 mb-1">{debtor.name}</h3>
-                                <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(debtor.status)}`}>
-                                    {getStatusLabel(debtor.status)}
+                                <h3 className="font-semibold text-gray-900 mb-1">{customer.name}</h3>
+                                <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(customer.status)}`}>
+                                    {getStatusLabel(customer.status)}
                                 </span>
                             </div>
                             <div className="flex items-center gap-1 ml-2">
                                 <button
-                                    onClick={() => onViewDetails(debtor)}
+                                    onClick={() => onViewDetails(customer)}
                                     className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg"
                                     title="Abrir Perfil"
                                 >
@@ -132,7 +132,7 @@ export function DebtorTable({
                                 </button>
                                 {onDelete && (
                                     <button
-                                        onClick={() => onDelete(debtor)}
+                                        onClick={() => onDelete(customer)}
                                         className="p-2 text-red-500 hover:bg-red-50 rounded-lg"
                                         title="Remover"
                                     >
@@ -144,28 +144,28 @@ export function DebtorTable({
                         <div className="space-y-2 text-sm">
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Email:</span>
-                                <span className="text-gray-900 truncate ml-2">{debtor.email}</span>
+                                <span className="text-gray-900 truncate ml-2">{customer.email ?? '—'}</span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Telefone:</span>
-                                <span className="text-gray-900">{formatPhone(debtor.phone)}</span>
+                                <span className="text-gray-900">{customer.phone ? formatPhone(customer.phone) : '—'}</span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Valor:</span>
-                                <span className="text-gray-900 font-semibold">{formatCurrency(debtor.totalDebt)}</span>
+                                <span className="text-gray-900 font-semibold">{formatCurrency(customer.openAmount)}</span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Vencido há:</span>
-                                <span className="text-gray-900">{getDaysOverdue(debtor.debtDate)} dias</span>
+                                <span className="text-gray-900">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Última atualização:</span>
-                                <span className="text-gray-900">{formatDate(debtor.updatedAt)}</span>
+                                <span className="text-gray-900">{formatDate(customer.updatedAt)}</span>
                             </div>
-                            {debtor.createdBy && (
+                            {customer.createdBy && (
                                 <div className="flex justify-between">
                                     <span className="text-gray-500">Criado por:</span>
-                                    <span className="text-gray-900">{debtor.createdBy.name}</span>
+                                    <span className="text-gray-900">{customer.createdBy.name}</span>
                                 </div>
                             )}
                         </div>

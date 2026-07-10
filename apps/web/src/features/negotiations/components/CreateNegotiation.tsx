@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { User, Debtor, PaymentMethod } from '@/types';
+import { User, Customer, PaymentMethod } from '@/types';
 import { auditService } from '@/features/audit/services/audit.service';
 import { toast } from 'sonner';
 import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
@@ -16,7 +16,7 @@ import { NegotiationNotes } from './NegotiationNotes';
 import { settingsService } from '@/features/settings/services/settings.service';
 
 interface CreateNegotiationProps {
-  debtor: Debtor;
+  customer: Customer;
   currentUser: User;
   onBack: () => void;
   onNavigateToLinks?: (negotiationId: string) => void;
@@ -90,13 +90,10 @@ const CurrencyFormattedInput = ({
   );
 };
 
-export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
-  const currentDebt = useMemo(() => {
-    if (!debtor.installments || debtor.installments.length === 0) return debtor.totalDebt;
-    const totalFees = debtor.installments.reduce((sum, i) => sum + i.juros, 0);
-    const totalFines = debtor.installments.reduce((sum, i) => sum + i.multa, 0);
-    return debtor.totalDebt + totalFees + totalFines;
-  }, [debtor]);
+export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
+  // customer.openAmount já vem pronto do backend (agregado a partir de
+  // FinancialTitle/Installment) — não recalcular a partir de parcelas aqui.
+  const currentDebt = customer.openAmount;
 
   const isAdmin = currentUser.role === 'admin';
   const [maxDiscountPercent, setMaxDiscountPercent] = useState(isAdmin ? 100 : 10);
@@ -199,20 +196,20 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
 
     try {
       const created = await negotiationsService.create({
-        debtorId: debtor.id,
+        customerId: customer.id,
         originalAmount: currentDebt,
         proposedAmount: totalNegociado,
         discountPercent: descontoPercentual,
         discountAmount: descontoAplicado,
         status: 'pendente',
-        installments: paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0),
+        plannedInstallments: paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0),
       });
 
       auditService.create({
         action: 'Criar Rascunho de Negociação',
         module: 'negociações',
         entityId: created.id,
-        details: `Rascunho criado para ${debtor.name} - ${formatCurrency(totalNegociado)}`,
+        details: `Rascunho criado para ${customer.name} - ${formatCurrency(totalNegociado)}`,
       });
 
       setSavedNegotiationId(created.id);
@@ -261,7 +258,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
     const validityDate = new Date();
     validityDate.setDate(validityDate.getDate() + 30);
 
-    let summary = `Prezado ${debtor.name}, ${greeting}! 👋${nl}${nl}`;
+    let summary = `Prezado ${customer.name}, ${greeting}! 👋${nl}${nl}`;
     summary += `💰 O valor em aberto atualizado hoje é ${formatCurrency(currentDebt)}.${nl}${nl}`;
     summary += `🎯 Condições oferecidas:${nl}${nl}`;
 
@@ -294,7 +291,7 @@ export function CreateNegotiation({ debtor, currentUser, onBack, onNavigateToLin
           </button>
           <div>
             <h1 className="text-gray-900 text-[24px] font-semibold">Criar Negociação</h1>
-            <p className="text-gray-600 text-lg mt-1">Aluno: <span className="font-semibold text-gray-900">{debtor.name}</span></p>
+            <p className="text-gray-600 text-lg mt-1">Cliente: <span className="font-semibold text-gray-900">{customer.name}</span></p>
           </div>
         </div>
       </div>

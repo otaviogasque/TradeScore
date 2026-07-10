@@ -6,8 +6,6 @@ import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { MultiSelect } from '@/components/ui/MultiSelect';
 
-const PRODUCTS = ['Tribo', 'Aldeia', 'Upgrade'];
-const PAYMENT_METHODS = ['Asaas', 'Boleto', 'Cartão de Crédito', 'PayPal', 'CC Recorrente', 'Meios Alternativos', 'Outros'];
 const TAGS = ['A pagar', 'Recente', 'Blacklist'];
 const COUNTRIES = [
     'Brasil',
@@ -38,20 +36,19 @@ const COUNTRIES = [
     'Turcomenistão', 'Turquia', 'Tuvalu', 'Ucrânia', 'Uganda', 'Uruguai', 'Uzbequistão', 'Vanuatu',
     'Vaticano', 'Venezuela', 'Vietnã', 'Zâmbia', 'Zimbábue',
 ];
+// 'acordado' deixou de existir no status derivado de Customer (agora vem só
+// do agregado FinancialTitle/Installment) — negociações "acordadas" são um
+// conceito de Negotiation.status, filtrado na tela de negociações.
 const STATUS_OPTIONS = [
     { value: 'ativo', label: 'Inadimplente' },
     { value: 'em_negociacao', label: 'Em Negociação' },
-    { value: 'acordado', label: 'Parcialmente Pago' },
     { value: 'quitado', label: 'Adimplente' },
 ];
 
 export interface AdvancedFilters {
     status: string[];
-    produtos: string[];
-    formasPagamento: string[];
-    etiquetas: string[];
-    paises: string[];
-    ultimaAtualizacao: string;
+    tags: string[];
+    countries: string[];
     periodoInadimplencia: string;
     valorMin: string;
     valorMax: string;
@@ -59,7 +56,7 @@ export interface AdvancedFilters {
     dataFim: string;
 }
 
-interface DebtorFiltersProps {
+interface CustomerFiltersProps {
     searchTerm: string;
     onSearchChange: (term: string) => void;
     advancedFilters: AdvancedFilters;
@@ -70,7 +67,7 @@ interface DebtorFiltersProps {
     hasActiveFilters: boolean;
 }
 
-export function DebtorFilters({
+export function CustomerFilters({
     searchTerm,
     onSearchChange,
     advancedFilters,
@@ -79,7 +76,7 @@ export function DebtorFilters({
     onToggleAdvancedFilters,
     onClearFilters,
     hasActiveFilters,
-}: DebtorFiltersProps) {
+}: CustomerFiltersProps) {
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
     };
@@ -129,7 +126,7 @@ export function DebtorFilters({
                     <h3 className="text-gray-900 mb-4">Filtros Avançados</h3>
 
                     <div className="space-y-4">
-                        {/* Row 1: Status, Produto, Forma de Pagamento */}
+                        {/* Row 1: Status, País, Etiqueta */}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             <MultiSelect
                                 label="Status"
@@ -148,53 +145,23 @@ export function DebtorFilters({
                                 placeholder="Todos os status"
                             />
                             <MultiSelect
-                                label="Produto"
-                                options={PRODUCTS}
-                                selectedValues={advancedFilters.produtos}
-                                onChange={(values) => setFilter('produtos', values)}
-                                placeholder="Todos os produtos"
-                            />
-                            <MultiSelect
-                                label="Forma de Pagamento"
-                                options={PAYMENT_METHODS}
-                                selectedValues={advancedFilters.formasPagamento}
-                                onChange={(values) => setFilter('formasPagamento', values)}
-                                placeholder="Todas as formas"
-                            />
-                        </div>
-
-                        {/* Row 2: País, Etiqueta, Última Atualização */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            <MultiSelect
                                 label="País"
                                 options={COUNTRIES}
-                                selectedValues={advancedFilters.paises}
-                                onChange={(values) => setFilter('paises', values)}
+                                selectedValues={advancedFilters.countries}
+                                onChange={(values) => setFilter('countries', values)}
                                 placeholder="Todos os países"
                                 searchable
                             />
                             <MultiSelect
                                 label="Etiqueta"
                                 options={TAGS}
-                                selectedValues={advancedFilters.etiquetas}
-                                onChange={(values) => setFilter('etiquetas', values)}
+                                selectedValues={advancedFilters.tags}
+                                onChange={(values) => setFilter('tags', values)}
                                 placeholder="Todas as etiquetas"
                             />
-                            <FloatingLabelSelect
-                                label="Última Atualização"
-                                value={advancedFilters.ultimaAtualizacao}
-                                onChange={(e) => setFilter('ultimaAtualizacao', e.target.value)}
-                            >
-                                <option value="">Todos</option>
-                                <option value="qualquer">Qualquer período</option>
-                                <option value="15">Últimos 15 dias</option>
-                                <option value="30">Últimos 30 dias</option>
-                                <option value="60">Últimos 60 dias</option>
-                                <option value="90">Últimos 90 dias</option>
-                            </FloatingLabelSelect>
                         </div>
 
-                        {/* Row 3: Período de Inadimplência, Faixa de Valor, Aplicar */}
+                        {/* Row 2: Período de Inadimplência, Faixa de Valor, Aplicar */}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             <FloatingLabelSelect
                                 label="Período de Inadimplência"

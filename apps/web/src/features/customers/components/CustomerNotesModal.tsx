@@ -12,7 +12,7 @@ interface StickyNote {
     content: string;
 }
 
-interface DebtorNotesModalProps {
+interface CustomerNotesModalProps {
     isOpen: boolean;
     onClose: () => void;
     stickyNotes: StickyNote[];
@@ -22,7 +22,7 @@ interface DebtorNotesModalProps {
     currentUser?: { id: string; role: string };
 }
 
-export function DebtorNotesModal({ isOpen, onClose, stickyNotes, getRoleColor, onSaveNote, onDeleteNote, currentUser }: DebtorNotesModalProps) {
+export function CustomerNotesModal({ isOpen, onClose, stickyNotes, getRoleColor, onSaveNote, onDeleteNote, currentUser }: CustomerNotesModalProps) {
     const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
     const [newNote, setNewNote] = useState('');
     const [searchNotes, setSearchNotes] = useState('');

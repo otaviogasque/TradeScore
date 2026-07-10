@@ -29,7 +29,13 @@ export class CustomersRepository {
     const [data, total] = await Promise.all([
       this.prisma.customer.findMany({
         where,
-        include: { createdBy: { select: { id: true, name: true } } },
+        include: {
+          createdBy: { select: { id: true, name: true } },
+          financialTitles: {
+            where: { deletedAt: null },
+            include: { installments: { where: { deletedAt: null } } },
+          },
+        },
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
@@ -40,7 +46,15 @@ export class CustomersRepository {
   }
 
   findById(id: string) {
-    return this.prisma.customer.findFirst({ where: { id, deletedAt: null } });
+    return this.prisma.customer.findFirst({
+      where: { id, deletedAt: null },
+      include: {
+        financialTitles: {
+          where: { deletedAt: null },
+          include: { installments: { where: { deletedAt: null } } },
+        },
+      },
+    });
   }
 
   create(data: any) {
@@ -68,7 +82,16 @@ export class CustomersRepository {
   }
 
   update(id: string, data: any) {
-    return this.prisma.customer.update({ where: { id }, data });
+    return this.prisma.customer.update({
+      where: { id },
+      data,
+      include: {
+        financialTitles: {
+          where: { deletedAt: null },
+          include: { installments: { where: { deletedAt: null } } },
+        },
+      },
+    });
   }
 
   softDelete(id: string) {

@@ -1,17 +1,26 @@
 'use client';
 
 import { FileText, Download, X } from 'lucide-react';
-import { Receipt } from '@/types';
 import { formatDate } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
 
-interface DebtorViewReceiptModalProps {
+interface LocalReceipt {
+    id: string;
+    negotiationId: string;
+    fileName: string;
+    fileType: string;
+    fileData: string;
+    uploadedBy: string;
+    uploadedAt: string;
+}
+
+interface CustomerViewReceiptModalProps {
     isOpen: boolean;
-    receipt: Receipt | null;
+    receipt: LocalReceipt | null;
     onClose: () => void;
 }
 
-export function DebtorViewReceiptModal({ isOpen, receipt, onClose }: DebtorViewReceiptModalProps) {
+export function CustomerViewReceiptModal({ isOpen, receipt, onClose }: CustomerViewReceiptModalProps) {
     if (!isOpen || !receipt) return null;
 
     return (

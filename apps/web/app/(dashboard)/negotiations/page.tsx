@@ -18,5 +18,5 @@ export default function NegotiationsPage() {
 
     if (!currentUser) return null;
 
-    return <Negotiations currentUser={currentUser} onViewDebtor={(id) => router.push(`/debtors?id=${id}`)} />;
+    return <Negotiations currentUser={currentUser} onViewCustomer={(id) => router.push(`/customers?id=${id}`)} />;
 }

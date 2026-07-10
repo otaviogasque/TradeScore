@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { User } from '@/types';
 import { getCurrentUser } from '@/lib/utils/storage';
-import { Debtors } from '@/features/debtors/components/Debtors';
+import { Customers } from '@/features/customers/components/Customers';
 import { useRouter } from 'next/navigation';
 
-export default function DebtorsPage() {
+export default function CustomersPage() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const router = useRouter();
 
@@ -18,5 +18,5 @@ export default function DebtorsPage() {
 
     if (!currentUser) return null;
 
-    return <Debtors currentUser={currentUser} />;
+    return <Customers currentUser={currentUser} />;
 }

@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { Installment } from '@/features/debtors/types/debtor.types';
+import { Installment } from '@/features/customers/types/customer.types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
-import { InstallmentStats } from '@/features/debtors/hooks/useDebtorDetail';
+import { InstallmentStats } from '@/features/customers/hooks/useCustomerDetail';
 
-interface DebtorInstallmentsProps {
+interface CustomerInstallmentsProps {
     installments: Installment[];
     installmentStats: InstallmentStats;
     currentDebt: number;
@@ -14,13 +14,14 @@ interface DebtorInstallmentsProps {
 
 function getStatusBadge(status: string) {
     const colors: Record<string, string> = {
-        pendente: 'bg-yellow-100 text-yellow-800',
-        pago: 'bg-green-100 text-green-800',
-        atrasado: 'bg-red-100 text-red-800',
-        cancelado: 'bg-gray-100 text-gray-800',
+        PENDING: 'bg-yellow-100 text-yellow-800',
+        PAID: 'bg-green-100 text-green-800',
+        OVERDUE: 'bg-red-100 text-red-800',
+        RENEGOTIATED: 'bg-blue-100 text-blue-800',
+        CANCELLED: 'bg-gray-100 text-gray-800',
     };
     const labels: Record<string, string> = {
-        pendente: 'Pendente', pago: 'Pago', atrasado: 'Atrasado', cancelado: 'Cancelado',
+        PENDING: 'Pendente', PAID: 'Pago', OVERDUE: 'Atrasado', RENEGOTIATED: 'Renegociado', CANCELLED: 'Cancelado',
     };
     return (
         <span className={`px-2 py-1 rounded-full text-xs ${colors[status] || 'bg-gray-100 text-gray-800'}`}>
@@ -29,7 +30,7 @@ function getStatusBadge(status: string) {
     );
 }
 
-export function DebtorInstallments({ installments, installmentStats, currentDebt }: DebtorInstallmentsProps) {
+export function CustomerInstallments({ installments, installmentStats, currentDebt }: CustomerInstallmentsProps) {
     const [showSection, setShowSection] = useState(false);
 
     if (!installments || installments.length === 0) return null;
@@ -40,7 +41,7 @@ export function DebtorInstallments({ installments, installmentStats, currentDebt
                 onClick={() => setShowSection(!showSection)}
                 className="w-full p-6 flex items-center justify-between hover:bg-gray-50"
             >
-                <h2 className="text-gray-900">Histórico de Parcelas Originais</h2>
+                <h2 className="text-gray-900">Histórico de Parcelas</h2>
                 {showSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
             </button>
 
@@ -53,10 +54,7 @@ export function DebtorInstallments({ installments, installmentStats, currentDebt
                                     <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Status</th>
                                     <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Data Vencimento</th>
                                     <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Nº Parcela</th>
-                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Valor Base</th>
-                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Juros</th>
-                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Multa</th>
-                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Valor Total</th>
+                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Valor</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200">
@@ -64,31 +62,25 @@ export function DebtorInstallments({ installments, installmentStats, currentDebt
                                     <tr key={installment.id} className="hover:bg-gray-50">
                                         <td className="px-4 py-3">{getStatusBadge(installment.status)}</td>
                                         <td className="px-4 py-3 text-gray-900">{installment.dueDate ? formatDate(installment.dueDate) : '-'}</td>
-                                        <td className="px-4 py-3 text-gray-900">{installment.numero}/{installment.total}</td>
-                                        <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.valorBase)}</td>
-                                        <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.juros)}</td>
-                                        <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.multa)}</td>
-                                        <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.valor)}</td>
+                                        <td className="px-4 py-3 text-gray-900">{installment.sequenceNumber || '—'}</td>
+                                        <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.amount)}</td>
                                     </tr>
                                 ))}
-                                <tr className="bg-gray-50 font-semibold">
-                                    <td colSpan={3} className="px-4 py-3 text-gray-900">Total</td>
-                                    <td className="px-4 py-3 text-gray-900">{formatCurrency(installmentStats.totalOriginal)}</td>
-                                    <td className="px-4 py-3 text-gray-900">{formatCurrency(installmentStats.totalFees)}</td>
-                                    <td className="px-4 py-3 text-gray-900">{formatCurrency(installmentStats.totalFines)}</td>
-                                    <td className="px-4 py-3 text-gray-900">{formatCurrency(currentDebt)}</td>
-                                </tr>
                                 <tr className="bg-blue-50">
-                                    <td colSpan={6} className="px-4 py-3 text-gray-700">Valor Pago</td>
+                                    <td colSpan={3} className="px-4 py-3 text-gray-700">Valor Pago</td>
                                     <td className="px-4 py-3 text-green-600">{formatCurrency(installmentStats.totalPaid)}</td>
                                 </tr>
                                 <tr className="bg-yellow-50">
-                                    <td colSpan={6} className="px-4 py-3 text-gray-700">Valor a Pagar</td>
+                                    <td colSpan={3} className="px-4 py-3 text-gray-700">Valor a Pagar</td>
                                     <td className="px-4 py-3 text-yellow-600">{formatCurrency(installmentStats.totalPending)}</td>
                                 </tr>
                                 <tr className="bg-red-50">
-                                    <td colSpan={6} className="px-4 py-3 text-gray-700">Valor Vencido</td>
+                                    <td colSpan={3} className="px-4 py-3 text-gray-700">Valor Vencido</td>
                                     <td className="px-4 py-3 text-red-600">{formatCurrency(installmentStats.totalOverdue)}</td>
+                                </tr>
+                                <tr className="bg-gray-50 font-semibold">
+                                    <td colSpan={3} className="px-4 py-3 text-gray-900">Total em Aberto</td>
+                                    <td className="px-4 py-3 text-gray-900">{formatCurrency(currentDebt)}</td>
                                 </tr>
                             </tbody>
                         </table>

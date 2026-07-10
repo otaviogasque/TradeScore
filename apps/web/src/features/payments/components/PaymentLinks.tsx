@@ -1,20 +1,21 @@
 ﻿'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { User, Debtor, PaymentLink } from '@/types';
+import { User, Customer, PaymentLink } from '@/types';
 import { auditService } from '@/features/audit/services/audit.service';
 import { paymentsService } from '@/features/payments/services/payments.service';
+import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle, ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 interface PaymentLinksProps {
-    debtor: Debtor;
+    customer: Customer;
     currentUser: User;
     onBack: () => void;
 }
 
-export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps) {
+export function PaymentLinks({ customer, currentUser, onBack }: PaymentLinksProps) {
     const [paymentLinks, setPaymentLinksState] = useState<PaymentLink[]>([]);
     const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
     const [copiedWhatsApp, setCopiedWhatsApp] = useState<string | null>(null);
@@ -22,10 +23,16 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
     const [itemsPerPage, setItemsPerPage] = useState(25);
 
     useEffect(() => {
-        paymentsService.list({ debtorId: debtor.id })
-            .then((data: PaymentLink[]) => setPaymentLinksState(data))
+        // PaymentLink não tem customerId direto — resolve via as negociações do cliente.
+        negotiationsService.list({ customerId: customer.id })
+            .then(async (negotiations: { id: string }[]) => {
+                const linksByNegotiation = await Promise.all(
+                    negotiations.map((n) => paymentsService.list({ negotiationId: n.id }).catch(() => [])),
+                );
+                setPaymentLinksState(linksByNegotiation.flat());
+            })
             .catch(() => {});
-    }, [debtor.id]);
+    }, [customer.id]);
 
     const copyToClipboard = async (text: string): Promise<boolean> => {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -71,7 +78,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
 
     const handleShareWhatsApp = async (link: PaymentLink) => {
         const messageParts = [
-            `Olá, ${debtor.name}! 👋`,
+            `Olá, ${customer.name}! 👋`,
             '',
             'Segue o link para pagamento da sua negociação:',
             '',
@@ -115,6 +122,7 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
             pendente: { icon: Clock, className: 'bg-yellow-100 text-yellow-800', label: 'Pendente' },
             pago: { icon: CheckCircle, className: 'bg-green-100 text-green-800', label: 'Pago' },
             expirado: { icon: XCircle, className: 'bg-red-100 text-red-800', label: 'Expirado' },
+            cancelado: { icon: XCircle, className: 'bg-gray-100 text-gray-700', label: 'Cancelado' },
         };
         const badge = badges[status];
         const Icon = badge.icon;
@@ -131,8 +139,8 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
         const paid = paymentLinks.filter(l => l.status === 'pago').length;
         const pending = paymentLinks.filter(l => l.status === 'pendente').length;
         const expired = paymentLinks.filter(l => l.status === 'expirado').length;
-        const totalValue = paymentLinks.reduce((sum, l) => sum + l.valor, 0);
-        const paidValue = paymentLinks.filter(l => l.status === 'pago').reduce((sum, l) => sum + l.valor, 0);
+        const totalValue = paymentLinks.reduce((sum, l) => sum + (l.valor ?? 0), 0);
+        const paidValue = paymentLinks.filter(l => l.status === 'pago').reduce((sum, l) => sum + (l.valor ?? 0), 0);
         return { total, paid, pending, expired, totalValue, paidValue };
     }, [paymentLinks]);
 
@@ -150,8 +158,8 @@ export function PaymentLinks({ debtor, currentUser, onBack }: PaymentLinksProps)
                     <h1 className="text-gray-900 text-[24px] font-semibold">Geração e Gerenciamento de Links de Pagamento</h1>
                 </div>
                 <div>
-                    <p className="text-gray-600">Aluno: {debtor.name}</p>
-                    <p className="text-gray-500 text-sm">Devedor ID: {debtor.id}</p>
+                    <p className="text-gray-600">Aluno: {customer.name}</p>
+                    <p className="text-gray-500 text-sm">Cliente ID: {customer.id}</p>
                 </div>
             </div>
 

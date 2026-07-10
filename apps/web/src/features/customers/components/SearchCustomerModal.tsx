@@ -2,64 +2,49 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { Search, X, Eye, CheckCircle } from 'lucide-react';
-import { Debtor } from '@/types';
-import { debtorsService } from '@/features/debtors/services/debtors.service';
+import { Customer } from '@/features/customers/types/customer.types';
+import { customersService } from '@/features/customers/services/customers.service';
 import { formatCurrency, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
 
-interface SearchDebtorModalProps {
+interface SearchCustomerModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onSelectDebtor: (debtorId: string) => void;
+    onSelectCustomer: (customerId: string) => void;
 }
 
-export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDebtorModalProps) {
+export function SearchCustomerModal({ isOpen, onClose, onSelectCustomer }: SearchCustomerModalProps) {
     const [searchTerm, setSearchTerm] = useState('');
-    const [selectedDebtorId, setSelectedDebtorId] = useState<string | null>(null);
-    const [debtors, setDebtors] = useState<Debtor[]>([]);
+    const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+    const [customers, setCustomers] = useState<Customer[]>([]);
 
     useEffect(() => {
         if (!isOpen) return;
-        debtorsService.list().then(data => setDebtors(data)).catch(() => {});
-    }, [isOpen]);
+        customersService.list(searchTerm ? { search: searchTerm } : undefined).then(data => setCustomers(data)).catch(() => {});
+    }, [isOpen, searchTerm]);
 
-    const inadimplenteDebtors = useMemo(() => {
-        return debtors
-            .filter(debtor => debtor.status === 'ativo')
+    const inadimplenteCustomers = useMemo(() => {
+        return customers
+            .filter(customer => customer.status === 'ativo')
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }, [debtors]);
+    }, [customers]);
 
-    const filteredDebtors = useMemo(() => {
-        if (!searchTerm) return inadimplenteDebtors;
-
-        const term = searchTerm.toLowerCase();
-        return inadimplenteDebtors.filter(debtor => {
-            return (
-                debtor.name.toLowerCase().includes(term) ||
-                debtor.email.toLowerCase().includes(term) ||
-                debtor.phone.includes(searchTerm) ||
-                debtor.cpfCnpj.includes(searchTerm) ||
-                (debtor.product && debtor.product.toLowerCase().includes(term))
-            );
-        });
-    }, [inadimplenteDebtors, searchTerm]);
-
-    const handleSelectDebtor = (debtorId: string) => {
-        setSelectedDebtorId(debtorId);
+    const handleSelectCustomer = (customerId: string) => {
+        setSelectedCustomerId(customerId);
     };
 
     const handleConfirmSelection = () => {
-        if (selectedDebtorId) {
-            onSelectDebtor(selectedDebtorId);
+        if (selectedCustomerId) {
+            onSelectCustomer(selectedCustomerId);
             setSearchTerm('');
-            setSelectedDebtorId(null);
+            setSelectedCustomerId(null);
             onClose();
         }
     };
 
     const handleClose = () => {
         setSearchTerm('');
-        setSelectedDebtorId(null);
+        setSelectedCustomerId(null);
         onClose();
     };
 
@@ -92,19 +77,19 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
                             type="text"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Buscar por nome, e-mail, telefone, CPF ou produto..."
+                            placeholder="Buscar por nome, e-mail ou CPF..."
                             className="w-full h-12 pl-12 pr-4 border-2 border-gray-300 rounded-md bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
                             autoFocus
                         />
                     </div>
                     <p className="text-sm text-gray-600 mt-2">
-                        {filteredDebtors.length} aluno(s) inadimplente(s) encontrado(s)
+                        {inadimplenteCustomers.length} aluno(s) inadimplente(s) encontrado(s)
                     </p>
                 </div>
 
                 {/* Results List */}
                 <div className="flex-1 overflow-y-auto p-6">
-                    {filteredDebtors.length === 0 ? (
+                    {inadimplenteCustomers.length === 0 ? (
                         <div className="text-center py-12">
                             <p className="text-gray-500">
                                 {searchTerm
@@ -114,42 +99,38 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
                         </div>
                     ) : (
                         <div className="space-y-3">
-                            {filteredDebtors.map((debtor) => {
-                                const isSelected = selectedDebtorId === debtor.id;
+                            {inadimplenteCustomers.map((customer) => {
+                                const isSelected = selectedCustomerId === customer.id;
                                 return (
                                     <div
-                                        key={debtor.id}
+                                        key={customer.id}
                                         className={`p-4 border-2 rounded-lg transition-all cursor-pointer group ${isSelected
                                                 ? 'border-[#0066ff] bg-blue-50 shadow-md'
                                                 : 'border-gray-200 hover:border-[#0066ff] hover:bg-blue-50/50'
                                             }`}
-                                        onClick={() => handleSelectDebtor(debtor.id)}
+                                        onClick={() => handleSelectCustomer(customer.id)}
                                     >
                                         <div className="flex items-start justify-between">
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-3 mb-2">
-                                                    <h3 className="text-gray-900">{debtor.name}</h3>
+                                                    <h3 className="text-gray-900">{customer.name}</h3>
                                                     <span className="inline-block px-2 py-1 rounded-full text-xs capitalize bg-red-100 text-red-800">
                                                         Inadimplente
                                                     </span>
                                                 </div>
 
-                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2 text-sm">
+                                                <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2 text-sm">
                                                     <div>
                                                         <p className="text-gray-500 text-xs">E-mail</p>
-                                                        <p className="text-gray-900">{debtor.email}</p>
+                                                        <p className="text-gray-900">{customer.email ?? '-'}</p>
                                                     </div>
                                                     <div>
                                                         <p className="text-gray-500 text-xs">Telefone</p>
-                                                        <p className="text-gray-900">{formatPhone(debtor.phone)}</p>
+                                                        <p className="text-gray-900">{customer.phone ? formatPhone(customer.phone) : '-'}</p>
                                                     </div>
                                                     <div>
                                                         <p className="text-gray-500 text-xs">CPF/CNPJ</p>
-                                                        <p className="text-gray-900">{formatCPFCNPJ(debtor.cpfCnpj)}</p>
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-gray-500 text-xs">Produto</p>
-                                                        <p className="text-gray-900">{debtor.product || 'N/A'}</p>
+                                                        <p className="text-gray-900">{customer.cpfCnpj ? formatCPFCNPJ(customer.cpfCnpj) : '-'}</p>
                                                     </div>
                                                 </div>
 
@@ -157,7 +138,7 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
                                                     <div className="flex items-center justify-between">
                                                         <div>
                                                             <p className="text-gray-500 text-xs">Valor em Aberto</p>
-                                                            <p className="text-gray-900">{formatCurrency(debtor.totalDebt)}</p>
+                                                            <p className="text-gray-900">{formatCurrency(customer.openAmount)}</p>
                                                         </div>
                                                         <div className={`transition-opacity ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
                                                             {isSelected ? (
@@ -187,7 +168,7 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
                             variant="primary"
                             icon={Eye}
                             onClick={handleConfirmSelection}
-                            disabled={!selectedDebtorId}
+                            disabled={!selectedCustomerId}
                         >
                             Confirmar
                         </Button>
@@ -197,4 +178,3 @@ export function SearchDebtorModal({ isOpen, onClose, onSelectDebtor }: SearchDeb
         </div>
     );
 }
-
