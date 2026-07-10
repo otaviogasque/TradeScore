@@ -14,23 +14,50 @@ export interface SyncSourceRecordInput {
   errorMessage?: string | null;
 }
 
+// Postgres/Prisma limitam o total de bind variables por query (~32767). Uma
+// carga inicial facilmente supera isso num único IN (...) — ex.: 84979
+// installments válidos numa massa real. Processar em lotes evita o erro
+// "too many bind variables in prepared statement".
+const IN_CLAUSE_BATCH_SIZE = 20000;
+// SyncSourceRecordInput tem 9 campos — cada um vira uma bind variable por
+// linha em createMany, então 3000 linhas (~27000 binds) fica com folga
+// segura abaixo do limite do Postgres/Prisma.
+const CREATE_MANY_BATCH_SIZE = 3000;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
 @Injectable()
 export class SyncSourceRecordsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  createMany(records: SyncSourceRecordInput[]) {
-    if (records.length === 0) return Promise.resolve({ count: 0 });
-    return this.prisma.syncSourceRecord.createMany({ data: records });
+  async createMany(records: SyncSourceRecordInput[]) {
+    if (records.length === 0) return { count: 0 };
+    let count = 0;
+    for (const batch of chunk(records, CREATE_MANY_BATCH_SIZE)) {
+      const result = await this.prisma.syncSourceRecord.createMany({ data: batch });
+      count += result.count;
+    }
+    return { count };
   }
 
   /** externalIds já processados com sucesso em qualquer execução anterior — base da idempotência por linha. */
   async findCreatedExternalIds(sourceSystem: string, externalIds: string[]): Promise<Set<string>> {
     if (externalIds.length === 0) return new Set();
-    const rows = await this.prisma.syncSourceRecord.findMany({
-      where: { sourceSystem, externalId: { in: externalIds }, action: 'CREATED' },
-      select: { externalId: true },
-    });
-    return new Set(rows.map((row) => row.externalId));
+    const result = new Set<string>();
+    for (const batch of chunk(externalIds, IN_CLAUSE_BATCH_SIZE)) {
+      const rows = await this.prisma.syncSourceRecord.findMany({
+        where: { sourceSystem, externalId: { in: batch }, action: 'CREATED' },
+        select: { externalId: true },
+      });
+      for (const row of rows) result.add(row.externalId);
+    }
+    return result;
   }
 
   /** Resolve, para cada groupKey já visto, qual FinancialTitle o representa — base do "append vs. criar". */
@@ -39,14 +66,16 @@ export class SyncSourceRecordsRepository {
     groupKeys: string[],
   ): Promise<Map<string, string>> {
     if (groupKeys.length === 0) return new Map();
-    const rows = await this.prisma.syncSourceRecord.findMany({
-      where: { sourceSystem, externalGroupId: { in: groupKeys }, financialTitleId: { not: null } },
-      select: { externalGroupId: true, financialTitleId: true },
-      distinct: ['externalGroupId'],
-    });
     const map = new Map<string, string>();
-    for (const row of rows) {
-      if (row.externalGroupId && row.financialTitleId) map.set(row.externalGroupId, row.financialTitleId);
+    for (const batch of chunk(groupKeys, IN_CLAUSE_BATCH_SIZE)) {
+      const rows = await this.prisma.syncSourceRecord.findMany({
+        where: { sourceSystem, externalGroupId: { in: batch }, financialTitleId: { not: null } },
+        select: { externalGroupId: true, financialTitleId: true },
+        distinct: ['externalGroupId'],
+      });
+      for (const row of rows) {
+        if (row.externalGroupId && row.financialTitleId) map.set(row.externalGroupId, row.financialTitleId);
+      }
     }
     return map;
   }
