@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+import { FinancialSyncController } from './presentation/financial-sync.controller';
+import { RunFinancialSyncUseCase } from './application/run-financial-sync.use-case';
+import { GetSyncRunUseCase } from './application/get-sync-run.use-case';
+import { ListSyncRunsUseCase } from './application/list-sync-runs.use-case';
+import { BigQueryInadimplentesAdapter } from './infra/bigquery-inadimplentes.adapter';
+import { SyncRunsRepository } from './infra/sync-runs.repository';
+import { SyncSourceRecordsRepository } from './infra/sync-source-records.repository';
+import { FinancialSyncScheduler } from './infra/financial-sync.scheduler';
+import { CustomersModule } from '../customers/customers.module';
+import { FinancialTitlesModule } from '../financial-titles/financial-titles.module';
+
+@Module({
+  imports: [CustomersModule, FinancialTitlesModule],
+  controllers: [FinancialSyncController],
+  providers: [
+    RunFinancialSyncUseCase,
+    GetSyncRunUseCase,
+    ListSyncRunsUseCase,
+    BigQueryInadimplentesAdapter,
+    SyncRunsRepository,
+    SyncSourceRecordsRepository,
+    FinancialSyncScheduler,
+  ],
+})
+export class FinancialSyncModule {}

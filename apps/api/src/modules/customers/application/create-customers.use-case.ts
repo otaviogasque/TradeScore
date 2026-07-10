@@ -1,0 +1,49 @@
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { CustomersRepository } from '../infra/customers.repository';
+import { CreateCustomerDto } from '../presentation/create-customer.dto';
+import { toCustomerResponse } from '../domain/customer.entity';
+import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
+import { NotificationsService } from '../../notifications/application/notifications.service';
+
+@Injectable()
+export class CreateCustomersUseCase {
+  constructor(
+    private readonly customersRepository: CustomersRepository,
+    private readonly notificationsService: NotificationsService,
+  ) {}
+
+  async execute(dto: CreateCustomerDto, createdById: string) {
+    let customer: any;
+    try {
+      customer = await this.customersRepository.create({
+        name: dto.name,
+        cpfCnpj: dto.cpfCnpj,
+        email: dto.email,
+        phone: dto.phone,
+        ddi: dto.ddi,
+        address: dto.address,
+        city: dto.city,
+        state: dto.state,
+        zipCode: dto.zipCode,
+        country: dto.country,
+        profession: dto.profession,
+        tag: dto.tag,
+        seller: dto.seller,
+        notes: dto.notes,
+        createdById,
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        throw new ResourceConflictException('Já existe um cliente com este CPF/CNPJ');
+      }
+      throw new InternalServerErrorException('Erro ao processar a solicitação');
+    }
+    const response = toCustomerResponse(customer);
+    this.notificationsService.notifyManagers(
+      'INFO',
+      'Novo cliente cadastrado',
+      `${response.name} foi adicionado à base de clientes.`,
+    ).catch(() => {});
+    return response;
+  }
+}

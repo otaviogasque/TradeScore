@@ -1,16 +1,16 @@
 import { ListNegotiationsUseCase } from './list-negotiations.use-case';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 
-const makeNeg = (id: string, createdById: string, debtorId = 'dbt-001') => ({
+const makeNeg = (id: string, createdById: string, customerId = 'cst-001') => ({
   id,
-  debtorId,
+  customerId,
   createdById,
   status: 'PENDING',
   originalAmount: '5000.00',
   proposedAmount: '3500.00',
   discountAmount: '1500.00',
   discountPercent: '30.00',
-  installments: 3,
+  plannedInstallments: 3,
   amountRecovered: null,
   remainingBalance: null,
   notes: null,
@@ -25,12 +25,12 @@ const OPERATOR_B = 'usr-operator-b';
 const allNegotiations = [
   makeNeg('neg-001', OPERATOR_A),
   makeNeg('neg-002', OPERATOR_B),
-  makeNeg('neg-003', OPERATOR_A, 'dbt-002'),
+  makeNeg('neg-003', OPERATOR_A, 'cst-002'),
 ];
 
 const mockRepo: Partial<NegotiationsRepository> = {
   findAll: jest.fn(),
-  findActiveByDebtor: jest.fn(),
+  findActiveByCustomer: jest.fn(),
 };
 
 describe('ListNegotiationsUseCase', () => {
@@ -59,13 +59,13 @@ describe('ListNegotiationsUseCase', () => {
     expect(mockRepo.findAll).toHaveBeenCalledWith(undefined, undefined, undefined);
   });
 
-  it('combina filtro debtorId + createdById — OPERATOR vê apenas as próprias dentro do devedor', async () => {
+  it('combina filtro customerId + createdById — OPERATOR vê apenas as próprias dentro do cliente', async () => {
     const ownNeg = makeNeg('neg-001', OPERATOR_A);
     (mockRepo.findAll as jest.Mock).mockResolvedValue([ownNeg]);
 
-    await useCase.execute('dbt-001', undefined, OPERATOR_A);
+    await useCase.execute('cst-001', undefined, OPERATOR_A);
 
-    expect(mockRepo.findAll).toHaveBeenCalledWith('dbt-001', undefined, OPERATOR_A);
+    expect(mockRepo.findAll).toHaveBeenCalledWith('cst-001', undefined, OPERATOR_A);
   });
 
   it('retorna lista mapeada pelo domain mapper', async () => {
@@ -81,29 +81,29 @@ describe('ListNegotiationsUseCase', () => {
 
   describe('getActiveLock', () => {
     it('retorna lockedById null quando não há negociação ativa', async () => {
-      (mockRepo.findActiveByDebtor as jest.Mock).mockResolvedValue(null);
+      (mockRepo.findActiveByCustomer as jest.Mock).mockResolvedValue(null);
 
-      const result = await useCase.getActiveLock('dbt-001');
+      const result = await useCase.getActiveLock('cst-001');
 
       expect(result).toEqual({ lockedById: null, lockedByName: null });
     });
 
     it('retorna lockedById e lockedByName quando existe negociação ativa', async () => {
-      (mockRepo.findActiveByDebtor as jest.Mock).mockResolvedValue({
+      (mockRepo.findActiveByCustomer as jest.Mock).mockResolvedValue({
         createdById: OPERATOR_A,
         createdBy: { name: 'Operador A' },
       });
 
-      const result = await useCase.getActiveLock('dbt-001');
+      const result = await useCase.getActiveLock('cst-001');
 
       expect(result).toEqual({ lockedById: OPERATOR_A, lockedByName: 'Operador A' });
     });
 
-    it('retorna lockedById null quando debtorId não é fornecido', async () => {
+    it('retorna lockedById null quando customerId não é fornecido', async () => {
       const result = await useCase.getActiveLock('');
 
       expect(result).toEqual({ lockedById: null, lockedByName: null });
-      expect(mockRepo.findActiveByDebtor).not.toHaveBeenCalled();
+      expect(mockRepo.findActiveByCustomer).not.toHaveBeenCalled();
     });
   });
 });

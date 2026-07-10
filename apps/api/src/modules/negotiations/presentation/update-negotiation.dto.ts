@@ -34,7 +34,7 @@ export class UpdateNegotiationDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  installments?: number;
+  plannedInstallments?: number;
 
   @IsOptional()
   @Type(() => Number)

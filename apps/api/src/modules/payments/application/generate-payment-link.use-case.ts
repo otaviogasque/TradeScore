@@ -13,12 +13,11 @@ export class GeneratePaymentLinkUseCase {
       ? new Date(dto.expiresAt)
       : calculateDefaultExpiration(dto.expirationDays ?? 7);
 
-    const url = dto.url ?? this.buildInternalLink(dto.negotiationId, dto.installmentId);
+    const url = dto.url ?? this.buildInternalLink(dto.negotiationId, dto.paymentPlanInstallmentId);
 
     const payment = await this.paymentsRepository.create({
       negotiationId: dto.negotiationId,
-      debtorId: dto.debtorId,
-      installmentId: dto.installmentId,
+      paymentPlanInstallmentId: dto.paymentPlanInstallmentId,
       nome: dto.nome,
       url,
       amount: dto.valor,
@@ -31,8 +30,8 @@ export class GeneratePaymentLinkUseCase {
     return toPaymentResponse(payment);
   }
 
-  private buildInternalLink(negotiationId: string, installmentId?: string): string {
+  private buildInternalLink(negotiationId: string, paymentPlanInstallmentId?: string): string {
     const base = `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/pay/${negotiationId}`;
-    return installmentId ? `${base}?installment=${installmentId}` : base;
+    return paymentPlanInstallmentId ? `${base}?installment=${paymentPlanInstallmentId}` : base;
   }
 }

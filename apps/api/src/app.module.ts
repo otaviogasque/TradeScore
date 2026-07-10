@@ -1,6 +1,7 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AuditInterceptor } from './shared/interceptors/audit.interceptor';
 import { LoggingInterceptor } from './shared/interceptors/logging.interceptor';
 import { TimeoutInterceptor } from './shared/interceptors/timeout.interceptor';
@@ -8,9 +9,12 @@ import { JwtAuthGuard } from './shared/guards/jwt-auth.guard';
 import { SessionCookieMiddleware } from './shared/middlewares/session-cookie.middleware';
 import { CsrfMiddleware } from './shared/middlewares/csrf.middleware';
 import { PrismaModule } from './infra/prisma/prisma.module';
+import { BigQueryModule } from './infra/bigquery/bigquery.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
-import { DebtorsModule } from './modules/debtors/debtors.module';
+import { CustomersModule } from './modules/customers/customers.module';
+import { FinancialTitlesModule } from './modules/financial-titles/financial-titles.module';
+import { FinancialSyncModule } from './modules/financial-sync/financial-sync.module';
 import { NegotiationsModule } from './modules/negotiations/negotiations.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ReceiptsModule } from './modules/receipts/receipts.module';
@@ -27,11 +31,15 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     ThrottlerModule.forRoot([
       { name: 'default', ttl: 60000, limit: 100 },
     ]),
+    ScheduleModule.forRoot(),
     SharedModule,
     PrismaModule,
+    BigQueryModule,
     AuthModule,
     UsersModule,
-    DebtorsModule,
+    CustomersModule,
+    FinancialTitlesModule,
+    FinancialSyncModule,
     NegotiationsModule,
     PaymentsModule,
     ReceiptsModule,

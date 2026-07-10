@@ -18,5 +18,5 @@ export default function PaymentsPage() {
 
     if (!currentUser) return null;
 
-    return <MonthlyPayments currentUser={currentUser} onViewDebtor={(id) => router.push(`/debtors?id=${id}`)} />;
+    return <MonthlyPayments currentUser={currentUser} onViewCustomer={(id) => router.push(`/customers?id=${id}`)} />;
 }

@@ -49,8 +49,8 @@ const LogoStar = () => (
 
 export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onToggleCollapse, onLogout }: SidebarProps) {
     const menuItems = [
-        { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5 flex-shrink-0" />, module: 'debtors' },
-        { id: 'debtors', label: 'Inadimplentes', icon: <Users className="w-5 h-5 flex-shrink-0" />, module: 'debtors' },
+        { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5 flex-shrink-0" />, module: 'customers' },
+        { id: 'customers', label: 'Inadimplentes', icon: <Users className="w-5 h-5 flex-shrink-0" />, module: 'customers' },
         { id: 'negotiations', label: 'Gestão de Negociações', icon: <DollarSign className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'payments', label: 'Pagamentos', icon: <Calendar className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'commissions', label: 'Comissões', icon: <TrendingUp className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },

@@ -1,0 +1,411 @@
+'use client';
+
+import { useState, useMemo, useEffect } from 'react';
+import { User } from '@/features/users/types/user.types';
+import { Customer } from '@/features/customers/types/customer.types';
+import { auditService } from '@/features/audit/services/audit.service';
+import { customersService } from '@/features/customers/services/customers.service';
+import { useCustomers } from '@/features/customers/hooks/useCustomers';
+import { canCreateInModule, canDeleteInModule, canExportFromModule } from '@/lib/utils/permissions';
+import { formatCurrency } from '@/lib/utils/formatters';
+import { Users, Plus, Download, Upload, DollarSign, AlertTriangle } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { StatCard } from '@/components/ui/StatCard';
+import { CustomerFilters, AdvancedFilters } from '@/features/customers/components/CustomerFilters';
+import { CustomerTable } from '@/features/customers/components/CustomerTable';
+import { CustomerFormModal } from '@/features/customers/components/CustomerFormModal';
+import { CustomerDetail } from '@/features/customers/components/CustomerDetail';
+import { CustomerImportModal } from '@/features/customers/components/CustomerImportModal';
+import { CreateNegotiation } from '@/features/negotiations/components/CreateNegotiation';
+import { PaymentLinks } from '@/features/payments/components/PaymentLinks';
+
+interface CustomersProps {
+    currentUser: User;
+    selectedCustomerId?: string | null;
+    openPaymentLinksForCustomer?: string | null;
+    createNegotiationForCustomer?: string | null;
+    onClearSelection?: () => void;
+}
+
+const EMPTY_FILTERS: AdvancedFilters = {
+    status: [],
+    tags: [],
+    countries: [],
+    periodoInadimplencia: '',
+    valorMin: '',
+    valorMax: '',
+    dataInicio: '',
+    dataFim: '',
+};
+
+export function Customers({
+    currentUser,
+    selectedCustomerId,
+    openPaymentLinksForCustomer,
+    createNegotiationForCustomer,
+    onClearSelection,
+}: CustomersProps) {
+    const { customers, sellers, loadData, refreshCustomers } = useCustomers();
+
+    useEffect(() => { loadData(); }, []);
+
+    // View state
+    const [showModal, setShowModal] = useState(false);
+    const [showImportModal, setShowImportModal] = useState(false);
+    const [showDetailView, setShowDetailView] = useState(false);
+    const [showCreateNegotiation, setShowCreateNegotiation] = useState(false);
+    const [showPaymentLinks, setShowPaymentLinks] = useState(false);
+
+    // Selection state
+    const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+    const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+    const [editingFromDetail, setEditingFromDetail] = useState(false);
+    const [selectedNegotiationId, setSelectedNegotiationId] = useState<string | null>(null);
+
+    // Pagination
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(25);
+
+    // Filters
+    const [searchTerm, setSearchTerm] = useState('');
+    const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+    const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilters>(EMPTY_FILTERS);
+
+    // Auto-open customer detail if selectedCustomerId is provided
+    useEffect(() => {
+        if (selectedCustomerId) {
+            const customer = customers.find(c => c.id === selectedCustomerId);
+            if (customer) { setSelectedCustomer(customer); setShowDetailView(true); }
+        }
+    }, [selectedCustomerId, customers]);
+
+    // Auto-open payment links
+    useEffect(() => {
+        if (openPaymentLinksForCustomer) {
+            const customer = customers.find(c => c.id === openPaymentLinksForCustomer);
+            if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setShowPaymentLinks(true); }
+        }
+    }, [openPaymentLinksForCustomer, customers]);
+
+    // Auto-open create negotiation
+    useEffect(() => {
+        if (createNegotiationForCustomer) {
+            const customer = customers.find(c => c.id === createNegotiationForCustomer);
+            if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setShowCreateNegotiation(true); }
+        }
+    }, [createNegotiationForCustomer, customers]);
+
+    const getDaysOverdue = (dueDate: string | null): number => {
+        if (!dueDate) return 0;
+        const today = new Date();
+        const due = new Date(dueDate);
+        if (isNaN(due.getTime())) return 0;
+        return Math.ceil(Math.abs(today.getTime() - due.getTime()) / (1000 * 60 * 60 * 24));
+    };
+
+    const filteredCustomers = useMemo(() => {
+        return customers.filter(customer => {
+            const term = searchTerm.toLowerCase();
+            const matchesSearch = !searchTerm ||
+                customer.name.toLowerCase().includes(term) ||
+                (customer.email ?? '').toLowerCase().includes(term) ||
+                (customer.phone ?? '').includes(searchTerm) ||
+                (customer.cpfCnpj ?? '').includes(searchTerm);
+
+            const matchesStatus = advancedFilters.status.length === 0 || advancedFilters.status.includes(customer.status);
+            const matchesTag = advancedFilters.tags.length === 0 || (customer.tag && advancedFilters.tags.includes(customer.tag));
+            const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
+
+            let matchesPeriodo = true;
+            if (advancedFilters.periodoInadimplencia) {
+                matchesPeriodo = getDaysOverdue(customer.oldestOverdueDueDate) >= parseInt(advancedFilters.periodoInadimplencia);
+            }
+
+            const matchesValorMin = !advancedFilters.valorMin || customer.openAmount >= parseFloat(advancedFilters.valorMin);
+            const matchesValorMax = !advancedFilters.valorMax || customer.openAmount <= parseFloat(advancedFilters.valorMax);
+            const matchesDataInicio = !advancedFilters.dataInicio || !customer.oldestOverdueDueDate ||
+                new Date(customer.oldestOverdueDueDate) >= new Date(advancedFilters.dataInicio);
+            const matchesDataFim = !advancedFilters.dataFim || !customer.oldestOverdueDueDate ||
+                new Date(customer.oldestOverdueDueDate) <= new Date(advancedFilters.dataFim);
+
+            return matchesSearch && matchesStatus && matchesTag && matchesCountry &&
+                matchesPeriodo && matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim;
+        });
+    }, [customers, searchTerm, advancedFilters]);
+
+    const totalPages = Math.ceil(filteredCustomers.length / itemsPerPage);
+    const paginatedCustomers = useMemo(() => {
+        const start = (currentPage - 1) * itemsPerPage;
+        return filteredCustomers.slice(start, start + itemsPerPage);
+    }, [filteredCustomers, currentPage, itemsPerPage]);
+
+    const hasActiveFilters =
+        !!searchTerm ||
+        advancedFilters.status.length > 0 ||
+        advancedFilters.tags.length > 0 ||
+        advancedFilters.countries.length > 0 ||
+        !!advancedFilters.periodoInadimplencia ||
+        !!advancedFilters.valorMin ||
+        !!advancedFilters.valorMax ||
+        !!advancedFilters.dataInicio ||
+        !!advancedFilters.dataFim;
+
+    const handleClearFilters = () => {
+        setSearchTerm('');
+        setAdvancedFilters(EMPTY_FILTERS);
+        setCurrentPage(1);
+    };
+
+    const handleCreate = () => {
+        setEditingCustomer(null);
+        setShowModal(true);
+    };
+
+    const handleEdit = (customer: Customer) => {
+        setEditingCustomer(customer);
+        setShowModal(true);
+    };
+
+    const handleViewDetails = (customer: Customer) => {
+        setSelectedCustomer(customer);
+        setShowDetailView(true);
+    };
+
+    const handleBackFromDetail = () => {
+        setShowDetailView(false);
+        setShowCreateNegotiation(false);
+        setSelectedCustomer(null);
+        refreshCustomers();
+        if (onClearSelection) onClearSelection();
+    };
+
+    const handleEditFromDetail = (customer: Customer) => {
+        setShowDetailView(false);
+        setEditingCustomer(customer);
+        setEditingFromDetail(true);
+        setShowModal(true);
+    };
+
+    const handleCreateNegotiation = (customer: Customer) => {
+        setSelectedCustomer(customer);
+        setShowDetailView(false);
+        setShowCreateNegotiation(true);
+    };
+
+    const handleBackFromNegotiation = () => {
+        setShowCreateNegotiation(false);
+        setSelectedCustomer(null);
+        refreshCustomers();
+        if (onClearSelection) onClearSelection();
+    };
+
+    const handleShowPaymentLinks = (customer: Customer) => {
+        setSelectedCustomer(customer);
+        setShowDetailView(false);
+        setShowPaymentLinks(true);
+    };
+
+    const handleBackFromPaymentLinks = () => {
+        setShowPaymentLinks(false);
+        if (selectedCustomer) setShowDetailView(true);
+    };
+
+    const handleModalSuccess = async () => {
+        await refreshCustomers();
+        if (editingFromDetail && editingCustomer) {
+            const fresh = await customersService.list();
+            const updated = fresh.find((c: Customer) => c.id === editingCustomer.id);
+            if (updated) setSelectedCustomer(updated);
+            setShowDetailView(true);
+            setEditingFromDetail(false);
+        }
+        setShowModal(false);
+        setEditingCustomer(null);
+    };
+
+    const handleModalClose = () => {
+        setShowModal(false);
+        setEditingCustomer(null);
+    };
+
+    const handleBackToDetail = () => {
+        setShowModal(false);
+        if (editingCustomer) setSelectedCustomer(editingCustomer);
+        setShowDetailView(true);
+        setEditingFromDetail(false);
+        setEditingCustomer(null);
+    };
+
+    const handleExport = () => {
+        const csvContent = [
+            ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de Inadimplência', 'Status', 'Parcela em Atraso Mais Antiga'].join(','),
+            ...filteredCustomers.map(c =>
+                [c.name, c.email ?? '', c.phone ?? '', c.cpfCnpj ?? '', c.openAmount, `${getDaysOverdue(c.oldestOverdueDueDate)} dias`, c.status, c.oldestOverdueDueDate ?? ''].join(',')
+            ),
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `inadimplentes_${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+
+        auditService.create({ action: 'Exportar', module: 'devedores', details: `Exportados ${filteredCustomers.length} inadimplentes` });
+    };
+
+    const handleDelete = async (customer: Customer) => {
+        if (!window.confirm(`Remover "${customer.name}"? Esta ação não pode ser desfeita.`)) return;
+        try {
+            await customersService.remove(customer.id);
+            if (selectedCustomer?.id === customer.id) {
+                setSelectedCustomer(null);
+                setShowDetailView(false);
+            }
+            await refreshCustomers();
+        } catch {
+            alert('Erro ao remover o cliente. Tente novamente.');
+        }
+    };
+
+    // Sub-page renders
+    if (showDetailView && selectedCustomer) {
+        return (
+            <CustomerDetail
+                customer={selectedCustomer}
+                currentUser={currentUser}
+                onBack={handleBackFromDetail}
+                onEdit={handleEditFromDetail}
+                onCreateNegotiation={handleCreateNegotiation}
+                onShowPaymentLinks={handleShowPaymentLinks}
+            />
+        );
+    }
+
+    if (showCreateNegotiation && selectedCustomer) {
+        return (
+            <CreateNegotiation
+                customer={selectedCustomer}
+                currentUser={currentUser}
+                onBack={handleBackFromNegotiation}
+                onNavigateToLinks={(negotiationId: string) => {
+                    setSelectedNegotiationId(negotiationId);
+                    setShowCreateNegotiation(false);
+                    setShowPaymentLinks(true);
+                }}
+            />
+        );
+    }
+
+    if (showPaymentLinks && selectedCustomer) {
+        return (
+            <PaymentLinks
+                customer={selectedCustomer}
+                currentUser={currentUser}
+                onBack={handleBackFromPaymentLinks}
+            />
+        );
+    }
+
+    return (
+        <div className="p-4 md:p-6 lg:p-8 bg-gray-50 min-h-screen">
+            {/* Header */}
+            <div className="mb-6 md:mb-8">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Gestão de Inadimplentes</h1>
+                        <p className="text-gray-600 text-sm md:text-base">Listagem e busca de alunos inadimplentes</p>
+                    </div>
+                    <div className="flex gap-3">
+                        {canExportFromModule(currentUser.role, 'customers') && (
+                            <Button variant="outline" size="md" icon={Download} onClick={handleExport} className="flex-1 md:flex-initial">
+                                <span className="hidden sm:inline">Exportar</span>
+                                <span className="sm:hidden">Export</span>
+                            </Button>
+                        )}
+                        {canCreateInModule(currentUser.role, 'customers') && (
+                            <Button variant="outline" size="md" icon={Upload} onClick={() => setShowImportModal(true)} className="flex-1 md:flex-initial">
+                                <span className="hidden sm:inline">Importar</span>
+                                <span className="sm:hidden">Import</span>
+                            </Button>
+                        )}
+                        {canCreateInModule(currentUser.role, 'customers') && (
+                            <Button variant="primary" size="md" icon={Plus} onClick={handleCreate} className="flex-1 md:flex-initial">
+                                <span className="hidden sm:inline">Novo Inadimplente</span>
+                                <span className="sm:hidden">Novo</span>
+                            </Button>
+                        )}
+                    </div>
+                </div>
+
+                {/* Stats Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                    <StatCard
+                        label="Total de Inadimplentes"
+                        value={filteredCustomers.length}
+                        icon={Users}
+                        variant="default"
+                        description={`${customers.length} no total`}
+                    />
+                    <StatCard
+                        label="Valor Total em Aberto"
+                        value={formatCurrency(filteredCustomers.reduce((sum, c) => sum + c.openAmount, 0))}
+                        icon={DollarSign}
+                        variant="danger"
+                        description="Soma de todas as dívidas"
+                    />
+                    <StatCard
+                        label="Tempo Médio de Inadimplência"
+                        value={`${Math.round(filteredCustomers.reduce((sum, c) => sum + getDaysOverdue(c.oldestOverdueDueDate), 0) / (filteredCustomers.length || 1))} dias`}
+                        icon={AlertTriangle}
+                        variant="warning"
+                        description="Média geral"
+                    />
+                </div>
+            </div>
+
+            <CustomerFilters
+                searchTerm={searchTerm}
+                onSearchChange={(term) => { setSearchTerm(term); setCurrentPage(1); }}
+                advancedFilters={advancedFilters}
+                onAdvancedFiltersChange={(filters) => { setAdvancedFilters(filters); setCurrentPage(1); }}
+                showAdvancedFilters={showAdvancedFilters}
+                onToggleAdvancedFilters={() => setShowAdvancedFilters(prev => !prev)}
+                onClearFilters={handleClearFilters}
+                hasActiveFilters={hasActiveFilters}
+            />
+
+            <CustomerTable
+                customers={paginatedCustomers}
+                totalCount={filteredCustomers.length}
+                currentPage={currentPage}
+                itemsPerPage={itemsPerPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                onItemsPerPageChange={(count) => { setItemsPerPage(count); setCurrentPage(1); }}
+                onViewDetails={handleViewDetails}
+                getDaysOverdue={getDaysOverdue}
+                onDelete={canDeleteInModule(currentUser.role, 'customers') ? handleDelete : undefined}
+            />
+
+            {showModal && (
+                <CustomerFormModal
+                    editingCustomer={editingCustomer}
+                    sellers={sellers}
+                    existingCustomers={customers}
+                    editingFromDetail={editingFromDetail}
+                    onClose={handleModalClose}
+                    onSuccess={handleModalSuccess}
+                    onBackToDetail={handleBackToDetail}
+                />
+            )}
+
+            {showImportModal && (
+                <CustomerImportModal
+                    onClose={() => setShowImportModal(false)}
+                    onSuccess={refreshCustomers}
+                />
+            )}
+        </div>
+    );
+}

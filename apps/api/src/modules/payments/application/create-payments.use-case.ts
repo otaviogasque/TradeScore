@@ -10,8 +10,7 @@ export class CreatePaymentsUseCase {
   async execute(dto: CreatePaymentDto, createdById: string) {
     const payment = await this.paymentsRepository.create({
       negotiationId: dto.negotiationId,
-      debtorId: dto.debtorId,
-      installmentId: dto.installmentId,
+      paymentPlanInstallmentId: dto.paymentPlanInstallmentId,
       nome: dto.nome,
       link: dto.link,
       amount: dto.valor,

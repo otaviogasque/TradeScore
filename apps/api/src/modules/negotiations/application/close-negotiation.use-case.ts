@@ -35,7 +35,7 @@ export class CloseNegotiationUseCase {
     this.notificationsService.notifyManagers(
       'WARNING',
       'Negociação encerrada',
-      `Negociação com ${(negotiation as any).debtor?.name ?? 'devedor'} foi encerrada${reason ? ': ' + reason : ''}.`,
+      `Negociação com ${(negotiation as any).customer?.name ?? 'cliente'} foi encerrada${reason ? ': ' + reason : ''}.`,
     ).catch(() => {});
     return response;
   }
