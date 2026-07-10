@@ -60,6 +60,28 @@ export class SyncSourceRecordsRepository {
     return result;
   }
 
+  /** Registros de uma run específica — base da consulta de quarentena (default: só os rejeitados). */
+  async findByRun(
+    syncRunId: string,
+    opts?: { action?: SyncRecordAction; page?: number; limit?: number },
+  ) {
+    const page = opts?.page && opts.page > 0 ? opts.page : 1;
+    const limit = opts?.limit && opts.limit > 0 ? opts.limit : 25;
+    const where = { syncRunId, action: opts?.action ?? ('ERROR' as SyncRecordAction) };
+
+    const [data, total] = await Promise.all([
+      this.prisma.syncSourceRecord.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.syncSourceRecord.count({ where }),
+    ]);
+
+    return { data, total, page, limit };
+  }
+
   /** Resolve, para cada groupKey já visto, qual FinancialTitle o representa — base do "append vs. criar". */
   async findFinancialTitleIdsByGroupKeys(
     sourceSystem: string,

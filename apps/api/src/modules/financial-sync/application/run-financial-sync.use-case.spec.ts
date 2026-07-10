@@ -3,6 +3,7 @@ import { RunFinancialSyncUseCase } from './run-financial-sync.use-case';
 import { BigQueryInadimplentesAdapter } from '../infra/bigquery-inadimplentes.adapter';
 import { SyncRunsRepository } from '../infra/sync-runs.repository';
 import { SyncSourceRecordsRepository } from '../infra/sync-source-records.repository';
+import { SyncLockRepository } from '../infra/sync-lock.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
 import { InadimplenteSourceRow } from '../domain/inadimplente-source-row';
@@ -37,6 +38,7 @@ describe('RunFinancialSyncUseCase', () => {
   let syncSourceRecordsRepository: Partial<SyncSourceRecordsRepository>;
   let customersRepository: Partial<CustomersRepository>;
   let financialTitlesRepository: Partial<FinancialTitlesRepository>;
+  let syncLockRepository: Partial<SyncLockRepository>;
   let useCase: RunFinancialSyncUseCase;
 
   beforeEach(() => {
@@ -50,6 +52,11 @@ describe('RunFinancialSyncUseCase', () => {
       findCreatedExternalIds: jest.fn().mockResolvedValue(new Set()),
       findFinancialTitleIdsByGroupKeys: jest.fn().mockResolvedValue(new Map()),
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
+    };
+    syncLockRepository = {
+      tryAcquire: jest.fn().mockResolvedValue(true),
+      attach: jest.fn().mockResolvedValue(undefined),
+      release: jest.fn().mockResolvedValue(undefined),
     };
     customersRepository = {
       findByIdentity: jest.fn().mockResolvedValue(null),
@@ -75,14 +82,45 @@ describe('RunFinancialSyncUseCase', () => {
       syncSourceRecordsRepository as SyncSourceRecordsRepository,
       customersRepository as CustomersRepository,
       financialTitlesRepository as FinancialTitlesRepository,
+      syncLockRepository as SyncLockRepository,
     );
   });
 
-  it('lança ConflictException quando já há uma sincronização em execução', async () => {
-    (syncRunsRepository.findRunning as jest.Mock).mockResolvedValue({ id: 'run-0' });
+  it('lança ConflictException quando o lock já está adquirido, sem criar um novo SyncRun', async () => {
+    (syncLockRepository.tryAcquire as jest.Mock).mockResolvedValue(false);
+    (syncRunsRepository.findRunning as jest.Mock).mockResolvedValue({
+      id: 'run-0',
+      startedAt: new Date(),
+    });
 
     await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow(ConflictException);
     expect(syncRunsRepository.create).not.toHaveBeenCalled();
+    expect(syncLockRepository.attach).not.toHaveBeenCalled();
+  });
+
+  it('adquire o lock, anexa o syncRunId e libera o lock ao concluir com sucesso', async () => {
+    await useCase.execute('DAILY_INCREMENTAL');
+
+    expect(syncLockRepository.tryAcquire).toHaveBeenCalled();
+    expect(syncLockRepository.attach).toHaveBeenCalledWith('run-1');
+    expect(syncLockRepository.release).toHaveBeenCalled();
+  });
+
+  it('libera o lock mesmo quando a sincronização falha', async () => {
+    (adapter.fetchAll as jest.Mock).mockRejectedValue(new Error('BigQuery indisponível'));
+
+    await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow('BigQuery indisponível');
+
+    expect(syncLockRepository.release).toHaveBeenCalled();
+  });
+
+  it('libera o lock quando a criação do SyncRun falha logo após adquirir o lock', async () => {
+    (syncRunsRepository.create as jest.Mock).mockRejectedValue(new Error('Erro de conexão com o banco'));
+
+    await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow('Erro de conexão com o banco');
+
+    expect(syncLockRepository.release).toHaveBeenCalled();
+    expect(syncLockRepository.attach).not.toHaveBeenCalled();
   });
 
   it('cria customer + título novo quando o grupo nunca foi visto', async () => {

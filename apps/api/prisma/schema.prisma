@@ -437,6 +437,20 @@ model SyncSourceRecord {
   @@map("sync_source_records")
 }
 
+// Lock de exclusão mútua da sincronização financeira: a existência de uma
+// linha (id fixo "financial-sync") == lock adquirido. INSERT com conflito de
+// PK é atômico no Postgres, então não há janela de corrida entre tentativas
+// concorrentes de sincronização (cron vs. trigger manual). Não há liberação
+// automática por timeout — só é removida quando a run termina normalmente ou
+// por recuperação manual via endpoint administrativo.
+model SyncLock {
+  id        String   @id
+  syncRunId String?
+  lockedAt  DateTime @default(now())
+
+  @@map("sync_locks")
+}
+
 // ─── Suporte / operação (inalterados) ───────────────────────────────────────
 
 model ActivityLog {

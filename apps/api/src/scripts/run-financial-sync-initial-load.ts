@@ -25,6 +25,7 @@ import { BigQueryService } from "../infra/bigquery/bigquery.service";
 import { BigQueryInadimplentesAdapter } from "../modules/financial-sync/infra/bigquery-inadimplentes.adapter";
 import { SyncRunsRepository } from "../modules/financial-sync/infra/sync-runs.repository";
 import { SyncSourceRecordsRepository } from "../modules/financial-sync/infra/sync-source-records.repository";
+import { SyncLockRepository } from "../modules/financial-sync/infra/sync-lock.repository";
 import { CustomersRepository } from "../modules/customers/infra/customers.repository";
 import { FinancialTitlesRepository } from "../modules/financial-titles/infra/financial-titles.repository";
 import { RunFinancialSyncUseCase } from "../modules/financial-sync/application/run-financial-sync.use-case";
@@ -121,6 +122,7 @@ async function main() {
       new SyncSourceRecordsRepository(prisma),
       new CustomersRepository(prisma),
       new FinancialTitlesRepository(prisma),
+      new SyncLockRepository(prisma),
     );
 
     const result = await useCase.execute("INITIAL_LOAD");
