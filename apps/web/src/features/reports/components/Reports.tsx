@@ -14,14 +14,19 @@ interface ReportsProps {
     currentUser: User;
 }
 
-const STATUS_LABELS: Record<string, string> = {
-    ativo: 'Inadimplente',
+const FINANCIAL_TITLE_STATUS_LABELS: Record<string, string> = {
+    aberto: 'Aberto',
     em_negociacao: 'Em Negociação',
-    acordado: 'Parcialmente Pago',
-    quitado: 'Adimplente',
-    inativo: 'Inativo',
+    parcialmente_pago: 'Parcialmente Pago',
+    pago: 'Pago',
+    distrato: 'Distrato',
+    cancelado: 'Cancelado',
+};
+
+const NEGOTIATION_STATUS_LABELS: Record<string, string> = {
     pendente: 'Pendente',
     em_andamento: 'Em Andamento',
+    acordado: 'Acordado',
     cancelado: 'Cancelado',
     concluido: 'Concluído',
 };
@@ -113,7 +118,7 @@ function BiEmbed() {
 
 export function Reports({ currentUser }: ReportsProps) {
     const [activeTab, setActiveTab] = useState<Tab>('bi');
-    const { summary, debtorsByStatus, negotiationsByStatus, isLoading, fetchAll } = useReports();
+    const { summary, financialTitlesByStatus, negotiationsByStatus, isLoading, fetchAll } = useReports();
 
     useEffect(() => {
         if (currentUser.role === 'operador') return;
@@ -129,32 +134,32 @@ export function Reports({ currentUser }: ReportsProps) {
         );
     }
 
-    const totalDebtors = summary?.totalDebtors ?? 0;
+    const totalCustomers = summary?.totalCustomers ?? 0;
     const totalNegotiations = summary?.totalNegotiations ?? 0;
     const amountRecovered = summary?.amountRecovered ? Number(summary.amountRecovered) : 0;
     const totalProposed = summary?.totalProposed ? Number(summary.totalProposed) : 0;
     const saldoARecuperar = Math.max(totalProposed - amountRecovered, 0);
 
     const taxaRecuperacao = totalProposed > 0 ? (amountRecovered / totalProposed) * 100 : 0;
-    const totalDebtorCount = debtorsByStatus.reduce((acc: number, item: any) => acc + item.count, 0);
-    const quitadoCount = debtorsByStatus.find((item: any) => item.status === 'quitado')?.count ?? 0;
-    const taxaConversao = totalDebtorCount > 0 ? (quitadoCount / totalDebtorCount) * 100 : 0;
-    const ativoCount = debtorsByStatus.find((item: any) => item.status === 'ativo')?.count ?? 0;
-    const taxaInadimplencia = totalDebtorCount > 0 ? (ativoCount / totalDebtorCount) * 100 : 0;
+    const totalTitlesCount = financialTitlesByStatus.reduce((acc, item) => acc + item.count, 0);
+    const pagoCount = financialTitlesByStatus.find((item) => item.status === 'pago')?.count ?? 0;
+    const taxaConversao = totalTitlesCount > 0 ? (pagoCount / totalTitlesCount) * 100 : 0;
+    const abertoCount = financialTitlesByStatus.find((item) => item.status === 'aberto')?.count ?? 0;
+    const taxaInadimplencia = totalTitlesCount > 0 ? (abertoCount / totalTitlesCount) * 100 : 0;
 
-    const debtorsChartData = debtorsByStatus.map((item: any) => ({
-        name: STATUS_LABELS[item.status] ?? item.status,
+    const financialTitlesChartData = financialTitlesByStatus.map((item) => ({
+        name: FINANCIAL_TITLE_STATUS_LABELS[item.status] ?? item.status,
         total: item.count,
     }));
 
-    const negotiationsChartData = negotiationsByStatus.map((item: any) => ({
-        name: STATUS_LABELS[item.status] ?? item.status,
+    const negotiationsChartData = negotiationsByStatus.map((item) => ({
+        name: NEGOTIATION_STATUS_LABELS[item.status] ?? item.status,
         total: item.count,
         valor: item.proposedAmount ? Number(item.proposedAmount) : 0,
     }));
 
-    const pieData = debtorsByStatus.map((item: any) => ({
-        name: STATUS_LABELS[item.status] ?? item.status,
+    const pieData = financialTitlesByStatus.map((item) => ({
+        name: FINANCIAL_TITLE_STATUS_LABELS[item.status] ?? item.status,
         value: item.count,
     }));
 
@@ -227,7 +232,7 @@ export function Reports({ currentUser }: ReportsProps) {
                                         <Users className="w-5 h-5 text-red-500" />
                                         <span className="text-sm text-gray-500">Total Inadimplentes</span>
                                     </div>
-                                    <p className="text-2xl font-bold text-red-500">{totalDebtors}</p>
+                                    <p className="text-2xl font-bold text-red-500">{totalCustomers}</p>
                                 </div>
                                 <div className="bg-white rounded-lg border border-gray-200 p-5">
                                     <div className="flex items-center gap-3 mb-2">
@@ -262,10 +267,10 @@ export function Reports({ currentUser }: ReportsProps) {
                             {/* Charts */}
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                 <div className="bg-white rounded-lg border border-gray-200 p-5">
-                                    <h2 className="text-base font-semibold text-gray-900 mb-4">Inadimplentes por Status</h2>
-                                    {debtorsChartData.length > 0 ? (
+                                    <h2 className="text-base font-semibold text-gray-900 mb-4">Títulos por Status</h2>
+                                    {financialTitlesChartData.length > 0 ? (
                                         <ResponsiveContainer width="100%" height={240}>
-                                            <BarChart data={debtorsChartData} margin={{ top: 0, right: 10, left: 0, bottom: 20 }}>
+                                            <BarChart data={financialTitlesChartData} margin={{ top: 0, right: 10, left: 0, bottom: 20 }}>
                                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ccc" />
                                                 <XAxis dataKey="name" tick={{ fontSize: 11 }} angle={-20} textAnchor="end" />
                                                 <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
@@ -353,7 +358,7 @@ export function Reports({ currentUser }: ReportsProps) {
                                         <div className="text-right">
                                             <p className="text-sm text-gray-500">Valor Médio por Cliente</p>
                                             <p className="text-base font-semibold text-gray-900">
-                                                {formatCurrency(totalDebtors > 0 ? totalProposed / totalDebtors : 0)}
+                                                {formatCurrency(totalCustomers > 0 ? totalProposed / totalCustomers : 0)}
                                             </p>
                                         </div>
                                     </div>

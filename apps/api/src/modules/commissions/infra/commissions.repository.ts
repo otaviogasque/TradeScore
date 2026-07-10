@@ -17,7 +17,6 @@ export class CommissionsRepository {
       where,
       include: {
         createdBy: { select: { id: true, name: true } },
-        debtor: { select: { paymentMethod: true } },
       },
     });
   }

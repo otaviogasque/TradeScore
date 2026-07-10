@@ -19,9 +19,9 @@ export class ReportsController {
     return this.getReportSummaryUseCase.execute(user.id);
   }
 
-  @Get('debtors-by-status')
-  getDebtorsByStatus() {
-    return this.listReportsUseCase.getDebtorsByStatus();
+  @Get('financial-titles-by-status')
+  getFinancialTitlesByStatus() {
+    return this.listReportsUseCase.getFinancialTitlesByStatus();
   }
 
   @Get('negotiations-by-status')

@@ -1,30 +1,27 @@
 export type ReceiptStatus = 'pendente' | 'validado' | 'rejeitado';
 
+// Shape real do backend (toReceiptResponse) — não há debtorId (o Receipt só
+// se relaciona a uma Negotiation; o cliente dono, quando necessário, é
+// resolvido via negotiation.customerId). Também não há fileSize/fileData/
+// metadata persistidos: o backend salva fileUrl (data-URI base64) e fileName
+// recebidos no POST, e infere mimeType a partir dos magic bytes do conteúdo.
 export interface Receipt {
     id: string;
     negotiationId: string;
-    debtorId: string;
+    uploadedById: string | null;
+    fileUrl: string;
     fileName: string;
-    fileType: string;
-    fileSize: number;
-    fileData: string;
-    fileUrl?: string;
-    status?: ReceiptStatus;
-    uploadedBy: string;
+    mimeType: string | null;
+    status: ReceiptStatus;
     uploadedAt: string;
-    metadata?: {
-        installmentId?: string;
-        amount?: number;
-        date?: string;
-    };
+    updatedAt: string;
+    deletedAt: string | null;
 }
 
 export interface CreateReceiptInput {
     negotiationId: string;
-    fileUrl?: string;
-    fileData?: string;
+    fileUrl: string;
     fileName: string;
-    fileType?: string;
 }
 
 export interface UpdateReceiptStatusInput {

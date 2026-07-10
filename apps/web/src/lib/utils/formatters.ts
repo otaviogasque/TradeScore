@@ -44,21 +44,29 @@ export const formatPercentage = (value: number): string => {
     return `${value.toFixed(2)}%`;
 };
 
+// Chaves compartilhadas entre os status derivados de Customer, Negotiation,
+// PaymentLink e Receipt — cada domínio usa só um subconjunto destas chaves,
+// então valores em comum (ex.: "pendente", "cancelado") têm o mesmo
+// significado/rótulo em todos os domínios que os usam.
 export const getStatusColor = (status: string): string => {
     const colors: Record<string, string> = {
+        // Customer (derivado de FinancialTitle/Installment)
         ativo: 'bg-red-100 text-red-700',
         em_negociacao: 'bg-yellow-100 text-yellow-700',
-        acordado: 'bg-blue-100 text-blue-700',
         quitado: 'bg-green-100 text-green-700',
         inativo: 'bg-gray-100 text-gray-700',
-        falhado: 'bg-red-100 text-red-700',
+        // Negotiation
+        em_andamento: 'bg-yellow-100 text-yellow-700',
+        acordado: 'bg-blue-100 text-blue-700',
         concluido: 'bg-green-100 text-green-700',
-        gerado: 'bg-blue-100 text-blue-700',
-        acessado: 'bg-yellow-100 text-yellow-700',
+        // PaymentLink
         pago: 'bg-green-100 text-green-700',
         expirado: 'bg-gray-100 text-gray-700',
-        aguardando: 'bg-yellow-100 text-yellow-700',
-        aprovado: 'bg-green-100 text-green-700',
+        cancelado: 'bg-red-100 text-red-700',
+        // Receipt
+        validado: 'bg-green-100 text-green-700',
+        rejeitado: 'bg-red-100 text-red-700',
+        // Compartilhado (Negotiation/PaymentLink/Receipt)
         pendente: 'bg-blue-100 text-blue-700',
     };
     return colors[status] || 'bg-gray-100 text-gray-700';
@@ -66,19 +74,23 @@ export const getStatusColor = (status: string): string => {
 
 export const getStatusLabel = (status: string): string => {
     const labels: Record<string, string> = {
+        // Customer (derivado de FinancialTitle/Installment)
         ativo: 'Inadimplente',
         em_negociacao: 'Em Negociação',
-        acordado: 'Parcialmente Pago',
         quitado: 'Adimplente',
         inativo: 'Inativo',
-        falhado: 'Falhado',
+        // Negotiation
+        em_andamento: 'Em Andamento',
+        acordado: 'Acordado',
         concluido: 'Concluído',
-        gerado: 'Gerado',
-        acessado: 'Acessado',
+        // PaymentLink
         pago: 'Pago',
         expirado: 'Expirado',
-        aguardando: 'Aguardando',
-        aprovado: 'Aprovado',
+        cancelado: 'Cancelado',
+        // Receipt
+        validado: 'Validado',
+        rejeitado: 'Rejeitado',
+        // Compartilhado (Negotiation/PaymentLink/Receipt)
         pendente: 'Pendente',
     };
     return labels[status] || status;

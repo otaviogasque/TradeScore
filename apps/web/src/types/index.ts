@@ -4,17 +4,18 @@
 export type { UserRole, User, UserFilters, UserFormData } from '@/features/users/types/user.types';
 
 export type {
-    DebtorStatus,
+    CustomerStatus,
     InstallmentStatus,
     Installment,
-    Debtor,
-    DebtorFilters,
-    DebtorStats,
-} from '@/features/debtors/types/debtor.types';
+    FinancialTitleStatus,
+    FinancialTitle,
+    Customer,
+    CustomerFilters,
+    CustomerStats,
+} from '@/features/customers/types/customer.types';
 
 export type {
     NegotiationStatus,
-    NegotiationInstallment,
     SalePaymentMethod,
     Negotiation,
     NegotiationFilters,

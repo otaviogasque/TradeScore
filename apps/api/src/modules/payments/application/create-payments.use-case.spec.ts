@@ -4,7 +4,7 @@ import { PaymentsRepository } from '../infra/payments.repository';
 const mockCreatedPayment = {
   id: 'pay-001',
   negotiationId: 'neg-001',
-  debtorId: 'dbt-001',
+  paymentPlanInstallmentId: 'ppi-001',
   nome: 'João Silva',
   link: 'https://pay.example.com/abc',
   amount: '1500.00',
@@ -32,7 +32,7 @@ describe('CreatePaymentsUseCase', () => {
   it('cria pagamento e retorna resposta mapeada', async () => {
     const dto = {
       negotiationId: 'neg-001',
-      debtorId: 'dbt-001',
+      paymentPlanInstallmentId: 'ppi-001',
       link: 'https://pay.example.com/abc',
       valor: 1500,
     };
@@ -42,7 +42,7 @@ describe('CreatePaymentsUseCase', () => {
     expect(mockRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
         negotiationId: 'neg-001',
-        debtorId: 'dbt-001',
+        paymentPlanInstallmentId: 'ppi-001',
         amount: 1500,
         createdById: 'usr-001',
       }),

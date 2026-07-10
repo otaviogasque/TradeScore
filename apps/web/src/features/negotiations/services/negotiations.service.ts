@@ -1,7 +1,7 @@
 ﻿import { api } from '@/lib/api/client';
 
 export const negotiationsService = {
-    list: (params?: { debtorId?: string; status?: string }) => {
+    list: (params?: { customerId?: string; status?: string }) => {
         const query = new URLSearchParams(params as any).toString();
         return api.get(`/negotiations${query ? `?${query}` : ''}`);
     },
@@ -12,8 +12,8 @@ export const negotiationsService = {
 
     update: (id: string, data: any) => api.put(`/negotiations/${id}`, data),
 
-    checkLock: (debtorId: string): Promise<{ lockedById: string | null; lockedByName: string | null }> =>
-        api.get(`/negotiations/lock?debtorId=${debtorId}`),
+    checkLock: (customerId: string): Promise<{ lockedById: string | null; lockedByName: string | null }> =>
+        api.get(`/negotiations/lock?customerId=${customerId}`),
 
     listNotes: (negotiationId: string) =>
         api.get(`/negotiations/${negotiationId}/notes`),

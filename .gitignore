@@ -1,9 +1,10 @@
 node_modules
 
 # env — nunca commitar segredos; apenas .env.example é permitido
-.env*
-!.env.example
-!**/.env.example
+.env
+.env.*
+.env.example
+apps/api/.env.example
 
 # build output
 dist/
