@@ -41,8 +41,10 @@ axiosInstance.interceptors.response.use(
         onRequestEnd();
 
         const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+        const url = originalRequest?.url ?? '';
+        const isAuthEndpoint = url.includes('/auth/refresh') || url.includes('/auth/session-login') || url.includes('/auth/login');
 
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
             originalRequest._retry = true;
             const refreshed = await tryRefresh();
 
