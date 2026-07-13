@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import { User } from '@/types';
 import { useAuthContext } from '@/features/auth/contexts/AuthContext';
-import { auth } from '@/lib/firebase';
-import { SAMLAuthProvider, signInWithPopup } from 'firebase/auth';
 import { AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 
@@ -27,6 +25,12 @@ export function Login({ onLogin }: LoginProps) {
         setIsLoading(true);
         setError('');
         try {
+            // Carregado sob demanda — evita a cadeia de rede do Firebase (iframe de
+            // auth + getProjectConfig) já no carregamento inicial da tela de login.
+            const [{ auth }, { SAMLAuthProvider, signInWithPopup }] = await Promise.all([
+                import('@/lib/firebase'),
+                import('firebase/auth'),
+            ]);
             const provider = new SAMLAuthProvider(SAML_PROVIDER_ID);
             const result = await signInWithPopup(auth, provider);
             const idToken = await result.user.getIdToken();
