@@ -32,18 +32,18 @@ export class NegotiationsController {
   @Get()
   list(
     @CurrentUser() user: { id: string; role: string },
-    @Query('debtorId') debtorId?: string,
+    @Query('customerId') customerId?: string,
     @Query('status') status?: string,
   ) {
-    // OPERATORs are always scoped to their own negotiations — even when filtering by debtorId.
-    // To check whether a debtor is locked by another operator, use GET /negotiations/lock?debtorId=.
+    // OPERATORs are always scoped to their own negotiations — even when filtering by customerId.
+    // To check whether a customer is locked by another operator, use GET /negotiations/lock?customerId=.
     const createdById = user.role === 'OPERATOR' ? user.id : undefined;
-    return this.listNegotiationsUseCase.execute(debtorId, status, createdById);
+    return this.listNegotiationsUseCase.execute(customerId, status, createdById);
   }
 
   @Get('lock')
-  getLock(@Query('debtorId') debtorId: string) {
-    return this.listNegotiationsUseCase.getActiveLock(debtorId);
+  getLock(@Query('customerId') customerId: string) {
+    return this.listNegotiationsUseCase.getActiveLock(customerId);
   }
 
   @Get(':id')

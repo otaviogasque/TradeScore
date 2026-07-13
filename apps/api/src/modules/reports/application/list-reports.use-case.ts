@@ -1,17 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { ReportsRepository } from '../infra/reports.repository';
-import { toNumber } from '../domain/reports.entity';
-import { DEBTOR_STATUS_FROM_PRISMA } from '../../debtors/domain/debtors.entity';
+import { toNumber, FINANCIAL_TITLE_STATUS_FROM_PRISMA } from '../domain/reports.entity';
 import { NEGOTIATION_STATUS_FROM_PRISMA } from '../../negotiations/domain/negotiations.entity';
 
 @Injectable()
 export class ListReportsUseCase {
   constructor(private readonly reportsRepository: ReportsRepository) {}
 
-  async getDebtorsByStatus() {
-    const data = await this.reportsRepository.getDebtorsByStatus();
+  async getFinancialTitlesByStatus() {
+    const data = await this.reportsRepository.getFinancialTitlesByStatus();
     return data.map((d) => ({
-      status: DEBTOR_STATUS_FROM_PRISMA[d.status] ?? d.status,
+      status: FINANCIAL_TITLE_STATUS_FROM_PRISMA[d.status] ?? d.status,
       count: d.count,
     }));
   }

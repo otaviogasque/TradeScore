@@ -1,17 +1,31 @@
 export interface ReportSummary {
-    totalDebtors: number;
-    activeNegotiations: number;
+    totalCustomers: number;
+    totalNegotiations: number;
+    totalPayments: number;
     amountRecovered: number;
     totalProposed: number;
 }
 
-export interface DebtorsByStatus {
-    status: string;
+// Status traduzido de FinancialTitle (6 valores) — não confundir com o
+// CustomerStatus (ativo/em_negociacao/quitado/inativo, 4 valores) usado no
+// módulo customers. São agregados diferentes.
+export type FinancialTitleReportStatus =
+    | 'aberto'
+    | 'em_negociacao'
+    | 'parcialmente_pago'
+    | 'pago'
+    | 'distrato'
+    | 'cancelado';
+
+export interface FinancialTitlesByStatus {
+    status: FinancialTitleReportStatus;
     count: number;
 }
 
+export type NegotiationReportStatus = 'pendente' | 'em_andamento' | 'acordado' | 'cancelado' | 'concluido';
+
 export interface NegotiationsByStatus {
-    status: string;
+    status: NegotiationReportStatus;
     count: number;
     proposedAmount: number;
     amountRecovered: number;
@@ -19,7 +33,7 @@ export interface NegotiationsByStatus {
 
 export interface NegotiationsByPeriod {
     id: string;
-    status: string;
+    status: NegotiationReportStatus;
     proposedAmount: number;
     amountRecovered: number;
     createdAt: string;

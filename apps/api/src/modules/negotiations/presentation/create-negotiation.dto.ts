@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 
 export class CreateNegotiationDto {
   @IsUUID()
-  debtorId: string;
+  customerId: string;
 
   @IsOptional()
   @IsString()
@@ -37,7 +37,7 @@ export class CreateNegotiationDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  installments?: number;
+  plannedInstallments?: number;
 
   @IsOptional()
   @IsString()

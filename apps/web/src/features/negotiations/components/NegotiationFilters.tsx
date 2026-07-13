@@ -12,8 +12,6 @@ export interface AdvancedFilters {
     dataFim: string;
     valorMin: string;
     valorMax: string;
-    produtos: string[];
-    paymentMethods: string[];
 }
 
 interface NegotiationFiltersProps {
@@ -28,7 +26,6 @@ interface NegotiationFiltersProps {
 }
 
 const STATUS_OPTIONS = ['Pendente', 'Em Andamento', 'Acordado', 'Cancelado', 'Concluído'];
-const PRODUCT_OPTIONS = ['Tribo', 'Aldeia', 'Upgrade'];
 
 export function NegotiationFilters({
     searchTerm,
@@ -43,7 +40,6 @@ export function NegotiationFilters({
     const hasActiveFilters =
         !!searchTerm ||
         advancedFilters.status.length > 0 ||
-        advancedFilters.produtos.length > 0 ||
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
         !!advancedFilters.dataInicio ||
@@ -87,20 +83,13 @@ export function NegotiationFilters({
                 <div className="p-6 border-t border-gray-200">
                     <h3 className="text-gray-900 mb-4">Filtros Avançados</h3>
                     <div className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <MultiSelect
                                 label="Status"
                                 options={STATUS_OPTIONS}
                                 selectedValues={advancedFilters.status}
                                 onChange={(values) => onAdvancedFiltersChange({ ...advancedFilters, status: values })}
                                 placeholder="Todos os status"
-                            />
-                            <MultiSelect
-                                label="Produto"
-                                options={PRODUCT_OPTIONS}
-                                selectedValues={advancedFilters.produtos}
-                                onChange={(values) => onAdvancedFiltersChange({ ...advancedFilters, produtos: values })}
-                                placeholder="Todos os produtos"
                             />
                             <DateRangePicker
                                 label="Data de Negociação"

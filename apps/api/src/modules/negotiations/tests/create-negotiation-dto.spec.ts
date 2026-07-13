@@ -5,7 +5,7 @@ import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
 describe('CreateNegotiationDto — validação de campos', () => {
 
   const validBase = {
-    debtorId: '550e8400-e29b-41d4-a716-446655440000',
+    customerId: '550e8400-e29b-41d4-a716-446655440000',
     originalAmount: 5000,
     proposedAmount: 3500,
   };
@@ -98,17 +98,17 @@ describe('CreateNegotiationDto — validação de campos', () => {
 
   // ── Campos obrigatórios ───────────────────────────────────────────────────
 
-  it('rejeita payload sem debtorId', async () => {
+  it('rejeita payload sem customerId', async () => {
     const errors = await validate(plainToInstance(CreateNegotiationDto, {
       originalAmount: 1000,
       proposedAmount: 800,
     }));
-    expect(hasError(errors, 'debtorId')).toBe(true);
+    expect(hasError(errors, 'customerId')).toBe(true);
   });
 
-  it('rejeita debtorId com formato inválido (não UUID)', async () => {
-    const errors = await errorsFor({ debtorId: 'nao-e-uuid' });
-    expect(hasError(errors, 'debtorId')).toBe(true);
+  it('rejeita customerId com formato inválido (não UUID)', async () => {
+    const errors = await errorsFor({ customerId: 'nao-e-uuid' });
+    expect(hasError(errors, 'customerId')).toBe(true);
   });
 
   it('rejeita proposedAmount negativo', async () => {
@@ -121,13 +121,13 @@ describe('CreateNegotiationDto — validação de campos', () => {
     expect(hasError(errors, 'originalAmount')).toBe(true);
   });
 
-  it('rejeita installments igual a zero', async () => {
-    const errors = await errorsFor({ installments: 0 });
-    expect(hasError(errors, 'installments')).toBe(true);
+  it('rejeita plannedInstallments igual a zero', async () => {
+    const errors = await errorsFor({ plannedInstallments: 0 });
+    expect(hasError(errors, 'plannedInstallments')).toBe(true);
   });
 
-  it('aceita installments igual a 1', async () => {
-    const errors = await errorsFor({ installments: 1 });
-    expect(hasError(errors, 'installments')).toBe(false);
+  it('aceita plannedInstallments igual a 1', async () => {
+    const errors = await errorsFor({ plannedInstallments: 1 });
+    expect(hasError(errors, 'plannedInstallments')).toBe(false);
   });
 });

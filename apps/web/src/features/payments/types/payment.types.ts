@@ -1,4 +1,4 @@
-export type PaymentStatus = 'pendente' | 'pago' | 'expirado';
+export type PaymentStatus = 'pendente' | 'pago' | 'expirado' | 'cancelado';
 
 /** Processing mode: whether the payment is processed manually or automatically */
 export type PaymentMethodType = 'manual' | 'automatico';
@@ -11,19 +11,29 @@ export type PaymentMethodMethod =
     | 'pix'
     | 'outro';
 
+/**
+ * Espelha o PaymentLink real do backend (model Prisma "PaymentLink", tabela
+ * payment_links). Não existe customerId/debtorId direto neste registro — para
+ * saber o cliente, resolva via negotiation.customerId (a negociação
+ * referenciada por negotiationId). paymentPlanInstallmentId existe no shape
+ * mas hoje nunca é preenchido (sem funcionalidade de plano de pagamento por
+ * trás), então na prática sempre vem null/undefined.
+ */
 export interface PaymentLink {
     id: string;
     negotiationId: string;
-    installmentId?: string;
-    debtorId: string;
-    nome: string;
-    valor: number;
+    paymentPlanInstallmentId?: string | null;
+    nome: string | null;
+    valor: number | null;
     status: PaymentStatus;
     url: string;
-    paymentMethod?: string;
-    expiresAt?: string;
-    createdBy?: string;
+    paymentMethod?: string | null;
+    createdById?: string | null;
+    expiresAt?: string | null;
+    paidAt?: string | null;
     createdAt: string;
+    updatedAt?: string;
+    deletedAt?: string | null;
 }
 
 export interface PaymentMethod {
@@ -46,7 +56,6 @@ export interface PaymentMethod {
 }
 
 export interface PaymentLinkFilters {
-    debtorId?: string;
     negotiationId?: string;
     status?: string;
 }

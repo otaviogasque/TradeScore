@@ -28,7 +28,11 @@ export class GetCommissionsUseCase {
       let totalCommission = 0;
 
       for (const neg of negs) {
-        const paymentMethod: string = neg.debtor?.paymentMethod ?? '';
+        // Payment method agora vive em FinancialTitle, não em Customer — sem
+        // vínculo direto ainda entre Negotiation e o(s) título(s) cobertos
+        // (NegotiationInstallment), cai no rate padrão até essa cobertura ser
+        // implementada.
+        const paymentMethod = '';
         const rate = ruleMap.get(paymentMethod) ?? DEFAULT_COMMISSION_PERCENTAGE;
         const recovered = Number(neg.amountRecovered ?? 0);
         totalRecovered += recovered;

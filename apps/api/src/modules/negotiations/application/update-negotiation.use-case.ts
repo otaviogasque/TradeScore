@@ -28,11 +28,15 @@ export class UpdateNegotiationUseCase {
       this.notificationsService.notifyManagers(
         'SUCCESS',
         'Acordo fechado',
-        `Negociação com ${(existing as any).debtor?.name ?? 'devedor'} chegou a um acordo.`,
+        `Negociação com ${(existing as any).customer?.name ?? 'cliente'} chegou a um acordo.`,
       ).catch(() => {});
 
       const userId = (existing as any).createdById;
-      const paymentMethod: string = (existing as any).debtor?.paymentMethod ?? '';
+      // Payment method agora vive em FinancialTitle, não em Customer — sem
+      // vínculo direto ainda entre Negotiation e o(s) título(s) cobertos
+      // (NegotiationInstallment), cai no rate padrão até essa cobertura ser
+      // implementada.
+      const paymentMethod = '';
       if (userId) {
         const rule = paymentMethod
           ? await this.commissionsRepository.findRuleByPaymentMethod(paymentMethod)

@@ -6,14 +6,14 @@ import { toNegotiationResponse } from '../domain/negotiations.entity';
 export class ListNegotiationsUseCase {
   constructor(private readonly negotiationsRepository: NegotiationsRepository) {}
 
-  async execute(debtorId?: string, status?: string, createdById?: string) {
-    const negotiations = await this.negotiationsRepository.findAll(debtorId, status, createdById);
+  async execute(customerId?: string, status?: string, createdById?: string) {
+    const negotiations = await this.negotiationsRepository.findAll(customerId, status, createdById);
     return negotiations.map(toNegotiationResponse);
   }
 
-  async getActiveLock(debtorId: string) {
-    if (!debtorId) return { lockedById: null, lockedByName: null };
-    const active = await this.negotiationsRepository.findActiveByDebtor(debtorId);
+  async getActiveLock(customerId: string) {
+    if (!customerId) return { lockedById: null, lockedByName: null };
+    const active = await this.negotiationsRepository.findActiveByCustomer(customerId);
     if (!active) return { lockedById: null, lockedByName: null };
     return {
       lockedById: active.createdById,

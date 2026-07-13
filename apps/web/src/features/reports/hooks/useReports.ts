@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { reportsService } from '@/features/reports/services/reports.service';
+import { ReportSummary, FinancialTitlesByStatus, NegotiationsByStatus, NegotiationsByPeriod } from '../types';
 
 export function useReports() {
-    const [summary, setSummary] = useState<any>(null);
-    const [debtorsByStatus, setDebtorsByStatus] = useState<any[]>([]);
-    const [negotiationsByStatus, setNegotiationsByStatus] = useState<any[]>([]);
-    const [negotiationsByPeriod, setNegotiationsByPeriod] = useState<any[]>([]);
+    const [summary, setSummary] = useState<ReportSummary | null>(null);
+    const [financialTitlesByStatus, setFinancialTitlesByStatus] = useState<FinancialTitlesByStatus[]>([]);
+    const [negotiationsByStatus, setNegotiationsByStatus] = useState<NegotiationsByStatus[]>([]);
+    const [negotiationsByPeriod, setNegotiationsByPeriod] = useState<NegotiationsByPeriod[]>([]);
     const [biConfig, setBiConfig] = useState<{ url: string; embedType: 'iframe' | 'link' } | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -26,13 +27,13 @@ export function useReports() {
         setIsLoading(true);
         setError(null);
         try {
-            const [summaryData, debtorsData, negotiationsData] = await Promise.all([
+            const [summaryData, financialTitlesData, negotiationsData] = await Promise.all([
                 reportsService.getSummary(),
-                reportsService.getDebtorsByStatus(),
+                reportsService.getFinancialTitlesByStatus(),
                 reportsService.getNegotiationsByStatus(),
             ]);
             setSummary(summaryData);
-            setDebtorsByStatus(debtorsData);
+            setFinancialTitlesByStatus(financialTitlesData);
             setNegotiationsByStatus(negotiationsData);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Erro ao carregar relatórios');
@@ -43,7 +44,7 @@ export function useReports() {
 
     return {
         summary,
-        debtorsByStatus,
+        financialTitlesByStatus,
         negotiationsByStatus,
         negotiationsByPeriod,
         biConfig,
