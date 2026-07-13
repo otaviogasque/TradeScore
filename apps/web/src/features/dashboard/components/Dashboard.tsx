@@ -183,7 +183,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: Dashboa
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6">
-        <div className="bg-white rounded-lg shadow p-4 md:p-6">
+        <div className="bg-white rounded-lg shadow p-4 md:p-6 select-none">
           <h2 className="text-gray-900 mb-4 text-base md:text-lg">Evolução da Inadimplência</h2>
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={chartData}>
@@ -203,7 +203,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: Dashboa
           </ResponsiveContainer>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-4 md:p-6">
+        <div className="bg-white rounded-lg shadow p-4 md:p-6 select-none">
           <h2 className="text-gray-900 mb-4 text-base md:text-lg">Distribuição por Status</h2>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={statusDistribution}>
