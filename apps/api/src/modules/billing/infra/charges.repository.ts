@@ -4,6 +4,7 @@ import { ChargeStatus, PaymentAttemptStatus, PaymentEventType, Prisma } from '@p
 import { chargeStatusForAttempt } from '../domain/charge-rules';
 
 const TERMINAL_CHARGE_STATUSES: ChargeStatus[] = ['CONFIRMED', 'CANCELLED', 'FAILED', 'REFUNDED', 'EXPIRED'];
+const IDEMPOTENCY_ALLOWS_NEW_CHARGE_STATUSES: ChargeStatus[] = ['CANCELLED', 'EXPIRED', 'FAILED'];
 
 @Injectable()
 export class ChargesRepository {
@@ -13,6 +14,59 @@ export class ChargesRepository {
     return this.prisma.charge.findUnique({
       where: { id },
       include: { attempts: { orderBy: { attemptedAt: 'asc' } } },
+    });
+  }
+
+  findActiveByIdempotencyKey(idempotencyKey: string) {
+    return this.prisma.charge.findFirst({
+      where: {
+        idempotencyKey,
+        status: { notIn: IDEMPOTENCY_ALLOWS_NEW_CHARGE_STATUSES },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  applyStatusFromGateway(chargeId: string, status: ChargeStatus, rawPayload: Prisma.InputJsonValue) {
+    return this.prisma.$transaction(async (tx) => {
+      const charge = await tx.charge.update({
+        where: { id: chargeId },
+        data: { status },
+      });
+
+      const events: PaymentEventType[] = ['WEBHOOK_RECEIVED'];
+
+      if (status === 'CONFIRMED') {
+        const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
+        if (payment.status !== 'CONFIRMED') {
+          await tx.payment.update({
+            where: { id: charge.paymentId },
+            data: { status: 'CONFIRMED', paidAt: new Date() },
+          });
+          events.push('PAYMENT_CONFIRMED');
+        }
+      } else if (TERMINAL_CHARGE_STATUSES.includes(status)) {
+        const remainingActive = await tx.charge.count({
+          where: {
+            paymentId: charge.paymentId,
+            id: { not: chargeId },
+            status: { notIn: TERMINAL_CHARGE_STATUSES },
+          },
+        });
+        if (remainingActive === 0) {
+          const paymentStatus = status === 'REFUNDED' ? 'REFUNDED' : status === 'CANCELLED' ? 'CANCELLED' : 'FAILED';
+          await tx.payment.update({ where: { id: charge.paymentId }, data: { status: paymentStatus } });
+        }
+        if (status === 'CANCELLED') events.push('CHARGE_CANCELLED');
+        else if (status === 'REFUNDED') events.push('PAYMENT_REFUNDED');
+        else events.push('PAYMENT_ATTEMPT_FAILED');
+      }
+
+      await tx.paymentEvent.createMany({
+        data: events.map((type) => ({ paymentId: charge.paymentId, chargeId, type, payload: rawPayload })),
+      });
+
+      return charge;
     });
   }
 

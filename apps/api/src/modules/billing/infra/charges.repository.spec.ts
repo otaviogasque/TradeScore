@@ -4,7 +4,7 @@ import { PrismaService } from '../../../infra/prisma/prisma.service';
 describe('ChargesRepository', () => {
   let tx: {
     charge: { update: jest.Mock; count: jest.Mock; findUnique: jest.Mock };
-    payment: { update: jest.Mock };
+    payment: { update: jest.Mock; findUniqueOrThrow: jest.Mock };
     paymentEvent: { create: jest.Mock; createMany: jest.Mock };
     paymentAttempt: { count: jest.Mock; create: jest.Mock };
   };
@@ -14,13 +14,13 @@ describe('ChargesRepository', () => {
   beforeEach(() => {
     tx = {
       charge: { update: jest.fn(), count: jest.fn().mockResolvedValue(0), findUnique: jest.fn() },
-      payment: { update: jest.fn() },
+      payment: { update: jest.fn(), findUniqueOrThrow: jest.fn().mockResolvedValue({ status: 'PENDING' }) },
       paymentEvent: { create: jest.fn(), createMany: jest.fn() },
       paymentAttempt: { count: jest.fn().mockResolvedValue(0), create: jest.fn() },
     };
     prisma = {
       $transaction: jest.fn((callback) => callback(tx)),
-      charge: tx.charge,
+      charge: { ...tx.charge, findFirst: jest.fn() },
     };
     repository = new ChargesRepository(prisma as unknown as PrismaService);
   });
@@ -94,6 +94,81 @@ describe('ChargesRepository', () => {
         data: [
           { paymentId: 'payment-1', chargeId: 'charge-1', type: 'WEBHOOK_RECEIVED' },
           { paymentId: 'payment-1', chargeId: 'charge-1', type: 'PAYMENT_ATTEMPT_FAILED' },
+        ],
+      });
+    });
+  });
+
+  describe('findActiveByIdempotencyKey', () => {
+    it('busca excluindo CANCELLED/EXPIRED/FAILED, ordenado pela mais recente', async () => {
+      prisma.charge.findFirst.mockResolvedValue({ id: 'charge-1' });
+
+      const result = await repository.findActiveByIdempotencyKey('key-1');
+
+      expect(prisma.charge.findFirst).toHaveBeenCalledWith({
+        where: { idempotencyKey: 'key-1', status: { notIn: ['CANCELLED', 'EXPIRED', 'FAILED'] } },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(result).toEqual({ id: 'charge-1' });
+    });
+  });
+
+  describe('applyStatusFromGateway', () => {
+    it('confirma o payment quando status é CONFIRMED e o payment ainda não estava confirmado', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ id: 'payment-1', status: 'PENDING' });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(tx.payment.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'payment-1' }, data: expect.objectContaining({ status: 'CONFIRMED' }) }),
+      );
+      expect(tx.paymentEvent.createMany).toHaveBeenCalledWith({
+        data: [
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'WEBHOOK_RECEIVED', payload: { raw: true } },
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'PAYMENT_CONFIRMED', payload: { raw: true } },
+        ],
+      });
+    });
+
+    it('não atualiza o payment de novo quando já está CONFIRMED', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ id: 'payment-1', status: 'CONFIRMED' });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(tx.payment.update).not.toHaveBeenCalled();
+      expect(tx.paymentEvent.createMany).toHaveBeenCalledWith({
+        data: [{ paymentId: 'payment-1', chargeId: 'charge-1', type: 'WEBHOOK_RECEIVED', payload: { raw: true } }],
+      });
+    });
+
+    it('cascade CANCELLED ao payment quando não sobra outra cobrança ativa', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CANCELLED' });
+      tx.charge.count.mockResolvedValue(0);
+
+      await repository.applyStatusFromGateway('charge-1', 'CANCELLED', { raw: true });
+
+      expect(tx.payment.update).toHaveBeenCalledWith({ where: { id: 'payment-1' }, data: { status: 'CANCELLED' } });
+      expect(tx.paymentEvent.createMany).toHaveBeenCalledWith({
+        data: [
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'WEBHOOK_RECEIVED', payload: { raw: true } },
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'CHARGE_CANCELLED', payload: { raw: true } },
+        ],
+      });
+    });
+
+    it('não cascade ao payment quando ainda existe outra cobrança ativa, mas ainda loga o evento da charge', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'EXPIRED' });
+      tx.charge.count.mockResolvedValue(1);
+
+      await repository.applyStatusFromGateway('charge-1', 'EXPIRED', { raw: true });
+
+      expect(tx.payment.update).not.toHaveBeenCalled();
+      expect(tx.paymentEvent.createMany).toHaveBeenCalledWith({
+        data: [
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'WEBHOOK_RECEIVED', payload: { raw: true } },
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'PAYMENT_ATTEMPT_FAILED', payload: { raw: true } },
         ],
       });
     });

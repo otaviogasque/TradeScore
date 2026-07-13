@@ -19,6 +19,7 @@ interface CreatePaymentWithChargeInput {
     boletoUrl?: string;
     checkoutUrl?: string;
     metadata?: Prisma.InputJsonValue;
+    idempotencyKey?: string;
   };
   chargeEvents: PaymentEventType[];
 }

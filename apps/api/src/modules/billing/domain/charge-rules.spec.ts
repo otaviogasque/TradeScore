@@ -1,4 +1,9 @@
-import { canCancelCharge, canRegisterAttempt, chargeStatusForAttempt } from './charge-rules';
+import {
+  canCancelCharge,
+  canRegisterAttempt,
+  chargeStatusForAttempt,
+  isChargeIdempotencyReusable,
+} from './charge-rules';
 
 describe('canCancelCharge', () => {
   it.each([
@@ -25,6 +30,20 @@ describe('canRegisterAttempt', () => {
     ['EXPIRED', false],
   ] as const)('retorna %s para status %s', (status, expected) => {
     expect(canRegisterAttempt(status)).toBe(expected);
+  });
+});
+
+describe('isChargeIdempotencyReusable', () => {
+  it.each([
+    ['PENDING', true],
+    ['PROCESSING', true],
+    ['CONFIRMED', true],
+    ['REFUNDED', true],
+    ['CANCELLED', false],
+    ['EXPIRED', false],
+    ['FAILED', false],
+  ] as const)('retorna %s para status %s', (status, expected) => {
+    expect(isChargeIdempotencyReusable(status)).toBe(expected);
   });
 });
 

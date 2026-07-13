@@ -240,6 +240,11 @@ model Customer {
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
+  // Id do cliente no gateway de pagamentos ativo (ex.: Asaas). Resolvido e
+  // preenchido sob demanda pelo respectivo PaymentGatewayAdapter — nenhuma
+  // regra de negócio fora do adapter depende deste campo.
+  gatewayCustomerId String? @unique
+
   createdBy       User?            @relation("CustomerCreatedBy", fields: [createdById], references: [id])
   financialTitles FinancialTitle[]
   negotiations    Negotiation[]
@@ -456,6 +461,10 @@ model Charge {
   boletoUrl        String?
   checkoutUrl      String?
   metadata         Json?
+  // Chave da tentativa lógica (negotiationId+method+amount+dueDate). Não é única:
+  // várias Charges podem compartilhar a mesma chave ao longo do tempo (uma nova
+  // tentativa é permitida quando a anterior com essa chave está CANCELLED/EXPIRED/FAILED).
+  idempotencyKey   String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
@@ -465,6 +474,7 @@ model Charge {
 
   @@index([paymentId])
   @@index([status])
+  @@index([idempotencyKey])
   @@map("charges")
 }
 
