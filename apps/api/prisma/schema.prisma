@@ -84,6 +84,56 @@ enum SyncRecordAction {
   ERROR
 }
 
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  CONFIRMED
+  FAILED
+  REFUNDED
+  CANCELLED
+}
+
+enum ChargeStatus {
+  PENDING
+  PROCESSING
+  CONFIRMED
+  FAILED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+enum ChargeMethod {
+  PIX
+  BOLETO
+  CREDIT_CARD
+  DEBIT_CARD
+}
+
+enum PaymentGateway {
+  ASAAS
+  MERCADO_PAGO
+  MANUAL
+}
+
+enum PaymentAttemptStatus {
+  TIMEOUT
+  REJECTED
+  SUCCEEDED
+  ERROR
+}
+
+enum PaymentEventType {
+  CHARGE_CREATED
+  CHARGE_CANCELLED
+  PIX_GENERATED
+  BOLETO_GENERATED
+  WEBHOOK_RECEIVED
+  PAYMENT_CONFIRMED
+  PAYMENT_ATTEMPT_FAILED
+  PAYMENT_REFUNDED
+}
+
 // ─── Identity context ──────────────────────────────────────────────────────
 
 model User {
@@ -194,6 +244,7 @@ model Customer {
   financialTitles FinancialTitle[]
   negotiations    Negotiation[]
   customerNotes   CustomerNote[]
+  payments        Payment[]
 
   @@index([cpfCnpj])
   @@index([email])
@@ -292,6 +343,7 @@ model Negotiation {
   receipts            Receipt[]
   commission          Commission?
   negotiationNotes    NegotiationNote[]
+  payments            Payment[]
 
   @@index([customerId])
   @@index([status])
@@ -358,6 +410,94 @@ model PaymentLink {
   @@index([status])
   @@index([deletedAt])
   @@map("payment_links")
+}
+
+// ─── Billing context ───────────────────────────────────────────────────────
+// Domínio interno de pagamentos, sem integração com gateway ainda (ver módulo
+// billing). PaymentLink (acima) permanece em uso e não é migrado nesta epic.
+
+// Aggregate Root do domínio de pagamentos — ponto de consistência transacional.
+// Charge/PaymentAttempt/PaymentEvent só são acessados a partir de um Payment.
+model Payment {
+  id                String         @id @default(uuid())
+  customerId        String
+  negotiationId     String
+  status            PaymentStatus  @default(PENDING)
+  totalAmount       Decimal        @db.Decimal(12, 2)
+  currency          String         @default("BRL")
+  gateway           PaymentGateway @default(MANUAL)
+  externalPaymentId String?
+  paidAt            DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  customer    Customer       @relation(fields: [customerId], references: [id])
+  negotiation Negotiation    @relation(fields: [negotiationId], references: [id])
+  charges     Charge[]
+  events      PaymentEvent[]
+
+  @@index([customerId])
+  @@index([negotiationId])
+  @@index([status])
+  @@map("payments")
+}
+
+model Charge {
+  id               String         @id @default(uuid())
+  paymentId        String
+  status           ChargeStatus   @default(PENDING)
+  method           ChargeMethod
+  amount           Decimal        @db.Decimal(12, 2)
+  dueDate          DateTime
+  gateway          PaymentGateway @default(MANUAL)
+  externalChargeId String?
+  pixCopyPaste     String?
+  pixQrCode        String?
+  boletoUrl        String?
+  checkoutUrl      String?
+  metadata         Json?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  payment  Payment          @relation(fields: [paymentId], references: [id])
+  attempts PaymentAttempt[]
+  events   PaymentEvent[]
+
+  @@index([paymentId])
+  @@index([status])
+  @@map("charges")
+}
+
+model PaymentAttempt {
+  id             String               @id @default(uuid())
+  chargeId       String
+  attemptNumber  Int
+  status         PaymentAttemptStatus
+  errorCode      String?
+  errorMessage   String?
+  gatewayPayload Json?
+  attemptedAt    DateTime             @default(now())
+
+  charge Charge @relation(fields: [chargeId], references: [id])
+
+  @@index([chargeId])
+  @@map("payment_attempts")
+}
+
+model PaymentEvent {
+  id         String           @id @default(uuid())
+  paymentId  String
+  chargeId   String?
+  type       PaymentEventType
+  payload    Json?
+  occurredAt DateTime         @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+  charge  Charge? @relation(fields: [chargeId], references: [id])
+
+  @@index([paymentId])
+  @@index([chargeId])
+  @@map("payment_events")
 }
 
 model Receipt {

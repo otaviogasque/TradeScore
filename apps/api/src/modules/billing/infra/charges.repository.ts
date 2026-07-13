@@ -1,0 +1,104 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../infra/prisma/prisma.service';
+import { ChargeStatus, PaymentAttemptStatus, PaymentEventType, Prisma } from '@prisma/client';
+import { chargeStatusForAttempt } from '../domain/charge-rules';
+
+const TERMINAL_CHARGE_STATUSES: ChargeStatus[] = ['CONFIRMED', 'CANCELLED', 'FAILED', 'REFUNDED', 'EXPIRED'];
+
+@Injectable()
+export class ChargesRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findById(id: string) {
+    return this.prisma.charge.findUnique({
+      where: { id },
+      include: { attempts: { orderBy: { attemptedAt: 'asc' } } },
+    });
+  }
+
+  cancel(chargeId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const charge = await tx.charge.update({
+        where: { id: chargeId },
+        data: { status: 'CANCELLED' },
+      });
+
+      const remainingActive = await tx.charge.count({
+        where: {
+          paymentId: charge.paymentId,
+          id: { not: chargeId },
+          status: { notIn: TERMINAL_CHARGE_STATUSES },
+        },
+      });
+
+      if (remainingActive === 0) {
+        await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'CANCELLED' } });
+      }
+
+      await tx.paymentEvent.create({
+        data: { paymentId: charge.paymentId, chargeId, type: 'CHARGE_CANCELLED' },
+      });
+
+      return charge;
+    });
+  }
+
+  registerAttempt(
+    chargeId: string,
+    input: {
+      attemptStatus: PaymentAttemptStatus;
+      errorCode?: string;
+      errorMessage?: string;
+      gatewayPayload?: Prisma.InputJsonValue;
+    },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const attemptNumber = (await tx.paymentAttempt.count({ where: { chargeId } })) + 1;
+
+      const attempt = await tx.paymentAttempt.create({
+        data: {
+          chargeId,
+          attemptNumber,
+          status: input.attemptStatus,
+          errorCode: input.errorCode,
+          errorMessage: input.errorMessage,
+          gatewayPayload: input.gatewayPayload,
+        },
+      });
+
+      const newChargeStatus = chargeStatusForAttempt(input.attemptStatus);
+      const charge = await tx.charge.update({
+        where: { id: chargeId },
+        data: { status: newChargeStatus },
+      });
+
+      const events: PaymentEventType[] = ['WEBHOOK_RECEIVED'];
+
+      if (newChargeStatus === 'CONFIRMED') {
+        await tx.payment.update({
+          where: { id: charge.paymentId },
+          data: { status: 'CONFIRMED', paidAt: new Date() },
+        });
+        events.push('PAYMENT_CONFIRMED');
+      } else if (newChargeStatus === 'FAILED') {
+        const remainingActive = await tx.charge.count({
+          where: {
+            paymentId: charge.paymentId,
+            id: { not: chargeId },
+            status: { notIn: TERMINAL_CHARGE_STATUSES },
+          },
+        });
+        if (remainingActive === 0) {
+          await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'FAILED' } });
+        }
+        events.push('PAYMENT_ATTEMPT_FAILED');
+      }
+
+      await tx.paymentEvent.createMany({
+        data: events.map((type) => ({ paymentId: charge.paymentId, chargeId, type })),
+      });
+
+      return { charge, attempt };
+    });
+  }
+}

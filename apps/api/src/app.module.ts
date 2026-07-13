@@ -17,6 +17,7 @@ import { FinancialTitlesModule } from './modules/financial-titles/financial-titl
 import { FinancialSyncModule } from './modules/financial-sync/financial-sync.module';
 import { NegotiationsModule } from './modules/negotiations/negotiations.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { ReceiptsModule } from './modules/receipts/receipts.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -42,6 +43,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     FinancialSyncModule,
     NegotiationsModule,
     PaymentsModule,
+    BillingModule,
     ReceiptsModule,
     ReportsModule,
     NotificationsModule,
