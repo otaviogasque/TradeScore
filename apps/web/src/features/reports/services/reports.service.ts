@@ -9,4 +9,6 @@ export const reportsService = {
 
     getNegotiationsByPeriod: (startDate: string, endDate: string) =>
         api.get(`/reports/negotiations-by-period?startDate=${startDate}&endDate=${endDate}`),
+
+    getBiConfig: (): Promise<{ url: string; embedType: 'iframe' | 'link' }> => api.get('/reports/bi-config'),
 };

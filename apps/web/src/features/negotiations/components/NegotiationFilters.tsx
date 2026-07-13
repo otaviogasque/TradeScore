@@ -87,7 +87,7 @@ export function NegotiationFilters({
                 <div className="p-6 border-t border-gray-200">
                     <h3 className="text-gray-900 mb-4">Filtros Avançados</h3>
                     <div className="space-y-4">
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                             <MultiSelect
                                 label="Status"
                                 options={STATUS_OPTIONS}

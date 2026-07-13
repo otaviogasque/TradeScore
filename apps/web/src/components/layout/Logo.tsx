@@ -49,8 +49,8 @@ export function Logo({ className = "", textColor = "white", size = "medium" }: L
                 </svg>
             </div>
             <p
-                className={`font-['Sora',sans-serif] ${currentSize.textHeight} leading-[normal] relative shrink-0 ${currentSize.textSize}`}
-                style={{ color: textColor, fontWeight: 700 }}
+                className={`${currentSize.textHeight} leading-[normal] relative shrink-0 ${currentSize.textSize}`}
+                style={{ color: textColor, fontWeight: 700, fontFamily: 'var(--font-sora)' }}
             >
                 core
             </p>

@@ -143,57 +143,59 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
             </div>
 
             <div className="bg-white rounded-lg shadow overflow-hidden">
-                <table className="w-full text-sm">
-                    <thead className="bg-white border-b border-gray-200">
-                        <tr>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Habilitado</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Nome</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Max. de Parcelas</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor Mínimo de Parcela</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Tipo</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider"></th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                        {currentItems.map(method => (
-                            <tr key={method.id} className="hover:bg-gray-50">
-                                <td className="px-6 py-4">
-                                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm ${method.enabled ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
-                                        {method.enabled ? (
-                                            <><CheckCircle className="w-3.5 h-3.5" />Sim</>
-                                        ) : (
-                                            <><XCircle className="w-3.5 h-3.5" />Não</>
-                                        )}
-                                    </span>
-                                </td>
-                                <td className="px-6 py-4 text-gray-900">{method.name}</td>
-                                <td className="px-6 py-4 text-gray-900">{method.maxInstallments}</td>
-                                <td className="px-6 py-4 text-gray-900">{formatCurrency(method.minInstallmentValue)}</td>
-                                <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
-                                <td className="px-6 py-4">
-                                    <div className="flex items-center gap-2">
-                                        {canEditInModule(currentUser.role, 'payment_methods') && (
-                                            <button
-                                                onClick={() => handleEdit(method)}
-                                                className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
-                                            >
-                                                Editar
-                                            </button>
-                                        )}
-                                        {canDeleteInModule(currentUser.role, 'payment_methods') && (
-                                            <button
-                                                onClick={() => handleRemove(method)}
-                                                className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-lg uppercase text-sm transition-colors"
-                                            >
-                                                Remover
-                                            </button>
-                                        )}
-                                    </div>
-                                </td>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                        <thead className="bg-white border-b border-gray-200">
+                            <tr>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Habilitado</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Nome</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Tipo</th>
+                                <th className="px-6 py-3 text-right text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                            {currentItems.map(method => (
+                                <tr key={method.id} className="hover:bg-gray-50">
+                                    <td className="px-6 py-4">
+                                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm ${method.enabled ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                                            {method.enabled ? (
+                                                <><CheckCircle className="w-3.5 h-3.5" />Sim</>
+                                            ) : (
+                                                <><XCircle className="w-3.5 h-3.5" />Não</>
+                                            )}
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 text-gray-900">{method.name}</td>
+                                    <td className="px-6 py-4 text-gray-900">{method.maxInstallments}</td>
+                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(method.minInstallmentValue)}</td>
+                                    <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                                            {canEditInModule(currentUser.role, 'payment_methods') && (
+                                                <button
+                                                    onClick={() => handleEdit(method)}
+                                                    className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
+                                                >
+                                                    Editar
+                                                </button>
+                                            )}
+                                            {canDeleteInModule(currentUser.role, 'payment_methods') && (
+                                                <button
+                                                    onClick={() => handleRemove(method)}
+                                                    className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-lg uppercase text-sm transition-colors"
+                                                >
+                                                    Remover
+                                                </button>
+                                            )}
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <PaymentMethodModal

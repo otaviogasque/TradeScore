@@ -2,6 +2,7 @@
 
 import { User } from '@/types';
 import { canViewModule } from '@/lib/utils/permissions';
+import { NotificationsPopover } from '@/features/notifications/components/NotificationsPopover';
 import {
     Users,
     CreditCard,
@@ -75,19 +76,23 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
             {/* Nav items */}
             <nav className="flex-1 overflow-y-auto scrollbar-hide pt-[16px] pr-[12px] pb-[12px] pl-[12px]">
                 {visibleMenuItems.map(item => (
-                    <button
-                        key={item.id}
-                        onClick={() => onNavigate(item.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition ${isCollapsed ? 'justify-center' : ''
-                            } ${currentPage === item.id
-                                ? 'bg-[#111111] text-white'
-                                : 'text-[#4A5565] hover:bg-[#101828]'
-                            }`}
-                        title={isCollapsed ? item.label : ''}
-                    >
-                        {item.icon}
-                        {!isCollapsed && <span className="text-sm font-semibold whitespace-nowrap text-[13px]">{item.label}</span>}
-                    </button>
+                    item.id === 'notifications' ? (
+                        <NotificationsPopover key={item.id} isCollapsed={isCollapsed} />
+                    ) : (
+                        <button
+                            key={item.id}
+                            onClick={() => onNavigate(item.id)}
+                            className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition ${isCollapsed ? 'justify-center' : ''
+                                } ${currentPage === item.id
+                                    ? 'bg-[#111111] text-white'
+                                    : 'text-slate-400 hover:bg-[#101828] hover:text-white'
+                                }`}
+                            title={isCollapsed ? item.label : ''}
+                        >
+                            {item.icon}
+                            {!isCollapsed && <span className="text-sm font-semibold whitespace-nowrap text-[13px]">{item.label}</span>}
+                        </button>
+                    )
                 ))}
             </nav>
 
@@ -96,7 +101,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
                 {/* Logout */}
                 <button
                     onClick={onLogout}
-                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition text-[#4A5565] hover:bg-[#101828] ${isCollapsed ? 'justify-center' : ''}`}
+                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition text-slate-400 hover:bg-[#101828] hover:text-white ${isCollapsed ? 'justify-center' : ''}`}
                     title="Sair"
                 >
                     <LogOut className="w-5 h-5 flex-shrink-0" />
@@ -106,7 +111,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
                 {/* Collapse toggle — desktop only */}
                 <button
                     onClick={onToggleCollapse}
-                    className={`hidden lg:flex w-full items-center justify-center px-3 py-3 text-[#4A5565] hover:bg-[#101828] rounded-lg transition`}
+                    className={`hidden lg:flex w-full items-center justify-center px-3 py-3 text-slate-400 hover:bg-[#101828] hover:text-white rounded-lg transition`}
                     title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
                 >
                     {isCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}

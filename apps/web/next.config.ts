@@ -29,6 +29,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // bfcache: nenhum destes headers deve incluir Cache-Control: no-store/no-cache —
+  // isso desabilita o back/forward cache do navegador pra todas as páginas.
+  // Não adicionar 'unload'/'beforeunload' listeners, WebSocket/EventSource persistente,
+  // ou Service Worker sem revalidar esse impacto.
   async headers() {
     return [
       {

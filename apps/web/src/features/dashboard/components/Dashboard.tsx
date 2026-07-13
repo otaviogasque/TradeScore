@@ -5,9 +5,9 @@ import { User } from '@/types';
 import { dashboardService } from '@/features/dashboard/services/dashboard.service';
 import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, DollarSign, TrendingUp, Wallet, Search, Plus, ArrowUp, ArrowDown, Filter, Download } from 'lucide-react';
+import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Search, Plus, ArrowUp, ArrowDown, Filter, Download, Globe, Package, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 interface DashboardProps {
   currentUser: User;
@@ -196,12 +196,26 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
   return (
     <div className="p-4 md:p-6 lg:p-8 bg-gray-50 min-h-screen">
       <div className="mb-6 md:mb-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
           <div>
             <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Dashboard</h1>
             <p className="text-gray-600 text-sm md:text-base">Visão Geral da Carteira de Inadimplentes</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-gray-500" />
+              <span className="text-gray-600 text-sm whitespace-nowrap">Filtrar por:</span>
+            </div>
+            <select
+              value={selectedManager}
+              onChange={(e) => setSelectedManager(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent transition-all hover:border-gray-400 min-w-[180px]"
+            >
+              <option value="all">Todos os Gestores</option>
+              {managers.map((manager: any) => (
+                <option key={manager.id} value={manager.id}>{manager.name}</option>
+              ))}
+            </select>
             <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 md:flex-initial">
               <span className="hidden sm:inline">Exportar</span>
               <span className="sm:hidden">Exportar</span>
@@ -217,33 +231,17 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-gray-500" />
-            <span className="text-gray-600 text-sm">Filtrar por:</span>
-          </div>
-          <select
-            value={selectedManager}
-            onChange={(e) => setSelectedManager(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent transition-all hover:border-gray-400 min-w-[200px]"
-          >
-            <option value="all">Todos os Gestores</option>
-            {managers.map((manager: any) => (
-              <option key={manager.id} value={manager.id}>{manager.name}</option>
-            ))}
-          </select>
-          {selectedManager !== 'all' && (
-            <span className="text-sm text-gray-500">
-              Exibindo dados de {managers.find((m: any) => m.id === selectedManager)?.name}
-            </span>
-          )}
-        </div>
+        {selectedManager !== 'all' && (
+          <p className="text-sm text-gray-500 mt-1">
+            Exibindo dados de {managers.find((m: any) => m.id === selectedManager)?.name}
+          </p>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-6">
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-6">
+        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-orange-500">
           <div className="flex items-center justify-between mb-2">
-            <div className="p-3 bg-blue-100 rounded-lg"><Users className="w-6 h-6 text-blue-600" /></div>
+            <div className="p-3 bg-orange-100 rounded-lg"><Users className="w-6 h-6 text-orange-600" /></div>
           </div>
           <p className="text-gray-600 text-sm mb-1">Total de Inadimplentes</p>
           <p className="text-gray-900 text-[24px]">{kpis.totalDebtors}</p>
@@ -259,9 +257,9 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           <p className="text-gray-500 text-xs mt-2">Incluindo juros e multas</p>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-orange-500">
+        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
           <div className="flex items-center justify-between mb-2">
-            <div className="p-3 bg-orange-100 rounded-lg"><TrendingUp className="w-6 h-6 text-orange-600" /></div>
+            <div className="p-3 bg-blue-100 rounded-lg"><TrendingUp className="w-6 h-6 text-blue-600" /></div>
           </div>
           <p className="text-gray-600 text-sm mb-1">Negociações Ativas</p>
           <p className="text-gray-900 text-[24px]">{kpis.activeNegotiations}</p>
@@ -283,6 +281,15 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
             <span className="text-gray-500 text-xs ml-1">vs mês anterior</span>
           </div>
         </div>
+
+        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-purple-500">
+          <div className="flex items-center justify-between mb-2">
+            <div className="p-3 bg-purple-100 rounded-lg"><PiggyBank className="w-6 h-6 text-purple-600" /></div>
+          </div>
+          <p className="text-gray-600 text-sm mb-1">Saldo Pendente</p>
+          <p className="text-gray-900 text-[24px]">{formatCurrency(kpis.totalDebt - kpis.recoveredThisMonth)}</p>
+          <p className="text-gray-500 text-xs mt-2">Dívida total menos recuperado</p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6">
@@ -293,7 +300,12 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
               <XAxis dataKey="month" stroke="#6b7280" style={{ fontSize: '12px' }} />
               <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} tickFormatter={(value) => `${value}k`} />
-              <Tooltip formatter={(value: any) => [`R$ ${(value * 1000).toLocaleString('pt-BR')}`, '']} contentStyle={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px' }} />
+              <Tooltip
+                formatter={(value: any) => [`R$ ${(value * 1000).toLocaleString('pt-BR')}`, '']}
+                contentStyle={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                itemStyle={{ color: '#111827', fontWeight: 500 }}
+                labelStyle={{ color: '#374151', fontWeight: 600 }}
+              />
               <Legend wrapperStyle={{ fontSize: '12px' }} formatter={(value) => value === 'inadimplencia' ? 'Inadimplência' : 'Recuperado'} />
               <Line type="monotone" dataKey="inadimplencia" stroke="#ef4444" strokeWidth={2} dot={{ fill: '#ef4444', r: 4 }} activeDot={{ r: 6 }} />
               <Line type="monotone" dataKey="recuperado" stroke="#10b981" strokeWidth={2} dot={{ fill: '#10b981', r: 4 }} activeDot={{ r: 6 }} />
@@ -308,14 +320,24 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
               <XAxis dataKey="name" stroke="#6b7280" style={{ fontSize: '12px' }} angle={-45} textAnchor="end" height={80} />
               <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} />
-              <Tooltip formatter={(value: any) => [`${value} alunos`, 'Quantidade']} contentStyle={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px' }} />
-              <Bar dataKey="value" fill="#0066ff" radius={[8, 8, 0, 0]} />
+              <Tooltip
+                formatter={(value: any) => [`${value} alunos`, 'Quantidade']}
+                cursor={{ fill: '#f3f4f6' }}
+                contentStyle={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                itemStyle={{ color: '#111827', fontWeight: 500 }}
+                labelStyle={{ color: '#374151', fontWeight: 600 }}
+              />
+              <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                {statusDistribution.map((status) => (
+                  <Cell key={status.name} fill={status.color} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
         <div className="bg-white rounded-lg shadow p-4 md:p-6">
           <h3 className="text-gray-700 mb-4 text-sm md:text-base">Alunos por Status</h3>
           <div className="space-y-3">
@@ -354,23 +376,24 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
             </div>
           </div>
         </div>
+      </div>
 
-        <div className="bg-white rounded-lg shadow p-4 md:p-6 md:col-span-2 lg:col-span-1">
-          <h3 className="text-gray-700 mb-4 text-sm md:text-base">Resumo Financeiro</h3>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-200">
-              <span className="text-gray-600 text-sm">Total em Dívida</span>
-              <span className="text-red-600 text-sm md:text-base">{formatCurrency(kpis.totalDebt)}</span>
+      <div className="mt-6">
+        <h2 className="text-gray-900 mb-4 text-base md:text-lg">Novas Visões</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+          {[
+            { key: 'country', title: 'Dívida por País', icon: Globe },
+            { key: 'product', title: 'Dívida por Produto', icon: Package },
+            { key: 'turma', title: 'Dívida por Turma', icon: GraduationCap },
+          ].map(({ key, title, icon: Icon }) => (
+            <div key={key} className="bg-white rounded-lg shadow border-2 border-dashed border-gray-200 p-4 md:p-6 flex flex-col items-center justify-center text-center min-h-[180px]">
+              <div className="p-3 bg-gray-100 rounded-lg mb-3">
+                <Icon className="w-6 h-6 text-gray-400" />
+              </div>
+              <h3 className="text-gray-700 text-sm md:text-base mb-1">{title}</h3>
+              <span className="text-gray-400 text-xs">Em breve</span>
             </div>
-            <div className="flex items-center justify-between pb-3 border-b border-gray-200">
-              <span className="text-gray-600 text-sm">Recuperado no Mês</span>
-              <span className="text-green-600 text-sm md:text-base">{formatCurrency(kpis.recoveredThisMonth)}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-600 text-sm">Saldo Pendente</span>
-              <span className="text-gray-900 text-sm md:text-base">{formatCurrency(kpis.totalDebt - kpis.recoveredThisMonth)}</span>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     </div>

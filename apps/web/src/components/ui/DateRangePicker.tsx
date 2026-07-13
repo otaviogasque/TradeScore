@@ -168,7 +168,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   const days = getDaysInMonth(currentMonth);
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div ref={containerRef} className={`relative min-w-[240px] ${className}`}>
       {/* Input Field */}
       <div
         onClick={() => {
@@ -188,7 +188,10 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
           ${isFocused || isOpen ? 'border-[#0066ff]' : 'border-gray-300'}
         `}
       >
-        <span className={`${hasValue ? 'text-gray-900' : 'text-gray-400'} text-sm whitespace-nowrap overflow-visible`}>
+        <span
+          title={getDisplayValue() || placeholder}
+          className={`${hasValue ? 'text-gray-900' : 'text-gray-400'} text-sm whitespace-nowrap overflow-hidden text-ellipsis min-w-0 flex-1`}
+        >
           {getDisplayValue() || placeholder}
         </span>
         <Calendar className={`w-5 h-5 flex-shrink-0 ${isFocused || isOpen ? 'text-[#0066ff]' : 'text-gray-400'}`} />
