@@ -19,7 +19,6 @@ export type ModuleName =
     | 'settings'
     | 'users'
     | 'audit'
-    | 'reports'
     | 'notifications';
 
 export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
@@ -33,7 +32,6 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         settings:        { module: 'settings',        canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         users:           { module: 'users',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         audit:           { module: 'audit',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
-        reports:         { module: 'reports',         canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         notifications:   { module: 'notifications',   canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
     },
     gestor: {
@@ -46,7 +44,6 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         settings:        { module: 'settings',        canView: true, canCreate: false, canEdit: true,  canDelete: false, canExport: false },
         users:           { module: 'users',           canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
         audit:           { module: 'audit',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
-        reports:         { module: 'reports',         canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: true  },
         notifications:   { module: 'notifications',   canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: false },
     },
     admin: {
@@ -59,7 +56,6 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         settings:        { module: 'settings',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         users:           { module: 'users',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         audit:           { module: 'audit',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
-        reports:         { module: 'reports',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         notifications:   { module: 'notifications',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
     },
     dev: {
@@ -72,7 +68,6 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         settings:        { module: 'settings',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         users:           { module: 'users',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         audit:           { module: 'audit',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
-        reports:         { module: 'reports',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         notifications:   { module: 'notifications',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
     },
 };

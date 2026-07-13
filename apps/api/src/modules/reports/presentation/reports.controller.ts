@@ -36,13 +36,4 @@ export class ReportsController {
   ) {
     return this.listReportsUseCase.getNegotiationsByPeriod(startDate, endDate);
   }
-
-  // Configuração do embed de BI — nunca exposta via NEXT_PUBLIC_* (isso vazaria a
-  // URL interna no bundle JS público). Fica só em variável de ambiente do servidor.
-  @Get('bi-config')
-  getBiConfig() {
-    const url = process.env.BI_URL ?? '';
-    const embedType = (process.env.BI_EMBED_TYPE === 'link' ? 'link' : 'iframe') as 'iframe' | 'link';
-    return { url, embedType };
-  }
 }
