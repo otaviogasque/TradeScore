@@ -13,9 +13,11 @@ endpoint `GET /billing/negotiations/:negotiationId/checkout-link` (protegido, us
   conclusão de pagamento sobre dados já configurados pelo operador.
 - Não existe seleção de valor, parcelas ou método pelo cliente final — a página apenas
   exibe os métodos (Pix/Boleto/Cartão) já habilitados na negociação.
-- Cartão de crédito é embutido via iframe na própria página de checkout hospedada pela
-  Asaas (`Charge.checkoutUrl`) — nenhum dado de cartão trafega pelo TradeScore. Se a Asaas
-  bloquear o embutimento, há sempre um link para abrir em nova aba.
+- Cartão de crédito é um redirecionamento direto (nova aba) para a própria página de
+  checkout hospedada pela Asaas (`Charge.checkoutUrl`) — nenhum dado de cartão trafega
+  pelo TradeScore. Uma tentativa anterior embutia essa página via iframe, mas a Asaas
+  bloqueia deliberadamente esse embutimento (X-Frame-Options/CSP, prática padrão de
+  gateways de pagamento), confirmado em teste real — por isso o redirecionamento direto.
 - Atualização de status é só por polling (a cada 10s) do endpoint de leitura pública —
   não existe endpoint de "atualizar status" dedicado nesta superfície.
 
