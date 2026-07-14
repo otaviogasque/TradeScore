@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 import { ChargesController } from './presentation/charges.controller';
 import { PaymentsController } from './presentation/payments.controller';
 import { NegotiationChargePlansController } from './presentation/negotiation-charge-plans.controller';
+import { CheckoutLinkController } from './presentation/checkout-link.controller';
+import { PublicCheckoutController } from './presentation/public-checkout.controller';
+import { GenerateCheckoutLinkUseCase } from './application/generate-checkout-link.use-case';
+import { GetPublicCheckoutUseCase } from './application/get-public-checkout.use-case';
 import { CreateChargeUseCase } from './application/create-charge.use-case';
 import { CancelChargeUseCase } from './application/cancel-charge.use-case';
 import { GetChargeUseCase } from './application/get-charge.use-case';
@@ -23,8 +27,16 @@ import { CustomersModule } from '../customers/customers.module';
 
 @Module({
   imports: [NegotiationsModule, CustomersModule],
-  controllers: [ChargesController, PaymentsController, NegotiationChargePlansController],
+  controllers: [
+    ChargesController,
+    PaymentsController,
+    NegotiationChargePlansController,
+    CheckoutLinkController,
+    PublicCheckoutController,
+  ],
   providers: [
+    GenerateCheckoutLinkUseCase,
+    GetPublicCheckoutUseCase,
     CreateChargeUseCase,
     CancelChargeUseCase,
     GetChargeUseCase,
