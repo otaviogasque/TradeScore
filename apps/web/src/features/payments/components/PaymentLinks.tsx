@@ -12,7 +12,7 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import {
     ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle,
-    ExternalLink, RefreshCw, Ban,
+    ExternalLink, RefreshCw, Ban, Share2,
 } from 'lucide-react';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
 
@@ -284,6 +284,35 @@ function NegotiationSectionCard({
     const [cancellingId, setCancellingId] = useState<string | null>(null);
     const [copiedChargeId, setCopiedChargeId] = useState<string | null>(null);
 
+    // --- Link público (apps/checkout) para o cliente final concluir o pagamento ---
+    const [loadingCheckoutLink, setLoadingCheckoutLink] = useState(false);
+    const [checkoutLinkCopied, setCheckoutLinkCopied] = useState(false);
+
+    const handleCopyCheckoutLink = async () => {
+        setLoadingCheckoutLink(true);
+        try {
+            const { url } = await billingService.getCheckoutLink(negotiation.id);
+            const success = await copyToClipboard(url);
+            if (success) {
+                setCheckoutLinkCopied(true);
+                setTimeout(() => setCheckoutLinkCopied(false), 2000);
+                toast.success('Link de pagamento copiado.');
+                auditService.create({
+                    action: 'Copiar Link de Pagamento Público',
+                    module: 'negociações',
+                    entityId: negotiation.id,
+                    details: 'Link do checkout público copiado.',
+                });
+            } else {
+                toast.error('Erro ao copiar o link. Tente novamente.');
+            }
+        } catch {
+            toast.error('Erro ao gerar o link de pagamento.');
+        } finally {
+            setLoadingCheckoutLink(false);
+        }
+    };
+
     const handleCopyChargeText = async (chargeId: string, text: string, label: string) => {
         const success = await copyToClipboard(text);
         if (success) {
@@ -323,11 +352,22 @@ function NegotiationSectionCard({
 
     return (
         <div className="bg-white rounded-lg shadow">
-            <div className="p-6 border-b">
-                <h2 className="text-gray-900">Negociação #{negotiation.id.slice(0, 8)}</h2>
-                <p className="text-gray-600 text-sm mt-1">
-                    {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
-                </p>
+            <div className="p-6 border-b flex items-center justify-between">
+                <div>
+                    <h2 className="text-gray-900">Negociação #{negotiation.id.slice(0, 8)}</h2>
+                    <p className="text-gray-600 text-sm mt-1">
+                        {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
+                    </p>
+                </div>
+                <button
+                    onClick={handleCopyCheckoutLink}
+                    disabled={loadingCheckoutLink}
+                    className="flex items-center gap-2 px-3 py-2 text-sm text-[#0066ff] border border-[#0066ff] rounded-lg hover:bg-blue-50 transition-colors disabled:opacity-50"
+                    title="Copiar link para o cliente concluir o pagamento"
+                >
+                    {checkoutLinkCopied ? <CheckCircle className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+                    {checkoutLinkCopied ? 'Link copiado!' : 'Copiar link de pagamento'}
+                </button>
             </div>
 
             {/* Tabela de PaymentLinks legados — inalterada, só escopada a esta negociação */}
