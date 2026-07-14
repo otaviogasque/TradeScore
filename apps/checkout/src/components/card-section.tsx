@@ -4,11 +4,12 @@ import { StatusBadge } from "./status-badge";
 const PAYABLE_STATUSES = new Set(["PENDING", "PROCESSING"]);
 
 // A página de pagamento com cartão é a própria página hospedada pela Asaas
-// (charge.checkoutUrl) — embutida aqui via iframe para o cliente nunca sair
-// visualmente do domínio do checkout. Navegadores não disparam onError de forma
-// confiável quando um iframe é bloqueado por X-Frame-Options/CSP do lado da Asaas,
-// então sempre exibimos também o link direto abaixo, em vez de depender só da
-// detecção de erro do iframe.
+// (charge.checkoutUrl). Uma tentativa anterior embutia essa página via <iframe>,
+// mas a Asaas bloqueia deliberadamente esse embutimento (X-Frame-Options/CSP —
+// prática padrão de gateways de pagamento contra clickjacking), confirmado em
+// teste real: o iframe fica em branco/recusa a conexão, enquanto o link direto
+// funciona normalmente. Por isso o cartão é sempre um redirecionamento direto,
+// sem tentar embutir.
 export function CardSection({ charge }: { charge: PublicCharge }) {
   const isPayable = PAYABLE_STATUSES.has(charge.status) && Boolean(charge.checkoutUrl);
 
@@ -20,23 +21,18 @@ export function CardSection({ charge }: { charge: PublicCharge }) {
       </div>
 
       {isPayable ? (
-        <div className="overflow-hidden rounded-md border border-[var(--border)]">
-          <iframe
-            src={charge.checkoutUrl!}
-            title="Pagamento com cartão"
-            className="h-[640px] w-full"
-          />
-          <div className="border-t border-[var(--border)] bg-gray-50 p-3 text-center text-sm">
-            Prefere pagar em outra aba?{" "}
-            <a
-              href={charge.checkoutUrl!}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-[var(--primary)] hover:underline"
-            >
-              Clique aqui
-            </a>
-          </div>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-[var(--muted)]">
+            Você será redirecionado para a página segura de pagamento com cartão.
+          </p>
+          <a
+            href={charge.checkoutUrl!}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block rounded-md bg-[var(--primary)] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[var(--primary-hover)]"
+          >
+            Pagar com cartão
+          </a>
         </div>
       ) : (
         <p className="text-sm text-[var(--muted)]">

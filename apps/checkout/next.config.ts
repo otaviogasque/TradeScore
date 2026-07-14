@@ -3,10 +3,10 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV === "development";
 
 // Este app nunca deve ficar embutido em iframe de terceiros (frame-ancestors 'none' +
-// X-Frame-Options DENY) — isso é sobre COMO outros nos embutem, e é independente de nós
-// embutirmos a página de checkout da própria Asaas via <iframe> (permitido em frame-src
-// abaixo). Se a Asaas bloquear esse embutimento do lado dela, o fallback é abrir em nova
-// aba (ver src/components/card-section.tsx).
+// X-Frame-Options DENY). O pagamento com cartão é sempre um redirecionamento direto
+// para a página hospedada pela Asaas (não embutido via iframe) — a Asaas bloqueia
+// deliberadamente esse embutimento (X-Frame-Options/CSP do lado dela), confirmado em
+// teste real. Por isso não há necessidade de liberar frame-src para o domínio da Asaas.
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -24,7 +24,6 @@ const securityHeaders = [
       "img-src 'self' data: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
       "connect-src 'self' http://localhost:3001 https://trade-score-api.vercel.app",
-      "frame-src https://*.asaas.com",
       "frame-ancestors 'none'",
       "object-src 'none'",
       "base-uri 'self'",
