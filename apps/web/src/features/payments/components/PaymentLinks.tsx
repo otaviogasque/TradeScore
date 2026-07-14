@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { toast } from 'sonner';
 import { User, Customer, PaymentLink } from '@/types';
 import { Negotiation } from '@/features/negotiations/types/negotiation.types';
-import { Charge, ChargeMethod } from '../types/charge.types';
+import { Charge } from '../types/charge.types';
 import { auditService } from '@/features/audit/services/audit.service';
 import { paymentsService } from '@/features/payments/services/payments.service';
 import { billingService } from '@/features/payments/services/billing.service';
@@ -12,11 +12,13 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import {
     ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle,
-    ExternalLink, Plus, RefreshCw,
+    ExternalLink, RefreshCw, Ban,
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { DatePicker } from '@/components/ui/DatePicker';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
+
+// Mesma regra do backend (domain/charge-rules.ts canCancelCharge): só não
+// pode cancelar cobrança já paga, já cancelada ou já estornada.
+const NON_CANCELLABLE_CHARGE_STATUSES = ['CONFIRMED', 'CANCELLED', 'REFUNDED'];
 
 interface PaymentLinksProps {
     customer: Customer;
@@ -104,13 +106,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
         return { total, paid, pending, expired, totalValue, paidValue };
     }, [allVisibleLinks]);
 
-    const handleChargeCreated = (negotiationIdOfSection: string, charge: Charge) => {
-        setSections((prev) => prev.map((s) => (
-            s.negotiation.id === negotiationIdOfSection ? { ...s, charges: [...s.charges, charge] } : s
-        )));
-    };
-
-    const handleChargeRefreshed = (negotiationIdOfSection: string, updated: Charge) => {
+    const handleChargeUpdated = (negotiationIdOfSection: string, updated: Charge) => {
         setSections((prev) => prev.map((s) => (
             s.negotiation.id === negotiationIdOfSection
                 ? { ...s, charges: s.charges.map((c) => (c.id === updated.id ? updated : c)) }
@@ -183,8 +179,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
                         key={section.negotiation.id}
                         section={section}
                         customer={customer}
-                        onChargeCreated={(charge) => handleChargeCreated(section.negotiation.id, charge)}
-                        onChargeRefreshed={(charge) => handleChargeRefreshed(section.negotiation.id, charge)}
+                        onChargeUpdated={(charge) => handleChargeUpdated(section.negotiation.id, charge)}
                     />
                 ))}
             </div>
@@ -201,13 +196,11 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
 function NegotiationSectionCard({
     section,
     customer,
-    onChargeCreated,
-    onChargeRefreshed,
+    onChargeUpdated,
 }: {
     section: NegotiationSection;
     customer: Customer;
-    onChargeCreated: (charge: Charge) => void;
-    onChargeRefreshed: (charge: Charge) => void;
+    onChargeUpdated: (charge: Charge) => void;
 }) {
     const { negotiation, links, charges } = section;
 
@@ -286,13 +279,9 @@ function NegotiationSectionCard({
         }
     };
 
-    // --- Charge (billing) — novo ---
-    const [showForm, setShowForm] = useState(false);
-    const [method, setMethod] = useState<ChargeMethod>('PIX');
-    const [amount, setAmount] = useState('');
-    const [dueDate, setDueDate] = useState('');
-    const [creating, setCreating] = useState(false);
+    // --- Charge (billing) — gerenciamento (status/copiar/atualizar/cancelar) ---
     const [refreshingId, setRefreshingId] = useState<string | null>(null);
+    const [cancellingId, setCancellingId] = useState<string | null>(null);
     const [copiedChargeId, setCopiedChargeId] = useState<string | null>(null);
 
     const handleCopyChargeText = async (chargeId: string, text: string, label: string) => {
@@ -305,37 +294,11 @@ function NegotiationSectionCard({
         }
     };
 
-    const handleCreateCharge = async () => {
-        const parsedAmount = parseFloat(amount.replace(',', '.'));
-        if (!parsedAmount || parsedAmount <= 0 || !dueDate) {
-            toast.error('Preencha valor e vencimento.');
-            return;
-        }
-        setCreating(true);
-        try {
-            const dto = { negotiationId: negotiation.id, amount: parsedAmount, dueDate };
-            const charge = method === 'PIX'
-                ? await billingService.createPixCharge(dto)
-                : method === 'BOLETO'
-                    ? await billingService.createBoletoCharge(dto)
-                    : await billingService.createCardCharge(dto);
-            onChargeCreated({ ...charge, negotiationId: negotiation.id });
-            setShowForm(false);
-            setAmount('');
-            setDueDate('');
-            toast.success('Cobrança criada com sucesso!');
-        } catch {
-            toast.error('Erro ao criar cobrança. Tente novamente.');
-        } finally {
-            setCreating(false);
-        }
-    };
-
     const handleRefreshStatus = async (charge: Charge) => {
         setRefreshingId(charge.id);
         try {
             const updated = await billingService.refreshChargeStatus(charge.id);
-            onChargeRefreshed({ ...updated, negotiationId: negotiation.id });
+            onChargeUpdated({ ...updated, negotiationId: negotiation.id });
             toast.success('Status atualizado.');
         } catch {
             toast.error('Erro ao atualizar status.');
@@ -344,54 +307,28 @@ function NegotiationSectionCard({
         }
     };
 
+    const handleCancelCharge = async (charge: Charge) => {
+        if (!window.confirm('Cancelar esta cobrança? Essa ação não pode ser desfeita.')) return;
+        setCancellingId(charge.id);
+        try {
+            const updated = await billingService.cancelCharge(charge.id);
+            onChargeUpdated({ ...updated, negotiationId: negotiation.id });
+            toast.success('Cobrança cancelada.');
+        } catch {
+            toast.error('Erro ao cancelar cobrança.');
+        } finally {
+            setCancellingId(null);
+        }
+    };
+
     return (
         <div className="bg-white rounded-lg shadow">
-            <div className="p-6 border-b flex items-center justify-between">
-                <div>
-                    <h2 className="text-gray-900">Negociação #{negotiation.id.slice(0, 8)}</h2>
-                    <p className="text-gray-600 text-sm mt-1">
-                        {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
-                    </p>
-                </div>
-                <Button variant="outline" icon={Plus} onClick={() => setShowForm((v) => !v)}>
-                    Nova Cobrança
-                </Button>
+            <div className="p-6 border-b">
+                <h2 className="text-gray-900">Negociação #{negotiation.id.slice(0, 8)}</h2>
+                <p className="text-gray-600 text-sm mt-1">
+                    {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
+                </p>
             </div>
-
-            {showForm && (
-                <div className="p-6 border-b bg-gray-50 flex flex-wrap items-end gap-4">
-                    <div>
-                        <label className="block text-gray-600 text-xs mb-1">Método</label>
-                        <select
-                            value={method}
-                            onChange={(e) => setMethod(e.target.value as ChargeMethod)}
-                            className="px-3 py-2 border border-gray-300 rounded-md text-sm"
-                        >
-                            <option value="PIX">PIX</option>
-                            <option value="BOLETO">Boleto</option>
-                            <option value="CREDIT_CARD">Cartão de Crédito</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label className="block text-gray-600 text-xs mb-1">Valor (R$)</label>
-                        <input
-                            type="text"
-                            inputMode="decimal"
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                            placeholder="0,00"
-                            className="w-32 px-3 py-2 border border-gray-300 rounded-md text-sm"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-gray-600 text-xs mb-1">Vencimento</label>
-                        <DatePicker value={dueDate} onChange={setDueDate} />
-                    </div>
-                    <Button variant="primary" onClick={handleCreateCharge} disabled={creating}>
-                        {creating ? 'Criando...' : 'Criar cobrança'}
-                    </Button>
-                </div>
-            )}
 
             {/* Tabela de PaymentLinks legados — inalterada, só escopada a esta negociação */}
             {links.length > 0 && (
@@ -530,15 +467,25 @@ function NegotiationSectionCard({
                                             ) : <span className="text-gray-400">—</span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 text-center">
-                                        <button
-                                            onClick={() => handleRefreshStatus(charge)}
-                                            disabled={refreshingId === charge.id}
-                                            className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
-                                            title="Atualizar status"
-                                        >
-                                            <RefreshCw className={`w-4 h-4 ${refreshingId === charge.id ? 'animate-spin' : ''}`} />
-                                        </button>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center justify-center gap-2">
+                                            <button
+                                                onClick={() => handleRefreshStatus(charge)}
+                                                disabled={refreshingId === charge.id}
+                                                className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
+                                                title="Atualizar status"
+                                            >
+                                                <RefreshCw className={`w-4 h-4 ${refreshingId === charge.id ? 'animate-spin' : ''}`} />
+                                            </button>
+                                            <button
+                                                onClick={() => handleCancelCharge(charge)}
+                                                disabled={cancellingId === charge.id || NON_CANCELLABLE_CHARGE_STATUSES.includes(charge.status)}
+                                                className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                title="Cancelar cobrança"
+                                            >
+                                                <Ban className="w-4 h-4" />
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))
@@ -559,6 +506,7 @@ function NegotiationSectionCard({
                             <li><strong>Copiar:</strong> copia o link/código relevante para o método da cobrança</li>
                             <li><strong>Compartilhar WhatsApp:</strong> copia uma mensagem formatada completa (links legados)</li>
                             <li><strong>Atualizar status:</strong> consulta o status real da cobrança no gateway</li>
+                            <li><strong>Cancelar:</strong> cancela a cobrança (indisponível se já paga, cancelada ou estornada)</li>
                         </ul>
                     </div>
                 </div>

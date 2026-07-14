@@ -107,6 +107,60 @@ describe('AsaasAdapter', () => {
     });
   });
 
+  describe('createBoletoInstallmentCharges', () => {
+    it('cria o parcelamento na Asaas e mapeia cada parcela (com linha digitável)', async () => {
+      customersRepository.findById.mockResolvedValue({ id: 'cust-1', gatewayCustomerId: 'cus_1' });
+      http.request
+        .mockResolvedValueOnce({ id: 'pay_first', status: 'PENDING', installment: 'plan_1' })
+        .mockResolvedValueOnce({
+          data: [
+            { id: 'pay_1', status: 'PENDING', bankSlipUrl: 'https://boleto/1', dueDate: '2026-08-01' },
+            { id: 'pay_2', status: 'PENDING', bankSlipUrl: 'https://boleto/2', dueDate: '2026-09-01' },
+          ],
+        })
+        .mockResolvedValueOnce({ identificationField: 'linha-1' })
+        .mockResolvedValueOnce({ identificationField: 'linha-2' });
+
+      const result = await adapter.createBoletoInstallmentCharges(baseInput, 2);
+
+      expect(http.request).toHaveBeenNthCalledWith(
+        1,
+        'POST',
+        '/payments',
+        expect.objectContaining({ billingType: 'BOLETO', installmentCount: 2, installmentValue: 100 }),
+      );
+      expect(http.request).toHaveBeenNthCalledWith(2, 'GET', '/payments?installment=plan_1&limit=100');
+      expect(result).toEqual([
+        expect.objectContaining({ externalChargeId: 'pay_1', boletoUrl: 'https://boleto/1', dueDate: '2026-08-01', metadata: { identificationField: 'linha-1' } }),
+        expect.objectContaining({ externalChargeId: 'pay_2', boletoUrl: 'https://boleto/2', dueDate: '2026-09-01', metadata: { identificationField: 'linha-2' } }),
+      ]);
+    });
+  });
+
+  describe('createCardInstallmentCharges', () => {
+    it('cria o parcelamento na Asaas e mapeia cada parcela (checkoutUrl)', async () => {
+      customersRepository.findById.mockResolvedValue({ id: 'cust-1', gatewayCustomerId: 'cus_1' });
+      http.request
+        .mockResolvedValueOnce({ id: 'pay_first', status: 'PENDING', installment: 'plan_2' })
+        .mockResolvedValueOnce({
+          data: [
+            { id: 'pay_a', status: 'PENDING', invoiceUrl: 'https://checkout/a', dueDate: '2026-08-01' },
+            { id: 'pay_b', status: 'PENDING', invoiceUrl: 'https://checkout/b', dueDate: '2026-09-01' },
+            { id: 'pay_c', status: 'PENDING', invoiceUrl: 'https://checkout/c', dueDate: '2026-10-01' },
+          ],
+        });
+
+      const result = await adapter.createCardInstallmentCharges(baseInput, 3);
+
+      expect(http.request).toHaveBeenNthCalledWith(2, 'GET', '/payments?installment=plan_2&limit=100');
+      expect(result).toEqual([
+        expect.objectContaining({ externalChargeId: 'pay_a', checkoutUrl: 'https://checkout/a', dueDate: '2026-08-01' }),
+        expect.objectContaining({ externalChargeId: 'pay_b', checkoutUrl: 'https://checkout/b', dueDate: '2026-09-01' }),
+        expect.objectContaining({ externalChargeId: 'pay_c', checkoutUrl: 'https://checkout/c', dueDate: '2026-10-01' }),
+      ]);
+    });
+  });
+
   describe('cancelCharge', () => {
     it('chama DELETE /payments/{id}', async () => {
       http.request.mockResolvedValueOnce(undefined);

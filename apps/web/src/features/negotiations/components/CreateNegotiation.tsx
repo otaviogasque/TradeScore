@@ -5,6 +5,8 @@ import { User, Customer, PaymentMethod } from '@/types';
 import { auditService } from '@/features/audit/services/audit.service';
 import { toast } from 'sonner';
 import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
+import { billingService } from '@/features/payments/services/billing.service';
+import { ChargeMethod, NegotiationChargePlanItem } from '@/features/payments/types/charge.types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { validateNegotiationSimulation, NegotiationFormErrors } from '@/features/negotiations/schemas/negotiation-schema';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
@@ -36,6 +38,14 @@ interface PaymentSimulation {
   discountPercent: number;
   originalValue: number;
 }
+
+// Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
+// ChargeMethod do billing — só os 3 com gateway configurado nesta epic.
+const CATALOG_METHOD_TO_CHARGE_METHOD: Record<string, ChargeMethod | undefined> = {
+  pix: 'PIX',
+  boleto: 'BOLETO',
+  cartao_credito: 'CREDIT_CARD',
+};
 
 const CurrencyFormattedInput = ({
   value,
@@ -103,6 +113,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const [showAddPaymentMethodModal, setShowAddPaymentMethodModal] = useState(false);
   const [savedNegotiationId, setSavedNegotiationId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isGeneratingLinks, setIsGeneratingLinks] = useState(false);
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
 
   useEffect(() => {
@@ -222,8 +233,33 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     }
   };
 
-  const handleGeneratePaymentLinks = () => {
+  const handleGeneratePaymentLinks = async () => {
     if (!savedNegotiationId) { toast.error('Por favor, salve a negociação como rascunho primeiro.'); return; }
+    if (isGeneratingLinks) return;
+
+    const items: NegotiationChargePlanItem[] = paymentSimulations
+      .map((sim) => {
+        const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
+        // Só formas marcadas como "automatico" no catálogo devem gerar cobrança real
+        // via gateway — "manual" é processado fora do sistema (não deve chamar a Asaas).
+        if (catalogPaymentMethod?.type !== 'automatico') return null;
+        const method = CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method];
+        if (!method) return null;
+        return { method, totalValue: sim.totalValue, installments: sim.installments, firstDueDate: sim.firstInstallmentDate };
+      })
+      .filter((item): item is NegotiationChargePlanItem => item !== null);
+
+    setIsGeneratingLinks(true);
+    try {
+      if (items.length > 0) {
+        await billingService.generateNegotiationCharges(savedNegotiationId, items);
+      }
+    } catch {
+      toast.error('Erro ao gerar cobranças. As formas de pagamento sem cobrança podem ser geradas depois na tela de gerenciamento.');
+    } finally {
+      setIsGeneratingLinks(false);
+    }
+
     if (onNavigateToLinks) onNavigateToLinks(savedNegotiationId);
   };
 
@@ -437,8 +473,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={isSaving || savedNegotiationId !== null || paymentSimulations.length === 0}>
               {isSaving ? 'Salvando...' : savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
             </Button>
-            <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId}>
-              Gerar Links de Pagamento
+            <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId || isGeneratingLinks}>
+              {isGeneratingLinks ? 'Gerando cobranças...' : 'Gerar Links de Pagamento'}
             </Button>
           </div>
         </div>

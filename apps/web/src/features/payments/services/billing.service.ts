@@ -1,5 +1,5 @@
 import { api } from '@/lib/api/client';
-import { Charge } from '../types/charge.types';
+import { Charge, NegotiationChargePlanItem } from '../types/charge.types';
 
 interface CreateGatewayChargeInput {
     negotiationId: string;
@@ -32,6 +32,18 @@ export const billingService = {
     refreshChargeStatus: (chargeId: string): Promise<Charge> =>
         api.post(`/billing/charges/${chargeId}/refresh`, {}),
 
+    // Endpoint já existe desde a Epic 6 original — só não estava exposto no frontend.
+    cancelCharge: (chargeId: string): Promise<Charge> =>
+        api.post(`/billing/charges/${chargeId}/cancel`, {}),
+
+    /**
+     * Gera as cobranças de uma negociação a partir das formas de pagamento
+     * configuradas (CreateNegotiation.tsx) — cada item vira 1+ Charges
+     * (parcelamento nativo do gateway quando installments > 1).
+     */
+    generateNegotiationCharges: (negotiationId: string, items: NegotiationChargePlanItem[]) =>
+        api.post(`/billing/negotiations/${negotiationId}/charge-plans`, { items }),
+
     /**
      * Não existe endpoint "listar charges por negociação" no backend — todo
      * Payment já carrega negotiationId, então: lista os Payments da
@@ -39,7 +51,11 @@ export const billingService = {
      * compõe essas duas chamadas; se Cielo/PayPal entrarem, só este arquivo muda.
      */
     async listChargesForNegotiation(negotiationId: string): Promise<Charge[]> {
-        const payments: BillingPaymentSummary[] = await api.get(`/billing/payments?negotiationId=${negotiationId}`);
+        // GET /billing/payments é paginado ({data, total, page, limit}), não retorna
+        // um array puro — precisa desembrulhar `.data` antes de iterar.
+        const { data: payments }: { data: BillingPaymentSummary[] } = await api.get(
+            `/billing/payments?negotiationId=${negotiationId}`,
+        );
         const histories: PaymentHistoryResponse[] = await Promise.all(
             payments.map((p) => api.get(`/billing/payments/${p.id}/history`)),
         );

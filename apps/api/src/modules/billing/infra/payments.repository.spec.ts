@@ -67,6 +67,64 @@ describe('PaymentsRepository', () => {
     });
   });
 
+  describe('createWithCharges', () => {
+    it('cria 1 payment e N charges, cada uma com seus próprios eventos', async () => {
+      tx.payment.create.mockResolvedValue({ id: 'payment-1' });
+      tx.charge.create
+        .mockResolvedValueOnce({ id: 'charge-1', paymentId: 'payment-1' })
+        .mockResolvedValueOnce({ id: 'charge-2', paymentId: 'payment-1' });
+
+      const result = await repository.createWithCharges({
+        customerId: 'customer-1',
+        negotiationId: 'negotiation-1',
+        totalAmount: 200,
+        gateway: 'ASAAS',
+        charges: [
+          { method: 'BOLETO', amount: 100, dueDate: new Date(), boletoUrl: 'https://boleto/1', negotiationChargePlanId: 'plan-1' },
+          { method: 'BOLETO', amount: 100, dueDate: new Date(), boletoUrl: 'https://boleto/2', negotiationChargePlanId: 'plan-1' },
+        ],
+      });
+
+      expect(tx.charge.create).toHaveBeenCalledTimes(2);
+      expect(tx.charge.create).toHaveBeenNthCalledWith(1, {
+        data: expect.objectContaining({ paymentId: 'payment-1', boletoUrl: 'https://boleto/1', negotiationChargePlanId: 'plan-1' }),
+      });
+      expect(tx.paymentEvent.createMany).toHaveBeenNthCalledWith(1, {
+        data: [
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'CHARGE_CREATED' },
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'BOLETO_GENERATED' },
+        ],
+      });
+      expect(tx.paymentEvent.createMany).toHaveBeenNthCalledWith(2, {
+        data: [
+          { paymentId: 'payment-1', chargeId: 'charge-2', type: 'CHARGE_CREATED' },
+          { paymentId: 'payment-1', chargeId: 'charge-2', type: 'BOLETO_GENERATED' },
+        ],
+      });
+      expect(result).toEqual({
+        payment: { id: 'payment-1' },
+        charges: [{ id: 'charge-1', paymentId: 'payment-1' }, { id: 'charge-2', paymentId: 'payment-1' }],
+      });
+    });
+
+    it('não gera evento BOLETO_GENERATED para charges de cartão', async () => {
+      tx.payment.create.mockResolvedValue({ id: 'payment-1' });
+      tx.charge.create.mockResolvedValueOnce({ id: 'charge-1', paymentId: 'payment-1' });
+
+      await repository.createWithCharges({
+        customerId: 'customer-1',
+        negotiationId: 'negotiation-1',
+        totalAmount: 100,
+        gateway: 'ASAAS',
+        charges: [{ method: 'CREDIT_CARD', amount: 100, dueDate: new Date(), checkoutUrl: 'https://checkout', negotiationChargePlanId: 'plan-1' }],
+      });
+
+      expect(tx.paymentEvent.createMany).toHaveBeenCalledWith({
+        data: [{ paymentId: 'payment-1', chargeId: 'charge-1', type: 'CHARGE_CREATED' }],
+      });
+    });
+  });
+
   describe('findMany', () => {
     it('retorna dados e total paginados', async () => {
       tx.payment.findMany.mockResolvedValue([{ id: 'payment-1' }]);

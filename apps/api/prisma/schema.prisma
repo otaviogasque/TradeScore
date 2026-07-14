@@ -349,6 +349,7 @@ model Negotiation {
   commission          Commission?
   negotiationNotes    NegotiationNote[]
   payments            Payment[]
+  chargePlans         NegotiationChargePlan[]
 
   @@index([customerId])
   @@index([status])
@@ -465,16 +466,22 @@ model Charge {
   // várias Charges podem compartilhar a mesma chave ao longo do tempo (uma nova
   // tentativa é permitida quando a anterior com essa chave está CANCELLED/EXPIRED/FAILED).
   idempotencyKey   String?
+  // Preenchido apenas quando a charge nasceu de um item configurado na
+  // negociação (NegotiationChargePlan) — charges criadas fora desse fluxo
+  // (ex.: CreateChargeUseCase manual) continuam sem plano associado.
+  negotiationChargePlanId String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
-  payment  Payment          @relation(fields: [paymentId], references: [id])
-  attempts PaymentAttempt[]
-  events   PaymentEvent[]
+  payment    Payment                 @relation(fields: [paymentId], references: [id])
+  chargePlan NegotiationChargePlan?  @relation(fields: [negotiationChargePlanId], references: [id])
+  attempts   PaymentAttempt[]
+  events     PaymentEvent[]
 
   @@index([paymentId])
   @@index([status])
   @@index([idempotencyKey])
+  @@index([negotiationChargePlanId])
   @@map("charges")
 }
 
@@ -508,6 +515,36 @@ model PaymentEvent {
   @@index([paymentId])
   @@index([chargeId])
   @@map("payment_events")
+}
+
+enum NegotiationChargePlanStatus {
+  PENDING // configurado, ainda não gerou cobrança (transitório dentro da própria requisição)
+  GENERATED // cobrança(s) criada(s) com sucesso
+  SKIPPED // método sem gateway (transferência bancária, outro) — nenhuma Charge criada
+  FAILED // tentou gerar e o gateway retornou erro
+}
+
+// Representa a regra financeira configurada na negociação (ex.: "boleto de
+// entrada de R$2.000", "cartão parcelado em 12x") — a origem que gera as
+// Charges reais via billing/gateway. Vive no módulo billing, não em
+// negotiations, para não criar dependência circular (BillingModule já
+// importa NegotiationsModule).
+model NegotiationChargePlan {
+  id            String                      @id @default(uuid())
+  negotiationId String
+  method        ChargeMethod
+  totalValue    Decimal                     @db.Decimal(12, 2)
+  installments  Int                         @default(1)
+  firstDueDate  DateTime
+  status        NegotiationChargePlanStatus @default(PENDING)
+  createdAt     DateTime                    @default(now())
+  updatedAt     DateTime                    @updatedAt
+
+  negotiation Negotiation @relation(fields: [negotiationId], references: [id])
+  charges     Charge[]
+
+  @@index([negotiationId])
+  @@map("negotiation_charge_plans")
 }
 
 model Receipt {

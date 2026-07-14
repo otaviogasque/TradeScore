@@ -36,3 +36,11 @@ export interface Charge {
     metadata?: { description?: string; identificationField?: string } | null;
     createdAt: string;
 }
+
+/** Item de configuração enviado para gerar as cobranças de uma negociação (forma de pagamento). */
+export interface NegotiationChargePlanItem {
+    method: ChargeMethod;
+    totalValue: number;
+    installments: number;
+    firstDueDate: string;
+}

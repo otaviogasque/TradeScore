@@ -25,6 +25,20 @@ describe('ChargesRepository', () => {
     repository = new ChargesRepository(prisma as unknown as PrismaService);
   });
 
+  describe('linkToPlan', () => {
+    it('associa a charge ao plano de cobrança da negociação', async () => {
+      prisma.charge.update.mockResolvedValue({ id: 'charge-1', negotiationChargePlanId: 'plan-1' });
+
+      const result = await repository.linkToPlan('charge-1', 'plan-1');
+
+      expect(prisma.charge.update).toHaveBeenCalledWith({
+        where: { id: 'charge-1' },
+        data: { negotiationChargePlanId: 'plan-1' },
+      });
+      expect(result).toEqual({ id: 'charge-1', negotiationChargePlanId: 'plan-1' });
+    });
+  });
+
   describe('cancel', () => {
     it('cancela a charge e propaga CANCELLED para o payment quando não sobra cobrança ativa', async () => {
       tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CANCELLED' });

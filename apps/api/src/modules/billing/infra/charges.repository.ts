@@ -17,6 +17,13 @@ export class ChargesRepository {
     });
   }
 
+  linkToPlan(chargeId: string, negotiationChargePlanId: string) {
+    return this.prisma.charge.update({
+      where: { id: chargeId },
+      data: { negotiationChargePlanId },
+    });
+  }
+
   findActiveByIdempotencyKey(idempotencyKey: string) {
     return this.prisma.charge.findFirst({
       where: {
