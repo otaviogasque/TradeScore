@@ -19,6 +19,11 @@ interface PaymentHistoryResponse {
     charges: Omit<Charge, 'negotiationId'>[];
 }
 
+interface CheckoutLinkResponse {
+    url: string;
+    expiresAt: string;
+}
+
 /**
  * Só fala com o módulo billing (Epic 6) — nomeado por método, não por
  * gateway (createPixCharge, não createAsaasPixCharge), para que Cielo/PayPal
@@ -43,6 +48,13 @@ export const billingService = {
      */
     generateNegotiationCharges: (negotiationId: string, items: NegotiationChargePlanItem[]) =>
         api.post(`/billing/negotiations/${negotiationId}/charge-plans`, { items }),
+
+    /**
+     * Link público (apps/checkout) para o cliente final concluir o pagamento das
+     * cobranças já configuradas nesta negociação — nunca cria/altera nada, só lê.
+     */
+    getCheckoutLink: (negotiationId: string): Promise<CheckoutLinkResponse> =>
+        api.get(`/billing/negotiations/${negotiationId}/checkout-link`),
 
     /**
      * Não existe endpoint "listar charges por negociação" no backend — todo

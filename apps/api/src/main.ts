@@ -27,8 +27,10 @@ function getAllowedOrigins(): string[] {
   return [
     'https://trade-score-web.vercel.app',
     'https://trade-score.vercel.app',
+    'https://payment.tradestars.com.br',
     'http://localhost:3000',
     'http://localhost:6767',
+    'http://localhost:3002',
   ];
 }
 
