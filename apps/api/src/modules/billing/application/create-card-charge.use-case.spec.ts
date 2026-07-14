@@ -63,10 +63,20 @@ describe('CreateCardChargeUseCase', () => {
 
     expect(paymentsRepository.createWithCharge).toHaveBeenCalledWith(
       expect.objectContaining({
-        charge: expect.objectContaining({ method: 'CREDIT_CARD', checkoutUrl: 'https://checkout' }),
+        charge: expect.objectContaining({ method: 'CREDIT_CARD', checkoutUrl: 'https://checkout', metadata: undefined }),
         chargeEvents: ['CHARGE_CREATED'],
       }),
     );
     expect(result).toEqual({ id: 'charge-1', status: 'PENDING' });
+  });
+
+  it('persiste description no metadata quando informada', async () => {
+    await useCase.execute({ ...dto, description: 'Restante da negociação' });
+
+    expect(paymentsRepository.createWithCharge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        charge: expect.objectContaining({ metadata: { description: 'Restante da negociação' } }),
+      }),
+    );
   });
 });

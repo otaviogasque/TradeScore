@@ -69,4 +69,24 @@ describe('CreateBoletoChargeUseCase', () => {
     );
     expect(result).toEqual({ id: 'charge-1', status: 'PENDING' });
   });
+
+  it('mescla a linha digitável (metadata do adapter) com a description do dto no metadata da charge', async () => {
+    (gateway.createBoletoCharge as jest.Mock).mockResolvedValue({
+      externalChargeId: 'pay_2',
+      status: 'PENDING',
+      boletoUrl: 'https://boleto',
+      metadata: { identificationField: '34191.09008 01234.560007' },
+      raw: {},
+    });
+
+    await useCase.execute({ ...dto, description: 'Entrada da negociação' });
+
+    expect(paymentsRepository.createWithCharge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        charge: expect.objectContaining({
+          metadata: { identificationField: '34191.09008 01234.560007', description: 'Entrada da negociação' },
+        }),
+      }),
+    );
+  });
 });

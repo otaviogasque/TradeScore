@@ -78,13 +78,21 @@ describe('AsaasAdapter', () => {
   });
 
   describe('createBoletoCharge', () => {
-    it('mapeia bankSlipUrl para boletoUrl', async () => {
+    it('mapeia bankSlipUrl para boletoUrl e identificationField para metadata (linha digitável)', async () => {
       customersRepository.findById.mockResolvedValue({ id: 'cust-1', gatewayCustomerId: 'cus_1' });
-      http.request.mockResolvedValueOnce({ id: 'pay_2', status: 'PENDING', bankSlipUrl: 'https://boleto' });
+      http.request
+        .mockResolvedValueOnce({ id: 'pay_2', status: 'PENDING', bankSlipUrl: 'https://boleto' })
+        .mockResolvedValueOnce({ identificationField: '34191.09008 01234.560007 91020.150008 1 88880000099999' });
 
       const result = await adapter.createBoletoCharge(baseInput);
 
-      expect(result).toMatchObject({ externalChargeId: 'pay_2', status: 'PENDING', boletoUrl: 'https://boleto' });
+      expect(http.request).toHaveBeenCalledWith('GET', '/payments/pay_2/identificationField');
+      expect(result).toMatchObject({
+        externalChargeId: 'pay_2',
+        status: 'PENDING',
+        boletoUrl: 'https://boleto',
+        metadata: { identificationField: '34191.09008 01234.560007 91020.150008 1 88880000099999' },
+      });
     });
   });
 

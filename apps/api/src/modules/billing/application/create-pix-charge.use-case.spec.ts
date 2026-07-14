@@ -79,6 +79,7 @@ describe('CreatePixChargeUseCase', () => {
           method: 'PIX',
           externalChargeId: 'pay_1',
           pixCopyPaste: 'copia-cola',
+          metadata: { description: 'teste' },
         }),
         chargeEvents: ['CHARGE_CREATED', 'PIX_GENERATED'],
       }),

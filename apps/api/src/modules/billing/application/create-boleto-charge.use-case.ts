@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { PaymentEventType } from '@prisma/client';
+import { PaymentEventType, Prisma } from '@prisma/client';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
@@ -56,6 +56,9 @@ export class CreateBoletoChargeUseCase {
     const events: PaymentEventType[] = ['CHARGE_CREATED'];
     if (result.boletoUrl) events.push('BOLETO_GENERATED');
 
+    const metadata: Record<string, unknown> = { ...result.metadata };
+    if (dto.description) metadata.description = dto.description;
+
     const { charge } = await this.paymentsRepository.createWithCharge({
       customerId: negotiation.customerId,
       negotiationId: negotiation.id,
@@ -69,6 +72,7 @@ export class CreateBoletoChargeUseCase {
         externalChargeId: result.externalChargeId,
         boletoUrl: result.boletoUrl,
         idempotencyKey,
+        metadata: Object.keys(metadata).length > 0 ? (metadata as Prisma.InputJsonValue) : undefined,
       },
       chargeEvents: events,
     });

@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
+import { Prisma } from '@prisma/client';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
@@ -65,6 +66,7 @@ export class CreateCardChargeUseCase {
         externalChargeId: result.externalChargeId,
         checkoutUrl: result.checkoutUrl,
         idempotencyKey,
+        metadata: dto.description ? ({ description: dto.description } as Prisma.InputJsonValue) : undefined,
       },
       chargeEvents: ['CHARGE_CREATED'],
     });

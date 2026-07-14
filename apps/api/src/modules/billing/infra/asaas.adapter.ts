@@ -21,6 +21,10 @@ interface AsaasPixQrCodeResponse {
   encodedImage: string;
 }
 
+interface AsaasIdentificationFieldResponse {
+  identificationField: string;
+}
+
 @Injectable()
 export class AsaasAdapter implements PaymentGatewayAdapter {
   constructor(
@@ -79,12 +83,17 @@ export class AsaasAdapter implements PaymentGatewayAdapter {
 
   async createBoletoCharge(input: GatewayChargeInput): Promise<GatewayChargeResult> {
     const { response } = await this.createCharge(input, 'BOLETO');
+    const identificationField = await this.http.request<AsaasIdentificationFieldResponse>(
+      'GET',
+      `/payments/${response.id}/identificationField`,
+    );
 
     return {
       externalChargeId: response.id,
       status: mapAsaasStatusToChargeStatus(response.status),
       boletoUrl: response.bankSlipUrl,
-      raw: response,
+      metadata: { identificationField: identificationField.identificationField },
+      raw: { payment: response, identificationField },
     };
   }
 

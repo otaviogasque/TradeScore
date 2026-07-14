@@ -9,6 +9,9 @@ export interface GatewayChargeResult {
   pixQrCode?: string;
   boletoUrl?: string;
   checkoutUrl?: string;
+  // Passthrough genérico para dados extras específicos do método/gateway (ex.:
+  // linha digitável do boleto) que não merecem virar campo próprio no port.
+  metadata?: Record<string, unknown>;
   raw: unknown;
 }
 
