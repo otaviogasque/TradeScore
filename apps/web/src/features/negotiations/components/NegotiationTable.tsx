@@ -2,7 +2,7 @@
 
 import { Negotiation, Customer } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
-import { Eye, Link, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw } from 'lucide-react';
 
 interface NegotiationTableProps {
     negotiations: Negotiation[];
@@ -13,6 +13,11 @@ interface NegotiationTableProps {
     onItemsPerPageChange: (perPage: number) => void;
     onViewCustomer: (customerId: string) => void;
     onViewPaymentLinks?: (customerId: string) => void;
+    // Uma tela em modo normal passa onDelete (mostra o ícone de lixeira); a tela de
+    // negociações descartadas passa onRestore (mostra o ícone de restaurar) — nunca
+    // os dois ao mesmo tempo.
+    onDelete?: (negotiation: Negotiation) => void;
+    onRestore?: (negotiation: Negotiation) => void;
 }
 
 function getStatusInfo(status: string) {
@@ -46,6 +51,8 @@ export function NegotiationTable({
     onItemsPerPageChange,
     onViewCustomer,
     onViewPaymentLinks,
+    onDelete,
+    onRestore,
 }: NegotiationTableProps) {
     const totalPages = Math.ceil(negotiations.length / itemsPerPage);
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -144,6 +151,24 @@ export function NegotiationTable({
                                                             title="Ver Links"
                                                         >
                                                             <Link className="w-4 h-4" />
+                                                        </button>
+                                                    )}
+                                                    {onDelete && (
+                                                        <button
+                                                            onClick={() => onDelete(negotiation)}
+                                                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                                                            title="Descartar negociação"
+                                                        >
+                                                            <Trash2 className="w-4 h-4" />
+                                                        </button>
+                                                    )}
+                                                    {onRestore && (
+                                                        <button
+                                                            onClick={() => onRestore(negotiation)}
+                                                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg"
+                                                            title="Restaurar negociação"
+                                                        >
+                                                            <RotateCcw className="w-4 h-4" />
                                                         </button>
                                                     )}
                                                 </div>
