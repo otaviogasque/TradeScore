@@ -94,6 +94,8 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
                 ]);
                 if (linksResult.status === 'rejected' || chargesResult.status === 'rejected') {
                     toast.error(`Erro ao carregar cobranças da negociação #${negotiation.id.slice(0, 8)}.`);
+                    if (linksResult.status === 'rejected') console.error(`negociação ${negotiation.id} — paymentsService.list falhou:`, linksResult.reason);
+                    if (chargesResult.status === 'rejected') console.error(`negociação ${negotiation.id} — listChargesForNegotiation falhou:`, chargesResult.reason);
                 }
                 return {
                     negotiation,
