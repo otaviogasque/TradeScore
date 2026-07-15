@@ -21,6 +21,9 @@ export class CsrfMiddleware implements NestMiddleware {
   private readonly allowedOrigins = getAllowedOrigins();
 
   use(req: Request, _res: Response, next: NextFunction): void {
+    // eslint-disable-next-line no-console
+    console.log('[CsrfMiddleware/debug]', { method: req.method, path: req.path, originalUrl: req.originalUrl, origin: req.headers['origin'] });
+
     if (SAFE_METHODS.has(req.method)) return next();
 
     // CSRF existe para proteger autenticação por cookie de sessão (um site malicioso
