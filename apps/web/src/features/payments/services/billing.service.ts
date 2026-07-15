@@ -69,9 +69,20 @@ export const billingService = {
         const { data: payments }: { data: BillingPaymentSummary[] } = await api.get(
             `/billing/payments?negotiationId=${negotiationId}`,
         );
-        const histories: PaymentHistoryResponse[] = await Promise.all(
-            payments.map((p) => api.get(`/billing/payments/${p.id}/history`)),
+        // allSettled, não all: se uma negociação tem 2 Payments (ex.: PIX + cartão
+        // Cielo) e a chamada de UM deles falhar (timeout, blip de rede), Promise.all
+        // rejeitaria o array inteiro — apagando também as charges do Payment que
+        // funcionou, sem nenhum aviso (a tela simplesmente ficava vazia). Com
+        // allSettled, só o Payment que falhou some; o resto continua aparecendo.
+        const results = await Promise.allSettled(
+            payments.map((p) => api.get(`/billing/payments/${p.id}/history`) as Promise<PaymentHistoryResponse>),
         );
-        return histories.flatMap((h) => h.charges.map((c) => ({ ...c, negotiationId })));
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        if (failed > 0) {
+            console.error(`listChargesForNegotiation: ${failed} de ${payments.length} Payments falharam ao buscar histórico`);
+        }
+        return results
+            .filter((r): r is PromiseFulfilledResult<PaymentHistoryResponse> => r.status === 'fulfilled')
+            .flatMap((r) => r.value.charges.map((c) => ({ ...c, negotiationId })));
     },
 };
