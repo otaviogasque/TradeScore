@@ -7,8 +7,9 @@ import { PublicCheckoutController } from './presentation/public-checkout.control
 import { CieloChargesController } from './presentation/cielo-charges.controller';
 import { GenerateCheckoutLinkUseCase } from './application/generate-checkout-link.use-case';
 import { GetPublicCheckoutUseCase } from './application/get-public-checkout.use-case';
-import { CreatePublicCieloCardChargeUseCase } from './application/create-public-cielo-card-charge.use-case';
+import { SubmitPublicCieloCardPaymentUseCase } from './application/submit-public-cielo-card-payment.use-case';
 import { CreateCieloCardChargeUseCase } from './application/create-cielo-card-charge.use-case';
+import { CreatePendingCieloCardChargeUseCase } from './application/create-pending-cielo-card-charge.use-case';
 import { CieloAdapter } from './infra/cielo.adapter';
 import { CreateChargeUseCase } from './application/create-charge.use-case';
 import { CancelChargeUseCase } from './application/cancel-charge.use-case';
@@ -42,8 +43,9 @@ import { CustomersModule } from '../customers/customers.module';
   providers: [
     GenerateCheckoutLinkUseCase,
     GetPublicCheckoutUseCase,
-    CreatePublicCieloCardChargeUseCase,
+    SubmitPublicCieloCardPaymentUseCase,
     CreateCieloCardChargeUseCase,
+    CreatePendingCieloCardChargeUseCase,
     CieloAdapter,
     CreateChargeUseCase,
     CancelChargeUseCase,

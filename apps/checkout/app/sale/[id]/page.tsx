@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { CheckoutApiError, PublicCheckout, fetchPublicCheckout } from "@/lib/api";
+import { CheckoutApiError, PublicCharge, PublicCheckout, fetchPublicCheckout } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { PixSection } from "@/components/pix-section";
 import { BoletoSection } from "@/components/boleto-section";
@@ -66,9 +66,13 @@ export default function SaleCheckoutPage() {
   }
 
   const charges = data.payments.flatMap((payment) => payment.charges);
-  // Já quitado se qualquer cobrança já confirmada — nesse caso não faz sentido
-  // continuar oferecendo o autoatendimento de cartão via Cielo.
-  const alreadyPaid = charges.some((charge) => charge.status === "CONFIRMED");
+  // Uma cobrança de cartão via Cielo ainda não resolvida (PENDING/FAILED) é sempre
+  // a que o operador já configurou de antemão — o formulário aparece no lugar dela
+  // na lista, nunca como um bloco solto desconectado das cobranças já habilitadas.
+  const isResolvableCieloCard = (charge: PublicCharge) =>
+    charge.method === "CREDIT_CARD" &&
+    charge.gateway === "CIELO" &&
+    (charge.status === "PENDING" || charge.status === "FAILED");
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-10">
@@ -89,20 +93,22 @@ export default function SaleCheckoutPage() {
           {charges.map((charge) => {
             if (charge.method === "PIX") return <PixSection key={charge.id} charge={charge} />;
             if (charge.method === "BOLETO") return <BoletoSection key={charge.id} charge={charge} />;
-            if (charge.method === "CREDIT_CARD") return <CardSection key={charge.id} charge={charge} />;
+            if (charge.method === "CREDIT_CARD") {
+              if (isResolvableCieloCard(charge)) {
+                return (
+                  <CieloCardPaymentForm
+                    key={charge.id}
+                    negotiationId={data.negotiationId}
+                    token={token}
+                    amount={charge.amount}
+                    onPaid={load}
+                  />
+                );
+              }
+              return <CardSection key={charge.id} charge={charge} />;
+            }
             return null;
           })}
-        </div>
-      )}
-
-      {!alreadyPaid && (
-        <div className="mt-6">
-          <CieloCardPaymentForm
-            negotiationId={data.negotiationId}
-            token={token}
-            amount={data.totalAmount}
-            onPaid={load}
-          />
         </div>
       )}
 

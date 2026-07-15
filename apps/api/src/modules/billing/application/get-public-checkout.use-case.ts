@@ -38,6 +38,9 @@ export class GetPublicCheckoutUseCase {
         charges: payment.charges.map((charge) => ({
           id: charge.id,
           method: charge.method,
+          // Não sensível — só diz ao frontend qual UI renderizar (ex.: cartão via
+          // Cielo é um formulário inline; via Asaas é um redirecionamento).
+          gateway: charge.gateway,
           status: charge.status,
           amount: charge.amount,
           dueDate: charge.dueDate,

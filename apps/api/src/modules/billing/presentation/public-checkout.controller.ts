@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../../shared/decorators/public.decorator';
 import { GetPublicCheckoutUseCase } from '../application/get-public-checkout.use-case';
-import { CreatePublicCieloCardChargeUseCase } from '../application/create-public-cielo-card-charge.use-case';
+import { SubmitPublicCieloCardPaymentUseCase } from '../application/submit-public-cielo-card-payment.use-case';
 import { CreatePublicCieloCardChargeDto } from './create-public-cielo-card-charge.dto';
 
 // Único ponto de entrada do checkout público — protegido pelo token assinado (não
@@ -11,7 +11,7 @@ import { CreatePublicCieloCardChargeDto } from './create-public-cielo-card-charg
 export class PublicCheckoutController {
   constructor(
     private readonly getPublicCheckoutUseCase: GetPublicCheckoutUseCase,
-    private readonly createPublicCieloCardChargeUseCase: CreatePublicCieloCardChargeUseCase,
+    private readonly submitPublicCieloCardPaymentUseCase: SubmitPublicCieloCardPaymentUseCase,
   ) {}
 
   @Get(':negotiationId')
@@ -20,6 +20,9 @@ export class PublicCheckoutController {
     return this.getPublicCheckoutUseCase.execute(negotiationId, token);
   }
 
+  // Resolve uma cobrança de cartão via Cielo que o operador já criou de antemão
+  // (PENDING, sem externalChargeId) — não cria uma cobrança nova.
+  //
   // Limite bem mais rígido que o padrão global (100/min) — este endpoint recebe dado
   // de cartão de um cliente não autenticado, e um limite apertado reduz o espaço para
   // "card testing" (tentativa automatizada de vários números de cartão em sequência).
@@ -31,6 +34,6 @@ export class PublicCheckoutController {
     @Query('token') token: string | undefined,
     @Body() dto: CreatePublicCieloCardChargeDto,
   ) {
-    return this.createPublicCieloCardChargeUseCase.execute(negotiationId, token, dto.card);
+    return this.submitPublicCieloCardPaymentUseCase.execute(negotiationId, token, dto.card);
   }
 }
