@@ -11,6 +11,23 @@ interface CieloCardPaymentFormProps {
   onPaid: () => void;
 }
 
+// Digita livre, formata pra MM/AAAA (a Cielo rejeita ano com 2 dígitos, ex.: "12/26",
+// mesmo sendo o formato mais comum digitado por costume — Code 126 "Expiration Date is
+// invalid" sem detalhar o motivo).
+function formatExpirationInput(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 6);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+}
+
+// Rede de segurança: se por algum motivo o ano ainda estiver com 2 dígitos ao
+// submeter, expande pra 4 antes de mandar pra Cielo.
+function normalizeExpirationDate(value: string): string {
+  const [month, year] = value.split("/");
+  if (year?.length === 2) return `${month}/20${year}`;
+  return value;
+}
+
 // O cliente digita o cartão aqui e ele vai direto para a Cielo — o TradeScore nunca
 // armazena esses dados (ver plano de arquitetura do checkout público). Só aparece no
 // lugar de uma cobrança de cartão via Cielo que o operador já configurou de antemão
@@ -36,7 +53,7 @@ export function CieloCardPaymentForm({ negotiationId, token, amount, onPaid }: C
       const result = await submitCieloCardPayment(negotiationId, token, {
         number: number.replace(/\s/g, ""),
         holder,
-        expirationDate,
+        expirationDate: normalizeExpirationDate(expirationDate),
         securityCode,
         brand,
       });
@@ -82,9 +99,10 @@ export function CieloCardPaymentForm({ negotiationId, token, amount, onPaid }: C
         <div className="grid grid-cols-3 gap-3">
           <input
             required
+            inputMode="numeric"
             placeholder="MM/AAAA"
             value={expirationDate}
-            onChange={(e) => setExpirationDate(e.target.value)}
+            onChange={(e) => setExpirationDate(formatExpirationInput(e.target.value))}
             className="rounded-md border border-[var(--border)] px-3 py-2 text-sm"
           />
           <input
