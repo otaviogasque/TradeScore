@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { toast } from 'sonner';
 import { User, Customer, PaymentLink } from '@/types';
 import { Negotiation } from '@/features/negotiations/types/negotiation.types';
-import { Charge } from '../types/charge.types';
+import { Charge, NegotiationChargePlanRecord } from '../types/charge.types';
 import { auditService } from '@/features/audit/services/audit.service';
 import { paymentsService } from '@/features/payments/services/payments.service';
 import { billingService } from '@/features/payments/services/billing.service';
@@ -31,6 +31,11 @@ interface NegotiationSection {
     negotiation: Negotiation;
     links: PaymentLink[];
     charges: Charge[];
+    chargePlans: NegotiationChargePlanRecord[];
+}
+
+function methodLabel(method: string): string {
+    return method === 'PIX' ? 'PIX' : method === 'BOLETO' ? 'Boleto' : 'Cartão de Crédito';
 }
 
 const NEGOTIATION_STATUS_LABELS: Record<string, string> = {
@@ -88,19 +93,22 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
 
         const built = await Promise.all(
             negotiations.map(async (negotiation): Promise<NegotiationSection> => {
-                const [linksResult, chargesResult] = await Promise.allSettled([
+                const [linksResult, chargesResult, plansResult] = await Promise.allSettled([
                     paymentsService.list({ negotiationId: negotiation.id }),
                     billingService.listChargesForNegotiation(negotiation.id),
+                    billingService.listChargePlans(negotiation.id),
                 ]);
-                if (linksResult.status === 'rejected' || chargesResult.status === 'rejected') {
+                if (linksResult.status === 'rejected' || chargesResult.status === 'rejected' || plansResult.status === 'rejected') {
                     toast.error(`Erro ao carregar cobranças da negociação #${negotiation.id.slice(0, 8)}.`);
                     if (linksResult.status === 'rejected') console.error(`negociação ${negotiation.id} — paymentsService.list falhou:`, linksResult.reason);
                     if (chargesResult.status === 'rejected') console.error(`negociação ${negotiation.id} — listChargesForNegotiation falhou:`, chargesResult.reason);
+                    if (plansResult.status === 'rejected') console.error(`negociação ${negotiation.id} — listChargePlans falhou:`, plansResult.reason);
                 }
                 return {
                     negotiation,
                     links: linksResult.status === 'fulfilled' ? linksResult.value : [],
                     charges: chargesResult.status === 'fulfilled' ? chargesResult.value : [],
+                    chargePlans: plansResult.status === 'fulfilled' ? plansResult.value : [],
                 };
             }),
         );
@@ -222,7 +230,13 @@ function NegotiationSectionCard({
     customer: Customer;
     onChargeUpdated: (charge: Charge) => void;
 }) {
-    const { negotiation, links, charges } = section;
+    const { negotiation, links, charges, chargePlans } = section;
+
+    // Planos SKIPPED (manual, nunca vira Charge) ou FAILED (tentou gerar e o gateway
+    // recusou) não têm nenhuma Charge pra mostrar na tabela abaixo — sem isso, essas
+    // formas de pagamento configuradas na negociação ficariam invisíveis, como se
+    // nunca tivessem existido.
+    const invisiblePlans = chargePlans.filter((p) => p.status === 'SKIPPED' || p.status === 'FAILED');
 
     // --- PaymentLink legado: cópia exata do comportamento/tabela atual, só escopado por seção ---
     const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
@@ -449,12 +463,40 @@ function NegotiationSectionCard({
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
-                        {charges.length === 0 ? (
+                        {charges.length === 0 && invisiblePlans.length === 0 ? (
                             <tr>
                                 <td colSpan={8} className="px-6 py-8 text-center text-gray-500">Nenhuma cobrança criada para esta negociação</td>
                             </tr>
                         ) : (
-                            charges.map((charge) => (
+                            <>
+                            {invisiblePlans.map((plan) => (
+                                <tr key={plan.id} className="hover:bg-gray-50">
+                                    <td className="px-6 py-4">
+                                        <span className={`px-2 py-1 rounded text-xs ${plan.status === 'FAILED' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>
+                                            {plan.status === 'FAILED' ? 'Falhou' : 'Manual'}
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 text-gray-900">{methodLabel(plan.method)}</td>
+                                    <td className="px-6 py-4 text-gray-400">—</td>
+                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(plan.totalValue)}</td>
+                                    <td className="px-6 py-4 text-gray-900">{formatDate(plan.firstDueDate)}</td>
+                                    <td className="px-6 py-4 text-gray-400">—</td>
+                                    <td className="px-6 py-4">
+                                        <span
+                                            className="text-amber-600 text-xs"
+                                            title={
+                                                plan.status === 'FAILED'
+                                                    ? 'O gateway recusou a criação desta cobrança — verifique os dados e gere novamente.'
+                                                    : 'Forma de pagamento marcada como "Manual" no catálogo — nenhum link é gerado, o controle é feito fora do sistema.'
+                                            }
+                                        >
+                                            {plan.status === 'FAILED' ? 'Falha ao gerar cobrança' : 'Cobrança manual — sem link'}
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 text-center text-gray-400">—</td>
+                                </tr>
+                            ))}
+                            {charges.map((charge) => (
                                 <tr key={charge.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4"><ChargeStatusBadge status={charge.status} /></td>
                                     <td className="px-6 py-4 text-gray-900">
@@ -551,7 +593,8 @@ function NegotiationSectionCard({
                                         </div>
                                     </td>
                                 </tr>
-                            ))
+                            ))}
+                            </>
                         )}
                     </tbody>
                 </table>

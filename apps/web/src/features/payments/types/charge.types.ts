@@ -52,3 +52,20 @@ export interface NegotiationChargePlanItem {
      */
     gateway?: ChargeGateway;
 }
+
+export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 'FAILED';
+
+/**
+ * Registro de TODO item configurado numa negociação (mesmo os "manuais", que nunca
+ * geram Charge — ficam SKIPPED). Só leitura, usado pra tela de gerenciamento mostrar
+ * até o que não tem cobrança/link automático, já que a lista de Charges (acima)
+ * nunca teria como saber que essas formas de pagamento existem.
+ */
+export interface NegotiationChargePlanRecord {
+    id: string;
+    method: ChargeMethod;
+    totalValue: number;
+    installments: number;
+    firstDueDate: string;
+    status: NegotiationChargePlanStatus;
+}
