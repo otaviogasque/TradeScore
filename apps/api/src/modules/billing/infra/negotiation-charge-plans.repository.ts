@@ -21,4 +21,14 @@ export class NegotiationChargePlansRepository {
   updateStatus(id: string, status: NegotiationChargePlanStatus) {
     return this.prisma.negotiationChargePlan.update({ where: { id }, data: { status } });
   }
+
+  // Todo item configurado numa negociação vira um plano, mesmo os "manuais" que
+  // nunca geram Charge (ficam SKIPPED) — é a única forma de saber que essa forma de
+  // pagamento foi configurada, já que ela nunca aparece na lista de Charges.
+  findAllByNegotiationId(negotiationId: string) {
+    return this.prisma.negotiationChargePlan.findMany({
+      where: { negotiationId },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
 }

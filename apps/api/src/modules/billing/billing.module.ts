@@ -22,6 +22,7 @@ import { CreateBoletoChargeUseCase } from './application/create-boleto-charge.us
 import { CreateCardChargeUseCase } from './application/create-card-charge.use-case';
 import { RefreshChargeStatusUseCase } from './application/refresh-charge-status.use-case';
 import { GenerateNegotiationChargesUseCase } from './application/generate-negotiation-charges.use-case';
+import { ListNegotiationChargePlansUseCase } from './application/list-negotiation-charge-plans.use-case';
 import { PaymentsRepository } from './infra/payments.repository';
 import { ChargesRepository } from './infra/charges.repository';
 import { NegotiationChargePlansRepository } from './infra/negotiation-charge-plans.repository';
@@ -58,6 +59,7 @@ import { CustomersModule } from '../customers/customers.module';
     CreateCardChargeUseCase,
     RefreshChargeStatusUseCase,
     GenerateNegotiationChargesUseCase,
+    ListNegotiationChargePlansUseCase,
     PaymentsRepository,
     ChargesRepository,
     NegotiationChargePlansRepository,

@@ -1,5 +1,5 @@
 import { api } from '@/lib/api/client';
-import { Charge, NegotiationChargePlanItem } from '../types/charge.types';
+import { Charge, NegotiationChargePlanItem, NegotiationChargePlanRecord } from '../types/charge.types';
 
 interface CreateGatewayChargeInput {
     negotiationId: string;
@@ -48,6 +48,14 @@ export const billingService = {
      */
     generateNegotiationCharges: (negotiationId: string, items: NegotiationChargePlanItem[]) =>
         api.post(`/billing/negotiations/${negotiationId}/charge-plans`, { items }),
+
+    /**
+     * Lista TODO item configurado na negociação (inclusive os "manuais", que nunca
+     * geram Charge) — complementa listChargesForNegotiation, que só enxerga o que
+     * realmente virou uma cobrança de gateway.
+     */
+    listChargePlans: (negotiationId: string): Promise<NegotiationChargePlanRecord[]> =>
+        api.get(`/billing/negotiations/${negotiationId}/charge-plans`),
 
     /**
      * Link público (apps/checkout) para o cliente final concluir o pagamento de UMA
