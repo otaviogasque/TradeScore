@@ -37,6 +37,13 @@ interface PaymentSimulation {
   maxInstallments: number;
   discountPercent: number;
   originalValue: number;
+  /**
+   * Só relevante para linhas de cartão de crédito (catalogPaymentMethod.method ===
+   * 'cartao_credito') — decide se essa cobrança vai para Asaas (padrão, cobrança
+   * direta) ou Cielo (cobrança pendente, cliente preenche o cartão pelo link
+   * público). Irrelevante para PIX/boleto/outros métodos.
+   */
+  cardGateway: 'ASAAS' | 'CIELO';
 }
 
 // Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
@@ -152,6 +159,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       maxInstallments: paymentMethod.maxInstallments,
       discountPercent: 0,
       originalValue: 0,
+      cardGateway: 'ASAAS',
     };
     setPaymentSimulations([...paymentSimulations, newSimulation]);
     setShowAddPaymentMethodModal(false);
@@ -172,6 +180,12 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     setPaymentSimulations(paymentSimulations.map(sim => {
       if (sim.id !== id) return sim;
       const updated = { ...sim, [field]: value };
+      // Cielo (fluxo pendente via link público) não suporta parcelamento ainda —
+      // ao trocar para Cielo, força 1x para não cair em SKIPPED no backend.
+      if (field === 'cardGateway' && value === 'CIELO') {
+        updated.installments = 1;
+        updated.installmentValue = updated.totalValue;
+      }
       if (field === 'totalValue' || field === 'installments') {
         const total = field === 'totalValue' ? (value as number) : sim.totalValue;
         const installments = field === 'installments' ? (value as number) : sim.installments;
@@ -237,15 +251,23 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     if (!savedNegotiationId) { toast.error('Por favor, salve a negociação como rascunho primeiro.'); return; }
     if (isGeneratingLinks) return;
 
-    const items: NegotiationChargePlanItem[] = paymentSimulations
-      .map((sim) => {
+    const items = paymentSimulations
+      .map((sim): NegotiationChargePlanItem | null => {
         const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
         // Só formas marcadas como "automatico" no catálogo devem gerar cobrança real
         // via gateway — "manual" é processado fora do sistema (não deve chamar a Asaas).
         if (catalogPaymentMethod?.type !== 'automatico') return null;
         const method = CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method];
         if (!method) return null;
-        return { method, totalValue: sim.totalValue, installments: sim.installments, firstDueDate: sim.firstInstallmentDate };
+        return {
+          method,
+          totalValue: sim.totalValue,
+          installments: sim.installments,
+          firstDueDate: sim.firstInstallmentDate,
+          // Só faz diferença para method=CREDIT_CARD — ignorado pelo backend para
+          // os demais métodos.
+          gateway: method === 'CREDIT_CARD' ? sim.cardGateway : undefined,
+        };
       })
       .filter((item): item is NegotiationChargePlanItem => item !== null);
 
@@ -371,6 +393,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Forma de Pagamento</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Gateway</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">À vista</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Mín. Entrada (R$)</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor Total (R$)</th>
@@ -382,9 +405,26 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {paymentSimulations.map((sim) => (
+                {paymentSimulations.map((sim) => {
+                  const catalogMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId)?.method;
+                  const isCreditCardRow = catalogMethod === 'cartao_credito';
+                  return (
                   <tr key={sim.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
+                    <td className="px-4 py-3">
+                      {isCreditCardRow ? (
+                        <select
+                          value={sim.cardGateway}
+                          onChange={(e) => handleUpdateSimulation(sim.id, 'cardGateway', e.target.value)}
+                          className="px-2 py-1 border border-gray-300 rounded-md text-xs focus:outline-none focus:border-[#0066ff]"
+                        >
+                          <option value="ASAAS">Asaas</option>
+                          <option value="CIELO">Cielo (link)</option>
+                        </select>
+                      ) : (
+                        <span className="text-gray-400 text-xs">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-1 rounded text-xs ${sim.isInstant ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
                         {sim.isInstant ? 'SIM' : 'NÃO'}
@@ -407,9 +447,14 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       <select
                         value={sim.installments}
                         onChange={(e) => handleUpdateSimulation(sim.id, 'installments', parseInt(e.target.value))}
-                        className={`w-16 px-2 py-1 border rounded-md focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.installments ? 'border-red-500' : 'border-gray-300'}`}
+                        disabled={isCreditCardRow && sim.cardGateway === 'CIELO'}
+                        title={isCreditCardRow && sim.cardGateway === 'CIELO' ? 'Cielo (via link) só suporta à vista por enquanto' : undefined}
+                        className={`w-16 px-2 py-1 border rounded-md focus:outline-none focus:border-[#0066ff] disabled:bg-gray-100 disabled:cursor-not-allowed ${simulationErrors[sim.id]?.installments ? 'border-red-500' : 'border-gray-300'}`}
                       >
-                        {Array.from({ length: sim.maxInstallments }, (_, i) => i + 1).map(num => (
+                        {Array.from(
+                          { length: isCreditCardRow && sim.cardGateway === 'CIELO' ? 1 : sim.maxInstallments },
+                          (_, i) => i + 1,
+                        ).map(num => (
                           <option key={num} value={num}>{num}x</option>
                         ))}
                       </select>
@@ -451,7 +496,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -43,12 +43,21 @@ export interface NegotiationChargePlanItem {
     totalValue: number;
     installments: number;
     firstDueDate: string;
+    /**
+     * Opcional — só relevante quando method=CREDIT_CARD. Ausente/ASAAS preserva o
+     * comportamento padrão (cobrança direta via Asaas). CIELO cria a cobrança
+     * PENDING, sem dado de cartão — o cliente final preenche depois pelo link
+     * público do checkout (CieloCardPaymentForm), não suporta installments > 1
+     * ainda nesse fluxo em lote.
+     */
+    gateway?: ChargeGateway;
 }
 
 /**
- * Cobrança de cartão via Cielo — caminho paralelo e explícito ao da Asaas
- * (POST /billing/charges/cielo/card), fora do fluxo de NegotiationChargePlan.
- * Os dados do cartão vão direto para a Cielo; o TradeScore não os armazena.
+ * Cobrança de cartão via Cielo assistida pelo operador (dado do cartão já em
+ * mãos, ex.: cliente por telefone) — POST /billing/charges/cielo/card, caminho
+ * paralelo e imediato, diferente do fluxo pendente via NegotiationChargePlanItem
+ * acima. Os dados do cartão vão direto para a Cielo; o TradeScore não os armazena.
  */
 export const CIELO_CARD_BRANDS = [
     'Visa', 'Master', 'Amex', 'Elo', 'Aura', 'JCB', 'Diners', 'Discover', 'Hipercard',

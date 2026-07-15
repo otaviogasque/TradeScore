@@ -7,6 +7,7 @@ import { PaymentsRepository } from '../infra/payments.repository';
 import { CreatePixChargeUseCase } from './create-pix-charge.use-case';
 import { CreateBoletoChargeUseCase } from './create-boleto-charge.use-case';
 import { CreateCardChargeUseCase } from './create-card-charge.use-case';
+import { CreatePendingCieloCardChargeUseCase } from './create-pending-cielo-card-charge.use-case';
 import { PaymentGatewayAdapter } from '../domain/payment-gateway.adapter';
 import { AsaasTransientError } from '../../../infra/asaas/asaas-errors';
 
@@ -18,6 +19,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   let createPixChargeUseCase: Partial<CreatePixChargeUseCase>;
   let createBoletoChargeUseCase: Partial<CreateBoletoChargeUseCase>;
   let createCardChargeUseCase: Partial<CreateCardChargeUseCase>;
+  let createPendingCieloCardChargeUseCase: Partial<CreatePendingCieloCardChargeUseCase>;
   let gateway: Partial<PaymentGatewayAdapter>;
   let useCase: GenerateNegotiationChargesUseCase;
 
@@ -38,6 +40,9 @@ describe('GenerateNegotiationChargesUseCase', () => {
     createPixChargeUseCase = { execute: jest.fn().mockResolvedValue({ id: 'charge-pix' }) };
     createBoletoChargeUseCase = { execute: jest.fn().mockResolvedValue({ id: 'charge-boleto' }) };
     createCardChargeUseCase = { execute: jest.fn().mockResolvedValue({ id: 'charge-card' }) };
+    createPendingCieloCardChargeUseCase = {
+      execute: jest.fn().mockResolvedValue({ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }),
+    };
     gateway = {
       createBoletoInstallmentCharges: jest.fn(),
       createCardInstallmentCharges: jest.fn(),
@@ -51,6 +56,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
       createPixChargeUseCase as CreatePixChargeUseCase,
       createBoletoChargeUseCase as CreateBoletoChargeUseCase,
       createCardChargeUseCase as CreateCardChargeUseCase,
+      createPendingCieloCardChargeUseCase as CreatePendingCieloCardChargeUseCase,
       gateway as PaymentGatewayAdapter,
     );
   });
@@ -121,6 +127,42 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(createCardChargeUseCase.execute).not.toHaveBeenCalled();
     expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'SKIPPED');
     expect(result[0].charges).toEqual([]);
+  });
+
+  it('cartão com gateway=CIELO cria uma cobrança PENDENTE (sem dado de cartão) e vincula ao plano', async () => {
+    const result = await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 700, installments: 1, firstDueDate: '2026-08-01', gateway: 'CIELO' },
+    ]);
+
+    expect(createPendingCieloCardChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      amount: 700,
+    });
+    expect(chargesRepository.linkToPlan).toHaveBeenCalledWith('charge-cielo-pending', 'plan-1');
+    expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'GENERATED');
+    expect(createCardChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(gateway.createCardInstallmentCharges).not.toHaveBeenCalled();
+    expect(result[0].charges).toEqual([{ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }]);
+  });
+
+  it('cartão com gateway=CIELO e installments > 1 fica SKIPPED (parcelamento não suportado nesse fluxo ainda)', async () => {
+    const result = await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 700, installments: 3, firstDueDate: '2026-08-01', gateway: 'CIELO' },
+    ]);
+
+    expect(createPendingCieloCardChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'SKIPPED');
+    expect(result[0].charges).toEqual([]);
+  });
+
+  it('cartão sem gateway informado (padrão) continua indo para a Asaas, como antes', async () => {
+    const result = await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 400, installments: 1, firstDueDate: '2026-08-01' },
+    ]);
+
+    expect(createCardChargeUseCase.execute).toHaveBeenCalledWith({ negotiationId: 'neg-1', amount: 400, dueDate: '2026-08-01' });
+    expect(createPendingCieloCardChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(result[0].charges).toEqual([{ id: 'charge-card' }]);
   });
 
   it('marca o plano como FAILED quando o gateway falha, mas continua processando os próximos itens', async () => {
