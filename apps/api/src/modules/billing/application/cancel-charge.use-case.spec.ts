@@ -2,10 +2,12 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { CancelChargeUseCase } from './cancel-charge.use-case';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentGatewayAdapter } from '../domain/payment-gateway.adapter';
+import { CieloAdapter } from '../infra/cielo.adapter';
 
 describe('CancelChargeUseCase', () => {
   let chargesRepository: Partial<ChargesRepository>;
   let gateway: Partial<PaymentGatewayAdapter>;
+  let cielo: Partial<CieloAdapter>;
   let useCase: CancelChargeUseCase;
 
   beforeEach(() => {
@@ -14,9 +16,11 @@ describe('CancelChargeUseCase', () => {
       cancel: jest.fn().mockResolvedValue({ id: 'charge-1', status: 'CANCELLED' }),
     };
     gateway = { cancelCharge: jest.fn().mockResolvedValue(undefined) };
+    cielo = { cancelCharge: jest.fn().mockResolvedValue(undefined) };
     useCase = new CancelChargeUseCase(
       chargesRepository as ChargesRepository,
       gateway as PaymentGatewayAdapter,
+      cielo as CieloAdapter,
     );
   });
 
@@ -66,6 +70,34 @@ describe('CancelChargeUseCase', () => {
       externalChargeId: 'pay_1',
     });
     (gateway.cancelCharge as jest.Mock).mockRejectedValue(new Error('falhou'));
+
+    await expect(useCase.execute('charge-1')).rejects.toThrow();
+    expect(chargesRepository.cancel).not.toHaveBeenCalled();
+  });
+
+  it('cancela na Cielo antes de cancelar localmente quando gateway=CIELO e há externalChargeId', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      status: 'PENDING',
+      gateway: 'CIELO',
+      externalChargeId: 'pay_cielo_1',
+    });
+
+    await useCase.execute('charge-1');
+
+    expect(cielo.cancelCharge).toHaveBeenCalledWith('pay_cielo_1');
+    expect(gateway.cancelCharge).not.toHaveBeenCalled();
+    expect(chargesRepository.cancel).toHaveBeenCalledWith('charge-1');
+  });
+
+  it('não cancela localmente se a Cielo rejeitar o cancelamento', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      status: 'PENDING',
+      gateway: 'CIELO',
+      externalChargeId: 'pay_cielo_1',
+    });
+    (cielo.cancelCharge as jest.Mock).mockRejectedValue(new Error('falhou'));
 
     await expect(useCase.execute('charge-1')).rejects.toThrow();
     expect(chargesRepository.cancel).not.toHaveBeenCalled();

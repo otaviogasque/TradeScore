@@ -114,6 +114,7 @@ enum PaymentGateway {
   ASAAS
   MERCADO_PAGO
   MANUAL
+  CIELO
 }
 
 enum PaymentAttemptStatus {
