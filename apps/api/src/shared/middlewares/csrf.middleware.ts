@@ -21,9 +21,6 @@ export class CsrfMiddleware implements NestMiddleware {
   private readonly allowedOrigins = getAllowedOrigins();
 
   use(req: Request, _res: Response, next: NextFunction): void {
-    // eslint-disable-next-line no-console
-    console.log('[CsrfMiddleware/debug]', { method: req.method, path: req.path, originalUrl: req.originalUrl, origin: req.headers['origin'] });
-
     if (SAFE_METHODS.has(req.method)) return next();
 
     // CSRF existe para proteger autenticação por cookie de sessão (um site malicioso
@@ -33,7 +30,12 @@ export class CsrfMiddleware implements NestMiddleware {
     // já possuir o link — então a checagem de Origin aqui não protege nada e só cria
     // atrito (ex.: quando o app público é servido atrás de um proxy/rewrite que nem
     // sempre repassa o cabeçalho Origin original).
-    if (req.path.startsWith('/api/public/')) return next();
+    //
+    // Usa req.originalUrl, não req.path: este middleware é montado com forRoutes('*')
+    // sob um setGlobalPrefix('api'), e nesse caso o Express monta o wildcard de um
+    // jeito que zera req.path/req.url (sempre '/') — só req.originalUrl preserva o
+    // caminho real da requisição (confirmado via log em produção).
+    if (req.originalUrl.startsWith('/api/public/')) return next();
 
     const origin = req.headers['origin'] as string | undefined;
 

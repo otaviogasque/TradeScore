@@ -16,9 +16,13 @@ describe('CsrfMiddleware', () => {
   });
 
   function makeRequest(overrides: Partial<{ method: string; path: string; origin: string }>) {
+    const originalUrl = overrides.path ?? '/api/negotiations';
     return {
       method: overrides.method ?? 'POST',
-      path: overrides.path ?? '/api/negotiations',
+      // O middleware real usa req.originalUrl (req.path fica sempre '/' com o wildcard
+      // forRoutes('*') sob setGlobalPrefix — ver comentário em csrf.middleware.ts).
+      path: '/',
+      originalUrl,
       headers: overrides.origin ? { origin: overrides.origin } : {},
     } as any;
   }
