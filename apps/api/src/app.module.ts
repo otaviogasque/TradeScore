@@ -11,6 +11,7 @@ import { CsrfMiddleware } from './shared/middlewares/csrf.middleware';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { BigQueryModule } from './infra/bigquery/bigquery.module';
 import { AsaasModule } from './infra/asaas/asaas.module';
+import { CieloModule } from './infra/cielo/cielo.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -38,6 +39,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     PrismaModule,
     BigQueryModule,
     AsaasModule,
+    CieloModule,
     AuthModule,
     UsersModule,
     CustomersModule,

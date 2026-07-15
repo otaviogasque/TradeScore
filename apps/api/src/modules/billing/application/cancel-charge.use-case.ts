@@ -6,6 +6,8 @@ import {
   PaymentGatewayAdapter,
 } from '../domain/payment-gateway.adapter';
 import { mapAsaasErrorToHttpException } from '../../../infra/asaas/asaas-errors';
+import { CieloAdapter } from '../infra/cielo.adapter';
+import { mapCieloErrorToHttpException } from '../../../infra/cielo/cielo-errors';
 
 @Injectable()
 export class CancelChargeUseCase {
@@ -13,6 +15,10 @@ export class CancelChargeUseCase {
     private readonly chargesRepository: ChargesRepository,
     @Inject(PAYMENT_GATEWAY_ADAPTER)
     private readonly gateway: PaymentGatewayAdapter,
+    // Injeção direta da classe concreta (não é um PaymentGatewayAdapter, ver
+    // infra/cielo.adapter.ts) — usada só para o caminho de cancelamento de
+    // cobranças criadas via o endpoint paralelo da Cielo.
+    private readonly cielo: CieloAdapter,
   ) {}
 
   async execute(chargeId: string) {
@@ -29,6 +35,12 @@ export class CancelChargeUseCase {
         await this.gateway.cancelCharge(charge.externalChargeId);
       } catch (error) {
         throw mapAsaasErrorToHttpException(error);
+      }
+    } else if (charge.gateway === 'CIELO' && charge.externalChargeId) {
+      try {
+        await this.cielo.cancelCharge(charge.externalChargeId);
+      } catch (error) {
+        throw mapCieloErrorToHttpException(error);
       }
     }
 

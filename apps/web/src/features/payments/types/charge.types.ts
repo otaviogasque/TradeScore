@@ -16,7 +16,7 @@ export type ChargeStatus =
 
 export type ChargeMethod = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'DEBIT_CARD';
 
-export type ChargeGateway = 'ASAAS' | 'MERCADO_PAGO' | 'MANUAL';
+export type ChargeGateway = 'ASAAS' | 'MERCADO_PAGO' | 'MANUAL' | 'CIELO';
 
 export interface Charge {
     id: string;
@@ -43,4 +43,29 @@ export interface NegotiationChargePlanItem {
     totalValue: number;
     installments: number;
     firstDueDate: string;
+}
+
+/**
+ * Cobrança de cartão via Cielo — caminho paralelo e explícito ao da Asaas
+ * (POST /billing/charges/cielo/card), fora do fluxo de NegotiationChargePlan.
+ * Os dados do cartão vão direto para a Cielo; o TradeScore não os armazena.
+ */
+export const CIELO_CARD_BRANDS = [
+    'Visa', 'Master', 'Amex', 'Elo', 'Aura', 'JCB', 'Diners', 'Discover', 'Hipercard',
+] as const;
+
+export type CieloCardBrand = (typeof CIELO_CARD_BRANDS)[number];
+
+export interface CreateCieloCardChargeInput {
+    negotiationId: string;
+    amount: number;
+    installments?: number;
+    description?: string;
+    card: {
+        number: string;
+        holder: string;
+        expirationDate: string;
+        securityCode: string;
+        brand: CieloCardBrand;
+    };
 }

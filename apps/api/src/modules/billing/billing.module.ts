@@ -4,8 +4,11 @@ import { PaymentsController } from './presentation/payments.controller';
 import { NegotiationChargePlansController } from './presentation/negotiation-charge-plans.controller';
 import { CheckoutLinkController } from './presentation/checkout-link.controller';
 import { PublicCheckoutController } from './presentation/public-checkout.controller';
+import { CieloChargesController } from './presentation/cielo-charges.controller';
 import { GenerateCheckoutLinkUseCase } from './application/generate-checkout-link.use-case';
 import { GetPublicCheckoutUseCase } from './application/get-public-checkout.use-case';
+import { CreateCieloCardChargeUseCase } from './application/create-cielo-card-charge.use-case';
+import { CieloAdapter } from './infra/cielo.adapter';
 import { CreateChargeUseCase } from './application/create-charge.use-case';
 import { CancelChargeUseCase } from './application/cancel-charge.use-case';
 import { GetChargeUseCase } from './application/get-charge.use-case';
@@ -33,10 +36,13 @@ import { CustomersModule } from '../customers/customers.module';
     NegotiationChargePlansController,
     CheckoutLinkController,
     PublicCheckoutController,
+    CieloChargesController,
   ],
   providers: [
     GenerateCheckoutLinkUseCase,
     GetPublicCheckoutUseCase,
+    CreateCieloCardChargeUseCase,
+    CieloAdapter,
     CreateChargeUseCase,
     CancelChargeUseCase,
     GetChargeUseCase,

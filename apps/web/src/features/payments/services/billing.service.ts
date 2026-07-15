@@ -1,5 +1,5 @@
 import { api } from '@/lib/api/client';
-import { Charge, NegotiationChargePlanItem } from '../types/charge.types';
+import { Charge, CreateCieloCardChargeInput, NegotiationChargePlanItem } from '../types/charge.types';
 
 interface CreateGatewayChargeInput {
     negotiationId: string;
@@ -55,6 +55,14 @@ export const billingService = {
      */
     getCheckoutLink: (negotiationId: string): Promise<CheckoutLinkResponse> =>
         api.get(`/billing/negotiations/${negotiationId}/checkout-link`),
+
+    /**
+     * Caminho paralelo e explícito à Asaas (ver plano de arquitetura da Cielo) —
+     * a Cielo recebe os dados do cartão diretamente nesta chamada, resolvendo a
+     * cobrança de forma síncrona (aprovada/negada na própria resposta).
+     */
+    createCieloCardCharge: (dto: CreateCieloCardChargeInput): Promise<Charge> =>
+        api.post('/billing/charges/cielo/card', dto),
 
     /**
      * Não existe endpoint "listar charges por negociação" no backend — todo
