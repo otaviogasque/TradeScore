@@ -23,6 +23,15 @@ export class CsrfMiddleware implements NestMiddleware {
   use(req: Request, _res: Response, next: NextFunction): void {
     if (SAFE_METHODS.has(req.method)) return next();
 
+    // CSRF existe para proteger autenticação por cookie de sessão (um site malicioso
+    // poderia forjar uma requisição que anda "de carona" no cookie do navegador). As
+    // rotas /api/public/* (ex.: checkout público) nunca usam cookie — a autenticação
+    // real é o token assinado na própria URL, que um atacante não tem como forjar sem
+    // já possuir o link — então a checagem de Origin aqui não protege nada e só cria
+    // atrito (ex.: quando o app público é servido atrás de um proxy/rewrite que nem
+    // sempre repassa o cabeçalho Origin original).
+    if (req.path.startsWith('/api/public/')) return next();
+
     const origin = req.headers['origin'] as string | undefined;
 
     // No Origin header on a mutating request — browsers always set it for cross-origin requests.
