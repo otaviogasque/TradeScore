@@ -46,6 +46,15 @@ interface PaymentSimulation {
   cardGateway: 'ASAAS' | 'CIELO';
 }
 
+// Opções do seletor de gateway na tabela de formas de pagamento — cor própria por
+// gateway para que a escolha fique visualmente clara, nunca "misturada" num dropdown
+// de texto. Novos gateways (ex.: PayPal) entram só adicionando um item aqui + no tipo
+// PaymentSimulation.cardGateway/ChargeGateway.
+const CARD_GATEWAY_OPTIONS: { value: 'ASAAS' | 'CIELO'; label: string; activeClassName: string; hint?: string }[] = [
+  { value: 'ASAAS', label: 'Asaas', activeClassName: 'bg-sky-600' },
+  { value: 'CIELO', label: 'Cielo', activeClassName: 'bg-orange-500', hint: 'Cliente preenche o cartão pelo link público — só à vista por enquanto' },
+];
+
 // Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
 // ChargeMethod do billing — só os 3 com gateway configurado nesta epic.
 const CATALOG_METHOD_TO_CHARGE_METHOD: Record<string, ChargeMethod | undefined> = {
@@ -419,14 +428,28 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                     <td className="px-4 py-3">
                       {isCreditCardRow ? (
                         isAutomatic ? (
-                          <select
-                            value={sim.cardGateway}
-                            onChange={(e) => handleUpdateSimulation(sim.id, 'cardGateway', e.target.value)}
-                            className="px-2 py-1 border border-gray-300 rounded-md text-xs focus:outline-none focus:border-[#0066ff]"
-                          >
-                            <option value="ASAAS">Asaas</option>
-                            <option value="CIELO">Cielo (link)</option>
-                          </select>
+                          // Botões segmentados em vez de <select> — cada gateway tem cor/rótulo
+                          // próprio, para não ficar "escondido" dentro de um texto de dropdown.
+                          <div className="flex gap-1">
+                            {CARD_GATEWAY_OPTIONS.map((option) => {
+                              const isSelected = sim.cardGateway === option.value;
+                              return (
+                                <button
+                                  key={option.value}
+                                  type="button"
+                                  onClick={() => handleUpdateSimulation(sim.id, 'cardGateway', option.value)}
+                                  className={`px-2 py-1 rounded-md text-xs border transition-colors ${
+                                    isSelected
+                                      ? `${option.activeClassName} text-white border-transparent`
+                                      : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                                  }`}
+                                  title={option.hint}
+                                >
+                                  {option.label}
+                                </button>
+                              );
+                            })}
+                          </div>
                         ) : (
                           <span
                             className="text-amber-600 text-xs"
