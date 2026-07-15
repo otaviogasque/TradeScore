@@ -52,29 +52,3 @@ export interface NegotiationChargePlanItem {
      */
     gateway?: ChargeGateway;
 }
-
-/**
- * Cobrança de cartão via Cielo assistida pelo operador (dado do cartão já em
- * mãos, ex.: cliente por telefone) — POST /billing/charges/cielo/card, caminho
- * paralelo e imediato, diferente do fluxo pendente via NegotiationChargePlanItem
- * acima. Os dados do cartão vão direto para a Cielo; o TradeScore não os armazena.
- */
-export const CIELO_CARD_BRANDS = [
-    'Visa', 'Master', 'Amex', 'Elo', 'Aura', 'JCB', 'Diners', 'Discover', 'Hipercard',
-] as const;
-
-export type CieloCardBrand = (typeof CIELO_CARD_BRANDS)[number];
-
-export interface CreateCieloCardChargeInput {
-    negotiationId: string;
-    amount: number;
-    installments?: number;
-    description?: string;
-    card: {
-        number: string;
-        holder: string;
-        expirationDate: string;
-        securityCode: string;
-        brand: CieloCardBrand;
-    };
-}
