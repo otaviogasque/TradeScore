@@ -12,9 +12,10 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import {
     ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle,
-    ExternalLink, RefreshCw, Ban, Share2,
+    ExternalLink, RefreshCw, Ban, Share2, CreditCard,
 } from 'lucide-react';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
+import { CieloCardChargeModal } from './CieloCardChargeModal';
 
 // Mesma regra do backend (domain/charge-rules.ts canCancelCharge): só não
 // pode cancelar cobrança já paga, já cancelada ou já estornada.
@@ -114,6 +115,14 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
         )));
     };
 
+    const handleChargeCreated = (negotiationIdOfSection: string, created: Charge) => {
+        setSections((prev) => prev.map((s) => (
+            s.negotiation.id === negotiationIdOfSection
+                ? { ...s, charges: [...s.charges, created] }
+                : s
+        )));
+    };
+
     const focusedNegotiation = focusedNegotiationId
         ? sections.find((s) => s.negotiation.id === focusedNegotiationId)?.negotiation
         : null;
@@ -180,6 +189,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
                         section={section}
                         customer={customer}
                         onChargeUpdated={(charge) => handleChargeUpdated(section.negotiation.id, charge)}
+                        onChargeCreated={(charge) => handleChargeCreated(section.negotiation.id, charge)}
                     />
                 ))}
             </div>
@@ -197,10 +207,12 @@ function NegotiationSectionCard({
     section,
     customer,
     onChargeUpdated,
+    onChargeCreated,
 }: {
     section: NegotiationSection;
     customer: Customer;
     onChargeUpdated: (charge: Charge) => void;
+    onChargeCreated: (charge: Charge) => void;
 }) {
     const { negotiation, links, charges } = section;
 
@@ -288,6 +300,9 @@ function NegotiationSectionCard({
     const [loadingCheckoutLink, setLoadingCheckoutLink] = useState(false);
     const [checkoutLinkCopied, setCheckoutLinkCopied] = useState(false);
 
+    // --- Cobrança de cartão via Cielo (caminho paralelo à Asaas) ---
+    const [isCieloModalOpen, setIsCieloModalOpen] = useState(false);
+
     const handleCopyCheckoutLink = async () => {
         setLoadingCheckoutLink(true);
         try {
@@ -359,15 +374,25 @@ function NegotiationSectionCard({
                         {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
                     </p>
                 </div>
-                <button
-                    onClick={handleCopyCheckoutLink}
-                    disabled={loadingCheckoutLink}
-                    className="flex items-center gap-2 px-3 py-2 text-sm text-[#0066ff] border border-[#0066ff] rounded-lg hover:bg-blue-50 transition-colors disabled:opacity-50"
-                    title="Copiar link para o cliente concluir o pagamento"
-                >
-                    {checkoutLinkCopied ? <CheckCircle className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
-                    {checkoutLinkCopied ? 'Link copiado!' : 'Copiar link de pagamento'}
-                </button>
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={() => setIsCieloModalOpen(true)}
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                        title="Cobrar cartão de crédito via Cielo"
+                    >
+                        <CreditCard className="w-4 h-4" />
+                        Cobrar com Cielo
+                    </button>
+                    <button
+                        onClick={handleCopyCheckoutLink}
+                        disabled={loadingCheckoutLink}
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-[#0066ff] border border-[#0066ff] rounded-lg hover:bg-blue-50 transition-colors disabled:opacity-50"
+                        title="Copiar link para o cliente concluir o pagamento"
+                    >
+                        {checkoutLinkCopied ? <CheckCircle className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+                        {checkoutLinkCopied ? 'Link copiado!' : 'Copiar link de pagamento'}
+                    </button>
+                </div>
             </div>
 
             {/* Tabela de PaymentLinks legados — inalterada, só escopada a esta negociação */}
@@ -551,6 +576,16 @@ function NegotiationSectionCard({
                     </div>
                 </div>
             </div>
+
+            <CieloCardChargeModal
+                isOpen={isCieloModalOpen}
+                negotiationId={negotiation.id}
+                onClose={() => setIsCieloModalOpen(false)}
+                onCreated={(charge) => {
+                    onChargeCreated(charge);
+                    setIsCieloModalOpen(false);
+                }}
+            />
         </div>
     );
 }
