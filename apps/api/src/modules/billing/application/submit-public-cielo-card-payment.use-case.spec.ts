@@ -94,8 +94,19 @@ describe('SubmitPublicCieloCardPaymentUseCase', () => {
     await useCase.execute('negotiation-1', token, card);
 
     expect(cielo.createCardCharge).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 500, card, customer: { name: 'Fulano', email: 'a@b.com' } }),
+      expect.objectContaining({ amount: 500, card, customer: { name: 'Fulano', email: 'a@b.com' }, installments: 1 }),
     );
+  });
+
+  it('usa o número de parcelas que o operador definiu ao criar a cobrança (guardado em metadata)', async () => {
+    const { token } = generateCheckoutLinkToken('negotiation-1');
+    (paymentsRepository.findManyWithChargesByNegotiationId as jest.Mock).mockResolvedValue([
+      { id: 'payment-1', charges: [{ ...pendingCieloCharge, metadata: { installments: 6 } }] },
+    ]);
+
+    await useCase.execute('negotiation-1', token, card);
+
+    expect(cielo.createCardCharge).toHaveBeenCalledWith(expect.objectContaining({ installments: 6 }));
   });
 
   it('resolve a MESMA cobrança (não cria uma nova) com o resultado da Cielo', async () => {

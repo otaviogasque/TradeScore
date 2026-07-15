@@ -48,6 +48,9 @@ export class GetPublicCheckoutUseCase {
           pixQrCode: charge.pixQrCode,
           boletoUrl: charge.boletoUrl,
           checkoutUrl: charge.checkoutUrl,
+          // Só relevante para cartão via Cielo (definido pelo operador ao configurar a
+          // cobrança) — o front usa isso pra mostrar "em Nx" no formulário de cartão.
+          installments: (charge.metadata as { installments?: number } | null)?.installments ?? 1,
         })),
       })),
     };

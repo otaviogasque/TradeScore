@@ -96,6 +96,7 @@ describe('GetPublicCheckoutUseCase', () => {
               pixQrCode: 'base64-qrcode',
               boletoUrl: null,
               checkoutUrl: null,
+              installments: 1,
             },
           ],
         },

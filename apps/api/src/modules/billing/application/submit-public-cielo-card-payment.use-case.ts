@@ -49,12 +49,17 @@ export class SubmitPublicCieloCardPaymentUseCase {
       charge.idempotencyKey ??
       createHash('sha256').update(`${negotiationId}:CIELO_CREDIT_CARD:${charge.id}`).digest('hex');
 
+    // Parcelas já foram decididas pelo operador ao configurar a cobrança (ver
+    // CreatePendingCieloCardChargeUseCase) — o cliente final nunca escolhe aqui.
+    const installments = (charge.metadata as { installments?: number } | null)?.installments ?? 1;
+
     let result;
     try {
       result = await this.cielo.createCardCharge({
         customer: { name: negotiation.customer.name, email: negotiation.customer.email },
         amount: Number(charge.amount),
         externalReference,
+        installments,
         card,
       });
     } catch (error) {

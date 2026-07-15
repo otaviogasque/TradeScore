@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
+import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
@@ -23,12 +24,20 @@ export class CreatePendingCieloCardChargeUseCase {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
     }
 
+    const installments = dto.installments ?? 1;
+
     const idempotencyKey = createHash('sha256')
-      .update(`${dto.negotiationId}:CIELO_CREDIT_CARD_PENDING:${dto.amount}`)
+      .update(`${dto.negotiationId}:CIELO_CREDIT_CARD_PENDING:${dto.amount}:${installments}`)
       .digest('hex');
 
     const existing = await this.chargesRepository.findActiveByIdempotencyKey(idempotencyKey);
     if (existing) return existing;
+
+    // Parcelas escolhidas pelo operador agora, guardadas em metadata (Charge não tem
+    // coluna própria pra isso) — recuperadas em SubmitPublicCieloCardPaymentUseCase na
+    // hora de mandar a transação de verdade pra Cielo.
+    const metadata: Record<string, unknown> = { installments };
+    if (dto.description) metadata.description = dto.description;
 
     const { charge } = await this.paymentsRepository.createWithCharge({
       customerId: negotiation.customerId,
@@ -41,7 +50,7 @@ export class CreatePendingCieloCardChargeUseCase {
         dueDate: new Date(),
         gateway: 'CIELO',
         idempotencyKey,
-        metadata: dto.description ? { description: dto.description } : undefined,
+        metadata: metadata as Prisma.InputJsonValue,
       },
       chargeEvents: ['CHARGE_CREATED'],
     });
