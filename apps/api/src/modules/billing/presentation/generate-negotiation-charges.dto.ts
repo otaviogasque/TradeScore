@@ -6,10 +6,11 @@ import {
   IsISO8601,
   IsInt,
   IsNumber,
+  IsOptional,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ChargeMethod } from '@prisma/client';
+import { ChargeMethod, PaymentGateway } from '@prisma/client';
 
 export class NegotiationChargePlanItemDto {
   @IsEnum(ChargeMethod)
@@ -27,6 +28,14 @@ export class NegotiationChargePlanItemDto {
 
   @IsISO8601()
   firstDueDate: string;
+
+  // Opcional — ausente/omitido preserva o comportamento já existente (Asaas via
+  // PAYMENT_GATEWAY_ADAPTER). Só method=CREDIT_CARD + gateway=CIELO tem um caminho
+  // próprio hoje (ver GenerateNegotiationChargesUseCase); qualquer outra combinação
+  // é ignorada e cai no comportamento padrão.
+  @IsOptional()
+  @IsEnum(PaymentGateway)
+  gateway?: PaymentGateway;
 }
 
 export class GenerateNegotiationChargesDto {

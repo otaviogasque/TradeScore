@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { ChargeMethod, Prisma } from '@prisma/client';
+import { ChargeMethod, PaymentGateway, Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { NegotiationChargePlansRepository } from '../infra/negotiation-charge-plans.repository';
 import { ChargesRepository } from '../infra/charges.repository';
@@ -8,6 +8,7 @@ import { PaymentsRepository } from '../infra/payments.repository';
 import { CreatePixChargeUseCase } from './create-pix-charge.use-case';
 import { CreateBoletoChargeUseCase } from './create-boleto-charge.use-case';
 import { CreateCardChargeUseCase } from './create-card-charge.use-case';
+import { CreatePendingCieloCardChargeUseCase } from './create-pending-cielo-card-charge.use-case';
 import {
   PAYMENT_GATEWAY_ADAPTER,
   PaymentGatewayAdapter,
@@ -21,6 +22,7 @@ interface NegotiationChargePlanItemInput {
   totalValue: number;
   installments: number;
   firstDueDate: string;
+  gateway?: PaymentGateway;
 }
 
 @Injectable()
@@ -33,6 +35,7 @@ export class GenerateNegotiationChargesUseCase {
     private readonly createPixChargeUseCase: CreatePixChargeUseCase,
     private readonly createBoletoChargeUseCase: CreateBoletoChargeUseCase,
     private readonly createCardChargeUseCase: CreateCardChargeUseCase,
+    private readonly createPendingCieloCardChargeUseCase: CreatePendingCieloCardChargeUseCase,
     @Inject(PAYMENT_GATEWAY_ADAPTER)
     private readonly gateway: PaymentGatewayAdapter,
   ) {}
@@ -54,14 +57,27 @@ export class GenerateNegotiationChargesUseCase {
         firstDueDate: new Date(item.firstDueDate),
       });
 
-      if (!GATEWAY_SUPPORTED_METHODS.includes(item.method)) {
+      const isCieloCard = item.method === 'CREDIT_CARD' && item.gateway === 'CIELO';
+
+      // Cartão via Cielo hoje só tem o caminho "pendente, cliente preenche depois
+      // pelo link" (ver CreatePendingCieloCardChargeUseCase) — não suporta ainda o
+      // parcelamento nativo que o Asaas oferece nesse mesmo fluxo em lote.
+      if (isCieloCard && item.installments > 1) {
+        const skipped = await this.negotiationChargePlansRepository.updateStatus(plan.id, 'SKIPPED');
+        results.push({ plan: skipped, charges: [] });
+        continue;
+      }
+
+      if (!isCieloCard && !GATEWAY_SUPPORTED_METHODS.includes(item.method)) {
         const skipped = await this.negotiationChargePlansRepository.updateStatus(plan.id, 'SKIPPED');
         results.push({ plan: skipped, charges: [] });
         continue;
       }
 
       try {
-        if (item.method === 'PIX' || item.installments <= 1) {
+        if (isCieloCard) {
+          results.push(await this.generatePendingCieloCharge(negotiationId, item, plan.id));
+        } else if (item.method === 'PIX' || item.installments <= 1) {
           results.push(await this.generateSingleCharge(negotiationId, item, plan.id));
         } else {
           results.push(await this.generateInstallmentCharges(negotiation, item, plan.id));
@@ -73,6 +89,21 @@ export class GenerateNegotiationChargesUseCase {
     }
 
     return results;
+  }
+
+  private async generatePendingCieloCharge(
+    negotiationId: string,
+    item: NegotiationChargePlanItemInput,
+    planId: string,
+  ) {
+    const charge = await this.createPendingCieloCardChargeUseCase.execute({
+      negotiationId,
+      amount: item.totalValue,
+    });
+
+    await this.chargesRepository.linkToPlan(charge.id, planId);
+    const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
+    return { plan: generated, charges: [charge] };
   }
 
   private async generateSingleCharge(
