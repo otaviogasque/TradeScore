@@ -19,17 +19,23 @@ endpoint `GET /billing/negotiations/:negotiationId/checkout-link` (protegido, us
   trafega pelo TradeScore. Uma tentativa anterior embutia essa página via iframe, mas a
   Asaas bloqueia deliberadamente esse embutimento (X-Frame-Options/CSP, prática padrão de
   gateways de pagamento), confirmado em teste real — por isso o redirecionamento direto.
-- Cartão de crédito via **Cielo** é a única exceção de autoatendimento: um formulário
-  próprio (`CieloCardPaymentForm`) coleta os dados do cartão nesta página e envia direto
-  para `POST /public/checkout/:negotiationId/cielo/card` — decisão deliberada de trazer
-  o TradeScore para dentro do escopo de coleta de dado sensível de cartão numa superfície
-  pública (avaliado explicitamente antes de implementar). Mitigações aplicadas: (a) o
-  valor cobrado é sempre o saldo já registrado na negociação — o cliente nunca digita um
-  valor; (b) sempre à vista (1x), sem parcelamento escolhido pelo cliente; (c) o endpoint
-  tem um limite de taxa bem mais rígido que o padrão da API (5 requisições/minuto) contra
-  tentativas automatizadas de teste de cartões roubados ("card testing"); (d) o dado de
-  cartão nunca é persistido nem logado pelo TradeScore — só trafega em memória até a
-  chamada síncrona à Cielo.
+- Cartão de crédito via **Cielo** segue o MESMO modelo do cartão Asaas — o operador cria
+  a cobrança de antemão (escolhendo Cielo como método/valor, `POST
+  /billing/charges/cielo/card-link`, sem dado de cartão), e ela só aparece no checkout
+  público se existir. A diferença é só na conclusão: em vez de redirecionar para uma
+  página hospedada, um formulário próprio (`CieloCardPaymentForm`) aparece no lugar dela
+  na lista, coleta os dados do cartão e envia direto para `POST
+  /public/checkout/:negotiationId/cielo/card`, que resolve ESSA MESMA cobrança (nunca cria
+  uma nova) — decisão deliberada de trazer o TradeScore para dentro do escopo de coleta de
+  dado sensível de cartão numa superfície pública (avaliado explicitamente antes de
+  implementar). Mitigações aplicadas: (a) o valor cobrado é sempre o da cobrança que o
+  operador já configurou — o cliente nunca digita um valor; (b) sempre à vista (1x); (c) o
+  endpoint tem um limite de taxa bem mais rígido que o padrão da API (5 requisições/minuto)
+  contra tentativas automatizadas de teste de cartões roubados ("card testing"); (d) o dado
+  de cartão nunca é persistido nem logado pelo TradeScore — só trafega em memória até a
+  chamada síncrona à Cielo; (e) se não houver nenhuma cobrança Cielo pendente para a
+  negociação, o formulário simplesmente não aparece — mesma regra de "só mostra o que já
+  foi habilitado" das outras formas de pagamento.
 - Atualização de status das cobranças já existentes é só por polling (a cada 10s) do
   endpoint de leitura pública — não existe endpoint de "atualizar status" dedicado.
 

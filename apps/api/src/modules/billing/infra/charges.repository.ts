@@ -35,46 +35,67 @@ export class ChargesRepository {
   }
 
   applyStatusFromGateway(chargeId: string, status: ChargeStatus, rawPayload: Prisma.InputJsonValue) {
+    return this.prisma.$transaction((tx) => this.applyStatusFromGatewayTx(tx, chargeId, status, rawPayload));
+  }
+
+  // Usado quando uma Charge PENDING (ainda sem externalChargeId, criada de antemão
+  // pelo operador — ex.: opção de cartão Cielo aguardando o cliente preencher o
+  // cartão) é finalmente resolvida pelo gateway. Grava o externalChargeId e aplica a
+  // cascata de status (Payment/PaymentEvent) na mesma transação.
+  resolveWithGatewayResult(
+    chargeId: string,
+    input: { externalChargeId: string; status: ChargeStatus; raw: Prisma.InputJsonValue },
+  ) {
     return this.prisma.$transaction(async (tx) => {
-      const charge = await tx.charge.update({
+      await tx.charge.update({
         where: { id: chargeId },
-        data: { status },
+        data: { externalChargeId: input.externalChargeId },
       });
-
-      const events: PaymentEventType[] = ['WEBHOOK_RECEIVED'];
-
-      if (status === 'CONFIRMED') {
-        const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
-        if (payment.status !== 'CONFIRMED') {
-          await tx.payment.update({
-            where: { id: charge.paymentId },
-            data: { status: 'CONFIRMED', paidAt: new Date() },
-          });
-          events.push('PAYMENT_CONFIRMED');
-        }
-      } else if (TERMINAL_CHARGE_STATUSES.includes(status)) {
-        const remainingActive = await tx.charge.count({
-          where: {
-            paymentId: charge.paymentId,
-            id: { not: chargeId },
-            status: { notIn: TERMINAL_CHARGE_STATUSES },
-          },
-        });
-        if (remainingActive === 0) {
-          const paymentStatus = status === 'REFUNDED' ? 'REFUNDED' : status === 'CANCELLED' ? 'CANCELLED' : 'FAILED';
-          await tx.payment.update({ where: { id: charge.paymentId }, data: { status: paymentStatus } });
-        }
-        if (status === 'CANCELLED') events.push('CHARGE_CANCELLED');
-        else if (status === 'REFUNDED') events.push('PAYMENT_REFUNDED');
-        else events.push('PAYMENT_ATTEMPT_FAILED');
-      }
-
-      await tx.paymentEvent.createMany({
-        data: events.map((type) => ({ paymentId: charge.paymentId, chargeId, type, payload: rawPayload })),
-      });
-
-      return charge;
+      return this.applyStatusFromGatewayTx(tx, chargeId, input.status, input.raw);
     });
+  }
+
+  private async applyStatusFromGatewayTx(
+    tx: Prisma.TransactionClient,
+    chargeId: string,
+    status: ChargeStatus,
+    rawPayload: Prisma.InputJsonValue,
+  ) {
+    const charge = await tx.charge.update({ where: { id: chargeId }, data: { status } });
+
+    const events: PaymentEventType[] = ['WEBHOOK_RECEIVED'];
+
+    if (status === 'CONFIRMED') {
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
+      if (payment.status !== 'CONFIRMED') {
+        await tx.payment.update({
+          where: { id: charge.paymentId },
+          data: { status: 'CONFIRMED', paidAt: new Date() },
+        });
+        events.push('PAYMENT_CONFIRMED');
+      }
+    } else if (TERMINAL_CHARGE_STATUSES.includes(status)) {
+      const remainingActive = await tx.charge.count({
+        where: {
+          paymentId: charge.paymentId,
+          id: { not: chargeId },
+          status: { notIn: TERMINAL_CHARGE_STATUSES },
+        },
+      });
+      if (remainingActive === 0) {
+        const paymentStatus = status === 'REFUNDED' ? 'REFUNDED' : status === 'CANCELLED' ? 'CANCELLED' : 'FAILED';
+        await tx.payment.update({ where: { id: charge.paymentId }, data: { status: paymentStatus } });
+      }
+      if (status === 'CANCELLED') events.push('CHARGE_CANCELLED');
+      else if (status === 'REFUNDED') events.push('PAYMENT_REFUNDED');
+      else events.push('PAYMENT_ATTEMPT_FAILED');
+    }
+
+    await tx.paymentEvent.createMany({
+      data: events.map((type) => ({ paymentId: charge.paymentId, chargeId, type, payload: rawPayload })),
+    });
+
+    return charge;
   }
 
   cancel(chargeId: string) {

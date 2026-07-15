@@ -55,6 +55,7 @@ describe('GetPublicCheckoutUseCase', () => {
           {
             id: 'charge-1',
             method: 'PIX',
+            gateway: 'ASAAS',
             status: 'PENDING',
             amount: 500,
             dueDate: new Date('2026-08-01'),
@@ -87,6 +88,7 @@ describe('GetPublicCheckoutUseCase', () => {
             {
               id: 'charge-1',
               method: 'PIX',
+              gateway: 'ASAAS',
               status: 'PENDING',
               amount: 500,
               dueDate: new Date('2026-08-01'),

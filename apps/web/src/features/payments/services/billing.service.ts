@@ -59,10 +59,19 @@ export const billingService = {
     /**
      * Caminho paralelo e explícito à Asaas (ver plano de arquitetura da Cielo) —
      * a Cielo recebe os dados do cartão diretamente nesta chamada, resolvendo a
-     * cobrança de forma síncrona (aprovada/negada na própria resposta).
+     * cobrança de forma síncrona (aprovada/negada na própria resposta). Cobrança
+     * assistida pelo operador (ex.: cliente lê o cartão por telefone).
      */
     createCieloCardCharge: (dto: CreateCieloCardChargeInput): Promise<Charge> =>
         api.post('/billing/charges/cielo/card', dto),
+
+    /**
+     * Cria a cobrança de cartão via Cielo SEM dado de cartão (PENDING) — igual ao
+     * fluxo do cartão Asaas: o operador escolhe o método/valor, e o cliente final
+     * preenche o cartão depois pelo link do checkout público.
+     */
+    createPendingCieloCardCharge: (dto: { negotiationId: string; amount: number; description?: string }): Promise<Charge> =>
+        api.post('/billing/charges/cielo/card-link', dto),
 
     /**
      * Não existe endpoint "listar charges por negociação" no backend — todo

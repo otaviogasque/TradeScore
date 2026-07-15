@@ -11,9 +11,11 @@ interface CieloCardPaymentFormProps {
   onPaid: () => void;
 }
 
-// Autoatendimento: o cliente digita o cartão aqui e ele vai direto para a Cielo — o
-// TradeScore nunca armazena esses dados (ver plano de arquitetura do checkout
-// público). O valor exibido/cobrado é sempre o saldo da negociação, sempre à vista.
+// O cliente digita o cartão aqui e ele vai direto para a Cielo — o TradeScore nunca
+// armazena esses dados (ver plano de arquitetura do checkout público). Só aparece no
+// lugar de uma cobrança de cartão via Cielo que o operador já configurou de antemão
+// (mesmo modelo do cartão Asaas) — o valor é sempre o dessa cobrança específica,
+// nunca escolhido pelo cliente.
 export function CieloCardPaymentForm({ negotiationId, token, amount, onPaid }: CieloCardPaymentFormProps) {
   const [number, setNumber] = useState("");
   const [holder, setHolder] = useState("");

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
 import { CieloCardChargeModal } from './CieloCardChargeModal';
+import { CieloCardChargeLinkModal } from './CieloCardChargeLinkModal';
 
 // Mesma regra do backend (domain/charge-rules.ts canCancelCharge): só não
 // pode cancelar cobrança já paga, já cancelada ou já estornada.
@@ -302,6 +303,8 @@ function NegotiationSectionCard({
 
     // --- Cobrança de cartão via Cielo (caminho paralelo à Asaas) ---
     const [isCieloModalOpen, setIsCieloModalOpen] = useState(false);
+    // Cria a cobrança sem dado de cartão — cliente preenche depois pelo link público
+    const [isCieloLinkModalOpen, setIsCieloLinkModalOpen] = useState(false);
 
     const handleCopyCheckoutLink = async () => {
         setLoadingCheckoutLink(true);
@@ -378,10 +381,18 @@ function NegotiationSectionCard({
                     <button
                         onClick={() => setIsCieloModalOpen(true)}
                         className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                        title="Cobrar cartão de crédito via Cielo"
+                        title="Cobrar cartão de crédito via Cielo agora (dado do cartão em mãos)"
                     >
                         <CreditCard className="w-4 h-4" />
                         Cobrar com Cielo
+                    </button>
+                    <button
+                        onClick={() => setIsCieloLinkModalOpen(true)}
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                        title="Criar cobrança de cartão via Cielo para o cliente preencher pelo link"
+                    >
+                        <LinkIcon className="w-4 h-4" />
+                        Cartão Cielo (via link)
                     </button>
                     <button
                         onClick={handleCopyCheckoutLink}
@@ -584,6 +595,16 @@ function NegotiationSectionCard({
                 onCreated={(charge) => {
                     onChargeCreated(charge);
                     setIsCieloModalOpen(false);
+                }}
+            />
+
+            <CieloCardChargeLinkModal
+                isOpen={isCieloLinkModalOpen}
+                negotiationId={negotiation.id}
+                onClose={() => setIsCieloLinkModalOpen(false)}
+                onCreated={(charge) => {
+                    onChargeCreated(charge);
+                    setIsCieloLinkModalOpen(false);
                 }}
             />
         </div>

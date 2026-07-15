@@ -9,9 +9,14 @@ export type ChargeStatus =
   | "CANCELLED"
   | "REFUNDED";
 
+export type ChargeGateway = "ASAAS" | "MERCADO_PAGO" | "MANUAL" | "CIELO";
+
 export interface PublicCharge {
   id: string;
   method: ChargeMethod;
+  // Não é sensível — só diz qual UI renderizar (cartão via Cielo é um formulário
+  // inline; via Asaas é um redirecionamento para a página hospedada por ela).
+  gateway: ChargeGateway;
   status: ChargeStatus;
   amount: string;
   dueDate: string;
