@@ -406,21 +406,35 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {paymentSimulations.map((sim) => {
-                  const catalogMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId)?.method;
-                  const isCreditCardRow = catalogMethod === 'cartao_credito';
+                  const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
+                  const isCreditCardRow = catalogPaymentMethod?.method === 'cartao_credito';
+                  // Só formas "automatico" no catálogo geram cobrança real ao clicar em
+                  // "Gerar Links de Pagamento" (ver handleGeneratePaymentLinks) — se for
+                  // "manual", a linha é silenciosamente ignorada, mesmo com gateway
+                  // selecionado. Avisa aqui em vez de deixar passar despercebido.
+                  const isAutomatic = catalogPaymentMethod?.type === 'automatico';
                   return (
                   <tr key={sim.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
                     <td className="px-4 py-3">
                       {isCreditCardRow ? (
-                        <select
-                          value={sim.cardGateway}
-                          onChange={(e) => handleUpdateSimulation(sim.id, 'cardGateway', e.target.value)}
-                          className="px-2 py-1 border border-gray-300 rounded-md text-xs focus:outline-none focus:border-[#0066ff]"
-                        >
-                          <option value="ASAAS">Asaas</option>
-                          <option value="CIELO">Cielo (link)</option>
-                        </select>
+                        isAutomatic ? (
+                          <select
+                            value={sim.cardGateway}
+                            onChange={(e) => handleUpdateSimulation(sim.id, 'cardGateway', e.target.value)}
+                            className="px-2 py-1 border border-gray-300 rounded-md text-xs focus:outline-none focus:border-[#0066ff]"
+                          >
+                            <option value="ASAAS">Asaas</option>
+                            <option value="CIELO">Cielo (link)</option>
+                          </select>
+                        ) : (
+                          <span
+                            className="text-amber-600 text-xs"
+                            title='Esta forma de pagamento está marcada como "Manual" no catálogo — nenhuma cobrança será gerada automaticamente ao clicar em "Gerar Links de Pagamento". Marque-a como "Automático" em Formas de Pagamento se quiser cobrar via Asaas/Cielo.'
+                          >
+                            Manual — sem cobrança automática
+                          </span>
+                        )
                       ) : (
                         <span className="text-gray-400 text-xs">—</span>
                       )}
