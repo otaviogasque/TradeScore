@@ -74,14 +74,32 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
     }, [negotiationId]);
 
     const fetchSections = useCallback(async () => {
-        const negotiations: Negotiation[] = await negotiationsService.list({ customerId: customer.id }).catch(() => []);
+        let negotiations: Negotiation[];
+        try {
+            negotiations = await negotiationsService.list({ customerId: customer.id });
+        } catch {
+            // Antes isso caía num .catch(() => []) silencioso — a tela ficava
+            // "vazia" sem nenhum aviso, parecendo que não havia negociações quando
+            // na verdade a chamada tinha falhado (timeout, erro de rede, etc.).
+            toast.error('Erro ao carregar negociações do cliente. Tente novamente.');
+            setSections([]);
+            return;
+        }
+
         const built = await Promise.all(
             negotiations.map(async (negotiation): Promise<NegotiationSection> => {
-                const [links, charges] = await Promise.all([
-                    paymentsService.list({ negotiationId: negotiation.id }).catch(() => []),
-                    billingService.listChargesForNegotiation(negotiation.id).catch(() => []),
+                const [linksResult, chargesResult] = await Promise.allSettled([
+                    paymentsService.list({ negotiationId: negotiation.id }),
+                    billingService.listChargesForNegotiation(negotiation.id),
                 ]);
-                return { negotiation, links, charges };
+                if (linksResult.status === 'rejected' || chargesResult.status === 'rejected') {
+                    toast.error(`Erro ao carregar cobranças da negociação #${negotiation.id.slice(0, 8)}.`);
+                }
+                return {
+                    negotiation,
+                    links: linksResult.status === 'fulfilled' ? linksResult.value : [],
+                    charges: chargesResult.status === 'fulfilled' ? chargesResult.value : [],
+                };
             }),
         );
         setSections(built);
