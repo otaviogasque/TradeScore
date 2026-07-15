@@ -7,6 +7,7 @@ import { formatCurrency } from "@/lib/format";
 import { PixSection } from "@/components/pix-section";
 import { BoletoSection } from "@/components/boleto-section";
 import { CardSection } from "@/components/card-section";
+import { CieloCardPaymentForm } from "@/components/cielo-card-payment-form";
 
 // Atualização de status só por polling — não existe endpoint público de "atualizar
 // agora" (mantém a superfície pública estritamente de leitura, ver plano técnico).
@@ -65,6 +66,9 @@ export default function SaleCheckoutPage() {
   }
 
   const charges = data.payments.flatMap((payment) => payment.charges);
+  // Já quitado se qualquer cobrança já confirmada — nesse caso não faz sentido
+  // continuar oferecendo o autoatendimento de cartão via Cielo.
+  const alreadyPaid = charges.some((charge) => charge.status === "CONFIRMED");
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-10">
@@ -88,6 +92,17 @@ export default function SaleCheckoutPage() {
             if (charge.method === "CREDIT_CARD") return <CardSection key={charge.id} charge={charge} />;
             return null;
           })}
+        </div>
+      )}
+
+      {!alreadyPaid && (
+        <div className="mt-6">
+          <CieloCardPaymentForm
+            negotiationId={data.negotiationId}
+            token={token}
+            amount={data.totalAmount}
+            onPaid={load}
+          />
         </div>
       )}
 
