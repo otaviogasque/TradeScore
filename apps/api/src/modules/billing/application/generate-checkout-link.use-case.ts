@@ -1,20 +1,23 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { ChargesRepository } from '../infra/charges.repository';
 import { generateCheckoutLinkToken } from '../domain/checkout-link-token';
 
+// Um link por cobrança, não por negociação — cada forma de pagamento configurada
+// (PIX, boleto, cartão Asaas, cartão Cielo) tem seu próprio link público, mostrando
+// só aquela cobrança. Não existe mais um link "geral" cobrindo a negociação toda.
 @Injectable()
 export class GenerateCheckoutLinkUseCase {
-  constructor(private readonly negotiationsRepository: NegotiationsRepository) {}
+  constructor(private readonly chargesRepository: ChargesRepository) {}
 
-  async execute(negotiationId: string) {
-    const negotiation = await this.negotiationsRepository.findById(negotiationId);
-    if (!negotiation) {
-      throw new NotFoundException(`Negociação com ID ${negotiationId} não encontrada`);
+  async execute(chargeId: string) {
+    const charge = await this.chargesRepository.findById(chargeId);
+    if (!charge) {
+      throw new NotFoundException(`Cobrança com ID ${chargeId} não encontrada`);
     }
 
-    const { token, expiresAt } = generateCheckoutLinkToken(negotiationId);
+    const { token, expiresAt } = generateCheckoutLinkToken(chargeId);
     const baseUrl = process.env.CHECKOUT_PUBLIC_URL ?? 'http://localhost:3002';
-    const url = `${baseUrl}/sale/${negotiationId}?token=${token}`;
+    const url = `${baseUrl}/charge/${chargeId}?token=${token}`;
 
     return { url, expiresAt };
   }

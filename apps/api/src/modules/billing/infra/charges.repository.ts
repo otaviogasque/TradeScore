@@ -17,6 +17,15 @@ export class ChargesRepository {
     });
   }
 
+  // Usado pelo checkout público (uma cobrança = um link) — precisa do nome do
+  // cliente pra exibir na página, sem depender de uma consulta separada por negociação.
+  findByIdWithCustomer(id: string) {
+    return this.prisma.charge.findUnique({
+      where: { id },
+      include: { payment: { include: { customer: true } } },
+    });
+  }
+
   linkToPlan(chargeId: string, negotiationChargePlanId: string) {
     return this.prisma.charge.update({
       where: { id: chargeId },
