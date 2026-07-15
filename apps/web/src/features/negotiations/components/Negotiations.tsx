@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
 import { User, Negotiation, Customer } from '@/types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { customersService } from '@/features/customers/services/customers.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus, Archive, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { NegotiationFilters, AdvancedFilters } from './NegotiationFilters';
 import { NegotiationTable } from './NegotiationTable';
@@ -46,11 +47,54 @@ const STATUS_VALUE_TO_LABEL: Record<string, string> = {
 export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, onCreateNegotiation }: NegotiationsProps) {
     const [negotiations, setNegotiationsState] = useState<Negotiation[]>([]);
     const [customers, setCustomersState] = useState<Customer[]>([]);
+    // "discarded" mostra as negociações descartadas (soft-delete) — nunca junto com
+    // as ativas, pra não confundir o que está em uso do que foi removido.
+    const [viewMode, setViewMode] = useState<'active' | 'discarded'>('active');
 
+    const fetchNegotiations = useCallback(() => {
+        const request = viewMode === 'discarded' ? negotiationsService.listDiscarded() : negotiationsService.list();
+        request.then((data: Negotiation[]) => setNegotiationsState(data)).catch(() => {
+            toast.error(viewMode === 'discarded' ? 'Erro ao carregar negociações descartadas.' : 'Erro ao carregar negociações.');
+        });
+    }, [viewMode]);
+
+    useEffect(() => { fetchNegotiations(); }, [fetchNegotiations]);
     useEffect(() => {
-        negotiationsService.list().then(data => setNegotiationsState(data)).catch(() => {});
         customersService.list().then(data => setCustomersState(data)).catch(() => {});
     }, []);
+
+    const handleDelete = async (negotiation: Negotiation) => {
+        if (!window.confirm('Descartar esta negociação? Ela sai da lista, mas pode ser restaurada depois em "Negociações Descartadas".')) return;
+        try {
+            await negotiationsService.remove(negotiation.id);
+            toast.success('Negociação descartada.');
+            auditService.create({
+                action: 'Descartar Negociação',
+                module: 'negociações',
+                entityId: negotiation.id,
+                details: `Negociação #${negotiation.id.slice(0, 8)} descartada.`,
+            });
+            fetchNegotiations();
+        } catch {
+            toast.error('Erro ao descartar negociação. Tente novamente.');
+        }
+    };
+
+    const handleRestore = async (negotiation: Negotiation) => {
+        try {
+            await negotiationsService.restore(negotiation.id);
+            toast.success('Negociação restaurada.');
+            auditService.create({
+                action: 'Restaurar Negociação',
+                module: 'negociações',
+                entityId: negotiation.id,
+                details: `Negociação #${negotiation.id.slice(0, 8)} restaurada.`,
+            });
+            fetchNegotiations();
+        } catch {
+            toast.error('Erro ao restaurar negociação. Tente novamente.');
+        }
+    };
 
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
@@ -173,22 +217,40 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
         });
     };
 
+    // Alinhado com as roles exigidas pelos endpoints no backend (ver
+    // negotiations.controller.ts): listar descartadas aceita ADMIN/DEV/MANAGER,
+    // descartar/restaurar só ADMIN/DEV — evita mostrar um botão que vai dar 403.
+    const canViewDiscarded = ['admin', 'dev', 'gestor'].includes(currentUser.role);
+    const canDeleteOrRestore = ['admin', 'dev'].includes(currentUser.role);
+
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
             <div className="flex items-center justify-between mb-6">
                 <div>
-                    <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Gestão de Negociações</h1>
+                    <h1 className="text-gray-900 text-[24px] font-semibold mb-2">
+                        {viewMode === 'discarded' ? 'Negociações Descartadas' : 'Gestão de Negociações'}
+                    </h1>
                     <p className="text-gray-600">
                         {filteredNegotiations.length} negociação(ões) encontrada(s)
                     </p>
                 </div>
                 <div className="flex gap-3">
-                    {canExportFromModule(currentUser.role, 'negotiations') && (
+                    {canViewDiscarded && (
+                        <Button
+                            variant="outline"
+                            size="md"
+                            icon={viewMode === 'discarded' ? ArrowLeft : Archive}
+                            onClick={() => { setViewMode(viewMode === 'discarded' ? 'active' : 'discarded'); setCurrentPage(1); }}
+                        >
+                            {viewMode === 'discarded' ? 'Voltar para Ativas' : 'Negociações Descartadas'}
+                        </Button>
+                    )}
+                    {viewMode === 'active' && canExportFromModule(currentUser.role, 'negotiations') && (
                         <Button variant="outline" size="md" icon={Download} onClick={handleExport}>
                             Exportar
                         </Button>
                     )}
-                    {onCreateNegotiation && (
+                    {viewMode === 'active' && onCreateNegotiation && (
                         <Button variant="primary" size="md" icon={Plus} onClick={onCreateNegotiation}>
                             Nova Negociação
                         </Button>
@@ -215,7 +277,9 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                 onPageChange={setCurrentPage}
                 onItemsPerPageChange={(perPage) => { setItemsPerPage(perPage); setCurrentPage(1); }}
                 onViewCustomer={onViewCustomer}
-                onViewPaymentLinks={onViewPaymentLinks}
+                onViewPaymentLinks={viewMode === 'active' ? onViewPaymentLinks : undefined}
+                onDelete={viewMode === 'active' && canDeleteOrRestore ? handleDelete : undefined}
+                onRestore={viewMode === 'discarded' && canDeleteOrRestore ? handleRestore : undefined}
             />
         </div>
     );
