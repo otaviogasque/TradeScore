@@ -5,7 +5,7 @@ import { CIELO_CARD_BRANDS, CheckoutApiError, CieloCardBrand, submitCieloCardPay
 import { formatCurrency } from "@/lib/format";
 
 interface CieloCardPaymentFormProps {
-  negotiationId: string;
+  chargeId: string;
   token: string;
   amount: string;
   // Definido pelo operador ao configurar a cobrança — o cliente final só vê,
@@ -36,7 +36,7 @@ function normalizeExpirationDate(value: string): string {
 // lugar de uma cobrança de cartão via Cielo que o operador já configurou de antemão
 // (mesmo modelo do cartão Asaas) — o valor é sempre o dessa cobrança específica,
 // nunca escolhido pelo cliente.
-export function CieloCardPaymentForm({ negotiationId, token, amount, installments, onPaid }: CieloCardPaymentFormProps) {
+export function CieloCardPaymentForm({ chargeId, token, amount, installments, onPaid }: CieloCardPaymentFormProps) {
   const [number, setNumber] = useState("");
   const [holder, setHolder] = useState("");
   const [expirationDate, setExpirationDate] = useState("");
@@ -53,7 +53,7 @@ export function CieloCardPaymentForm({ negotiationId, token, amount, installment
     setDeclined(false);
 
     try {
-      const result = await submitCieloCardPayment(negotiationId, token, {
+      const result = await submitCieloCardPayment(chargeId, token, {
         number: number.replace(/\s/g, ""),
         holder,
         expirationDate: normalizeExpirationDate(expirationDate),

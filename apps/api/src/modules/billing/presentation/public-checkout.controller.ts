@@ -6,18 +6,20 @@ import { SubmitPublicCieloCardPaymentUseCase } from '../application/submit-publi
 import { CreatePublicCieloCardChargeDto } from './create-public-cielo-card-charge.dto';
 
 // Único ponto de entrada do checkout público — protegido pelo token assinado (não
-// pelo JwtAuthGuard/RolesGuard, que são bypassados via @Public()).
-@Controller('public/checkout')
+// pelo JwtAuthGuard/RolesGuard, que são bypassados via @Public()). Escopado por
+// cobrança (chargeId), não por negociação — cada forma de pagamento configurada
+// tem seu próprio link/página pública, nunca uma lista com todas juntas.
+@Controller('public/charges')
 export class PublicCheckoutController {
   constructor(
     private readonly getPublicCheckoutUseCase: GetPublicCheckoutUseCase,
     private readonly submitPublicCieloCardPaymentUseCase: SubmitPublicCieloCardPaymentUseCase,
   ) {}
 
-  @Get(':negotiationId')
+  @Get(':chargeId')
   @Public()
-  get(@Param('negotiationId') negotiationId: string, @Query('token') token?: string) {
-    return this.getPublicCheckoutUseCase.execute(negotiationId, token);
+  get(@Param('chargeId') chargeId: string, @Query('token') token?: string) {
+    return this.getPublicCheckoutUseCase.execute(chargeId, token);
   }
 
   // Resolve uma cobrança de cartão via Cielo que o operador já criou de antemão
@@ -26,14 +28,14 @@ export class PublicCheckoutController {
   // Limite bem mais rígido que o padrão global (100/min) — este endpoint recebe dado
   // de cartão de um cliente não autenticado, e um limite apertado reduz o espaço para
   // "card testing" (tentativa automatizada de vários números de cartão em sequência).
-  @Post(':negotiationId/cielo/card')
+  @Post(':chargeId/cielo/card')
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   payWithCielo(
-    @Param('negotiationId') negotiationId: string,
+    @Param('chargeId') chargeId: string,
     @Query('token') token: string | undefined,
     @Body() dto: CreatePublicCieloCardChargeDto,
   ) {
-    return this.submitPublicCieloCardPaymentUseCase.execute(negotiationId, token, dto.card);
+    return this.submitPublicCieloCardPaymentUseCase.execute(chargeId, token, dto.card);
   }
 }

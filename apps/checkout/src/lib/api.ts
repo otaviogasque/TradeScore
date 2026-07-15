@@ -29,20 +29,11 @@ export interface PublicCharge {
   installments: number;
 }
 
-export interface PublicPayment {
-  id: string;
-  status: string;
-  totalAmount: string;
-  currency: string;
-  charges: PublicCharge[];
-}
-
+// Um link público = uma cobrança específica — nunca uma lista com todas as
+// cobranças da negociação juntas.
 export interface PublicCheckout {
-  negotiationId: string;
   customerName: string;
-  status: string;
-  totalAmount: string;
-  payments: PublicPayment[];
+  charge: PublicCharge;
 }
 
 export class CheckoutApiError extends Error {
@@ -76,13 +67,14 @@ export interface CieloCardChargeResult {
 }
 
 // Sem cookies/sessão — a única credencial é o token assinado que vem na própria URL
-// compartilhada pelo operador (ver plano técnico do checkout público).
+// compartilhada pelo operador (ver plano técnico do checkout público). O link é por
+// cobrança (chargeId), não por negociação.
 export async function fetchPublicCheckout(
-  negotiationId: string,
+  chargeId: string,
   token: string,
 ): Promise<PublicCheckout> {
   const res = await fetch(
-    `/api/public/checkout/${negotiationId}?token=${encodeURIComponent(token)}`,
+    `/api/public/charges/${chargeId}?token=${encodeURIComponent(token)}`,
     { cache: "no-store" },
   );
 
@@ -98,16 +90,16 @@ export async function fetchPublicCheckout(
 }
 
 // Autoatendimento: o cliente digita o cartão aqui, que vai direto para a Cielo — o
-// valor cobrado é sempre o saldo já registrado na negociação (nunca escolhido aqui),
-// e a cobrança é sempre à vista (1x). Mesma credencial de acesso do fetchPublicCheckout
-// (token assinado da URL), sem sessão/cookie.
+// valor cobrado é sempre o saldo já registrado na cobrança (nunca escolhido aqui), e
+// as parcelas são as que o operador definiu antecipadamente. Mesma credencial de
+// acesso do fetchPublicCheckout (token assinado da URL), sem sessão/cookie.
 export async function submitCieloCardPayment(
-  negotiationId: string,
+  chargeId: string,
   token: string,
   card: CieloCardData,
 ): Promise<CieloCardChargeResult> {
   const res = await fetch(
-    `/api/public/checkout/${negotiationId}/cielo/card?token=${encodeURIComponent(token)}`,
+    `/api/public/charges/${chargeId}/cielo/card?token=${encodeURIComponent(token)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

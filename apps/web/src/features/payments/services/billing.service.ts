@@ -50,11 +50,12 @@ export const billingService = {
         api.post(`/billing/negotiations/${negotiationId}/charge-plans`, { items }),
 
     /**
-     * Link público (apps/checkout) para o cliente final concluir o pagamento das
-     * cobranças já configuradas nesta negociação — nunca cria/altera nada, só lê.
+     * Link público (apps/checkout) para o cliente final concluir o pagamento de UMA
+     * cobrança específica — um link por forma de pagamento, nunca um link geral
+     * cobrindo todas as cobranças da negociação. Nunca cria/altera nada, só lê.
      */
-    getCheckoutLink: (negotiationId: string): Promise<CheckoutLinkResponse> =>
-        api.get(`/billing/negotiations/${negotiationId}/checkout-link`),
+    getCheckoutLink: (chargeId: string): Promise<CheckoutLinkResponse> =>
+        api.get(`/billing/charges/${chargeId}/checkout-link`),
 
     /**
      * Não existe endpoint "listar charges por negociação" no backend — todo

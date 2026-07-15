@@ -284,24 +284,26 @@ function NegotiationSectionCard({
     const [cancellingId, setCancellingId] = useState<string | null>(null);
     const [copiedChargeId, setCopiedChargeId] = useState<string | null>(null);
 
-    // --- Link público (apps/checkout) para o cliente final concluir o pagamento ---
-    const [loadingCheckoutLink, setLoadingCheckoutLink] = useState(false);
-    const [checkoutLinkCopied, setCheckoutLinkCopied] = useState(false);
+    // --- Link público (apps/checkout) para o cliente final concluir UMA cobrança
+    // específica — um link por forma de pagamento (PIX, boleto, cartão Asaas, cartão
+    // Cielo), nunca um único link geral cobrindo todas as cobranças da negociação. ---
+    const [loadingLinkChargeId, setLoadingLinkChargeId] = useState<string | null>(null);
+    const [copiedLinkChargeId, setCopiedLinkChargeId] = useState<string | null>(null);
 
-    const handleCopyCheckoutLink = async () => {
-        setLoadingCheckoutLink(true);
+    const handleCopyChargeLink = async (charge: Charge) => {
+        setLoadingLinkChargeId(charge.id);
         try {
-            const { url } = await billingService.getCheckoutLink(negotiation.id);
+            const { url } = await billingService.getCheckoutLink(charge.id);
             const success = await copyToClipboard(url);
             if (success) {
-                setCheckoutLinkCopied(true);
-                setTimeout(() => setCheckoutLinkCopied(false), 2000);
+                setCopiedLinkChargeId(charge.id);
+                setTimeout(() => setCopiedLinkChargeId(null), 2000);
                 toast.success('Link de pagamento copiado.');
                 auditService.create({
                     action: 'Copiar Link de Pagamento Público',
                     module: 'negociações',
-                    entityId: negotiation.id,
-                    details: 'Link do checkout público copiado.',
+                    entityId: charge.id,
+                    details: `Link do checkout público copiado (cobrança ${charge.method}).`,
                 });
             } else {
                 toast.error('Erro ao copiar o link. Tente novamente.');
@@ -309,7 +311,7 @@ function NegotiationSectionCard({
         } catch {
             toast.error('Erro ao gerar o link de pagamento.');
         } finally {
-            setLoadingCheckoutLink(false);
+            setLoadingLinkChargeId(null);
         }
     };
 
@@ -352,24 +354,11 @@ function NegotiationSectionCard({
 
     return (
         <div className="bg-white rounded-lg shadow">
-            <div className="p-6 border-b flex items-center justify-between">
-                <div>
-                    <h2 className="text-gray-900">Negociação #{negotiation.id.slice(0, 8)}</h2>
-                    <p className="text-gray-600 text-sm mt-1">
-                        {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={handleCopyCheckoutLink}
-                        disabled={loadingCheckoutLink}
-                        className="flex items-center gap-2 px-3 py-2 text-sm text-[#0066ff] border border-[#0066ff] rounded-lg hover:bg-blue-50 transition-colors disabled:opacity-50"
-                        title="Copiar link para o cliente concluir o pagamento"
-                    >
-                        {checkoutLinkCopied ? <CheckCircle className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
-                        {checkoutLinkCopied ? 'Link copiado!' : 'Copiar link de pagamento'}
-                    </button>
-                </div>
+            <div className="p-6 border-b">
+                <h2 className="text-gray-900">Negociação #{negotiation.id.slice(0, 8)}</h2>
+                <p className="text-gray-600 text-sm mt-1">
+                    {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
+                </p>
             </div>
 
             {/* Tabela de PaymentLinks legados — inalterada, só escopada a esta negociação */}
@@ -507,7 +496,7 @@ function NegotiationSectionCard({
                                                     </button>
                                                 </div>
                                             ) : charge.gateway === 'CIELO' && (charge.status === 'PENDING' || charge.status === 'FAILED') ? (
-                                                <span className="text-amber-600 text-xs" title="Sem link próprio — use o botão 'Copiar link de pagamento' acima; o cliente preenche o cartão por lá">
+                                                <span className="text-amber-600 text-xs" title="Sem link próprio — use o botão de compartilhar link (nas Ações) desta cobrança; o cliente preenche o cartão por lá">
                                                     Aguardando cliente (via link de pagamento)
                                                 </span>
                                             ) : <span className="text-gray-400">—</span>
@@ -515,6 +504,14 @@ function NegotiationSectionCard({
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-center gap-2">
+                                            <button
+                                                onClick={() => handleCopyChargeLink(charge)}
+                                                disabled={loadingLinkChargeId === charge.id}
+                                                className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
+                                                title="Copiar link de pagamento desta cobrança"
+                                            >
+                                                {copiedLinkChargeId === charge.id ? <CheckCircle className="w-4 h-4 text-green-600" /> : <Share2 className="w-4 h-4" />}
+                                            </button>
                                             <button
                                                 onClick={() => handleRefreshStatus(charge)}
                                                 disabled={refreshingId === charge.id}
@@ -551,6 +548,7 @@ function NegotiationSectionCard({
                         <ul className="text-gray-600 text-xs space-y-1 list-disc list-inside">
                             <li><strong>Copiar:</strong> copia o link/código relevante para o método da cobrança</li>
                             <li><strong>Compartilhar WhatsApp:</strong> copia uma mensagem formatada completa (links legados)</li>
+                            <li><strong>Ícone de compartilhar (Ações):</strong> copia o link público de pagamento dessa cobrança específica — um link por forma de pagamento, para o cliente final concluir</li>
                             <li><strong>Atualizar status:</strong> consulta o status real da cobrança no gateway</li>
                             <li><strong>Cancelar:</strong> cancela a cobrança (indisponível se já paga, cancelada ou estornada)</li>
                         </ul>

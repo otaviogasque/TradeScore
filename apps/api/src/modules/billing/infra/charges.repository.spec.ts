@@ -25,6 +25,20 @@ describe('ChargesRepository', () => {
     repository = new ChargesRepository(prisma as unknown as PrismaService);
   });
 
+  describe('findByIdWithCustomer', () => {
+    it('busca a charge incluindo payment.customer', async () => {
+      prisma.charge.findUnique = jest.fn().mockResolvedValue({ id: 'charge-1', payment: { customer: { name: 'Fulano' } } });
+
+      const result = await repository.findByIdWithCustomer('charge-1');
+
+      expect(prisma.charge.findUnique).toHaveBeenCalledWith({
+        where: { id: 'charge-1' },
+        include: { payment: { include: { customer: true } } },
+      });
+      expect(result).toEqual({ id: 'charge-1', payment: { customer: { name: 'Fulano' } } });
+    });
+  });
+
   describe('linkToPlan', () => {
     it('associa a charge ao plano de cobrança da negociação', async () => {
       prisma.charge.update.mockResolvedValue({ id: 'charge-1', negotiationChargePlanId: 'plan-1' });

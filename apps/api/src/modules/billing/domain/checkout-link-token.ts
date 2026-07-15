@@ -1,10 +1,13 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 
-// Token stateless de acesso ao checkout público de uma negociação — não exige nenhuma
-// coluna nova no banco. Formato: base64url(`${expiresAtEpochMs}.${assinaturaHex}`),
-// onde a assinatura é HMAC-SHA256(CHECKOUT_LINK_SECRET, `${negotiationId}:${expiresAtEpochMs}`).
-// A verificação recalcula a assinatura a partir do negotiationId da própria URL — por isso
-// o token não pode ser reaproveitado para outra negociação.
+// Token stateless de acesso ao link público de pagamento de UMA cobrança (Charge) —
+// não exige nenhuma coluna nova no banco. Formato:
+// base64url(`${expiresAtEpochMs}.${assinaturaHex}`), onde a assinatura é
+// HMAC-SHA256(CHECKOUT_LINK_SECRET, `${chargeId}:${expiresAtEpochMs}`).
+// A verificação recalcula a assinatura a partir do chargeId da própria URL — por isso
+// o token não pode ser reaproveitado para outra cobrança. Cada forma de pagamento
+// configurada numa negociação tem seu próprio link/token, nunca um único link
+// cobrindo todas as cobranças da negociação de uma vez.
 
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dias
 
@@ -18,8 +21,8 @@ function getSecret(): string {
   return secret;
 }
 
-function sign(negotiationId: string, expiresAt: number): string {
-  return createHmac('sha256', getSecret()).update(`${negotiationId}:${expiresAt}`).digest('hex');
+function sign(chargeId: string, expiresAt: number): string {
+  return createHmac('sha256', getSecret()).update(`${chargeId}:${expiresAt}`).digest('hex');
 }
 
 export interface CheckoutLinkToken {
@@ -28,16 +31,16 @@ export interface CheckoutLinkToken {
 }
 
 export function generateCheckoutLinkToken(
-  negotiationId: string,
+  chargeId: string,
   ttlMs: number = DEFAULT_TTL_MS,
 ): CheckoutLinkToken {
   const expiresAt = Date.now() + ttlMs;
-  const signature = sign(negotiationId, expiresAt);
+  const signature = sign(chargeId, expiresAt);
   const token = Buffer.from(`${expiresAt}.${signature}`, 'utf8').toString('base64url');
   return { token, expiresAt: new Date(expiresAt) };
 }
 
-export function verifyCheckoutLinkToken(negotiationId: string, token: string | undefined): boolean {
+export function verifyCheckoutLinkToken(chargeId: string, token: string | undefined): boolean {
   if (!token) return false;
 
   try {
@@ -51,7 +54,7 @@ export function verifyCheckoutLinkToken(negotiationId: string, token: string | u
     if (!Number.isFinite(expiresAt) || !signature) return false;
     if (Date.now() > expiresAt) return false;
 
-    const expected = Buffer.from(sign(negotiationId, expiresAt), 'hex');
+    const expected = Buffer.from(sign(chargeId, expiresAt), 'hex');
     const actual = Buffer.from(signature, 'hex');
     if (expected.length !== actual.length) return false;
 

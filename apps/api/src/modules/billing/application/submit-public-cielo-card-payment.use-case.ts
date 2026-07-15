@@ -1,8 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
-import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
-import { PaymentsRepository } from '../infra/payments.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { CieloAdapter } from '../infra/cielo.adapter';
 import { verifyCheckoutLinkToken } from '../domain/checkout-link-token';
@@ -11,43 +9,35 @@ import { CieloCardDataDto } from '../presentation/create-cielo-card-charge.dto';
 
 // Não cria uma Charge nova — resolve a que o operador já configurou de antemão
 // (CreatePendingCieloCardChargeUseCase, mesmo modelo do cartão Asaas: o operador
-// escolhe o método/valor e o cliente só conclui pelo link). Se não houver nenhuma
-// cobrança de cartão via Cielo aguardando esta negociação, não há o que preencher —
-// mesma regra de "só mostra/permite o que já foi habilitado" das outras formas de
-// pagamento no checkout público.
+// escolhe o método/valor e o cliente só conclui pelo link). O token já identifica a
+// cobrança exata (um link por cobrança) — não precisa mais procurar entre todas as
+// cobranças da negociação.
 const RESOLVABLE_STATUSES = ['PENDING', 'FAILED'];
 
 @Injectable()
 export class SubmitPublicCieloCardPaymentUseCase {
   constructor(
-    private readonly negotiationsRepository: NegotiationsRepository,
-    private readonly paymentsRepository: PaymentsRepository,
     private readonly chargesRepository: ChargesRepository,
     private readonly cielo: CieloAdapter,
   ) {}
 
-  async execute(negotiationId: string, token: string | undefined, card: CieloCardDataDto) {
-    if (!verifyCheckoutLinkToken(negotiationId, token)) {
+  async execute(chargeId: string, token: string | undefined, card: CieloCardDataDto) {
+    if (!verifyCheckoutLinkToken(chargeId, token)) {
       throw new UnauthorizedException('Link de pagamento inválido ou expirado');
     }
 
-    const negotiation = await this.negotiationsRepository.findById(negotiationId);
-    if (!negotiation) {
-      throw new NotFoundException(`Negociação com ID ${negotiationId} não encontrada`);
+    const charge = await this.chargesRepository.findByIdWithCustomer(chargeId);
+    if (!charge) {
+      throw new NotFoundException(`Cobrança com ID ${chargeId} não encontrada`);
     }
 
-    const payments = await this.paymentsRepository.findManyWithChargesByNegotiationId(negotiationId);
-    const charge = payments
-      .flatMap((payment) => payment.charges)
-      .find((c) => c.method === 'CREDIT_CARD' && c.gateway === 'CIELO' && RESOLVABLE_STATUSES.includes(c.status));
-
-    if (!charge) {
-      throw new ConflictException('Não há cobrança de cartão (Cielo) aguardando pagamento nesta negociação.');
+    if (charge.method !== 'CREDIT_CARD' || charge.gateway !== 'CIELO' || !RESOLVABLE_STATUSES.includes(charge.status)) {
+      throw new ConflictException('Esta cobrança não está disponível para pagamento com cartão (Cielo).');
     }
 
     const externalReference =
       charge.idempotencyKey ??
-      createHash('sha256').update(`${negotiationId}:CIELO_CREDIT_CARD:${charge.id}`).digest('hex');
+      createHash('sha256').update(`${chargeId}:CIELO_CREDIT_CARD`).digest('hex');
 
     // Parcelas já foram decididas pelo operador ao configurar a cobrança (ver
     // CreatePendingCieloCardChargeUseCase) — o cliente final nunca escolhe aqui.
@@ -56,7 +46,7 @@ export class SubmitPublicCieloCardPaymentUseCase {
     let result;
     try {
       result = await this.cielo.createCardCharge({
-        customer: { name: negotiation.customer.name, email: negotiation.customer.email },
+        customer: { name: charge.payment.customer.name, email: charge.payment.customer.email },
         amount: Number(charge.amount),
         externalReference,
         installments,

@@ -125,14 +125,4 @@ export class PaymentsRepository {
     ]);
     return { data, total };
   }
-
-  // Usado pelo checkout público: todos os Payment/Charge de uma negociação, com as
-  // charges já aninhadas (evita N+1 do findWithHistory por payment).
-  findManyWithChargesByNegotiationId(negotiationId: string) {
-    return this.prisma.payment.findMany({
-      where: { negotiationId },
-      include: { charges: { orderBy: { createdAt: 'asc' } } },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
 }
