@@ -24,6 +24,9 @@ export interface PublicCharge {
   pixQrCode: string | null;
   boletoUrl: string | null;
   checkoutUrl: string | null;
+  // Só relevante para cartão via Cielo — parcelas definidas pelo operador ao
+  // configurar a cobrança (o cliente final nunca escolhe isso aqui).
+  installments: number;
 }
 
 export interface PublicPayment {

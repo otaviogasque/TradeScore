@@ -37,23 +37,15 @@ interface PaymentSimulation {
   maxInstallments: number;
   discountPercent: number;
   originalValue: number;
-  /**
-   * Só relevante para linhas de cartão de crédito (catalogPaymentMethod.method ===
-   * 'cartao_credito') — decide se essa cobrança vai para Asaas (padrão, cobrança
-   * direta) ou Cielo (cobrança pendente, cliente preenche o cartão pelo link
-   * público). Irrelevante para PIX/boleto/outros métodos.
-   */
-  cardGateway: 'ASAAS' | 'CIELO';
 }
 
-// Opções do seletor de gateway na tabela de formas de pagamento — cor própria por
-// gateway para que a escolha fique visualmente clara, nunca "misturada" num dropdown
-// de texto. Novos gateways (ex.: PayPal) entram só adicionando um item aqui + no tipo
-// PaymentSimulation.cardGateway/ChargeGateway.
-const CARD_GATEWAY_OPTIONS: { value: 'ASAAS' | 'CIELO'; label: string; activeClassName: string; hint?: string }[] = [
-  { value: 'ASAAS', label: 'Asaas', activeClassName: 'bg-sky-600' },
-  { value: 'CIELO', label: 'Cielo', activeClassName: 'bg-orange-500', hint: 'Cliente preenche o cartão pelo link público — só à vista por enquanto' },
-];
+// Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
+// catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
+// "Formas de Pagamento", não é mais escolhido aqui na negociação.
+const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO', string> = {
+  ASAAS: 'bg-sky-100 text-sky-700',
+  CIELO: 'bg-orange-100 text-orange-700',
+};
 
 // Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
 // ChargeMethod do billing — só os 3 com gateway configurado nesta epic.
@@ -168,7 +160,6 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       maxInstallments: paymentMethod.maxInstallments,
       discountPercent: 0,
       originalValue: 0,
-      cardGateway: 'ASAAS',
     };
     setPaymentSimulations([...paymentSimulations, newSimulation]);
     setShowAddPaymentMethodModal(false);
@@ -189,12 +180,6 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     setPaymentSimulations(paymentSimulations.map(sim => {
       if (sim.id !== id) return sim;
       const updated = { ...sim, [field]: value };
-      // Cielo (fluxo pendente via link público) não suporta parcelamento ainda —
-      // ao trocar para Cielo, força 1x para não cair em SKIPPED no backend.
-      if (field === 'cardGateway' && value === 'CIELO') {
-        updated.installments = 1;
-        updated.installmentValue = updated.totalValue;
-      }
       if (field === 'totalValue' || field === 'installments') {
         const total = field === 'totalValue' ? (value as number) : sim.totalValue;
         const installments = field === 'installments' ? (value as number) : sim.installments;
@@ -273,9 +258,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           totalValue: sim.totalValue,
           installments: sim.installments,
           firstDueDate: sim.firstInstallmentDate,
-          // Só faz diferença para method=CREDIT_CARD — ignorado pelo backend para
+          // Só faz diferença para method=CREDIT_CARD — vem do catálogo (a forma de
+          // pagamento escolhida já define o gateway), ignorado pelo backend para
           // os demais métodos.
-          gateway: method === 'CREDIT_CARD' ? sim.cardGateway : undefined,
+          gateway: method === 'CREDIT_CARD' ? (catalogPaymentMethod.gateway ?? 'ASAAS') : undefined,
         };
       })
       .filter((item): item is NegotiationChargePlanItem => item !== null);
@@ -428,28 +414,11 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                     <td className="px-4 py-3">
                       {isCreditCardRow ? (
                         isAutomatic ? (
-                          // Botões segmentados em vez de <select> — cada gateway tem cor/rótulo
-                          // próprio, para não ficar "escondido" dentro de um texto de dropdown.
-                          <div className="flex gap-1">
-                            {CARD_GATEWAY_OPTIONS.map((option) => {
-                              const isSelected = sim.cardGateway === option.value;
-                              return (
-                                <button
-                                  key={option.value}
-                                  type="button"
-                                  onClick={() => handleUpdateSimulation(sim.id, 'cardGateway', option.value)}
-                                  className={`px-2 py-1 rounded-md text-xs border transition-colors ${
-                                    isSelected
-                                      ? `${option.activeClassName} text-white border-transparent`
-                                      : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
-                                  }`}
-                                  title={option.hint}
-                                >
-                                  {option.label}
-                                </button>
-                              );
-                            })}
-                          </div>
+                          // Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
+                          // configurado em "Formas de Pagamento") — aqui é só leitura.
+                          <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[catalogPaymentMethod?.gateway ?? 'ASAAS']}`}>
+                            {catalogPaymentMethod?.gateway === 'CIELO' ? 'Cielo' : 'Asaas'}
+                          </span>
                         ) : (
                           <span
                             className="text-amber-600 text-xs"
@@ -484,14 +453,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       <select
                         value={sim.installments}
                         onChange={(e) => handleUpdateSimulation(sim.id, 'installments', parseInt(e.target.value))}
-                        disabled={isCreditCardRow && sim.cardGateway === 'CIELO'}
-                        title={isCreditCardRow && sim.cardGateway === 'CIELO' ? 'Cielo (via link) só suporta à vista por enquanto' : undefined}
-                        className={`w-16 px-2 py-1 border rounded-md focus:outline-none focus:border-[#0066ff] disabled:bg-gray-100 disabled:cursor-not-allowed ${simulationErrors[sim.id]?.installments ? 'border-red-500' : 'border-gray-300'}`}
+                        className={`w-16 px-2 py-1 border rounded-md focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.installments ? 'border-red-500' : 'border-gray-300'}`}
                       >
-                        {Array.from(
-                          { length: isCreditCardRow && sim.cardGateway === 'CIELO' ? 1 : sim.maxInstallments },
-                          (_, i) => i + 1,
-                        ).map(num => (
+                        {Array.from({ length: sim.maxInstallments }, (_, i) => i + 1).map(num => (
                           <option key={num} value={num}>{num}x</option>
                         ))}
                       </select>

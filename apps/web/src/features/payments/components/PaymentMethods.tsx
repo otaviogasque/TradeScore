@@ -151,6 +151,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Max. de Parcelas</th>
                             <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor Mínimo de Parcela</th>
                             <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Tipo</th>
+                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Gateway</th>
                             <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider"></th>
                         </tr>
                     </thead>
@@ -170,6 +171,15 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                 <td className="px-6 py-4 text-gray-900">{method.maxInstallments}</td>
                                 <td className="px-6 py-4 text-gray-900">{formatCurrency(method.minInstallmentValue)}</td>
                                 <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
+                                <td className="px-6 py-4">
+                                    {method.method === 'cartao_credito' ? (
+                                        <span className={`px-2 py-1 rounded-md text-xs font-medium ${method.gateway === 'CIELO' ? 'bg-orange-100 text-orange-700' : 'bg-sky-100 text-sky-700'}`}>
+                                            {method.gateway === 'CIELO' ? 'Cielo' : 'Asaas'}
+                                        </span>
+                                    ) : (
+                                        <span className="text-gray-400 text-xs">—</span>
+                                    )}
+                                </td>
                                 <td className="px-6 py-4">
                                     <div className="flex items-center gap-2">
                                         {canEditInModule(currentUser.role, 'payment_methods') && (

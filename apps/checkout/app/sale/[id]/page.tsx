@@ -101,6 +101,7 @@ export default function SaleCheckoutPage() {
                     negotiationId={data.negotiationId}
                     token={token}
                     amount={charge.amount}
+                    installments={charge.installments}
                     onPaid={load}
                   />
                 );

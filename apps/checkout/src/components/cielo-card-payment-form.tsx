@@ -8,6 +8,9 @@ interface CieloCardPaymentFormProps {
   negotiationId: string;
   token: string;
   amount: string;
+  // Definido pelo operador ao configurar a cobrança — o cliente final só vê,
+  // nunca escolhe (mesmo modelo do cartão Asaas).
+  installments: number;
   onPaid: () => void;
 }
 
@@ -33,7 +36,7 @@ function normalizeExpirationDate(value: string): string {
 // lugar de uma cobrança de cartão via Cielo que o operador já configurou de antemão
 // (mesmo modelo do cartão Asaas) — o valor é sempre o dessa cobrança específica,
 // nunca escolhido pelo cliente.
-export function CieloCardPaymentForm({ negotiationId, token, amount, onPaid }: CieloCardPaymentFormProps) {
+export function CieloCardPaymentForm({ negotiationId, token, amount, installments, onPaid }: CieloCardPaymentFormProps) {
   const [number, setNumber] = useState("");
   const [holder, setHolder] = useState("");
   const [expirationDate, setExpirationDate] = useState("");
@@ -78,7 +81,7 @@ export function CieloCardPaymentForm({ negotiationId, token, amount, onPaid }: C
     <div className="rounded-lg border border-[var(--border)] bg-white p-6">
       <h3 className="mb-1 text-lg font-semibold">Pagar com cartão de crédito</h3>
       <p className="mb-4 text-sm text-[var(--muted)]">
-        Valor a ser cobrado: <strong>{formatCurrency(amount)}</strong>, em 1x.
+        Valor a ser cobrado: <strong>{formatCurrency(amount)}</strong>, em {installments}x.
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
