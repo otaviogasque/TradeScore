@@ -59,15 +59,6 @@ export class GenerateNegotiationChargesUseCase {
 
       const isCieloCard = item.method === 'CREDIT_CARD' && item.gateway === 'CIELO';
 
-      // Cartão via Cielo hoje só tem o caminho "pendente, cliente preenche depois
-      // pelo link" (ver CreatePendingCieloCardChargeUseCase) — não suporta ainda o
-      // parcelamento nativo que o Asaas oferece nesse mesmo fluxo em lote.
-      if (isCieloCard && item.installments > 1) {
-        const skipped = await this.negotiationChargePlansRepository.updateStatus(plan.id, 'SKIPPED');
-        results.push({ plan: skipped, charges: [] });
-        continue;
-      }
-
       if (!isCieloCard && !GATEWAY_SUPPORTED_METHODS.includes(item.method)) {
         const skipped = await this.negotiationChargePlansRepository.updateStatus(plan.id, 'SKIPPED');
         results.push({ plan: skipped, charges: [] });
@@ -99,6 +90,7 @@ export class GenerateNegotiationChargesUseCase {
     const charge = await this.createPendingCieloCardChargeUseCase.execute({
       negotiationId,
       amount: item.totalValue,
+      installments: item.installments,
     });
 
     await this.chargesRepository.linkToPlan(charge.id, planId);

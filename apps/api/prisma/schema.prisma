@@ -693,22 +693,26 @@ model Report {
 }
 
 model PaymentMethod {
-  id                  String   @id @default(uuid())
+  id                  String          @id @default(uuid())
   name                String
-  enabled             Boolean  @default(true)
+  enabled             Boolean         @default(true)
   type                String
   method              String
-  isInstantPayment    Boolean  @default(false)
-  maxInstallments     Int      @default(1)
-  minInstallmentValue Decimal  @default(0) @db.Decimal(10, 2)
+  isInstantPayment    Boolean         @default(false)
+  maxInstallments     Int             @default(1)
+  minInstallmentValue Decimal         @default(0) @db.Decimal(10, 2)
+  // Só relevante quando method="cartao_credito" — decide para qual gateway a
+  // cobrança vai quando o operador escolher esta forma de pagamento numa negociação
+  // (ver CreateNegotiation.tsx). Nulo = comportamento padrão de sempre (Asaas).
+  gateway             PaymentGateway?
   exclusiveToCountry  String?
   bankName            String?
   bankAccount         String?
   bankAgency          String?
   pixKey              String?
   createdById         String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@map("payment_methods")
 }

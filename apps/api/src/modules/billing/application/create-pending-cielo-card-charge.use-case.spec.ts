@@ -54,6 +54,14 @@ describe('CreatePendingCieloCardChargeUseCase', () => {
     );
     const callArg = (paymentsRepository.createWithCharge as jest.Mock).mock.calls[0][0];
     expect(callArg.charge.externalChargeId).toBeUndefined();
+    expect(callArg.charge.metadata).toEqual({ installments: 1 });
     expect(result).toEqual({ id: 'charge-1', status: 'PENDING', gateway: 'CIELO', method: 'CREDIT_CARD' });
+  });
+
+  it('guarda o número de parcelas escolhido pelo operador em metadata, pra usar depois na Cielo', async () => {
+    await useCase.execute({ ...dto, installments: 3 });
+
+    const callArg = (paymentsRepository.createWithCharge as jest.Mock).mock.calls[0][0];
+    expect(callArg.charge.metadata).toEqual({ installments: 3 });
   });
 });

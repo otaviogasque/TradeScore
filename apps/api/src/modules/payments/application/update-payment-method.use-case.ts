@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PaymentGateway } from '@prisma/client';
 import { PaymentMethodsRepository } from '../infra/payment-methods.repository';
 import { toPaymentMethodResponse } from '../domain/payments.entity';
 
@@ -10,6 +11,7 @@ export class UpdatePaymentMethodUseCase {
     name: string;
     type: string;
     method: string;
+    gateway: PaymentGateway;
     enabled: boolean;
     isInstantPayment: boolean;
     maxInstallments: number;

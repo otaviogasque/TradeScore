@@ -137,6 +137,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(createPendingCieloCardChargeUseCase.execute).toHaveBeenCalledWith({
       negotiationId: 'neg-1',
       amount: 700,
+      installments: 1,
     });
     expect(chargesRepository.linkToPlan).toHaveBeenCalledWith('charge-cielo-pending', 'plan-1');
     expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'GENERATED');
@@ -145,14 +146,18 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(result[0].charges).toEqual([{ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }]);
   });
 
-  it('cartão com gateway=CIELO e installments > 1 fica SKIPPED (parcelamento não suportado nesse fluxo ainda)', async () => {
+  it('cartão com gateway=CIELO e installments > 1 cria a cobrança PENDENTE com as parcelas escolhidas', async () => {
     const result = await useCase.execute('neg-1', [
       { method: 'CREDIT_CARD', totalValue: 700, installments: 3, firstDueDate: '2026-08-01', gateway: 'CIELO' },
     ]);
 
-    expect(createPendingCieloCardChargeUseCase.execute).not.toHaveBeenCalled();
-    expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'SKIPPED');
-    expect(result[0].charges).toEqual([]);
+    expect(createPendingCieloCardChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      amount: 700,
+      installments: 3,
+    });
+    expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'GENERATED');
+    expect(result[0].charges).toEqual([{ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }]);
   });
 
   it('cartão sem gateway informado (padrão) continua indo para a Asaas, como antes', async () => {

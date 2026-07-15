@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 
 export class CreatePendingCieloCardChargeDto {
   @IsUUID()
@@ -9,6 +9,14 @@ export class CreatePendingCieloCardChargeDto {
   @IsNumber()
   @Min(0.01)
   amount: number;
+
+  // Definido pelo operador ao criar a cobrança — o cliente final não escolhe
+  // parcelas no link público, só preenche o cartão (mesmo modelo do Asaas).
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  installments?: number;
 
   @IsOptional()
   @IsString()
