@@ -16,3 +16,21 @@ export interface MonthlyRecovery {
 export interface DashboardFilters {
     managerId?: string;
 }
+
+export interface ChartDataPoint {
+    month: string;
+    inadimplencia: number;
+    recuperado: number;
+}
+
+export interface StatusDistributionItem {
+    name: string;
+    value: number;
+    color: string;
+}
+
+export interface DashboardStats {
+    kpis: DashboardKPIs;
+    chartData: ChartDataPoint[];
+    statusDistribution: StatusDistributionItem[];
+}

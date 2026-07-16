@@ -22,6 +22,24 @@ export class NegotiationsRepository {
     });
   }
 
+  // Usada pelo dashboard: cobre tanto a contagem de negociações ativas quanto
+  // a soma de valores recuperados nos últimos meses (ver GetDashboardStatsUseCase)
+  // com uma única query, sem paginar nem trazer negociações irrelevantes.
+  findForStats(createdById?: string, recoveredSince?: Date) {
+    const customerFilter = createdById ? { customer: { createdById } } : {};
+    return this.prisma.negotiation.findMany({
+      where: {
+        deletedAt: null,
+        ...customerFilter,
+        OR: [
+          { status: { in: ['IN_PROGRESS', 'AGREED'] } },
+          { amountRecovered: { not: null }, updatedAt: { gte: recoveredSince } },
+        ],
+      },
+      select: { status: true, amountRecovered: true, updatedAt: true },
+    });
+  }
+
   findActiveByCustomer(customerId: string) {
     const where: any = {
       customerId,

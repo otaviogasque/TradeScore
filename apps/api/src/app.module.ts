@@ -19,6 +19,7 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { FinancialTitlesModule } from './modules/financial-titles/financial-titles.module';
 import { FinancialSyncModule } from './modules/financial-sync/financial-sync.module';
 import { NegotiationsModule } from './modules/negotiations/negotiations.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { ReceiptsModule } from './modules/receipts/receipts.module';
@@ -48,6 +49,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     FinancialTitlesModule,
     FinancialSyncModule,
     NegotiationsModule,
+    DashboardModule,
     PaymentsModule,
     BillingModule,
     ReceiptsModule,

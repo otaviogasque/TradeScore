@@ -45,6 +45,31 @@ export class CustomersRepository {
     return { data, total };
   }
 
+  // Sem paginação, de propósito: usada pelo dashboard para agregar contagens/
+  // somas sobre a base inteira de clientes, não uma página. Só traz os campos
+  // necessários para derivar CustomerSummary (ver deriveCustomerSummary).
+  findAllForStats(createdById?: string) {
+    const where: any = { deletedAt: null };
+    if (createdById) where.createdById = createdById;
+    return this.prisma.customer.findMany({
+      where,
+      select: {
+        id: true,
+        financialTitles: {
+          where: { deletedAt: null },
+          select: {
+            status: true,
+            isWrittenOff: true,
+            installments: {
+              where: { deletedAt: null },
+              select: { status: true, amount: true, dueDate: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
   findById(id: string) {
     return this.prisma.customer.findFirst({
       where: { id, deletedAt: null },
