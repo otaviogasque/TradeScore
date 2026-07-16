@@ -159,6 +159,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                 <option value="" disabled hidden></option>
                                 <option value="ASAAS">Asaas (cobrança direta)</option>
                                 <option value="CIELO">Cielo (cliente preenche o cartão pelo link)</option>
+                                <option value="PAYPAL">PayPal (redirecionamento hospedado)</option>
                             </FloatingLabelSelect>
                         )}
 

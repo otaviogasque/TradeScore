@@ -42,9 +42,16 @@ interface PaymentSimulation {
 // Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
 // catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
 // "Formas de Pagamento", não é mais escolhido aqui na negociação.
-const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO', string> = {
+const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
   ASAAS: 'bg-sky-100 text-sky-700',
   CIELO: 'bg-orange-100 text-orange-700',
+  PAYPAL: 'bg-indigo-100 text-indigo-700',
+};
+
+const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
+  ASAAS: 'Asaas',
+  CIELO: 'Cielo',
+  PAYPAL: 'PayPal',
 };
 
 // Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
@@ -417,7 +424,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                           // Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
                           // configurado em "Formas de Pagamento") — aqui é só leitura.
                           <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[catalogPaymentMethod?.gateway ?? 'ASAAS']}`}>
-                            {catalogPaymentMethod?.gateway === 'CIELO' ? 'Cielo' : 'Asaas'}
+                            {GATEWAY_LABELS[catalogPaymentMethod?.gateway ?? 'ASAAS']}
                           </span>
                         ) : (
                           <span

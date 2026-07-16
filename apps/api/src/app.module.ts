@@ -12,6 +12,7 @@ import { PrismaModule } from './infra/prisma/prisma.module';
 import { BigQueryModule } from './infra/bigquery/bigquery.module';
 import { AsaasModule } from './infra/asaas/asaas.module';
 import { CieloModule } from './infra/cielo/cielo.module';
+import { PaypalModule } from './infra/paypal/paypal.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -40,6 +41,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     BigQueryModule,
     AsaasModule,
     CieloModule,
+    PaypalModule,
     AuthModule,
     UsersModule,
     CustomersModule,

@@ -9,6 +9,8 @@ import { CreatePixChargeUseCase } from './create-pix-charge.use-case';
 import { CreateBoletoChargeUseCase } from './create-boleto-charge.use-case';
 import { CreateCardChargeUseCase } from './create-card-charge.use-case';
 import { CreatePendingCieloCardChargeUseCase } from './create-pending-cielo-card-charge.use-case';
+import { CreatePaypalOrderChargeUseCase } from './create-paypal-order-charge.use-case';
+import { CreatePaypalSubscriptionChargeUseCase } from './create-paypal-subscription-charge.use-case';
 import {
   PAYMENT_GATEWAY_ADAPTER,
   PaymentGatewayAdapter,
@@ -36,6 +38,8 @@ export class GenerateNegotiationChargesUseCase {
     private readonly createBoletoChargeUseCase: CreateBoletoChargeUseCase,
     private readonly createCardChargeUseCase: CreateCardChargeUseCase,
     private readonly createPendingCieloCardChargeUseCase: CreatePendingCieloCardChargeUseCase,
+    private readonly createPaypalOrderChargeUseCase: CreatePaypalOrderChargeUseCase,
+    private readonly createPaypalSubscriptionChargeUseCase: CreatePaypalSubscriptionChargeUseCase,
     @Inject(PAYMENT_GATEWAY_ADAPTER)
     private readonly gateway: PaymentGatewayAdapter,
   ) {}
@@ -58,8 +62,9 @@ export class GenerateNegotiationChargesUseCase {
       });
 
       const isCieloCard = item.method === 'CREDIT_CARD' && item.gateway === 'CIELO';
+      const isPaypalCard = item.method === 'CREDIT_CARD' && item.gateway === 'PAYPAL';
 
-      if (!isCieloCard && !GATEWAY_SUPPORTED_METHODS.includes(item.method)) {
+      if (!isCieloCard && !isPaypalCard && !GATEWAY_SUPPORTED_METHODS.includes(item.method)) {
         const skipped = await this.negotiationChargePlansRepository.updateStatus(plan.id, 'SKIPPED');
         results.push({ plan: skipped, charges: [] });
         continue;
@@ -68,6 +73,10 @@ export class GenerateNegotiationChargesUseCase {
       try {
         if (isCieloCard) {
           results.push(await this.generatePendingCieloCharge(negotiationId, item, plan.id));
+        } else if (isPaypalCard && item.installments > 1) {
+          results.push(await this.generatePaypalSubscriptionCharge(negotiationId, item, plan.id));
+        } else if (isPaypalCard) {
+          results.push(await this.generatePaypalOrderCharge(negotiationId, item, plan.id));
         } else if (item.method === 'PIX' || item.installments <= 1) {
           results.push(await this.generateSingleCharge(negotiationId, item, plan.id));
         } else {
@@ -96,6 +105,41 @@ export class GenerateNegotiationChargesUseCase {
     await this.chargesRepository.linkToPlan(charge.id, planId);
     const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
     return { plan: generated, charges: [charge] };
+  }
+
+  private async generatePaypalOrderCharge(
+    negotiationId: string,
+    item: NegotiationChargePlanItemInput,
+    planId: string,
+  ) {
+    const charge = await this.createPaypalOrderChargeUseCase.execute({
+      negotiationId,
+      amount: item.totalValue,
+      dueDate: item.firstDueDate,
+    });
+
+    await this.chargesRepository.linkToPlan(charge.id, planId);
+    const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
+    return { plan: generated, charges: [charge] };
+  }
+
+  private async generatePaypalSubscriptionCharge(
+    negotiationId: string,
+    item: NegotiationChargePlanItemInput,
+    planId: string,
+  ) {
+    // As charges já nascem vinculadas ao plano (negotiationChargePlanId vai direto
+    // na criação, mesmo padrão do parcelamento Asaas) — não precisa de linkToPlan.
+    const { charges } = await this.createPaypalSubscriptionChargeUseCase.execute({
+      negotiationId,
+      totalValue: item.totalValue,
+      installments: item.installments,
+      firstDueDate: item.firstDueDate,
+      negotiationChargePlanId: planId,
+    });
+
+    const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
+    return { plan: generated, charges };
   }
 
   private async generateSingleCharge(

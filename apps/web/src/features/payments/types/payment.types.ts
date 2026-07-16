@@ -37,7 +37,7 @@ export interface PaymentLink {
 }
 
 /** Só relevante quando method="cartao_credito" — ver PaymentMethod.gateway. */
-export type PaymentMethodGateway = 'ASAAS' | 'CIELO';
+export type PaymentMethodGateway = 'ASAAS' | 'CIELO' | 'PAYPAL';
 
 export interface PaymentMethod {
     id: string;

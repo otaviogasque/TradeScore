@@ -8,6 +8,8 @@ import { CreatePixChargeUseCase } from './create-pix-charge.use-case';
 import { CreateBoletoChargeUseCase } from './create-boleto-charge.use-case';
 import { CreateCardChargeUseCase } from './create-card-charge.use-case';
 import { CreatePendingCieloCardChargeUseCase } from './create-pending-cielo-card-charge.use-case';
+import { CreatePaypalOrderChargeUseCase } from './create-paypal-order-charge.use-case';
+import { CreatePaypalSubscriptionChargeUseCase } from './create-paypal-subscription-charge.use-case';
 import { PaymentGatewayAdapter } from '../domain/payment-gateway.adapter';
 import { AsaasTransientError } from '../../../infra/asaas/asaas-errors';
 
@@ -20,6 +22,8 @@ describe('GenerateNegotiationChargesUseCase', () => {
   let createBoletoChargeUseCase: Partial<CreateBoletoChargeUseCase>;
   let createCardChargeUseCase: Partial<CreateCardChargeUseCase>;
   let createPendingCieloCardChargeUseCase: Partial<CreatePendingCieloCardChargeUseCase>;
+  let createPaypalOrderChargeUseCase: Partial<CreatePaypalOrderChargeUseCase>;
+  let createPaypalSubscriptionChargeUseCase: Partial<CreatePaypalSubscriptionChargeUseCase>;
   let gateway: Partial<PaymentGatewayAdapter>;
   let useCase: GenerateNegotiationChargesUseCase;
 
@@ -43,6 +47,17 @@ describe('GenerateNegotiationChargesUseCase', () => {
     createPendingCieloCardChargeUseCase = {
       execute: jest.fn().mockResolvedValue({ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }),
     };
+    createPaypalOrderChargeUseCase = {
+      execute: jest.fn().mockResolvedValue({ id: 'charge-paypal-order', status: 'PENDING', gateway: 'PAYPAL' }),
+    };
+    createPaypalSubscriptionChargeUseCase = {
+      execute: jest.fn().mockResolvedValue({
+        charges: [
+          { id: 'charge-paypal-sub-1', status: 'PENDING', gateway: 'PAYPAL' },
+          { id: 'charge-paypal-sub-2', status: 'PENDING', gateway: 'PAYPAL' },
+        ],
+      }),
+    };
     gateway = {
       createBoletoInstallmentCharges: jest.fn(),
       createCardInstallmentCharges: jest.fn(),
@@ -57,6 +72,8 @@ describe('GenerateNegotiationChargesUseCase', () => {
       createBoletoChargeUseCase as CreateBoletoChargeUseCase,
       createCardChargeUseCase as CreateCardChargeUseCase,
       createPendingCieloCardChargeUseCase as CreatePendingCieloCardChargeUseCase,
+      createPaypalOrderChargeUseCase as CreatePaypalOrderChargeUseCase,
+      createPaypalSubscriptionChargeUseCase as CreatePaypalSubscriptionChargeUseCase,
       gateway as PaymentGatewayAdapter,
     );
   });
@@ -158,6 +175,43 @@ describe('GenerateNegotiationChargesUseCase', () => {
     });
     expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'GENERATED');
     expect(result[0].charges).toEqual([{ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }]);
+  });
+
+  it('cartão com gateway=PAYPAL e installments <= 1 cria uma order à vista e vincula ao plano', async () => {
+    const result = await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 300, installments: 1, firstDueDate: '2026-08-01', gateway: 'PAYPAL' },
+    ]);
+
+    expect(createPaypalOrderChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      amount: 300,
+      dueDate: '2026-08-01',
+    });
+    expect(chargesRepository.linkToPlan).toHaveBeenCalledWith('charge-paypal-order', 'plan-1');
+    expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'GENERATED');
+    expect(createPaypalSubscriptionChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(result[0].charges).toEqual([{ id: 'charge-paypal-order', status: 'PENDING', gateway: 'PAYPAL' }]);
+  });
+
+  it('cartão com gateway=PAYPAL e installments > 1 cria uma assinatura recorrente (N charges já vinculadas ao plano)', async () => {
+    const result = await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'PAYPAL' },
+    ]);
+
+    expect(createPaypalSubscriptionChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      totalValue: 600,
+      installments: 2,
+      firstDueDate: '2026-08-01',
+      negotiationChargePlanId: 'plan-1',
+    });
+    expect(chargesRepository.linkToPlan).not.toHaveBeenCalled();
+    expect(createPaypalOrderChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'GENERATED');
+    expect(result[0].charges).toEqual([
+      { id: 'charge-paypal-sub-1', status: 'PENDING', gateway: 'PAYPAL' },
+      { id: 'charge-paypal-sub-2', status: 'PENDING', gateway: 'PAYPAL' },
+    ]);
   });
 
   it('cartão sem gateway informado (padrão) continua indo para a Asaas, como antes', async () => {
