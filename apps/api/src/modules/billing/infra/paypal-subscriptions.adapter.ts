@@ -119,4 +119,14 @@ export class PaypalSubscriptionsAdapter {
     );
     return { status: response.status, raw: response };
   }
+
+  // Diferente de uma Order (que nunca chega a cobrar nada até ser capturada — sem
+  // captura, ela só expira sozinha), uma assinatura ATIVA continua cobrando o
+  // cliente todo mês até ser cancelada de verdade no PayPal. Cancelar só localmente
+  // (sem essa chamada) deixaria o PayPal cobrando por fora, sem o TradeScore saber.
+  async cancelSubscription(subscriptionId: string, reason?: string): Promise<void> {
+    await this.http.request('POST', `/v1/billing/subscriptions/${subscriptionId}/cancel`, {
+      reason: reason ?? 'Cancelado pelo operador',
+    });
+  }
 }

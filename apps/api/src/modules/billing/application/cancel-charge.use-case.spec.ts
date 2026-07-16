@@ -3,11 +3,13 @@ import { CancelChargeUseCase } from './cancel-charge.use-case';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentGatewayAdapter } from '../domain/payment-gateway.adapter';
 import { CieloAdapter } from '../infra/cielo.adapter';
+import { PaypalSubscriptionsAdapter } from '../infra/paypal-subscriptions.adapter';
 
 describe('CancelChargeUseCase', () => {
   let chargesRepository: Partial<ChargesRepository>;
   let gateway: Partial<PaymentGatewayAdapter>;
   let cielo: Partial<CieloAdapter>;
+  let paypalSubscriptions: Partial<PaypalSubscriptionsAdapter>;
   let useCase: CancelChargeUseCase;
 
   beforeEach(() => {
@@ -17,10 +19,12 @@ describe('CancelChargeUseCase', () => {
     };
     gateway = { cancelCharge: jest.fn().mockResolvedValue(undefined) };
     cielo = { cancelCharge: jest.fn().mockResolvedValue(undefined) };
+    paypalSubscriptions = { cancelSubscription: jest.fn().mockResolvedValue(undefined) };
     useCase = new CancelChargeUseCase(
       chargesRepository as ChargesRepository,
       gateway as PaymentGatewayAdapter,
       cielo as CieloAdapter,
+      paypalSubscriptions as PaypalSubscriptionsAdapter,
     );
   });
 
@@ -98,6 +102,50 @@ describe('CancelChargeUseCase', () => {
       externalChargeId: 'pay_cielo_1',
     });
     (cielo.cancelCharge as jest.Mock).mockRejectedValue(new Error('falhou'));
+
+    await expect(useCase.execute('charge-1')).rejects.toThrow();
+    expect(chargesRepository.cancel).not.toHaveBeenCalled();
+  });
+
+  it('cancela a assinatura no PayPal antes de cancelar localmente quando a charge tem totalCycles (Subscriptions)', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      status: 'PENDING',
+      gateway: 'PAYPAL',
+      externalChargeId: 'sub-1',
+      metadata: { cycleIndex: 2, totalCycles: 6 },
+    });
+
+    await useCase.execute('charge-1');
+
+    expect(paypalSubscriptions.cancelSubscription).toHaveBeenCalledWith('sub-1');
+    expect(chargesRepository.cancel).toHaveBeenCalledWith('charge-1');
+  });
+
+  it('não chama o PayPal para cancelar uma Order (à vista, sem totalCycles) — só cancela localmente', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      status: 'PENDING',
+      gateway: 'PAYPAL',
+      externalChargeId: 'order-1',
+      metadata: null,
+    });
+
+    await useCase.execute('charge-1');
+
+    expect(paypalSubscriptions.cancelSubscription).not.toHaveBeenCalled();
+    expect(chargesRepository.cancel).toHaveBeenCalledWith('charge-1');
+  });
+
+  it('não cancela localmente se o PayPal rejeitar o cancelamento da assinatura', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      status: 'PENDING',
+      gateway: 'PAYPAL',
+      externalChargeId: 'sub-1',
+      metadata: { totalCycles: 6 },
+    });
+    (paypalSubscriptions.cancelSubscription as jest.Mock).mockRejectedValue(new Error('falhou'));
 
     await expect(useCase.execute('charge-1')).rejects.toThrow();
     expect(chargesRepository.cancel).not.toHaveBeenCalled();

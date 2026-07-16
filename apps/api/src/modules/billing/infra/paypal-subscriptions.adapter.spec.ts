@@ -94,4 +94,26 @@ describe('PaypalSubscriptionsAdapter', () => {
       expect(result.status).toBe('ACTIVE');
     });
   });
+
+  describe('cancelSubscription', () => {
+    it('chama o cancel da assinatura com o motivo informado', async () => {
+      http.request.mockResolvedValue(undefined);
+
+      await adapter.cancelSubscription('sub-1', 'Negociação encerrada');
+
+      expect(http.request).toHaveBeenCalledWith('POST', '/v1/billing/subscriptions/sub-1/cancel', {
+        reason: 'Negociação encerrada',
+      });
+    });
+
+    it('usa um motivo padrão quando nenhum é informado', async () => {
+      http.request.mockResolvedValue(undefined);
+
+      await adapter.cancelSubscription('sub-1');
+
+      expect(http.request).toHaveBeenCalledWith('POST', '/v1/billing/subscriptions/sub-1/cancel', {
+        reason: 'Cancelado pelo operador',
+      });
+    });
+  });
 });
