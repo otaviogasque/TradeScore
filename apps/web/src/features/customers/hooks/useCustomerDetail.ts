@@ -175,6 +175,29 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         }
     };
 
+    // Arquivar só tira a negociação da listagem padrão — o backend só permite
+    // pra negociações em status terminal (concluída/cancelada).
+    const handleArchiveNegotiation = async (negotiationId: string) => {
+        const negotiation = negotiations.find(n => n.id === negotiationId);
+        if (!negotiation) return;
+
+        setNegotiations(prev => prev.filter(n => n.id !== negotiationId));
+
+        try {
+            await negotiationsService.archive(negotiationId);
+            auditService.create({
+                action: 'Arquivar Negociação',
+                module: 'negociações',
+                entityId: customer.id,
+                details: `Negociação arquivada para ${customer.name}`,
+            });
+        } catch {
+            // reverte a remoção otimista se o backend rejeitar (ex: status não-terminal)
+            setNegotiations(prev => [...prev, negotiation]);
+            alert('Não foi possível arquivar a negociação. Tente novamente.');
+        }
+    };
+
     const getRoleColor = (authorName: string) => {
         const user = users.find(u => u.name === authorName);
         const role = user?.role || 'operador';
@@ -220,6 +243,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         confirmUploadReceipt,
         handleViewReceipt,
         handleManualApproval,
+        handleArchiveNegotiation,
         getRoleColor,
     };
 }

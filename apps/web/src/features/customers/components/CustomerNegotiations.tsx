@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Link as LinkIcon, Upload, Eye, Plus, CheckCircle } from 'lucide-react';
+import { Link as LinkIcon, Upload, Eye, Plus, CheckCircle, Archive } from 'lucide-react';
 import { Customer, Negotiation } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 
 interface LocalReceipt {
     id: string;
@@ -25,9 +26,12 @@ interface CustomerNegotiationsProps {
     onUploadReceipt: (negotiationId: string) => void;
     onViewReceipt: (receiptId: string) => void;
     onManualApproval: (negotiationId: string) => void;
+    onArchiveNegotiation: (negotiationId: string) => void;
     lockedByOther?: boolean;
     lockedByName?: string | null;
 }
+
+const ARCHIVABLE_STATUSES = ['concluido', 'cancelado'];
 
 function getNegotiationStatusLabel(status: string) {
     const labels: Record<string, string> = {
@@ -47,6 +51,21 @@ function getNegotiationStatusColor(status: string) {
     return 'bg-red-100 text-red-800';
 }
 
+function getChargeStatusLabel(status: string) {
+    const labels: Record<string, string> = {
+        PENDING: 'Pendente',
+        PAID: 'Pago',
+        OVERDUE: 'Atrasado',
+    };
+    return labels[status] || status;
+}
+
+function getChargeStatusColor(status: string) {
+    if (status === 'PAID') return 'bg-green-100 text-green-800';
+    if (status === 'OVERDUE') return 'bg-red-100 text-red-800';
+    return 'bg-gray-100 text-gray-800';
+}
+
 export function CustomerNegotiations({
     customer: _customer,
     negotiations,
@@ -56,18 +75,11 @@ export function CustomerNegotiations({
     onUploadReceipt,
     onViewReceipt,
     onManualApproval,
+    onArchiveNegotiation,
     lockedByOther,
     lockedByName,
 }: CustomerNegotiationsProps) {
-    const [expandedNegotiations, setExpandedNegotiations] = useState<string[]>([]);
-
-    const toggleNegotiation = (negotiationId: string) => {
-        setExpandedNegotiations(prev =>
-            prev.includes(negotiationId)
-                ? prev.filter(id => id !== negotiationId)
-                : [...prev, negotiationId]
-        );
-    };
+    const [openNegotiationId, setOpenNegotiationId] = useState<string | undefined>(undefined);
 
     return (
         <div className="bg-white rounded-lg shadow">
@@ -96,18 +108,23 @@ export function CustomerNegotiations({
                     )}
                 </div>
             ) : (
-                <div className="divide-y divide-gray-200">
+                <Accordion
+                    type="single"
+                    collapsible
+                    value={openNegotiationId}
+                    onValueChange={setOpenNegotiationId}
+                >
                     {negotiations.map(negotiation => {
                         const receipt = localReceipts.find(r => r.negotiationId === negotiation.id);
                         const isConcluded = negotiation.status === 'concluido';
+                        const canArchive = ARCHIVABLE_STATUSES.includes(negotiation.status);
+                        const paymentPlan = negotiation.paymentPlan ?? [];
+
                         return (
-                            <div key={negotiation.id} className="border-b last:border-b-0">
-                                <button
-                                    onClick={() => toggleNegotiation(negotiation.id)}
-                                    className="w-full p-6 hover:bg-gray-50 transition-colors"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex-1 grid grid-cols-6 gap-4 text-left">
+                            <AccordionItem key={negotiation.id} value={negotiation.id}>
+                                <div className="flex items-center hover:bg-gray-50 transition-colors">
+                                    <AccordionTrigger className="flex-1 px-6 py-4 hover:no-underline">
+                                        <div className="flex-1 grid grid-cols-6 gap-4 text-left w-full">
                                             <div>
                                                 <p className="text-gray-500 text-xs mb-1">Status Atual</p>
                                                 <div className="flex flex-col gap-1">
@@ -148,24 +165,53 @@ export function CustomerNegotiations({
                                                 <p className="text-red-600">{formatCurrency(negotiation.remainingBalance ?? negotiation.proposedAmount)}</p>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-2 ml-4">
-                                            <div
-                                                onClick={(e) => { e.stopPropagation(); onShowPaymentLinks(); }}
-                                                className="inline-flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-sm cursor-pointer"
-                                            >
-                                                <LinkIcon className="w-5 h-5" />
-                                                Links
-                                            </div>
-                                            {expandedNegotiations.includes(negotiation.id)
-                                                ? <ChevronUp className="w-5 h-5 text-gray-400" />
-                                                : <ChevronDown className="w-5 h-5 text-gray-400" />
-                                            }
-                                        </div>
-                                    </div>
-                                </button>
+                                    </AccordionTrigger>
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); onShowPaymentLinks(); }}
+                                        className="inline-flex items-center gap-2 px-4 py-2 mr-4 text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-sm cursor-pointer flex-shrink-0"
+                                    >
+                                        <LinkIcon className="w-5 h-5" />
+                                        Links
+                                    </button>
+                                </div>
 
-                                {expandedNegotiations.includes(negotiation.id) && (
-                                    <div className="px-6 pb-6 flex items-center gap-3">
+                                <AccordionContent className="px-6">
+                                    {/* Cobranças: Aluno -> Negociação -> Cobranças (parcelas/boletos gerados) */}
+                                    <div className="mb-4">
+                                        <p className="text-gray-500 text-xs mb-2 uppercase tracking-wide">Cobranças</p>
+                                        {paymentPlan.length === 0 ? (
+                                            <p className="text-gray-400 text-sm">Nenhuma cobrança gerada para esta negociação.</p>
+                                        ) : (
+                                            <div className="border border-gray-200 rounded-md overflow-hidden">
+                                                <table className="w-full text-sm">
+                                                    <thead className="bg-gray-50">
+                                                        <tr>
+                                                            <th className="px-4 py-2 text-left text-gray-500 text-xs uppercase">Parcela</th>
+                                                            <th className="px-4 py-2 text-left text-gray-500 text-xs uppercase">Vencimento</th>
+                                                            <th className="px-4 py-2 text-left text-gray-500 text-xs uppercase">Valor</th>
+                                                            <th className="px-4 py-2 text-left text-gray-500 text-xs uppercase">Status</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-gray-100">
+                                                        {paymentPlan.map(charge => (
+                                                            <tr key={charge.id}>
+                                                                <td className="px-4 py-2 text-gray-900">{charge.sequenceNumber}</td>
+                                                                <td className="px-4 py-2 text-gray-900">{formatDate(charge.dueDate)}</td>
+                                                                <td className="px-4 py-2 text-gray-900">{formatCurrency(charge.amount)}</td>
+                                                                <td className="px-4 py-2">
+                                                                    <span className={`px-2 py-0.5 rounded-full text-xs ${getChargeStatusColor(charge.status)}`}>
+                                                                        {getChargeStatusLabel(charge.status)}
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center flex-wrap gap-3">
                                         {receipt ? (
                                             <button
                                                 className="inline-flex items-center gap-2 px-4 py-2 text-blue-600 hover:bg-blue-50 rounded-md text-sm"
@@ -193,12 +239,20 @@ export function CustomerNegotiations({
                                                 <CheckCircle className="w-4 h-4" /> Aprovar Manualmente
                                             </button>
                                         )}
+                                        {canArchive && (
+                                            <button
+                                                className="inline-flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-100 rounded-md text-sm"
+                                                onClick={() => onArchiveNegotiation(negotiation.id)}
+                                            >
+                                                <Archive className="w-4 h-4" /> Arquivar Negociação
+                                            </button>
+                                        )}
                                     </div>
-                                )}
-                            </div>
+                                </AccordionContent>
+                            </AccordionItem>
                         );
                     })}
-                </div>
+                </Accordion>
             )}
         </div>
     );

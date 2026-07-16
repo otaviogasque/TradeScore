@@ -17,6 +17,21 @@ export interface SalePaymentMethod {
     firstInstallmentDate: string;
 }
 
+// Cronograma de cobranças (boletos/parcelas) gerado pela negociação — cada
+// Negociação possui várias dessas ("Cobranças" na hierarquia Aluno -> Negociação -> Cobranças).
+export type PaymentPlanInstallmentStatus = 'PENDING' | 'PAID' | 'OVERDUE';
+
+export interface PaymentPlanInstallment {
+    id: string;
+    negotiationId: string;
+    sequenceNumber: number;
+    dueDate: string;
+    amount: number;
+    status: PaymentPlanInstallmentStatus;
+    paidAmount?: number | null;
+    paidAt?: string | null;
+}
+
 export interface Negotiation {
     id: string;
     customerId: string;
@@ -33,10 +48,14 @@ export interface Negotiation {
     createdByName?: string | null;
     createdAt: string;
     updatedAt: string;
+    // Independente de status — arquivar só tira da listagem padrão.
+    archivedAt?: string | null;
     // Só presente em GET /negotiations/:id (o backend inclui o customer completo aninhado nesse endpoint específico).
     customer?: Customer;
     // Simulação de proposta feita na criação (client-side, nunca persistida parcela-a-parcela).
     salePaymentMethods?: SalePaymentMethod[];
+    // Cobranças (boletos/parcelas) geradas por essa negociação.
+    paymentPlan?: PaymentPlanInstallment[];
 }
 
 export interface NegotiationFilters {

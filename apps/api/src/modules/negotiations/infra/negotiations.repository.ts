@@ -6,14 +6,18 @@ import { NEGOTIATION_STATUS_TO_PRISMA } from '../domain/negotiations.entity';
 export class NegotiationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(customerId?: string, status?: string, createdById?: string) {
+  findAll(customerId?: string, status?: string, createdById?: string, includeArchived = false) {
     const where: any = { deletedAt: null };
+    if (!includeArchived) where.archivedAt = null;
     if (customerId) where.customerId = customerId;
     if (status) where.status = NEGOTIATION_STATUS_TO_PRISMA[status] ?? status;
     if (createdById) where.createdById = createdById;
     return this.prisma.negotiation.findMany({
       where,
-      include: { createdBy: { select: { id: true, name: true } } },
+      include: {
+        createdBy: { select: { id: true, name: true } },
+        paymentPlan: { orderBy: { sequenceNumber: 'asc' } },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -39,6 +43,14 @@ export class NegotiationsRepository {
 
   softDelete(id: string) {
     return this.prisma.negotiation.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  archive(id: string) {
+    return this.prisma.negotiation.update({
+      where: { id },
+      data: { archivedAt: new Date() },
+      include: { createdBy: { select: { id: true, name: true } } },
+    });
   }
 
   create(data: any) {

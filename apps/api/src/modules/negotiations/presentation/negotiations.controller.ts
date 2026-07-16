@@ -6,6 +6,7 @@ import { ListNegotiationsUseCase } from '../application/list-negotiations.use-ca
 import { GetNegotiationUseCase } from '../application/get-negotiation.use-case';
 import { UpdateNegotiationUseCase } from '../application/update-negotiation.use-case';
 import { CloseNegotiationUseCase } from '../application/close-negotiation.use-case';
+import { ArchiveNegotiationUseCase } from '../application/archive-negotiation.use-case';
 import { DeleteNegotiationUseCase } from '../application/delete-negotiation.use-case';
 import { ListNegotiationNotesUseCase } from '../application/list-negotiation-notes.use-case';
 import { CreateNegotiationNoteUseCase } from '../application/create-negotiation-note.use-case';
@@ -23,6 +24,7 @@ export class NegotiationsController {
     private readonly getNegotiationUseCase: GetNegotiationUseCase,
     private readonly updateNegotiationUseCase: UpdateNegotiationUseCase,
     private readonly closeNegotiationUseCase: CloseNegotiationUseCase,
+    private readonly archiveNegotiationUseCase: ArchiveNegotiationUseCase,
     private readonly deleteNegotiationUseCase: DeleteNegotiationUseCase,
     private readonly listNotesUseCase: ListNegotiationNotesUseCase,
     private readonly createNoteUseCase: CreateNegotiationNoteUseCase,
@@ -34,11 +36,12 @@ export class NegotiationsController {
     @CurrentUser() user: { id: string; role: string },
     @Query('customerId') customerId?: string,
     @Query('status') status?: string,
+    @Query('includeArchived') includeArchived?: string,
   ) {
     // OPERATORs are always scoped to their own negotiations — even when filtering by customerId.
     // To check whether a customer is locked by another operator, use GET /negotiations/lock?customerId=.
     const createdById = user.role === 'OPERATOR' ? user.id : undefined;
-    return this.listNegotiationsUseCase.execute(customerId, status, createdById);
+    return this.listNegotiationsUseCase.execute(customerId, status, createdById, includeArchived === 'true');
   }
 
   @Get('lock')
@@ -66,6 +69,12 @@ export class NegotiationsController {
   @Roles('ADMIN', 'DEV', 'MANAGER')
   close(@Param('id') id: string, @Body() dto: CloseNegotiationDto) {
     return this.closeNegotiationUseCase.execute(id, dto.reason);
+  }
+
+  @Put(':id/archive')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  archive(@Param('id') id: string) {
+    return this.archiveNegotiationUseCase.execute(id);
   }
 
   @Delete(':id')

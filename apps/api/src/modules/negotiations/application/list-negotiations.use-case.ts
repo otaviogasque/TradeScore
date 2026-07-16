@@ -6,8 +6,8 @@ import { toNegotiationResponse } from '../domain/negotiations.entity';
 export class ListNegotiationsUseCase {
   constructor(private readonly negotiationsRepository: NegotiationsRepository) {}
 
-  async execute(customerId?: string, status?: string, createdById?: string) {
-    const negotiations = await this.negotiationsRepository.findAll(customerId, status, createdById);
+  async execute(customerId?: string, status?: string, createdById?: string, includeArchived?: boolean) {
+    const negotiations = await this.negotiationsRepository.findAll(customerId, status, createdById, includeArchived);
     return negotiations.map(toNegotiationResponse);
   }
 
