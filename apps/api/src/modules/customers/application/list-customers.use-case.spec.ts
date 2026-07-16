@@ -1,5 +1,6 @@
 import { ListCustomersUseCase } from './list-customers.use-case';
 import { CustomersRepository } from '../infra/customers.repository';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 const customer = (id: string) => ({
   id,
@@ -36,7 +37,7 @@ describe('ListCustomersUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new ListCustomersUseCase(mockRepo as CustomersRepository);
+    useCase = new ListCustomersUseCase(mockRepo as CustomersRepository, new TtlCacheService());
   });
 
   it('pagina por padrão, repassando search/createdById/page/limit ao repositório', async () => {
@@ -71,5 +72,14 @@ describe('ListCustomersUseCase', () => {
     await useCase.execute(undefined, 'usr-operator-a', 1, 25, true);
 
     expect(mockRepo.findAllUnpaginated).toHaveBeenCalledWith(undefined, 'usr-operator-a');
+  });
+
+  it('modo all cacheia: uma segunda chamada com os mesmos parâmetros não repete a consulta pesada', async () => {
+    (mockRepo.findAllUnpaginated as jest.Mock).mockResolvedValue([customer('c1')]);
+
+    await useCase.execute('joao', 'usr-1', 1, 25, true);
+    await useCase.execute('joao', 'usr-1', 1, 25, true);
+
+    expect(mockRepo.findAllUnpaginated).toHaveBeenCalledTimes(1);
   });
 });

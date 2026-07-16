@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { deriveCustomerSummary, CustomerDerivedStatus } from '../../customers/domain/customer-summary';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+
+const CACHE_TTL_MS = 30_000;
 
 const ACTIVE_CUSTOMER_STATUSES: CustomerDerivedStatus[] = ['ativo', 'em_negociacao'];
 const ACTIVE_NEGOTIATION_STATUSES = new Set(['IN_PROGRESS', 'AGREED']);
@@ -36,9 +39,14 @@ export class GetDashboardStatsUseCase {
   constructor(
     private readonly customersRepository: CustomersRepository,
     private readonly negotiationsRepository: NegotiationsRepository,
+    private readonly cache: TtlCacheService,
   ) {}
 
-  async execute(createdById?: string) {
+  execute(createdById?: string) {
+    return this.cache.getOrSet(`dashboard-stats:${createdById ?? 'all'}`, CACHE_TTL_MS, () => this.compute(createdById));
+  }
+
+  private async compute(createdById?: string) {
     const now = new Date();
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 

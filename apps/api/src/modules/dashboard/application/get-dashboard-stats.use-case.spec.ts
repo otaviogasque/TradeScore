@@ -1,6 +1,7 @@
 import { GetDashboardStatsUseCase } from './get-dashboard-stats.use-case';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 const customer = (id: string, overrides: { titleStatus?: string; installmentStatus?: string; amount?: string; dueDate?: Date } = {}) => ({
   id,
@@ -35,6 +36,7 @@ describe('GetDashboardStatsUseCase', () => {
     useCase = new GetDashboardStatsUseCase(
       mockCustomersRepo as CustomersRepository,
       mockNegotiationsRepo as NegotiationsRepository,
+      new TtlCacheService(),
     );
   });
 
@@ -133,5 +135,16 @@ describe('GetDashboardStatsUseCase', () => {
     const now = new Date();
     const expectedLastLabel = `${now.toLocaleDateString('pt-BR', { month: 'short' })}/${now.getFullYear().toString().slice(-2)}`;
     expect(result.chartData[5].month).toBe(expectedLastLabel);
+  });
+
+  it('cacheia: uma segunda chamada com o mesmo createdById não repete as consultas', async () => {
+    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue([]);
+    (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([]);
+
+    await useCase.execute('usr-1');
+    await useCase.execute('usr-1');
+
+    expect(mockCustomersRepo.findAllForStats).toHaveBeenCalledTimes(1);
+    expect(mockNegotiationsRepo.findForStats).toHaveBeenCalledTimes(1);
   });
 });
