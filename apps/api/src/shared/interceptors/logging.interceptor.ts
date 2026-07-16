@@ -20,7 +20,9 @@ export class LoggingInterceptor implements NestInterceptor {
         error: (err) => {
           const ms = Date.now() - start;
           const status = err?.status ?? 500;
-          this.logger.warn(`${method} ${url} ${status} +${ms}ms — ${err?.message ?? 'erro'}`);
+          // For user-facing HTTP exceptions the message is already safe; for internal errors (Prisma, etc.) use generic text
+          const message = err?.status ? (err?.message ?? 'erro') : 'Erro interno';
+          this.logger.warn(`${method} ${url} ${status} +${ms}ms — ${message}`);
         },
       }),
     );

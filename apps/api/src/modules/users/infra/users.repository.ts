@@ -5,8 +5,23 @@ import { PrismaService } from '../../../infra/prisma/prisma.service';
 export class UsersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.user.findMany({ where: { deletedAt: null }, orderBy: { createdAt: 'desc' } });
+  async findAll(page: number, limit: number, search?: string) {
+    const skip = (page - 1) * limit;
+    const where = {
+      deletedAt: null,
+      ...(search ? {
+        OR: [
+          { name: { contains: search, mode: 'insensitive' as const } },
+          { email: { contains: search, mode: 'insensitive' as const } },
+          { department: { contains: search, mode: 'insensitive' as const } },
+        ],
+      } : {}),
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.user.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      this.prisma.user.count({ where }),
+    ]);
+    return { data, total };
   }
 
   findById(id: string) {

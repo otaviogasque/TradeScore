@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { CreateUsersUseCase } from '../application/create-users.use-case';
 import { ListUsersUseCase } from '../application/list-users.use-case';
 import { GetUserUseCase } from '../application/get-user.use-case';
@@ -19,31 +19,38 @@ export class UsersController {
   ) {}
 
   @Get()
-  @Roles('ADMIN', 'MANAGER')
-  list() {
-    return this.listUsersUseCase.execute();
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  list(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    const p = Math.max(1, parseInt(page ?? '1', 10) || 1);
+    const l = Math.min(100, Math.max(1, parseInt(limit ?? '25', 10) || 25));
+    const q = search?.trim().slice(0, 100) || undefined;
+    return this.listUsersUseCase.execute(p, l, q);
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   get(@Param('id') id: string) {
     return this.getUserUseCase.execute(id);
   }
 
   @Post()
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   create(@Body() dto: CreateUserDto) {
     return this.createUsersUseCase.execute(dto);
   }
 
   @Put(':id')
-  @Roles('ADMIN', 'MANAGER')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.updateUserUseCase.execute(id, dto);
   }
 
   @Delete(':id')
-  @Roles('ADMIN')
+  @Roles('ADMIN', 'DEV')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteUserUseCase.execute(id);

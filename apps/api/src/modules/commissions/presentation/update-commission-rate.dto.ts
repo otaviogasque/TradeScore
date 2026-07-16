@@ -1,13 +1,14 @@
-import { IsNumber, IsUUID, Max, Min } from 'class-validator';
+import { IsNumber, IsString, Max, Min, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class UpdateCommissionRateDto {
-  @IsUUID()
-  userId: string;
+export class UpsertCommissionRuleDto {
+  @IsString()
+  @MinLength(1)
+  paymentMethod: string;
 
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   @Max(100)
-  rate: number;
+  percentage: number;
 }

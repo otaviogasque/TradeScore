@@ -23,7 +23,6 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     useEffect(() => {
         paymentMethodsService.list().then((data: PaymentMethod[]) => {
             setPaymentMethodsState(data);
-
         }).catch(() => {});
     }, []);
 

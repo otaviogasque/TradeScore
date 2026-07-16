@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 import { FrontendRole } from '../domain/users.entity';
 
 const VALID_ROLES: FrontendRole[] = ['admin', 'gestor', 'operador'];
@@ -33,4 +33,8 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   ddi?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }

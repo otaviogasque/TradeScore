@@ -14,6 +14,16 @@ interface AuditProps {
     currentUser: User;
 }
 
+// Aliases legados gravados antes da normalização dos módulos
+const MODULE_NORMALIZE: Record<string, string> = {
+    'inadimplentes': 'devedores',
+    'negociacoes': 'negociações',
+    'auth': 'autenticação',
+    'Autenticação': 'autenticação',
+};
+
+const normalizeModule = (m: string) => MODULE_NORMALIZE[m] ?? m;
+
 const MODULE_LABELS: Record<string, string> = {
     'devedores': 'Devedores',
     'negociações': 'Negociações',
@@ -24,11 +34,21 @@ const MODULE_LABELS: Record<string, string> = {
     'relatórios': 'Relatórios',
     'comprovantes': 'Comprovantes',
     'notificações': 'Notificações',
-    'auth': 'Autenticação',
+    'autenticação': 'Autenticação',
+};
+
+// Ações que não aparecem no filtro (obsoletas ou substituídas)
+const ACTION_HIDDEN = new Set(['Login']);
+
+// Labels de exibição para ações (não afeta o valor no banco, só o display)
+const ACTION_LABELS: Record<string, string> = {
+    'Criar': 'Criar Usuário',
+    'Criação': 'Inserção',
 };
 
 const ACTION_VARIANTS: Record<string, 'success' | 'info' | 'danger' | 'warning' | 'purple' | 'default'> = {
     'Criação': 'success',
+    'Criar': 'success',
     'Atualização': 'info',
     'Exclusão': 'danger',
     'Exportação': 'purple',
@@ -56,7 +76,9 @@ export function Audit({ currentUser }: AuditProps) {
 
     useEffect(() => {
         auditService.list()
-            .then((data: ActivityLog[]) => setLogs(data))
+            .then((data: ActivityLog[]) =>
+                setLogs(data.map(l => ({ ...l, module: normalizeModule(l.module) })))
+            )
             .catch(() => setLogs([]))
             .finally(() => setIsLoading(false));
     }, []);
@@ -67,7 +89,7 @@ export function Audit({ currentUser }: AuditProps) {
     }, [logs]);
 
     const actions = useMemo(() => {
-        const set = new Set(logs.map(l => l.action));
+        const set = new Set(logs.map(l => l.action).filter(a => !ACTION_HIDDEN.has(a)));
         return Array.from(set).sort();
     }, [logs]);
 
@@ -162,7 +184,7 @@ export function Audit({ currentUser }: AuditProps) {
                     >
                         <option value="all">Todas as ações</option>
                         {actions.map(a => (
-                            <option key={a} value={a}>{a}</option>
+                            <option key={a} value={a}>{ACTION_LABELS[a] ?? a}</option>
                         ))}
                     </FloatingLabelSelect>
                     {hasFilters && (
@@ -208,7 +230,7 @@ export function Audit({ currentUser }: AuditProps) {
                                         </td>
                                         <td className="p-4">
                                             <Badge variant={ACTION_VARIANTS[log.action] ?? 'default'} size="sm">
-                                                {log.action}
+                                                {ACTION_LABELS[log.action] ?? log.action}
                                             </Badge>
                                         </td>
                                         <td className="p-4">

@@ -1,18 +1,9 @@
-export type NegotiationStatus = 'rascunho' | 'em_negociacao' | 'acordado' | 'falhado' | 'concluido';
+import { Customer } from '@/features/customers/types/customer.types';
 
-export interface NegotiationInstallment {
-    id: string;
-    numero: number;
-    valor: number;
-    valorBase: number;
-    juros: number;
-    multa: number;
-    status: string;
-    dueDate?: string;
-    paidAt?: string;
-    paymentMethod?: string;
-    receiptId?: string;
-}
+// Enum real do backend (traduzido de NEGOTIATION_STATUS_FROM_PRISMA:
+// PENDING/IN_PROGRESS/AGREED/CANCELLED/COMPLETED). Não existem 'rascunho' nem
+// 'falhado' — um conjunto antigo divergente usava esses valores, descartado.
+export type NegotiationStatus = 'pendente' | 'em_andamento' | 'acordado' | 'cancelado' | 'concluido';
 
 export interface SalePaymentMethod {
     id: string;
@@ -28,25 +19,28 @@ export interface SalePaymentMethod {
 
 export interface Negotiation {
     id: string;
-    debtorId: string;
-    status: string;
-    originalAmount: number;
-    proposedAmount: number;
-    discountAmount?: number;
-    discountPercent?: number;
-    installments: number;
-    amountRecovered?: number;
-    remainingBalance?: number;
-    createdBy?: string;
-    createdByName?: string;
+    customerId: string;
+    status: NegotiationStatus;
+    originalAmount: number | null;
+    proposedAmount: number | null;
+    discountAmount?: number | null;
+    discountPercent?: number | null;
+    plannedInstallments: number;
+    amountRecovered?: number | null;
+    remainingBalance?: number | null;
+    notes?: string | null;
+    createdById?: string;
+    createdByName?: string | null;
     createdAt: string;
     updatedAt: string;
-    negotiationInstallments?: NegotiationInstallment[];
+    // Só presente em GET /negotiations/:id (o backend inclui o customer completo aninhado nesse endpoint específico).
+    customer?: Customer;
+    // Simulação de proposta feita na criação (client-side, nunca persistida parcela-a-parcela).
     salePaymentMethods?: SalePaymentMethod[];
 }
 
 export interface NegotiationFilters {
-    debtorId?: string;
+    customerId?: string;
     status?: string;
     createdBy?: string;
     dataInicio?: string;

@@ -1,5 +1,17 @@
+import { BadRequestException } from '@nestjs/common';
 import { CreateReceiptsUseCase } from './create-receipts.use-case';
 import { ReceiptsRepository } from '../infra/receipts.repository';
+
+// Valid base64 prefixes derived from actual magic bytes — the use-case only reads the first 9 bytes
+const MAGIC = {
+  jpeg: Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x01, 0x00, 0x00, 0x00]).toString('base64'),
+  png:  Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00]).toString('base64'),
+  pdf:  Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A]).toString('base64'),
+  docx: Buffer.from([0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08]).toString('base64'),
+  svg:  Buffer.from([0x3C, 0x73, 0x76, 0x67, 0x20, 0x78, 0x6D, 0x6C, 0x6E]).toString('base64'), // <svg xmln
+};
+
+const toDataUri = (type: string, data: string) => `data:${type};base64,${data}`;
 
 const mockCreatedReceipt = {
   id: 'rec-001',
@@ -24,26 +36,103 @@ describe('CreateReceiptsUseCase', () => {
     useCase = new CreateReceiptsUseCase(mockRepo as ReceiptsRepository);
   });
 
-  it('cria comprovante e retorna resposta mapeada', async () => {
+  // ─── Tipos válidos ───────────────────────────────────────────────────────────
+
+  it('aceita PDF com magic bytes corretos e persiste com mimeType extraído', async () => {
     const dto = {
-      paymentId: 'pay-001',
       negotiationId: 'neg-001',
-      url: 'https://s3.example.com/receipt.pdf',
-      uploadedById: 'usr-001',
+      fileUrl: toDataUri('application/pdf', MAGIC.pdf),
+      fileName: 'comprovante.pdf',
     };
 
     const result = await useCase.execute(dto as any);
 
-    expect(mockRepo.create).toHaveBeenCalledWith(dto);
+    expect(mockRepo.create).toHaveBeenCalledWith({ ...dto, mimeType: 'application/pdf' });
     expect(result.id).toBe('rec-001');
     expect(result.status).toBe('pendente');
   });
 
-  it('repassa o DTO ao repositório sem transformação', async () => {
-    const dto = { paymentId: 'pay-002', url: 'https://example.com/x.jpg' };
+  it('aceita JPEG com magic bytes corretos', async () => {
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('image/jpeg', MAGIC.jpeg),
+      fileName: 'foto.jpg',
+    };
 
     await useCase.execute(dto as any);
 
-    expect(mockRepo.create).toHaveBeenCalledWith(dto);
+    expect(mockRepo.create).toHaveBeenCalledWith({ ...dto, mimeType: 'image/jpeg' });
+  });
+
+  it('aceita PNG com magic bytes corretos', async () => {
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('image/png', MAGIC.png),
+      fileName: 'captura.png',
+    };
+
+    await useCase.execute(dto as any);
+
+    expect(mockRepo.create).toHaveBeenCalledWith({ ...dto, mimeType: 'image/png' });
+  });
+
+  it('aceita DOCX com magic bytes corretos', async () => {
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('application/vnd.openxmlformats-officedocument.wordprocessingml.document', MAGIC.docx),
+      fileName: 'carta.docx',
+    };
+
+    await useCase.execute(dto as any);
+
+    expect(mockRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
+    );
+  });
+
+  // ─── Conteúdo não corresponde ao MIME declarado (magic bytes inválidos) ──────
+
+  it('rejeita SVG declarado como image/jpeg (conteúdo não corresponde ao tipo)', async () => {
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('image/jpeg', MAGIC.svg),
+      fileName: 'malicioso.jpg',
+    };
+
+    await expect(useCase.execute(dto as any)).rejects.toThrow(BadRequestException);
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('rejeita conteúdo aleatório declarado como application/pdf', async () => {
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('application/pdf', Buffer.from('not a real pdf').toString('base64')),
+      fileName: 'falso.pdf',
+    };
+
+    await expect(useCase.execute(dto as any)).rejects.toThrow(BadRequestException);
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('rejeita MIME type desconhecido mesmo com base64 bem formado', async () => {
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: 'data:application/x-executable;base64,TVqQAAM=',
+      fileName: 'payload.exe',
+    };
+
+    await expect(useCase.execute(dto as any)).rejects.toThrow(BadRequestException);
+    expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('não chama repositório quando magic bytes são inválidos', async () => {
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('image/png', MAGIC.jpeg),
+      fileName: 'wrong.png',
+    };
+
+    await expect(useCase.execute(dto as any)).rejects.toThrow(BadRequestException);
+    expect(mockRepo.create).not.toHaveBeenCalled();
   });
 });

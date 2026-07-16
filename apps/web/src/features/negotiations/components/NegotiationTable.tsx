@@ -1,18 +1,18 @@
 'use client';
 
-import { Negotiation, Debtor } from '@/types';
+import { Negotiation, Customer } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Eye, Link, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface NegotiationTableProps {
     negotiations: Negotiation[];
-    debtors: Debtor[];
+    customers: Customer[];
     currentPage: number;
     itemsPerPage: number;
     onPageChange: (page: number) => void;
     onItemsPerPageChange: (perPage: number) => void;
-    onViewDebtor: (debtorId: string) => void;
-    onViewPaymentLinks?: (debtorId: string) => void;
+    onViewCustomer: (customerId: string) => void;
+    onViewPaymentLinks?: (customerId: string) => void;
 }
 
 function getStatusInfo(status: string) {
@@ -27,23 +27,24 @@ function getStatusInfo(status: string) {
 }
 
 function calculateValues(negotiation: Negotiation) {
-    const valorOriginal = negotiation.originalAmount;
+    const valorOriginal = negotiation.originalAmount ?? 0;
+    const proposedAmount = negotiation.proposedAmount ?? 0;
     const valorRecuperado = negotiation.amountRecovered || 0;
-    const saldoRemanescente = negotiation.remainingBalance || (negotiation.proposedAmount - valorRecuperado);
-    const percentualPago = negotiation.proposedAmount > 0
-        ? (valorRecuperado / negotiation.proposedAmount) * 100
+    const saldoRemanescente = negotiation.remainingBalance ?? (proposedAmount - valorRecuperado);
+    const percentualPago = proposedAmount > 0
+        ? (valorRecuperado / proposedAmount) * 100
         : 0;
     return { valorOriginal, valorRecuperado, saldoRemanescente, percentualPago };
 }
 
 export function NegotiationTable({
     negotiations,
-    debtors,
+    customers,
     currentPage,
     itemsPerPage,
     onPageChange,
     onItemsPerPageChange,
-    onViewDebtor,
+    onViewCustomer,
     onViewPaymentLinks,
 }: NegotiationTableProps) {
     const totalPages = Math.ceil(negotiations.length / itemsPerPage);
@@ -79,8 +80,7 @@ export function NegotiationTable({
                             <tr>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Status</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Data</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Aluno</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Produto</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Cliente</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor da Negociação</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Recuperado</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Restante</th>
@@ -91,13 +91,13 @@ export function NegotiationTable({
                         <tbody className="divide-y divide-gray-200">
                             {currentNegotiations.length === 0 ? (
                                 <tr>
-                                    <td colSpan={9} className="px-6 py-8 text-center text-gray-500">
+                                    <td colSpan={8} className="px-6 py-8 text-center text-gray-500">
                                         Nenhuma negociação encontrada
                                     </td>
                                 </tr>
                             ) : (
                                 currentNegotiations.map((negotiation) => {
-                                    const debtor = debtors.find(d => d.id === negotiation.debtorId);
+                                    const customer = customers.find(c => c.id === negotiation.customerId);
                                     const statusInfo = getStatusInfo(negotiation.status);
                                     const values = calculateValues(negotiation);
                                     return (
@@ -109,10 +109,9 @@ export function NegotiationTable({
                                             </td>
                                             <td className="px-6 py-4 text-gray-900">{formatDate(negotiation.createdAt)}</td>
                                             <td className="px-6 py-4">
-                                                <p className="text-gray-900">{debtor?.name || 'N/A'}</p>
-                                                <p className="text-gray-500 text-xs">{debtor?.email || ''}</p>
+                                                <p className="text-gray-900">{customer?.name || 'N/A'}</p>
+                                                <p className="text-gray-500 text-xs">{customer?.email || ''}</p>
                                             </td>
-                                            <td className="px-6 py-4 text-gray-900">{debtor?.product || 'N/A'}</td>
                                             <td className="px-6 py-4 text-gray-900">{formatCurrency(values.valorOriginal)}</td>
                                             <td className="px-6 py-4 text-green-600">{formatCurrency(values.valorRecuperado)}</td>
                                             <td className="px-6 py-4 text-gray-900">{formatCurrency(values.saldoRemanescente)}</td>
@@ -132,7 +131,7 @@ export function NegotiationTable({
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center justify-center gap-2">
                                                     <button
-                                                        onClick={() => onViewDebtor(negotiation.debtorId)}
+                                                        onClick={() => onViewCustomer(negotiation.customerId)}
                                                         className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg"
                                                         title="Ver Perfil"
                                                     >
@@ -140,7 +139,7 @@ export function NegotiationTable({
                                                     </button>
                                                     {onViewPaymentLinks && (
                                                         <button
-                                                            onClick={() => onViewPaymentLinks(negotiation.debtorId)}
+                                                            onClick={() => onViewPaymentLinks(negotiation.customerId)}
                                                             className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg"
                                                             title="Ver Links"
                                                         >

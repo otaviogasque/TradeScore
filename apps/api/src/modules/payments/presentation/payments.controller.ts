@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreatePaymentsUseCase } from '../application/create-payments.use-case';
 import { ListPaymentsUseCase } from '../application/list-payments.use-case';
@@ -19,11 +20,13 @@ export class PaymentsController {
 
   @Get()
   list(
-    @Query('debtorId') debtorId?: string,
+    @CurrentUser() user: { id: string; role: string },
+    @Query('customerId') customerId?: string,
     @Query('negotiationId') negotiationId?: string,
     @Query('status') status?: string,
   ) {
-    return this.listPaymentsUseCase.execute(debtorId, negotiationId, status);
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listPaymentsUseCase.execute(customerId, negotiationId, status, createdById);
   }
 
   @Post()
@@ -37,6 +40,7 @@ export class PaymentsController {
   }
 
   @Put(':id')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdatePaymentDto) {
     return this.updatePaymentUseCase.execute(id, dto);
   }

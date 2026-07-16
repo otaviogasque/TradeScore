@@ -6,11 +6,12 @@ import { PAYMENT_STATUS_TO_PRISMA } from '../domain/payments.entity';
 export class PaymentsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(debtorId?: string, negotiationId?: string, status?: string) {
+  findAll(customerId?: string, negotiationId?: string, status?: string, createdById?: string) {
     const where: any = { deletedAt: null };
-    if (debtorId) where.debtorId = debtorId;
+    if (customerId) where.negotiation = { customerId };
     if (negotiationId) where.negotiationId = negotiationId;
     if (status) where.status = PAYMENT_STATUS_TO_PRISMA[status] ?? status;
+    if (createdById) where.negotiation = { createdById };
     return (this.prisma.paymentLink as any).findMany({ where, orderBy: { createdAt: 'desc' } });
   }
 

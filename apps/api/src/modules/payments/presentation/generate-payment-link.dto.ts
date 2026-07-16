@@ -6,12 +6,8 @@ export class GeneratePaymentLinkDto {
   negotiationId: string;
 
   @IsOptional()
-  @IsUUID()
-  debtorId?: string;
-
-  @IsOptional()
   @IsString()
-  installmentId?: string;
+  paymentPlanInstallmentId?: string;
 
   @IsOptional()
   @IsString()
@@ -19,7 +15,7 @@ export class GeneratePaymentLinkDto {
 
   @IsOptional()
   @IsString()
-  link?: string;
+  url?: string;
 
   @Type(() => Number)
   @IsNumber()

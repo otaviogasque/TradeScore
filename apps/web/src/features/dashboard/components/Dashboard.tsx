@@ -1,8 +1,8 @@
-﻿'use client';
+'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { User } from '@/types';
-import { dashboardService } from '@/features/dashboard/services/dashboard.service';
+import { useDashboard } from '@/features/dashboard/hooks/useDashboard';
 import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { Users, DollarSign, TrendingUp, Wallet, Search, Plus, ArrowUp, ArrowDown, Filter, Download } from 'lucide-react';
@@ -12,132 +12,22 @@ import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, R
 interface DashboardProps {
   currentUser: User;
   onNavigate: (page: string) => void;
-  onCreateDebtor: () => void;
+  onCreateCustomer: () => void;
 }
 
-export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: DashboardProps) {
+export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: DashboardProps) {
   const [selectedManager, setSelectedManager] = useState<string>('all');
-  const [allDebtors, setAllDebtors] = useState<any[]>([]);
-  const [allNegotiations, setAllNegotiations] = useState<any[]>([]);
   const [allUsers, setAllUsers] = useState<any[]>([]);
 
   useEffect(() => {
-    dashboardService.getDebtors().then(data => setAllDebtors(data)).catch(() => {});
-    dashboardService.getNegotiations().then(data => setAllNegotiations(data)).catch(() => {});
-    usersService.list().then(data => setAllUsers(data)).catch(() => {});
+    usersService.listAll().then(data => setAllUsers(data)).catch(() => {});
   }, []);
 
   const managers = allUsers.filter((u: any) => u.role === 'admin' || u.role === 'gestor');
 
-  const debtors = useMemo(() => {
-    if (selectedManager === 'all') return allDebtors;
-    return allDebtors.filter((d: any) => d.createdBy === selectedManager);
-  }, [allDebtors, selectedManager]);
-
-  const negotiations = useMemo(() => {
-    if (selectedManager === 'all') return allNegotiations;
-    const debtorIds = debtors.map((d: any) => d.id);
-    return allNegotiations.filter((n: any) => debtorIds.includes(n.debtorId));
-  }, [allNegotiations, debtors, selectedManager]);
-
-  const kpis = useMemo(() => {
-    const totalDebtors = debtors.filter((d: any) => d.status === 'ativo' || d.status === 'em_negociacao').length;
-
-    const totalDebt = debtors
-      .filter((d: any) => d.status === 'ativo' || d.status === 'em_negociacao')
-      .reduce((sum: number, d: any) => {
-        if (d.installments && d.installments.length > 0) {
-          const totalWithFees = d.installments.reduce((acc: number, inst: any) => acc + inst.valor, 0);
-          return sum + totalWithFees;
-        }
-        return sum + d.debtAmount;
-      }, 0);
-
-    const activeNegotiations = negotiations.filter(
-      (n: any) => n.status === 'em_negociacao' || n.status === 'acordado'
-    ).length;
-
-    const currentMonth = new Date().getMonth();
-    const currentYear = new Date().getFullYear();
-    const recoveredThisMonth = negotiations
-      .filter((n: any) => {
-        const createdDate = new Date(n.createdAt);
-        return createdDate.getMonth() === currentMonth && createdDate.getFullYear() === currentYear;
-      })
-      .reduce((sum: number, n: any) => sum + (n.amountRecovered || 0), 0);
-
-    const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-    const lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
-    const recoveredLastMonth = negotiations
-      .filter((n: any) => {
-        const createdDate = new Date(n.createdAt);
-        return createdDate.getMonth() === lastMonth && createdDate.getFullYear() === lastMonthYear;
-      })
-      .reduce((sum: number, n: any) => sum + (n.amountRecovered || 0), 0);
-
-    const recoveryGrowth = recoveredLastMonth > 0
-      ? ((recoveredThisMonth - recoveredLastMonth) / recoveredLastMonth) * 100
-      : 0;
-
-    return { totalDebtors, totalDebt, activeNegotiations, recoveredThisMonth, recoveryGrowth };
-  }, [debtors, negotiations]);
-
-  const chartData = useMemo(() => {
-    const months: { month: string; inadimplencia: number; recuperado: number; }[] = [];
-    const currentDate = new Date();
-
-    for (let i = 5; i >= 0; i--) {
-      const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
-      const monthName = date.toLocaleDateString('pt-BR', { month: 'short' });
-      const monthYear = `${monthName}/${date.getFullYear().toString().slice(-2)}`;
-
-      const monthDebt = debtors
-        .filter((d: any) => {
-          const debtDate = new Date(d.debtDate);
-          return debtDate <= date && (d.status === 'ativo' || d.status === 'em_negociacao');
-        })
-        .reduce((sum: number, d: any) => sum + d.debtAmount, 0);
-
-      const monthRecovered = negotiations
-        .filter((n: any) => {
-          const createdDate = new Date(n.createdAt);
-          return createdDate.getMonth() === date.getMonth() && createdDate.getFullYear() === date.getFullYear();
-        })
-        .reduce((sum: number, n: any) => sum + (n.amountRecovered || 0), 0);
-
-      months.push({
-        month: monthYear,
-        inadimplencia: monthDebt / 1000,
-        recuperado: monthRecovered / 1000,
-      });
-    }
-
-    return months;
-  }, [debtors, negotiations]);
-
-  const statusDistribution = useMemo(() => {
-    const distribution = {
-      ativo: 0,
-      em_negociacao: 0,
-      acordado: 0,
-      quitado: 0,
-      inativo: 0,
-    };
-
-    debtors.forEach((d: any) => {
-      if (d.status in distribution) {
-        (distribution as any)[d.status]++;
-      }
-    });
-
-    return [
-      { name: 'Inadimplente', value: distribution.ativo, color: '#ef4444' },
-      { name: 'Em Negociação', value: distribution.em_negociacao, color: '#f59e0b' },
-      { name: 'Parcialmente Pago', value: distribution.acordado, color: '#3b82f6' },
-      { name: 'Adimplente', value: distribution.quitado, color: '#10b981' },
-      { name: 'Inativo', value: distribution.inativo, color: '#6b7280' },
-    ];
-  }, [debtors]);
+  const { kpis, chartData, statusDistribution } = useDashboard({
+    managerId: selectedManager === 'all' ? undefined : selectedManager,
+  });
 
   const handleExportMetrics = () => {
     const managerName = selectedManager === 'all'
@@ -154,8 +44,8 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
       [''],
       ['=== INDICADORES PRINCIPAIS ==='],
       ['Métrica', 'Valor'],
-      ['Total de Inadimplentes', kpis.totalDebtors],
-      ['Valor Total em Atraso', formatCurrency(kpis.totalDebt)],
+      ['Total de Inadimplentes', kpis.totalCustomers],
+      ['Valor Total em Atraso', formatCurrency(kpis.totalOpenAmount)],
       ['Negociações Ativas', kpis.activeNegotiations],
       ['Recuperado no Mês Atual', formatCurrency(kpis.recoveredThisMonth)],
       ['Crescimento vs Mês Anterior', `${kpis.recoveryGrowth >= 0 ? '+' : ''}${kpis.recoveryGrowth.toFixed(1)}%`],
@@ -174,17 +64,17 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
       [''],
       ['=== MÉTRICAS DE DESEMPENHO ==='],
       ['Indicador', 'Percentual'],
-      ['Taxa de Recuperação', `${kpis.totalDebt > 0 ? ((kpis.recoveredThisMonth / kpis.totalDebt) * 100).toFixed(1) : 0}%`],
-      ['Taxa de Negociação', `${kpis.totalDebtors > 0 ? ((kpis.activeNegotiations / kpis.totalDebtors) * 100).toFixed(1) : 0}%`],
+      ['Taxa de Recuperação', `${kpis.totalOpenAmount > 0 ? ((kpis.recoveredThisMonth / kpis.totalOpenAmount) * 100).toFixed(1) : 0}%`],
+      ['Taxa de Negociação', `${kpis.totalCustomers > 0 ? ((kpis.activeNegotiations / kpis.totalCustomers) * 100).toFixed(1) : 0}%`],
       [''],
       ['=== RESUMO FINANCEIRO ==='],
       ['Item', 'Valor'],
-      ['Total em Dívida', formatCurrency(kpis.totalDebt)],
+      ['Total em Dívida', formatCurrency(kpis.totalOpenAmount)],
       ['Recuperado no Mês', formatCurrency(kpis.recoveredThisMonth)],
-      ['Saldo Pendente', formatCurrency(kpis.totalDebt - kpis.recoveredThisMonth)],
+      ['Saldo Pendente', formatCurrency(kpis.totalOpenAmount - kpis.recoveredThisMonth)],
     ].map(row => row.join(';')).join('\n');
 
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -206,11 +96,11 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
               <span className="hidden sm:inline">Exportar</span>
               <span className="sm:hidden">Exportar</span>
             </Button>
-            <Button variant="outline" size="md" icon={Search} onClick={() => onNavigate('debtors')} className="flex-1 md:flex-initial">
+            <Button variant="outline" size="md" icon={Search} onClick={() => onNavigate('customers')} className="flex-1 md:flex-initial">
               <span className="hidden sm:inline">Buscar Aluno</span>
               <span className="sm:hidden">Buscar</span>
             </Button>
-            <Button variant="primary" size="md" icon={Plus} onClick={onCreateDebtor} className="flex-1 md:flex-initial">
+            <Button variant="primary" size="md" icon={Plus} onClick={onCreateCustomer} className="flex-1 md:flex-initial">
               <span className="hidden sm:inline">Nova Inadimplência</span>
               <span className="sm:hidden">Nova</span>
             </Button>
@@ -246,7 +136,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
             <div className="p-3 bg-blue-100 rounded-lg"><Users className="w-6 h-6 text-blue-600" /></div>
           </div>
           <p className="text-gray-600 text-sm mb-1">Total de Inadimplentes</p>
-          <p className="text-gray-900 text-[24px]">{kpis.totalDebtors}</p>
+          <p className="text-gray-900 text-[24px]">{kpis.totalCustomers}</p>
           <p className="text-gray-500 text-xs mt-2">Alunos ativos e em negociação</p>
         </div>
 
@@ -255,7 +145,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
             <div className="p-3 bg-red-100 rounded-lg"><DollarSign className="w-6 h-6 text-red-600" /></div>
           </div>
           <p className="text-gray-600 text-sm mb-1">Valor Total em Atraso</p>
-          <p className="text-red-600 text-[24px]">{formatCurrency(kpis.totalDebt)}</p>
+          <p className="text-red-600 text-[24px]">{formatCurrency(kpis.totalOpenAmount)}</p>
           <p className="text-gray-500 text-xs mt-2">Incluindo juros e multas</p>
         </div>
 
@@ -337,19 +227,19 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-gray-600 text-sm">Taxa de Recuperação</span>
-                <span className="text-gray-900 text-sm md:text-base">{kpis.totalDebt > 0 ? ((kpis.recoveredThisMonth / kpis.totalDebt) * 100).toFixed(1) : 0}%</span>
+                <span className="text-gray-900 text-sm md:text-base">{kpis.totalOpenAmount > 0 ? ((kpis.recoveredThisMonth / kpis.totalOpenAmount) * 100).toFixed(1) : 0}%</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
-                <div className="bg-green-500 h-2 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, kpis.totalDebt > 0 ? (kpis.recoveredThisMonth / kpis.totalDebt) * 100 : 0)}%` }} />
+                <div className="bg-green-500 h-2 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, kpis.totalOpenAmount > 0 ? (kpis.recoveredThisMonth / kpis.totalOpenAmount) * 100 : 0)}%` }} />
               </div>
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-gray-600 text-sm">Negociações/Total</span>
-                <span className="text-gray-900 text-sm md:text-base">{kpis.totalDebtors > 0 ? ((kpis.activeNegotiations / kpis.totalDebtors) * 100).toFixed(1) : 0}%</span>
+                <span className="text-gray-900 text-sm md:text-base">{kpis.totalCustomers > 0 ? ((kpis.activeNegotiations / kpis.totalCustomers) * 100).toFixed(1) : 0}%</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
-                <div className="bg-blue-500 h-2 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, kpis.totalDebtors > 0 ? (kpis.activeNegotiations / kpis.totalDebtors) * 100 : 0)}%` }} />
+                <div className="bg-blue-500 h-2 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, kpis.totalCustomers > 0 ? (kpis.activeNegotiations / kpis.totalCustomers) * 100 : 0)}%` }} />
               </div>
             </div>
           </div>
@@ -360,7 +250,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
           <div className="space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-gray-200">
               <span className="text-gray-600 text-sm">Total em Dívida</span>
-              <span className="text-red-600 text-sm md:text-base">{formatCurrency(kpis.totalDebt)}</span>
+              <span className="text-red-600 text-sm md:text-base">{formatCurrency(kpis.totalOpenAmount)}</span>
             </div>
             <div className="flex items-center justify-between pb-3 border-b border-gray-200">
               <span className="text-gray-600 text-sm">Recuperado no Mês</span>
@@ -368,7 +258,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateDebtor }: Dashboard
             </div>
             <div className="flex items-center justify-between">
               <span className="text-gray-600 text-sm">Saldo Pendente</span>
-              <span className="text-gray-900 text-sm md:text-base">{formatCurrency(kpis.totalDebt - kpis.recoveredThisMonth)}</span>
+              <span className="text-gray-900 text-sm md:text-base">{formatCurrency(kpis.totalOpenAmount - kpis.recoveredThisMonth)}</span>
             </div>
           </div>
         </div>

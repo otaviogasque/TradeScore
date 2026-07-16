@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'gestor' | 'operador';
+export type UserRole = 'admin' | 'gestor' | 'operador' | 'dev';
 
 export interface User {
     id: string;
@@ -6,10 +6,12 @@ export interface User {
     email: string;
     password: string;
     role: UserRole;
+    status?: string;
     department?: string;
     ddi?: string;
     phone?: string;
     createdAt: string;
+    updatedAt?: string;
 }
 
 export interface UserFilters {

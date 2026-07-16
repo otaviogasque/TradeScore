@@ -1,12 +1,13 @@
-import { IsInt, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateNegotiationDto {
   @IsUUID()
-  debtorId: string;
+  customerId: string;
 
   @IsOptional()
   @IsString()
+  @IsIn(['pendente', 'em_andamento', 'acordado', 'cancelado', 'concluido'])
   status?: string;
 
   @Type(() => Number)
@@ -29,13 +30,14 @@ export class CreateNegotiationDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(100)
   discountPercent?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  installments?: number;
+  plannedInstallments?: number;
 
   @IsOptional()
   @IsString()

@@ -11,7 +11,7 @@ export interface Permission {
 
 export type ModuleName =
     | 'dashboard'
-    | 'debtors'
+    | 'customers'
     | 'negotiations'
     | 'payment_links'
     | 'payment_methods'
@@ -25,7 +25,7 @@ export type ModuleName =
 export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
     operador: {
         dashboard:       { module: 'dashboard',       canView: true,  canCreate: false, canEdit: false, canDelete: false, canExport: false },
-        debtors:         { module: 'debtors',         canView: true,  canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
+        customers:       { module: 'customers',       canView: true,  canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
         negotiations:    { module: 'negotiations',    canView: true,  canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
         payment_links:   { module: 'payment_links',   canView: true,  canCreate: true,  canEdit: false, canDelete: false, canExport: false },
         payment_methods: { module: 'payment_methods', canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
@@ -38,7 +38,7 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
     },
     gestor: {
         dashboard:       { module: 'dashboard',       canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: true  },
-        debtors:         { module: 'debtors',         canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
+        customers:       { module: 'customers',       canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
         negotiations:    { module: 'negotiations',    canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
         payment_links:   { module: 'payment_links',   canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
         payment_methods: { module: 'payment_methods', canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
@@ -51,7 +51,20 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
     },
     admin: {
         dashboard:       { module: 'dashboard',       canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
-        debtors:         { module: 'debtors',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        customers:       { module: 'customers',       canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        negotiations:    { module: 'negotiations',    canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        payment_links:   { module: 'payment_links',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        payment_methods: { module: 'payment_methods', canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        receipts:        { module: 'receipts',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        settings:        { module: 'settings',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        users:           { module: 'users',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        audit:           { module: 'audit',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        reports:         { module: 'reports',         canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        notifications:   { module: 'notifications',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+    },
+    dev: {
+        dashboard:       { module: 'dashboard',       canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        customers:       { module: 'customers',       canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         negotiations:    { module: 'negotiations',    canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         payment_links:   { module: 'payment_links',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         payment_methods: { module: 'payment_methods', canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },

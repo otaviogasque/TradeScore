@@ -13,6 +13,7 @@ export default function SettingsPage() {
     useEffect(() => {
         const user = getCurrentUser();
         if (!user) router.push('/login');
+        else if (user.role === 'operador') router.push('/dashboard');
         else setCurrentUser(user);
     }, []);
 

@@ -21,23 +21,28 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest();
-    const authHeader = request.headers['authorization'];
-    if (authHeader) {
-      const token = authHeader.split(' ')[1];
-      if (token) {
-        try {
-          const payload = JSON.parse(
-            Buffer.from(token.split('.')[1], 'base64url').toString('utf8'),
-          );
-          const tokenId = payload.jti ?? `${payload.sub}:${payload.iat}`;
-          if (this.denylistService.has(tokenId)) {
-            throw new UnauthorizedException('Token revogado');
-          }
-        } catch (e) {
-          if (e instanceof UnauthorizedException) throw e;
+
+    // SessionCookieMiddleware já validou o Firebase session cookie e populou req.user
+    if (request.sessionUser) return true;
+
+    // Verifica denylist independente de onde o token veio (header ou cookie)
+    const bearerToken = request.headers['authorization']?.split(' ')[1];
+    const cookieToken = request.cookies?.access_token;
+    const token = bearerToken ?? cookieToken;
+    if (token) {
+      try {
+        const payload = JSON.parse(
+          Buffer.from(token.split('.')[1], 'base64url').toString('utf8'),
+        );
+        const tokenId = payload.jti ?? `${payload.sub}:${payload.iat}`;
+        if (this.denylistService.has(tokenId)) {
+          throw new UnauthorizedException('Token revogado');
         }
+      } catch (e) {
+        if (e instanceof UnauthorizedException) throw e;
       }
     }
+
     return super.canActivate(context);
   }
 }

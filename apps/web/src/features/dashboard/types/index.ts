@@ -1,8 +1,10 @@
 export interface DashboardKPIs {
-    totalDebtors: number;
-    totalDebt: number;
+    totalCustomers: number;
+    totalOpenAmount: number;
     activeNegotiations: number;
     recoveredThisMonth: number;
+    recoveredLastMonth: number;
+    recoveryGrowth: number;
 }
 
 export interface MonthlyRecovery {

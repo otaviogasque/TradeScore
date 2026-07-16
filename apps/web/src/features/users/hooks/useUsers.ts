@@ -11,7 +11,7 @@ export function useUsers() {
         setIsLoading(true);
         setError(null);
         try {
-            const data = await usersService.list();
+            const data = await usersService.listAll();
             setUsersState(data);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Erro ao carregar usuários');

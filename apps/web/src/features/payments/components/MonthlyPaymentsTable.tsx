@@ -6,15 +6,15 @@ import { Badge } from '@/components/ui/Badge';
 
 export interface PaymentData {
     id: string;
-    status: 'pendente' | 'pago' | 'expirado';
+    status: 'pendente' | 'pago' | 'expirado' | 'cancelado';
     dueDate: string;
-    debtorName: string;
+    customerName: string;
     attendantName: string;
     value: number;
     negotiationId: string;
     linkId: string;
     hasReceipt: boolean;
-    debtorId: string;
+    customerId: string;
 }
 
 interface MonthlyPaymentsTableProps {
@@ -26,9 +26,9 @@ interface MonthlyPaymentsTableProps {
     confirmingId: string | null;
     onPageChange: (page: number) => void;
     onItemsPerPageChange: (perPage: number) => void;
-    onViewNegotiation: (debtorId: string) => void;
+    onViewNegotiation: (customerId: string) => void;
     onViewLink: (linkId: string) => void;
-    onViewReceipt: (negotiationId: string, debtorName: string) => void;
+    onViewReceipt: (negotiationId: string, customerName: string) => void;
     onConfirmPayment: (payment: PaymentData) => void;
 }
 
@@ -165,12 +165,12 @@ export function MonthlyPaymentsTable({
                                                 <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
                                             </td>
                                             <td className="px-6 py-4 text-gray-900">{formatDate(payment.dueDate)}</td>
-                                            <td className="px-6 py-4 text-gray-900">{payment.debtorName}</td>
+                                            <td className="px-6 py-4 text-gray-900">{payment.customerName}</td>
                                             <td className="px-6 py-4 text-gray-600">{payment.attendantName}</td>
                                             <td className="px-6 py-4 text-gray-900 font-semibold">{formatCurrency(payment.value)}</td>
                                             <td className="px-6 py-4 text-center">
                                                 <button
-                                                    onClick={() => onViewNegotiation(payment.debtorId)}
+                                                    onClick={() => onViewNegotiation(payment.customerId)}
                                                     className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors inline-flex items-center justify-center"
                                                     title="Ver negociação"
                                                 >
@@ -188,7 +188,7 @@ export function MonthlyPaymentsTable({
                                             </td>
                                             <td className="px-6 py-4 text-center">
                                                 <button
-                                                    onClick={() => onViewReceipt(payment.negotiationId, payment.debtorName)}
+                                                    onClick={() => onViewReceipt(payment.negotiationId, payment.customerName)}
                                                     className={`p-2 rounded-lg transition-colors inline-flex items-center justify-center ${
                                                         payment.hasReceipt
                                                             ? 'text-green-600 hover:bg-green-50'

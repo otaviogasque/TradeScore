@@ -1,18 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { CommissionsRepository } from '../infra/commissions.repository';
-import { UserCommissionSummary, DEFAULT_COMMISSION_RATE } from '../domain/commission.entity';
+import { UserCommissionSummary, DEFAULT_COMMISSION_PERCENTAGE } from '../domain/commission.entity';
 
 @Injectable()
 export class GetCommissionsUseCase {
   constructor(private readonly repo: CommissionsRepository) {}
 
   async execute(startDate?: string, endDate?: string, userId?: string): Promise<UserCommissionSummary[]> {
-    const [negotiations, rates] = await Promise.all([
+    const [negotiations, rules] = await Promise.all([
       this.repo.findAllNegotiationsSettled(startDate, endDate, userId),
-      this.repo.findAllRates(),
+      this.repo.findAllRules(),
     ]);
 
-    const rateMap = new Map<string, number>(rates.map(r => [r.userId, Number(r.rate)]));
+    const ruleMap = new Map<string, number>(rules.map(r => [r.paymentMethod, Number(r.percentage)]));
 
     const byUser = new Map<string, { userName: string; negotiations: any[] }>();
     for (const neg of negotiations) {
@@ -24,15 +24,33 @@ export class GetCommissionsUseCase {
     }
 
     return Array.from(byUser.entries()).map(([uid, { userName, negotiations: negs }]) => {
-      const rate: number = rateMap.get(uid) ?? DEFAULT_COMMISSION_RATE;
-      const totalRecovered: number = negs.reduce((s: number, n: any) => s + Number(n.amountRecovered ?? 0), 0);
+      let totalRecovered = 0;
+      let totalCommission = 0;
+
+      for (const neg of negs) {
+        // Payment method agora vive em FinancialTitle, não em Customer — sem
+        // vínculo direto ainda entre Negotiation e o(s) título(s) cobertos
+        // (NegotiationInstallment), cai no rate padrão até essa cobertura ser
+        // implementada.
+        const paymentMethod = '';
+        const rate = ruleMap.get(paymentMethod) ?? DEFAULT_COMMISSION_PERCENTAGE;
+        const recovered = Number(neg.amountRecovered ?? 0);
+        totalRecovered += recovered;
+        totalCommission += (recovered * rate) / 100;
+      }
+
+      const effectiveRate =
+        totalRecovered > 0
+          ? Math.round((totalCommission / totalRecovered) * 10000) / 100
+          : 0;
+
       return {
         userId: uid,
         userName,
         totalNegotiations: negs.length,
         totalRecovered,
-        commissionRate: rate,
-        commission: (totalRecovered * rate) / 100,
+        effectiveRate,
+        commission: totalCommission,
       };
     });
   }

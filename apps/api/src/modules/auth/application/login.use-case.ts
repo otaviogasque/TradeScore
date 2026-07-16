@@ -10,6 +10,7 @@ const ROLE_MAP: Record<string, string> = {
   ADMIN: 'admin',
   MANAGER: 'gestor',
   OPERATOR: 'operador',
+  DEV: 'dev',
 };
 
 @Injectable()

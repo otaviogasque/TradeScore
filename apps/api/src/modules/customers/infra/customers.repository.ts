@@ -1,0 +1,123 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../infra/prisma/prisma.service';
+
+@Injectable()
+export class CustomersRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findAll(search?: string, createdById?: string, page = 1, limit = 25) {
+    const AND: any[] = [{ deletedAt: null }];
+    if (search) {
+      AND.push({
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { cpfCnpj: { contains: search, mode: 'insensitive' } },
+          { email: { contains: search, mode: 'insensitive' } },
+        ],
+      });
+    }
+    if (createdById) {
+      AND.push({
+        OR: [
+          { createdById },
+          { negotiations: { some: { createdById, deletedAt: null } } },
+        ],
+      });
+    }
+    const where = { AND };
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      this.prisma.customer.findMany({
+        where,
+        include: {
+          createdBy: { select: { id: true, name: true } },
+          financialTitles: {
+            where: { deletedAt: null },
+            include: { installments: { where: { deletedAt: null } } },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.customer.count({ where }),
+    ]);
+    return { data, total };
+  }
+
+  findById(id: string) {
+    return this.prisma.customer.findFirst({
+      where: { id, deletedAt: null },
+      include: {
+        financialTitles: {
+          where: { deletedAt: null },
+          include: { installments: { where: { deletedAt: null } } },
+        },
+      },
+    });
+  }
+
+  create(data: any) {
+    return this.prisma.customer.create({ data });
+  }
+
+  /**
+   * Dedupe usada pelo adapter de sincronização: email tem prioridade sobre
+   * telefone; nome nunca é usado como chave (alta taxa de falso positivo).
+   */
+  async findByIdentity(identity: { email?: string; phone?: string }) {
+    if (identity.email) {
+      const byEmail = await this.prisma.customer.findFirst({
+        where: { email: { equals: identity.email, mode: 'insensitive' }, deletedAt: null },
+      });
+      if (byEmail) return byEmail;
+    }
+    if (identity.phone) {
+      const byPhone = await this.prisma.customer.findFirst({
+        where: { phone: identity.phone, deletedAt: null },
+      });
+      if (byPhone) return byPhone;
+    }
+    return null;
+  }
+
+  update(id: string, data: any) {
+    return this.prisma.customer.update({
+      where: { id },
+      data,
+      include: {
+        financialTitles: {
+          where: { deletedAt: null },
+          include: { installments: { where: { deletedAt: null } } },
+        },
+      },
+    });
+  }
+
+  softDelete(id: string) {
+    return this.prisma.customer.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  createNote(data: { customerId: string; userId: string; content: string }) {
+    return this.prisma.customerNote.create({
+      data,
+      include: { user: { select: { id: true, name: true, role: true } } },
+    });
+  }
+
+  findNotesByCustomer(customerId: string) {
+    return this.prisma.customerNote.findMany({
+      where: { customerId },
+      include: { user: { select: { id: true, name: true, role: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  findNoteById(noteId: string) {
+    return this.prisma.customerNote.findUnique({ where: { id: noteId } });
+  }
+
+  deleteNote(noteId: string) {
+    return this.prisma.customerNote.delete({ where: { id: noteId } });
+  }
+}

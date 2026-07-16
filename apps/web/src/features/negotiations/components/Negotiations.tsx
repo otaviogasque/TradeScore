@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { User, Negotiation, Debtor } from '@/types';
+import { User, Negotiation, Customer } from '@/types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
-import { debtorsService } from '@/features/debtors/services/debtors.service';
+import { customersService } from '@/features/customers/services/customers.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
@@ -14,8 +14,8 @@ import { NegotiationTable } from './NegotiationTable';
 
 interface NegotiationsProps {
     currentUser: User;
-    onViewDebtor: (debtorId: string) => void;
-    onViewPaymentLinks?: (debtorId: string) => void;
+    onViewCustomer: (customerId: string) => void;
+    onViewPaymentLinks?: (customerId: string) => void;
     onCreateNegotiation?: () => void;
 }
 
@@ -25,8 +25,6 @@ const EMPTY_FILTERS: AdvancedFilters = {
     dataFim: '',
     valorMin: '',
     valorMax: '',
-    produtos: [],
-    paymentMethods: [],
 };
 
 const STATUS_LABEL_TO_VALUE: Record<string, string> = {
@@ -45,13 +43,13 @@ const STATUS_VALUE_TO_LABEL: Record<string, string> = {
     concluido: 'Concluído',
 };
 
-export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, onCreateNegotiation }: NegotiationsProps) {
+export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, onCreateNegotiation }: NegotiationsProps) {
     const [negotiations, setNegotiationsState] = useState<Negotiation[]>([]);
-    const [debtors, setDebtorsState] = useState<Debtor[]>([]);
+    const [customers, setCustomersState] = useState<Customer[]>([]);
 
     useEffect(() => {
         negotiationsService.list().then(data => setNegotiationsState(data)).catch(() => {});
-        debtorsService.list().then(data => setDebtorsState(data)).catch(() => {});
+        customersService.list().then(data => setCustomersState(data)).catch(() => {});
     }, []);
 
     const [currentPage, setCurrentPage] = useState(1);
@@ -66,13 +64,13 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
         if (searchTerm) {
             const term = searchTerm.toLowerCase();
             filtered = filtered.filter(neg => {
-                const debtor = debtors.find(d => d.id === neg.debtorId);
-                if (!debtor) return false;
+                const customer = customers.find(c => c.id === neg.customerId);
+                if (!customer) return false;
                 return (
-                    debtor.name.toLowerCase().includes(term) ||
-                    (debtor.email ?? '').toLowerCase().includes(term) ||
-                    (debtor.phone ?? '').includes(searchTerm) ||
-                    (debtor.cpfCnpj ?? '').includes(searchTerm)
+                    customer.name.toLowerCase().includes(term) ||
+                    (customer.email ?? '').toLowerCase().includes(term) ||
+                    (customer.phone ?? '').includes(searchTerm) ||
+                    (customer.cpfCnpj ?? '').includes(searchTerm)
                 );
             });
         }
@@ -92,24 +90,17 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
 
         if (advancedFilters.valorMin) {
             const min = parseFloat(advancedFilters.valorMin);
-            filtered = filtered.filter(neg => neg.originalAmount >= min);
+            filtered = filtered.filter(neg => (neg.originalAmount ?? 0) >= min);
         }
 
         if (advancedFilters.valorMax) {
             const max = parseFloat(advancedFilters.valorMax);
-            filtered = filtered.filter(neg => neg.originalAmount <= max);
-        }
-
-        if (advancedFilters.produtos.length > 0) {
-            filtered = filtered.filter(neg => {
-                const debtor = debtors.find(d => d.id === neg.debtorId);
-                return debtor && debtor.product && advancedFilters.produtos.includes(debtor.product);
-            });
+            filtered = filtered.filter(neg => (neg.originalAmount ?? 0) <= max);
         }
 
         filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         return filtered;
-    }, [negotiations, searchTerm, advancedFilters, debtors]);
+    }, [negotiations, searchTerm, advancedFilters, customers]);
 
     const handleSearchChange = (value: string) => {
         setSearchTerm(value);
@@ -130,31 +121,32 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
         }
 
         const headers = [
-            'Status', 'Data de Negociação', 'Nome do Aluno', 'Email', 'Telefone',
-            'CPF/CNPJ', 'Produto', 'Valor Original', 'Valor Negociado', 'Desconto',
+            'Status', 'Data de Negociação', 'Nome do Cliente', 'Email', 'Telefone',
+            'CPF/CNPJ', 'Valor Original', 'Valor Negociado', 'Desconto',
             'Valor Recuperado', 'Saldo Remanescente', 'Percentual Pago', 'Parcelas', 'Criado Por',
         ];
 
         const rows = filteredNegotiations.map(neg => {
-            const debtor = debtors.find(d => d.id === neg.debtorId);
+            const customer = customers.find(c => c.id === neg.customerId);
+            const originalAmount = neg.originalAmount ?? 0;
+            const proposedAmount = neg.proposedAmount ?? 0;
             const valorRecuperado = neg.amountRecovered || 0;
-            const saldoRemanescente = neg.remainingBalance || (neg.proposedAmount - valorRecuperado);
-            const percentualPago = neg.proposedAmount > 0 ? (valorRecuperado / neg.proposedAmount) * 100 : 0;
+            const saldoRemanescente = neg.remainingBalance ?? (proposedAmount - valorRecuperado);
+            const percentualPago = proposedAmount > 0 ? (valorRecuperado / proposedAmount) * 100 : 0;
             return [
                 STATUS_VALUE_TO_LABEL[neg.status] || neg.status,
                 formatDate(neg.createdAt),
-                debtor?.name || 'N/A',
-                debtor?.email || 'N/A',
-                debtor ? formatPhone(debtor.phone) : 'N/A',
-                debtor ? formatCPFCNPJ(debtor.cpfCnpj) : 'N/A',
-                debtor?.product || 'N/A',
-                formatCurrency(neg.originalAmount),
-                formatCurrency(neg.proposedAmount),
+                customer?.name || 'N/A',
+                customer?.email || 'N/A',
+                customer ? formatPhone(customer.phone ?? '') : 'N/A',
+                customer ? formatCPFCNPJ(customer.cpfCnpj ?? '') : 'N/A',
+                formatCurrency(originalAmount),
+                formatCurrency(proposedAmount),
                 formatCurrency(neg.discountAmount || 0),
                 formatCurrency(valorRecuperado),
                 formatCurrency(saldoRemanescente),
                 `${percentualPago.toFixed(1)}%`,
-                neg.installments,
+                neg.plannedInstallments,
                 neg.createdByName || 'N/A',
             ];
         });
@@ -176,7 +168,7 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
 
         auditService.create({
             action: 'Exportar Negociações',
-            module: 'negociacoes',
+            module: 'negociações',
             details: `Exportadas ${filteredNegotiations.length} negociações`,
         });
     };
@@ -217,12 +209,12 @@ export function Negotiations({ currentUser, onViewDebtor, onViewPaymentLinks, on
 
             <NegotiationTable
                 negotiations={filteredNegotiations}
-                debtors={debtors}
+                customers={customers}
                 currentPage={currentPage}
                 itemsPerPage={itemsPerPage}
                 onPageChange={setCurrentPage}
                 onItemsPerPageChange={(perPage) => { setItemsPerPage(perPage); setCurrentPage(1); }}
-                onViewDebtor={onViewDebtor}
+                onViewCustomer={onViewCustomer}
                 onViewPaymentLinks={onViewPaymentLinks}
             />
         </div>
