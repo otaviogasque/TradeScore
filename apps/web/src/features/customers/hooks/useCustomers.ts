@@ -13,7 +13,7 @@ export function useCustomers() {
     const loadData = async () => {
         setIsLoading(true);
         const [customerResult, userResult] = await Promise.allSettled([
-            customersService.list(),
+            customersService.list({ all: true }),
             usersService.listAll(),
         ]);
         if (customerResult.status === 'fulfilled') setCustomersState(customerResult.value);
@@ -24,7 +24,7 @@ export function useCustomers() {
 
     const refreshCustomers = async () => {
         try {
-            const data = await customersService.list();
+            const data = await customersService.list({ all: true });
             setCustomersState(data);
         } catch {
             setError('Erro ao atualizar lista');

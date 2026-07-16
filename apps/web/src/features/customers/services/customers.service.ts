@@ -1,7 +1,7 @@
 import { api } from '@/lib/api/client';
 
 export const customersService = {
-    list: async (params?: { status?: string; search?: string; page?: number; limit?: number }): Promise<any[]> => {
+    list: async (params?: { status?: string; search?: string; page?: number; limit?: number; all?: boolean }): Promise<any[]> => {
         const entries = Object.entries(params ?? {}).filter(([, v]) => v !== undefined) as [string, string | number][];
         const query = new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString();
         const res = await api.get(`/customers${query ? `?${query}` : ''}`);

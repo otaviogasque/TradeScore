@@ -38,7 +38,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     useEffect(() => {
         fetchLinks();
         negotiationsService.list().then(data => setAllNegotiations(data)).catch(() => {});
-        customersService.list().then(data => setAllCustomers(data)).catch(() => {});
+        customersService.list({ all: true }).then(data => setAllCustomers(data)).catch(() => {});
     }, []);
 
     const monthlyPayments = useMemo(() => {

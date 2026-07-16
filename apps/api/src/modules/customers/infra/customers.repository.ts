@@ -5,7 +5,7 @@ import { PrismaService } from '../../../infra/prisma/prisma.service';
 export class CustomersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(search?: string, createdById?: string, page = 1, limit = 25) {
+  private buildWhere(search?: string, createdById?: string) {
     const AND: any[] = [{ deletedAt: null }];
     if (search) {
       AND.push({
@@ -24,7 +24,11 @@ export class CustomersRepository {
         ],
       });
     }
-    const where = { AND };
+    return { AND };
+  }
+
+  async findAll(search?: string, createdById?: string, page = 1, limit = 25) {
+    const where = this.buildWhere(search, createdById);
     const skip = (page - 1) * limit;
     const [data, total] = await Promise.all([
       this.prisma.customer.findMany({
@@ -43,6 +47,25 @@ export class CustomersRepository {
       this.prisma.customer.count({ where }),
     ]);
     return { data, total };
+  }
+
+  // Sem paginação, de propósito: usada pela tela de Gestão de Inadimplentes,
+  // que faz busca/filtros avançados/paginação inteiramente client-side sobre
+  // a base completa (os filtros dependem de status/openAmount derivados, que
+  // não são colunas — ver deriveCustomerSummary). Mesmo formato de retorno de
+  // findAll, só sem skip/take.
+  findAllUnpaginated(search?: string, createdById?: string) {
+    return this.prisma.customer.findMany({
+      where: this.buildWhere(search, createdById),
+      include: {
+        createdBy: { select: { id: true, name: true } },
+        financialTitles: {
+          where: { deletedAt: null },
+          include: { installments: { where: { deletedAt: null } } },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   // Sem paginação, de propósito: usada pelo dashboard para agregar contagens/

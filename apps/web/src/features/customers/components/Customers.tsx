@@ -214,8 +214,7 @@ export function Customers({
     const handleModalSuccess = async () => {
         await refreshCustomers();
         if (editingFromDetail && editingCustomer) {
-            const fresh = await customersService.list();
-            const updated = fresh.find((c: Customer) => c.id === editingCustomer.id);
+            const updated = await customersService.get(editingCustomer.id).catch(() => null);
             if (updated) setSelectedCustomer(updated);
             setShowDetailView(true);
             setEditingFromDetail(false);

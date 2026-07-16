@@ -60,7 +60,7 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
 
     useEffect(() => { fetchNegotiations(); }, [fetchNegotiations]);
     useEffect(() => {
-        customersService.list().then(data => setCustomersState(data)).catch(() => {});
+        customersService.list({ all: true }).then(data => setCustomersState(data)).catch(() => {});
     }, []);
 
     const handleDelete = async (negotiation: Negotiation) => {
