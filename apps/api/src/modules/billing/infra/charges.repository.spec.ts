@@ -216,6 +216,38 @@ describe('ChargesRepository', () => {
     });
   });
 
+  describe('confirmManual', () => {
+    it('marca a charge como CONFIRMED, confirma o payment e loga o evento com quem confirmou', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ id: 'payment-1', status: 'PENDING' });
+
+      const result = await repository.confirmManual('charge-1', 'user-1');
+
+      expect(tx.charge.update).toHaveBeenCalledWith({ where: { id: 'charge-1' }, data: { status: 'CONFIRMED' } });
+      expect(tx.payment.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'payment-1' }, data: expect.objectContaining({ status: 'CONFIRMED' }) }),
+      );
+      expect(tx.paymentEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          paymentId: 'payment-1',
+          chargeId: 'charge-1',
+          type: 'PAYMENT_CONFIRMED',
+          payload: expect.objectContaining({ confirmedManuallyBy: 'user-1' }),
+        }),
+      });
+      expect(result).toEqual({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+    });
+
+    it('não atualiza o payment de novo quando já está CONFIRMED', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ id: 'payment-1', status: 'CONFIRMED' });
+
+      await repository.confirmManual('charge-1', 'user-1');
+
+      expect(tx.payment.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('applyStatusFromGateway', () => {
     it('confirma o payment quando status é CONFIRMED e o payment ainda não estava confirmado', async () => {
       tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
