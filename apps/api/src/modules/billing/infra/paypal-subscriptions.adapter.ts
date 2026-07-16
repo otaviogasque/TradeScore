@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ChargeStatus } from '@prisma/client';
 import { PaypalHttpClient } from '../../../infra/paypal/paypal-http.client';
+import { mapPaypalSubscriptionStatusToChargeStatus } from '../domain/paypal-status-mapping';
 
 // Fluxo recorrente/parcelado do PayPal (Billing Plans + Subscriptions) — diferente
 // de Orders (uma cobrança única): o cliente aprova UMA VEZ, e o PayPal cobra
@@ -22,7 +24,7 @@ export interface PaypalSubscriptionResult {
 }
 
 export interface PaypalSubscriptionStatus {
-  status: string;
+  status: ChargeStatus;
   raw: unknown;
 }
 
@@ -117,7 +119,7 @@ export class PaypalSubscriptionsAdapter {
       'GET',
       `/v1/billing/subscriptions/${subscriptionId}`,
     );
-    return { status: response.status, raw: response };
+    return { status: mapPaypalSubscriptionStatusToChargeStatus(response.status), raw: response };
   }
 
   // Diferente de uma Order (que nunca chega a cobrar nada até ser capturada — sem

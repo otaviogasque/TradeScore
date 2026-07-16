@@ -85,13 +85,13 @@ describe('PaypalSubscriptionsAdapter', () => {
   });
 
   describe('getSubscription', () => {
-    it('consulta o status atual da assinatura', async () => {
+    it('consulta e mapeia o status atual da assinatura (ACTIVE -> CONFIRMED)', async () => {
       http.request.mockResolvedValue({ id: 'sub-1', status: 'ACTIVE' });
 
       const result = await adapter.getSubscription('sub-1');
 
       expect(http.request).toHaveBeenCalledWith('GET', '/v1/billing/subscriptions/sub-1');
-      expect(result.status).toBe('ACTIVE');
+      expect(result.status).toBe('CONFIRMED');
     });
   });
 

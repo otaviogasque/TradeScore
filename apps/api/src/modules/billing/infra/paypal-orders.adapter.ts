@@ -85,4 +85,16 @@ export class PaypalOrdersAdapter {
       raw: response as unknown as Prisma.InputJsonValue,
     };
   }
+
+  // Usado por "Atualizar status" — só é útil pra ver se o cliente já aprovou
+  // (status muda pra APPROVED) sem ter voltado ainda pro TradeScore pra capturar.
+  // Depois de capturada, o status real já foi resolvido pelo retorno do cliente.
+  async getOrder(orderId: string): Promise<PaypalCaptureResult> {
+    const response = await this.http.request<PaypalOrderResponse>('GET', `/v2/checkout/orders/${orderId}`);
+
+    return {
+      status: mapPaypalOrderStatusToChargeStatus(response.status),
+      raw: response as unknown as Prisma.InputJsonValue,
+    };
+  }
 }
