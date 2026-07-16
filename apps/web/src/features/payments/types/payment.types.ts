@@ -36,6 +36,9 @@ export interface PaymentLink {
     deletedAt?: string | null;
 }
 
+/** Só relevante quando method="cartao_credito" — ver PaymentMethod.gateway. */
+export type PaymentMethodGateway = 'ASAAS' | 'CIELO' | 'PAYPAL';
+
 export interface PaymentMethod {
     id: string;
     name: string;
@@ -44,6 +47,12 @@ export interface PaymentMethod {
     minInstallmentValue: number;
     type: PaymentMethodType;
     method: string;
+    /**
+     * Só definido quando method="cartao_credito" — decide para qual gateway a
+     * cobrança vai quando esta forma de pagamento é escolhida numa negociação
+     * (CreateNegotiation.tsx). Ausente/undefined = comportamento padrão (Asaas).
+     */
+    gateway?: PaymentMethodGateway;
     isInstantPayment: boolean;
     exclusiveToCountry?: string;
     bankName?: string;

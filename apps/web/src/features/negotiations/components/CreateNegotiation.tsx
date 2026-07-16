@@ -5,6 +5,8 @@ import { User, Customer, PaymentMethod } from '@/types';
 import { auditService } from '@/features/audit/services/audit.service';
 import { toast } from 'sonner';
 import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
+import { billingService } from '@/features/payments/services/billing.service';
+import { ChargeMethod, NegotiationChargePlanItem } from '@/features/payments/types/charge.types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { validateNegotiationSimulation, NegotiationFormErrors } from '@/features/negotiations/schemas/negotiation-schema';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
@@ -36,6 +38,29 @@ interface PaymentSimulation {
   discountPercent: number;
   originalValue: number;
 }
+
+// Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
+// catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
+// "Formas de Pagamento", não é mais escolhido aqui na negociação.
+const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
+  ASAAS: 'bg-sky-100 text-sky-700',
+  CIELO: 'bg-orange-100 text-orange-700',
+  PAYPAL: 'bg-indigo-100 text-indigo-700',
+};
+
+const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
+  ASAAS: 'Asaas',
+  CIELO: 'Cielo',
+  PAYPAL: 'PayPal',
+};
+
+// Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
+// ChargeMethod do billing — só os 3 com gateway configurado nesta epic.
+const CATALOG_METHOD_TO_CHARGE_METHOD: Record<string, ChargeMethod | undefined> = {
+  pix: 'PIX',
+  boleto: 'BOLETO',
+  cartao_credito: 'CREDIT_CARD',
+};
 
 const CurrencyFormattedInput = ({
   value,
@@ -103,6 +128,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const [showAddPaymentMethodModal, setShowAddPaymentMethodModal] = useState(false);
   const [savedNegotiationId, setSavedNegotiationId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isGeneratingLinks, setIsGeneratingLinks] = useState(false);
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
 
   useEffect(() => {
@@ -222,8 +248,42 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     }
   };
 
-  const handleGeneratePaymentLinks = () => {
+  const handleGeneratePaymentLinks = async () => {
     if (!savedNegotiationId) { toast.error('Por favor, salve a negociação como rascunho primeiro.'); return; }
+    if (isGeneratingLinks) return;
+
+    const items = paymentSimulations
+      .map((sim): NegotiationChargePlanItem | null => {
+        const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
+        // Só formas marcadas como "automatico" no catálogo devem gerar cobrança real
+        // via gateway — "manual" é processado fora do sistema (não deve chamar a Asaas).
+        if (catalogPaymentMethod?.type !== 'automatico') return null;
+        const method = CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method];
+        if (!method) return null;
+        return {
+          method,
+          totalValue: sim.totalValue,
+          installments: sim.installments,
+          firstDueDate: sim.firstInstallmentDate,
+          // Só faz diferença para method=CREDIT_CARD — vem do catálogo (a forma de
+          // pagamento escolhida já define o gateway), ignorado pelo backend para
+          // os demais métodos.
+          gateway: method === 'CREDIT_CARD' ? (catalogPaymentMethod.gateway ?? 'ASAAS') : undefined,
+        };
+      })
+      .filter((item): item is NegotiationChargePlanItem => item !== null);
+
+    setIsGeneratingLinks(true);
+    try {
+      if (items.length > 0) {
+        await billingService.generateNegotiationCharges(savedNegotiationId, items);
+      }
+    } catch {
+      toast.error('Erro ao gerar cobranças. As formas de pagamento sem cobrança podem ser geradas depois na tela de gerenciamento.');
+    } finally {
+      setIsGeneratingLinks(false);
+    }
+
     if (onNavigateToLinks) onNavigateToLinks(savedNegotiationId);
   };
 
@@ -335,6 +395,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Forma de Pagamento</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Gateway</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">À vista</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Mín. Entrada (R$)</th>
                   <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor Total (R$)</th>
@@ -346,9 +407,37 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {paymentSimulations.map((sim) => (
+                {paymentSimulations.map((sim) => {
+                  const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
+                  const isCreditCardRow = catalogPaymentMethod?.method === 'cartao_credito';
+                  // Só formas "automatico" no catálogo geram cobrança real ao clicar em
+                  // "Gerar Links de Pagamento" (ver handleGeneratePaymentLinks) — se for
+                  // "manual", a linha é silenciosamente ignorada, mesmo com gateway
+                  // selecionado. Avisa aqui em vez de deixar passar despercebido.
+                  const isAutomatic = catalogPaymentMethod?.type === 'automatico';
+                  return (
                   <tr key={sim.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
+                    <td className="px-4 py-3">
+                      {isCreditCardRow ? (
+                        isAutomatic ? (
+                          // Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
+                          // configurado em "Formas de Pagamento") — aqui é só leitura.
+                          <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[catalogPaymentMethod?.gateway ?? 'ASAAS']}`}>
+                            {GATEWAY_LABELS[catalogPaymentMethod?.gateway ?? 'ASAAS']}
+                          </span>
+                        ) : (
+                          <span
+                            className="text-amber-600 text-xs"
+                            title='Esta forma de pagamento está marcada como "Manual" no catálogo — nenhuma cobrança será gerada automaticamente ao clicar em "Gerar Links de Pagamento". Marque-a como "Automático" em Formas de Pagamento se quiser cobrar via Asaas/Cielo.'
+                          >
+                            Manual — sem cobrança automática
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-gray-400 text-xs">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-1 rounded text-xs ${sim.isInstant ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
                         {sim.isInstant ? 'SIM' : 'NÃO'}
@@ -415,7 +504,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -437,8 +527,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={isSaving || savedNegotiationId !== null || paymentSimulations.length === 0}>
               {isSaving ? 'Salvando...' : savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
             </Button>
-            <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId}>
-              Gerar Links de Pagamento
+            <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId || isGeneratingLinks}>
+              {isGeneratingLinks ? 'Gerando cobranças...' : 'Gerar Links de Pagamento'}
             </Button>
           </div>
         </div>

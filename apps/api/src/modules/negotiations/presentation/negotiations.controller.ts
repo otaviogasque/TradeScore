@@ -8,6 +8,8 @@ import { UpdateNegotiationUseCase } from '../application/update-negotiation.use-
 import { CloseNegotiationUseCase } from '../application/close-negotiation.use-case';
 import { ArchiveNegotiationUseCase } from '../application/archive-negotiation.use-case';
 import { DeleteNegotiationUseCase } from '../application/delete-negotiation.use-case';
+import { ListDiscardedNegotiationsUseCase } from '../application/list-discarded-negotiations.use-case';
+import { RestoreNegotiationUseCase } from '../application/restore-negotiation.use-case';
 import { ListNegotiationNotesUseCase } from '../application/list-negotiation-notes.use-case';
 import { CreateNegotiationNoteUseCase } from '../application/create-negotiation-note.use-case';
 import { DeleteNegotiationNoteUseCase } from '../application/delete-negotiation-note.use-case';
@@ -26,6 +28,8 @@ export class NegotiationsController {
     private readonly closeNegotiationUseCase: CloseNegotiationUseCase,
     private readonly archiveNegotiationUseCase: ArchiveNegotiationUseCase,
     private readonly deleteNegotiationUseCase: DeleteNegotiationUseCase,
+    private readonly listDiscardedNegotiationsUseCase: ListDiscardedNegotiationsUseCase,
+    private readonly restoreNegotiationUseCase: RestoreNegotiationUseCase,
     private readonly listNotesUseCase: ListNegotiationNotesUseCase,
     private readonly createNoteUseCase: CreateNegotiationNoteUseCase,
     private readonly deleteNoteUseCase: DeleteNegotiationNoteUseCase,
@@ -47,6 +51,13 @@ export class NegotiationsController {
   @Get('lock')
   getLock(@Query('customerId') customerId: string) {
     return this.listNegotiationsUseCase.getActiveLock(customerId);
+  }
+
+  // Precisa vir antes de @Get(':id') — senão "discarded" seria capturado como um id.
+  @Get('discarded')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  listDiscarded(@Query('customerId') customerId?: string) {
+    return this.listDiscardedNegotiationsUseCase.execute(customerId);
   }
 
   @Get(':id')
@@ -82,6 +93,12 @@ export class NegotiationsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteNegotiationUseCase.execute(id);
+  }
+
+  @Post(':id/restore')
+  @Roles('ADMIN', 'DEV')
+  restore(@Param('id') id: string) {
+    return this.restoreNegotiationUseCase.execute(id);
   }
 
   @Get(':id/notes')

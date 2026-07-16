@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { PaymentMethod, PaymentMethodType, PaymentMethodMethod } from '@/types';
+import { PaymentMethod, PaymentMethodType, PaymentMethodMethod, PaymentMethodGateway } from '@/types';
 import { Download, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
@@ -10,6 +10,7 @@ export interface PaymentMethodPayload {
     name: string;
     type: PaymentMethodType;
     method: PaymentMethodMethod;
+    gateway?: PaymentMethodGateway;
     enabled: boolean;
     isInstantPayment: boolean;
     maxInstallments: number;
@@ -25,6 +26,7 @@ interface FormState {
     name: string;
     type: PaymentMethodType;
     method: PaymentMethodMethod;
+    gateway: PaymentMethodGateway | '';
     enabled: boolean;
     isInstantPayment: boolean;
     maxInstallments: number;
@@ -43,6 +45,7 @@ const DEFAULT_FORM: FormState = {
     minInstallmentValue: 1.0,
     type: 'manual',
     method: 'transferencia_bancaria',
+    gateway: '',
     isInstantPayment: false,
     exclusiveToCountry: '',
     bankName: '',
@@ -71,6 +74,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
             minInstallmentValue: editingMethod.minInstallmentValue,
             type: editingMethod.type,
             method: editingMethod.method as PaymentMethodMethod,
+            gateway: editingMethod.gateway ?? '',
             isInstantPayment: editingMethod.isInstantPayment,
             exclusiveToCountry: editingMethod.exclusiveToCountry || '',
             bankName: editingMethod.bankName || '',
@@ -90,6 +94,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
         try {
             await onSave({
                 ...formData,
+                gateway: formData.method === 'cartao_credito' && formData.gateway ? formData.gateway : undefined,
                 exclusiveToCountry: formData.exclusiveToCountry || undefined,
                 bankName: formData.bankName || undefined,
                 bankAccount: formData.bankAccount || undefined,
@@ -142,6 +147,27 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             type="text"
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                            required
+                        />
+
+                        {formData.method === 'cartao_credito' && (
+                            <FloatingLabelSelect
+                                label="Gateway"
+                                value={formData.gateway}
+                                onChange={(e) => setFormData({ ...formData, gateway: e.target.value as PaymentMethodGateway })}
+                            >
+                                <option value="" disabled hidden></option>
+                                <option value="ASAAS">Asaas (cobrança direta)</option>
+                                <option value="CIELO">Cielo (cliente preenche o cartão pelo link)</option>
+                                <option value="PAYPAL">PayPal (redirecionamento hospedado)</option>
+                            </FloatingLabelSelect>
+                        )}
+
+                        <FloatingLabelInput
+                            label="Máx. de Parcelas"
+                            type="number"
+                            value={formData.maxInstallments}
+                            onChange={(e) => setFormData({ ...formData, maxInstallments: Math.max(1, parseInt(e.target.value) || 1) })}
                             required
                         />
 

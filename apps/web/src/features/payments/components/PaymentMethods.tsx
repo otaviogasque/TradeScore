@@ -13,6 +13,18 @@ interface PaymentMethodsProps {
     currentUser: User;
 }
 
+const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
+    ASAAS: 'bg-sky-100 text-sky-700',
+    CIELO: 'bg-orange-100 text-orange-700',
+    PAYPAL: 'bg-indigo-100 text-indigo-700',
+};
+
+const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
+    ASAAS: 'Asaas',
+    CIELO: 'Cielo',
+    PAYPAL: 'PayPal',
+};
+
 export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const [paymentMethods, setPaymentMethodsState] = useState<PaymentMethod[]>([]);
     const [showModal, setShowModal] = useState(false);
@@ -152,6 +164,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
                                 <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Tipo</th>
+                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Gateway</th>
                                 <th className="px-6 py-3 text-right text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
                             </tr>
                         </thead>
@@ -171,6 +184,15 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     <td className="px-6 py-4 text-gray-900">{method.maxInstallments}</td>
                                     <td className="px-6 py-4 text-gray-900">{formatCurrency(method.minInstallmentValue)}</td>
                                     <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
+                                    <td className="px-6 py-4">
+                                        {method.method === 'cartao_credito' ? (
+                                            <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[method.gateway ?? 'ASAAS']}`}>
+                                                {GATEWAY_LABELS[method.gateway ?? 'ASAAS']}
+                                            </span>
+                                        ) : (
+                                            <span className="text-gray-400 text-xs">—</span>
+                                        )}
+                                    </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                                             {canEditInModule(currentUser.role, 'payment_methods') && (

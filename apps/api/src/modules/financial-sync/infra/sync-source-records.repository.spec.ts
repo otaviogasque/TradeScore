@@ -2,11 +2,11 @@ import { SyncSourceRecordsRepository } from './sync-source-records.repository';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 describe('SyncSourceRecordsRepository', () => {
-  let prisma: { syncSourceRecord: { findMany: jest.Mock; createMany: jest.Mock } };
+  let prisma: { syncSourceRecord: { findMany: jest.Mock; createMany: jest.Mock; count: jest.Mock } };
   let repository: SyncSourceRecordsRepository;
 
   beforeEach(() => {
-    prisma = { syncSourceRecord: { findMany: jest.fn(), createMany: jest.fn() } };
+    prisma = { syncSourceRecord: { findMany: jest.fn(), createMany: jest.fn(), count: jest.fn() } };
     repository = new SyncSourceRecordsRepository(prisma as unknown as PrismaService);
   });
 
@@ -71,6 +71,35 @@ describe('SyncSourceRecordsRepository', () => {
       expect(prisma.syncSourceRecord.findMany).toHaveBeenCalledTimes(3);
       expect(result.size).toBe(45000);
       expect(result.get('group-0')).toBe('title-group-0');
+    });
+  });
+
+  describe('findByRun', () => {
+    it('busca registros ERROR por padrão, paginados', async () => {
+      prisma.syncSourceRecord.findMany.mockResolvedValue([{ id: 'rec-1', action: 'ERROR' }]);
+      prisma.syncSourceRecord.count.mockResolvedValue(1);
+
+      const result = await repository.findByRun('run-1');
+
+      expect(prisma.syncSourceRecord.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { syncRunId: 'run-1', action: 'ERROR' }, skip: 0, take: 25 }),
+      );
+      expect(result).toEqual({ data: [{ id: 'rec-1', action: 'ERROR' }], total: 1, page: 1, limit: 25 });
+    });
+
+    it('aceita uma action diferente e pagina corretamente', async () => {
+      prisma.syncSourceRecord.findMany.mockResolvedValue([]);
+      prisma.syncSourceRecord.count.mockResolvedValue(0);
+
+      await repository.findByRun('run-1', { action: 'CREATED', page: 2, limit: 10 });
+
+      expect(prisma.syncSourceRecord.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { syncRunId: 'run-1', action: 'CREATED' },
+          skip: 10,
+          take: 10,
+        }),
+      );
     });
   });
 });

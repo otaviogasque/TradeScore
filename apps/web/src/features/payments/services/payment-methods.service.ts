@@ -8,6 +8,7 @@ export const paymentMethodsService = {
         name: string;
         type: string;
         method: string;
+        gateway?: string;
         enabled?: boolean;
         isInstantPayment?: boolean;
         maxInstallments?: number;
@@ -23,6 +24,7 @@ export const paymentMethodsService = {
         name: string;
         type: string;
         method: string;
+        gateway: string;
         enabled: boolean;
         isInstantPayment: boolean;
         maxInstallments: number;

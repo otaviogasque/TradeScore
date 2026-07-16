@@ -14,6 +14,16 @@ export const negotiationsService = {
 
     archive: (id: string) => api.put(`/negotiations/${id}/archive`, {}),
 
+    // Soft-delete (reversível — ver listDiscarded/restore abaixo).
+    remove: (id: string) => api.delete(`/negotiations/${id}`),
+
+    listDiscarded: (params?: { customerId?: string }) => {
+        const query = new URLSearchParams(params as any).toString();
+        return api.get(`/negotiations/discarded${query ? `?${query}` : ''}`);
+    },
+
+    restore: (id: string) => api.post(`/negotiations/${id}/restore`, {}),
+
     checkLock: (customerId: string): Promise<{ lockedById: string | null; lockedByName: string | null }> =>
         api.get(`/negotiations/lock?customerId=${customerId}`),
 

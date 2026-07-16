@@ -26,6 +26,7 @@ export type {
     PaymentStatus,
     PaymentMethodType,
     PaymentMethodMethod,
+    PaymentMethodGateway,
     PaymentLink,
     PaymentMethod,
     PaymentLinkFilters,

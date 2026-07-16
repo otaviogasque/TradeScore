@@ -83,7 +83,7 @@ export function Customers({
     useEffect(() => {
         if (openPaymentLinksForCustomer) {
             const customer = customers.find(c => c.id === openPaymentLinksForCustomer);
-            if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setShowPaymentLinks(true); }
+            if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setSelectedNegotiationId(null); setShowPaymentLinks(true); }
         }
     }, [openPaymentLinksForCustomer, customers]);
 
@@ -202,6 +202,7 @@ export function Customers({
     const handleShowPaymentLinks = (customer: Customer) => {
         setSelectedCustomer(customer);
         setShowDetailView(false);
+        setSelectedNegotiationId(null);
         setShowPaymentLinks(true);
     };
 
@@ -303,6 +304,7 @@ export function Customers({
                 customer={selectedCustomer}
                 currentUser={currentUser}
                 onBack={handleBackFromPaymentLinks}
+                negotiationId={selectedNegotiationId ?? undefined}
             />
         );
     }

@@ -1,7 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { SyncRunType } from '@prisma/client';
 import { BigQueryInadimplentesAdapter } from '../infra/bigquery-inadimplentes.adapter';
 import { SyncRunsRepository } from '../infra/sync-runs.repository';
+import { SyncLockRepository } from '../infra/sync-lock.repository';
 import { SyncSourceRecordInput, SyncSourceRecordsRepository } from '../infra/sync-source-records.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
@@ -29,21 +30,38 @@ function installmentCorrelationKey(part: { sequenceNumber: number; dueDate: Date
 
 @Injectable()
 export class RunFinancialSyncUseCase {
+  private readonly logger = new Logger(RunFinancialSyncUseCase.name);
+
   constructor(
     private readonly adapter: BigQueryInadimplentesAdapter,
     private readonly syncRunsRepository: SyncRunsRepository,
     private readonly syncSourceRecordsRepository: SyncSourceRecordsRepository,
     private readonly customersRepository: CustomersRepository,
     private readonly financialTitlesRepository: FinancialTitlesRepository,
+    private readonly syncLockRepository: SyncLockRepository,
   ) {}
 
   async execute(type: SyncRunType, triggeredById?: string) {
-    const running = await this.syncRunsRepository.findRunning();
-    if (running) {
+    const acquired = await this.syncLockRepository.tryAcquire();
+    if (!acquired) {
+      const running = await this.syncRunsRepository.findRunning();
+      const minutesRunning = running
+        ? Math.round((Date.now() - new Date(running.startedAt).getTime()) / 60000)
+        : null;
+      this.logger.warn(
+        `Sincronização já em execução (run ${running?.id ?? 'desconhecida'}, iniciada há ${minutesRunning ?? '?'} min) — nova tentativa bloqueada. Recuperação manual via POST /financial-sync/runs/:id/force-fail se a run estiver travada.`,
+      );
       throw new ConflictException('Já existe uma sincronização em execução.');
     }
 
-    const syncRun = await this.syncRunsRepository.create({ type, triggeredById });
+    let syncRun: Awaited<ReturnType<SyncRunsRepository['create']>>;
+    try {
+      syncRun = await this.syncRunsRepository.create({ type, triggeredById });
+    } catch (error) {
+      await this.syncLockRepository.release();
+      throw error;
+    }
+    await this.syncLockRepository.attach(syncRun.id);
 
     let createdCount = 0;
     let skippedCount = 0;
@@ -116,6 +134,7 @@ export class RunFinancialSyncUseCase {
         skippedCount,
         errorCount,
       });
+      await this.syncLockRepository.release();
       return toSyncRunResponse(finished);
     } catch (error: any) {
       await this.syncSourceRecordsRepository.createMany(ledger);
@@ -126,6 +145,7 @@ export class RunFinancialSyncUseCase {
         errorCount,
         errorMessage: error?.message ?? 'Erro desconhecido durante a sincronização',
       });
+      await this.syncLockRepository.release();
       throw error;
     }
   }

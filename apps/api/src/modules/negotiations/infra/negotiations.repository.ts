@@ -41,6 +41,25 @@ export class NegotiationsRepository {
     });
   }
 
+  // Só para o fluxo de restaurar — precisa encontrar a negociação MESMO já
+  // descartada (findById normal filtra deletedAt: null e nunca a encontraria).
+  findByIdIncludingDeleted(id: string) {
+    return this.prisma.negotiation.findFirst({
+      where: { id },
+      include: { createdBy: { select: { id: true, name: true } }, customer: true },
+    });
+  }
+
+  findAllDiscarded(customerId?: string) {
+    const where: any = { deletedAt: { not: null } };
+    if (customerId) where.customerId = customerId;
+    return this.prisma.negotiation.findMany({
+      where,
+      include: { createdBy: { select: { id: true, name: true } } },
+      orderBy: { deletedAt: 'desc' },
+    });
+  }
+
   softDelete(id: string) {
     return this.prisma.negotiation.update({ where: { id }, data: { deletedAt: new Date() } });
   }
@@ -51,6 +70,10 @@ export class NegotiationsRepository {
       data: { archivedAt: new Date() },
       include: { createdBy: { select: { id: true, name: true } } },
     });
+  }
+
+  restore(id: string) {
+    return this.prisma.negotiation.update({ where: { id }, data: { deletedAt: null } });
   }
 
   create(data: any) {

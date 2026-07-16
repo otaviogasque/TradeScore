@@ -10,6 +10,9 @@ import { SessionCookieMiddleware } from './shared/middlewares/session-cookie.mid
 import { CsrfMiddleware } from './shared/middlewares/csrf.middleware';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { BigQueryModule } from './infra/bigquery/bigquery.module';
+import { AsaasModule } from './infra/asaas/asaas.module';
+import { CieloModule } from './infra/cielo/cielo.module';
+import { PaypalModule } from './infra/paypal/paypal.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -17,6 +20,7 @@ import { FinancialTitlesModule } from './modules/financial-titles/financial-titl
 import { FinancialSyncModule } from './modules/financial-sync/financial-sync.module';
 import { NegotiationsModule } from './modules/negotiations/negotiations.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { ReceiptsModule } from './modules/receipts/receipts.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -35,6 +39,9 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     SharedModule,
     PrismaModule,
     BigQueryModule,
+    AsaasModule,
+    CieloModule,
+    PaypalModule,
     AuthModule,
     UsersModule,
     CustomersModule,
@@ -42,6 +49,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     FinancialSyncModule,
     NegotiationsModule,
     PaymentsModule,
+    BillingModule,
     ReceiptsModule,
     ReportsModule,
     NotificationsModule,

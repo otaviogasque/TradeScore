@@ -307,7 +307,9 @@ export function CustomerFormModal({
 
         const payload = {
             name: formData.name,
-            cpfCnpj: formData.cpfCnpj || undefined,
+            // O backend exige só dígitos (/^\d{11}$|^\d{14}$/) — a máscara visual
+            // (123.456.789-01) precisa ser removida antes de enviar.
+            cpfCnpj: formData.cpfCnpj ? formData.cpfCnpj.replace(/\D/g, '') : undefined,
             email: formData.email || undefined,
             ddi: formData.ddi || undefined,
             phone: formData.phone || undefined,
@@ -417,13 +419,18 @@ export function CustomerFormModal({
                                     </div>
                                 </div>
                                 <FloatingLabelInput
-                                    label="CPF"
+                                    label="CPF/CNPJ"
                                     type="text"
                                     value={formData.cpfCnpj}
                                     onChange={(e) => {
-                                        const digits = e.target.value.replace(/\D/g, '').slice(0, 11);
+                                        // Backend aceita 11 dígitos (CPF) ou 14 (CNPJ) — detecta pelo
+                                        // tamanho digitado e aplica a máscara correspondente.
+                                        const digits = e.target.value.replace(/\D/g, '').slice(0, 14);
                                         let formatted = digits;
-                                        if (digits.length > 9) formatted = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6,9)}-${digits.slice(9)}`;
+                                        if (digits.length > 11) {
+                                            if (digits.length > 12) formatted = `${digits.slice(0,2)}.${digits.slice(2,5)}.${digits.slice(5,8)}/${digits.slice(8,12)}-${digits.slice(12)}`;
+                                            else formatted = `${digits.slice(0,2)}.${digits.slice(2,5)}.${digits.slice(5,8)}/${digits.slice(8)}`;
+                                        } else if (digits.length > 9) formatted = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6,9)}-${digits.slice(9)}`;
                                         else if (digits.length > 6) formatted = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6)}`;
                                         else if (digits.length > 3) formatted = `${digits.slice(0,3)}.${digits.slice(3)}`;
                                         setField('cpfCnpj', formatted);

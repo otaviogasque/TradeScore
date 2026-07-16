@@ -1,5 +1,6 @@
-import { IsBoolean, IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
+import { PaymentGateway } from '@prisma/client';
 
 export class UpdatePaymentMethodDto {
   @IsOptional()
@@ -13,6 +14,11 @@ export class UpdatePaymentMethodDto {
   @IsOptional()
   @IsString()
   method?: string;
+
+  // Só relevante quando method="cartao_credito" — ver comentário no schema.prisma.
+  @IsOptional()
+  @IsEnum(PaymentGateway)
+  gateway?: PaymentGateway;
 
   @IsOptional()
   @IsBoolean()

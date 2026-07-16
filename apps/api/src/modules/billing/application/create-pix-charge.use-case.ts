@@ -1,0 +1,80 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { createHash } from 'crypto';
+import { PaymentEventType, Prisma } from '@prisma/client';
+import { PaymentsRepository } from '../infra/payments.repository';
+import { ChargesRepository } from '../infra/charges.repository';
+import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import {
+  PAYMENT_GATEWAY_ADAPTER,
+  PaymentGatewayAdapter,
+} from '../domain/payment-gateway.adapter';
+import { CreateGatewayChargeDto } from '../presentation/create-gateway-charge.dto';
+import { mapAsaasErrorToHttpException } from '../../../infra/asaas/asaas-errors';
+
+@Injectable()
+export class CreatePixChargeUseCase {
+  constructor(
+    private readonly negotiationsRepository: NegotiationsRepository,
+    private readonly chargesRepository: ChargesRepository,
+    private readonly paymentsRepository: PaymentsRepository,
+    @Inject(PAYMENT_GATEWAY_ADAPTER)
+    private readonly gateway: PaymentGatewayAdapter,
+  ) {}
+
+  async execute(dto: CreateGatewayChargeDto) {
+    const negotiation = await this.negotiationsRepository.findById(dto.negotiationId);
+    if (!negotiation) {
+      throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
+    }
+
+    const idempotencyKey = createHash('sha256')
+      .update(`${dto.negotiationId}:PIX:${dto.amount}:${dto.dueDate}`)
+      .digest('hex');
+
+    const existing = await this.chargesRepository.findActiveByIdempotencyKey(idempotencyKey);
+    if (existing) return existing;
+
+    let result;
+    try {
+      result = await this.gateway.createPixCharge({
+        customer: {
+          id: negotiation.customer.id,
+          name: negotiation.customer.name,
+          cpfCnpj: negotiation.customer.cpfCnpj,
+          email: negotiation.customer.email,
+          phone: negotiation.customer.phone,
+        },
+        amount: dto.amount,
+        dueDate: dto.dueDate,
+        externalReference: idempotencyKey,
+        description: dto.description,
+      });
+    } catch (error) {
+      throw mapAsaasErrorToHttpException(error);
+    }
+
+    const events: PaymentEventType[] = ['CHARGE_CREATED'];
+    if (result.pixCopyPaste || result.pixQrCode) events.push('PIX_GENERATED');
+
+    const { charge } = await this.paymentsRepository.createWithCharge({
+      customerId: negotiation.customerId,
+      negotiationId: negotiation.id,
+      totalAmount: dto.amount,
+      gateway: 'ASAAS',
+      charge: {
+        method: 'PIX',
+        amount: dto.amount,
+        dueDate: new Date(dto.dueDate),
+        gateway: 'ASAAS',
+        externalChargeId: result.externalChargeId,
+        pixCopyPaste: result.pixCopyPaste,
+        pixQrCode: result.pixQrCode,
+        idempotencyKey,
+        metadata: dto.description ? ({ description: dto.description } as Prisma.InputJsonValue) : undefined,
+      },
+      chargeEvents: events,
+    });
+
+    return charge;
+  }
+}
