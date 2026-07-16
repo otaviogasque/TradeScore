@@ -409,7 +409,13 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
               <tbody className="divide-y divide-gray-200">
                 {paymentSimulations.map((sim) => {
                   const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
-                  const isCreditCardRow = catalogPaymentMethod?.method === 'cartao_credito';
+                  // PIX e boleto não têm alternativa de gateway hoje — sempre vão pra
+                  // Asaas por baixo dos panos (só cartão escolhe entre Asaas/Cielo/PayPal).
+                  // Mesmo assim mostra isso explicitamente, em vez de deixar a coluna vazia
+                  // como se não tivesse gateway nenhum vinculado.
+                  const chargeMethod = catalogPaymentMethod ? CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method] : undefined;
+                  const isGatewaySupportedRow = Boolean(chargeMethod);
+                  const rowGateway = chargeMethod === 'CREDIT_CARD' ? (catalogPaymentMethod?.gateway ?? 'ASAAS') : 'ASAAS';
                   // Só formas "automatico" no catálogo geram cobrança real ao clicar em
                   // "Gerar Links de Pagamento" (ver handleGeneratePaymentLinks) — se for
                   // "manual", a linha é silenciosamente ignorada, mesmo com gateway
@@ -419,17 +425,17 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                   <tr key={sim.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
                     <td className="px-4 py-3">
-                      {isCreditCardRow ? (
+                      {isGatewaySupportedRow ? (
                         isAutomatic ? (
                           // Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
                           // configurado em "Formas de Pagamento") — aqui é só leitura.
-                          <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[catalogPaymentMethod?.gateway ?? 'ASAAS']}`}>
-                            {GATEWAY_LABELS[catalogPaymentMethod?.gateway ?? 'ASAAS']}
+                          <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
+                            {GATEWAY_LABELS[rowGateway]}
                           </span>
                         ) : (
                           <span
                             className="text-amber-600 text-xs"
-                            title='Esta forma de pagamento está marcada como "Manual" no catálogo — nenhuma cobrança será gerada automaticamente ao clicar em "Gerar Links de Pagamento". Marque-a como "Automático" em Formas de Pagamento se quiser cobrar via Asaas/Cielo.'
+                            title='Esta forma de pagamento está marcada como "Manual" no catálogo — nenhuma cobrança será gerada automaticamente ao clicar em "Gerar Links de Pagamento". Marque-a como "Automático" em Formas de Pagamento se quiser cobrar automaticamente.'
                           >
                             Manual — sem cobrança automática
                           </span>
