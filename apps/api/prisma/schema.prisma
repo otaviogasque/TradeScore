@@ -115,6 +115,7 @@ enum PaymentGateway {
   MERCADO_PAGO
   MANUAL
   CIELO
+  PAYPAL
 }
 
 enum PaymentAttemptStatus {

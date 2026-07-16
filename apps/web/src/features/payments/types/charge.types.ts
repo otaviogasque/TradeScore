@@ -16,7 +16,7 @@ export type ChargeStatus =
 
 export type ChargeMethod = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'DEBIT_CARD';
 
-export type ChargeGateway = 'ASAAS' | 'MERCADO_PAGO' | 'MANUAL' | 'CIELO';
+export type ChargeGateway = 'ASAAS' | 'MERCADO_PAGO' | 'MANUAL' | 'CIELO' | 'PAYPAL';
 
 export interface Charge {
     id: string;
@@ -47,8 +47,10 @@ export interface NegotiationChargePlanItem {
      * Opcional — só relevante quando method=CREDIT_CARD. Ausente/ASAAS preserva o
      * comportamento padrão (cobrança direta via Asaas). CIELO cria a cobrança
      * PENDING, sem dado de cartão — o cliente final preenche depois pelo link
-     * público do checkout (CieloCardPaymentForm), não suporta installments > 1
-     * ainda nesse fluxo em lote.
+     * público do checkout (CieloCardPaymentForm). PAYPAL: à vista (installments=1)
+     * gera uma order com link de aprovação hospedado pelo PayPal; parcelado
+     * (installments>1) vira uma assinatura mensal (Subscriptions) — o cliente
+     * aprova uma vez e o PayPal cobra sozinho todo mês, sem link novo por parcela.
      */
     gateway?: ChargeGateway;
 }

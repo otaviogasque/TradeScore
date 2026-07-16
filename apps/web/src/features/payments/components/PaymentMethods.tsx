@@ -13,6 +13,18 @@ interface PaymentMethodsProps {
     currentUser: User;
 }
 
+const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
+    ASAAS: 'bg-sky-100 text-sky-700',
+    CIELO: 'bg-orange-100 text-orange-700',
+    PAYPAL: 'bg-indigo-100 text-indigo-700',
+};
+
+const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
+    ASAAS: 'Asaas',
+    CIELO: 'Cielo',
+    PAYPAL: 'PayPal',
+};
+
 export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const [paymentMethods, setPaymentMethodsState] = useState<PaymentMethod[]>([]);
     const [showModal, setShowModal] = useState(false);
@@ -173,8 +185,8 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                 <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
                                 <td className="px-6 py-4">
                                     {method.method === 'cartao_credito' ? (
-                                        <span className={`px-2 py-1 rounded-md text-xs font-medium ${method.gateway === 'CIELO' ? 'bg-orange-100 text-orange-700' : 'bg-sky-100 text-sky-700'}`}>
-                                            {method.gateway === 'CIELO' ? 'Cielo' : 'Asaas'}
+                                        <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[method.gateway ?? 'ASAAS']}`}>
+                                            {GATEWAY_LABELS[method.gateway ?? 'ASAAS']}
                                         </span>
                                     ) : (
                                         <span className="text-gray-400 text-xs">—</span>

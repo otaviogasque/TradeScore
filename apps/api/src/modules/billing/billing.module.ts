@@ -5,12 +5,20 @@ import { NegotiationChargePlansController } from './presentation/negotiation-cha
 import { CheckoutLinkController } from './presentation/checkout-link.controller';
 import { PublicCheckoutController } from './presentation/public-checkout.controller';
 import { CieloChargesController } from './presentation/cielo-charges.controller';
+import { PaypalWebhookController } from './presentation/paypal-webhook.controller';
 import { GenerateCheckoutLinkUseCase } from './application/generate-checkout-link.use-case';
 import { GetPublicCheckoutUseCase } from './application/get-public-checkout.use-case';
 import { SubmitPublicCieloCardPaymentUseCase } from './application/submit-public-cielo-card-payment.use-case';
 import { CreateCieloCardChargeUseCase } from './application/create-cielo-card-charge.use-case';
 import { CreatePendingCieloCardChargeUseCase } from './application/create-pending-cielo-card-charge.use-case';
 import { CieloAdapter } from './infra/cielo.adapter';
+import { CreatePaypalOrderChargeUseCase } from './application/create-paypal-order-charge.use-case';
+import { CapturePaypalOrderChargeUseCase } from './application/capture-paypal-order-charge.use-case';
+import { CreatePaypalSubscriptionChargeUseCase } from './application/create-paypal-subscription-charge.use-case';
+import { PaypalOrdersAdapter } from './infra/paypal-orders.adapter';
+import { PaypalSubscriptionsAdapter } from './infra/paypal-subscriptions.adapter';
+import { PaypalWebhooksAdapter } from './infra/paypal-webhooks.adapter';
+import { HandlePaypalWebhookUseCase } from './application/handle-paypal-webhook.use-case';
 import { CreateChargeUseCase } from './application/create-charge.use-case';
 import { CancelChargeUseCase } from './application/cancel-charge.use-case';
 import { GetChargeUseCase } from './application/get-charge.use-case';
@@ -40,6 +48,7 @@ import { CustomersModule } from '../customers/customers.module';
     CheckoutLinkController,
     PublicCheckoutController,
     CieloChargesController,
+    PaypalWebhookController,
   ],
   providers: [
     GenerateCheckoutLinkUseCase,
@@ -48,6 +57,13 @@ import { CustomersModule } from '../customers/customers.module';
     CreateCieloCardChargeUseCase,
     CreatePendingCieloCardChargeUseCase,
     CieloAdapter,
+    CreatePaypalOrderChargeUseCase,
+    CapturePaypalOrderChargeUseCase,
+    CreatePaypalSubscriptionChargeUseCase,
+    PaypalOrdersAdapter,
+    PaypalSubscriptionsAdapter,
+    PaypalWebhooksAdapter,
+    HandlePaypalWebhookUseCase,
     CreateChargeUseCase,
     CancelChargeUseCase,
     GetChargeUseCase,

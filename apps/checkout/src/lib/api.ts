@@ -9,7 +9,7 @@ export type ChargeStatus =
   | "CANCELLED"
   | "REFUNDED";
 
-export type ChargeGateway = "ASAAS" | "MERCADO_PAGO" | "MANUAL" | "CIELO";
+export type ChargeGateway = "ASAAS" | "MERCADO_PAGO" | "MANUAL" | "CIELO" | "PAYPAL";
 
 export interface PublicCharge {
   id: string;
@@ -66,6 +66,13 @@ export interface CieloCardChargeResult {
   amount: string;
 }
 
+export interface PaypalCaptureResult {
+  id: string;
+  method: ChargeMethod;
+  status: ChargeStatus;
+  amount: string;
+}
+
 // Sem cookies/sessão — a única credencial é o token assinado que vem na própria URL
 // compartilhada pelo operador (ver plano técnico do checkout público). O link é por
 // cobrança (chargeId), não por negociação.
@@ -113,6 +120,29 @@ export async function submitCieloCardPayment(
     throw new CheckoutApiError(
       res.status,
       body?.message ?? "Não foi possível processar o pagamento com cartão.",
+    );
+  }
+
+  return body;
+}
+
+// Chamado pela página de retorno do PayPal (depois que o cliente aprova a order no
+// site do PayPal e é redirecionado de volta) — captura o pagamento de verdade.
+export async function capturePaypalOrder(
+  chargeId: string,
+  token: string,
+): Promise<PaypalCaptureResult> {
+  const res = await fetch(
+    `/api/public/charges/${chargeId}/paypal/capture?token=${encodeURIComponent(token)}`,
+    { method: "POST" },
+  );
+
+  const body = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    throw new CheckoutApiError(
+      res.status,
+      body?.message ?? "Não foi possível confirmar o pagamento com o PayPal.",
     );
   }
 

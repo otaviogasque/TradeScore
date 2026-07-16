@@ -12,6 +12,7 @@ const PAYABLE_STATUSES = new Set(["PENDING", "PROCESSING"]);
 // sem tentar embutir.
 export function CardSection({ charge }: { charge: PublicCharge }) {
   const isPayable = PAYABLE_STATUSES.has(charge.status) && Boolean(charge.checkoutUrl);
+  const isPaypal = charge.gateway === "PAYPAL";
 
   return (
     <div className="rounded-lg border border-[var(--border)] bg-white p-6">
@@ -23,7 +24,9 @@ export function CardSection({ charge }: { charge: PublicCharge }) {
       {isPayable ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-[var(--muted)]">
-            Você será redirecionado para a página segura de pagamento com cartão.
+            {isPaypal
+              ? "Você será redirecionado para o PayPal para aprovar o pagamento."
+              : "Você será redirecionado para a página segura de pagamento com cartão."}
           </p>
           <a
             href={charge.checkoutUrl!}
@@ -31,7 +34,7 @@ export function CardSection({ charge }: { charge: PublicCharge }) {
             rel="noopener noreferrer"
             className="inline-block rounded-md bg-[var(--primary)] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[var(--primary-hover)]"
           >
-            Pagar com cartão
+            {isPaypal ? "Pagar com PayPal" : "Pagar com cartão"}
           </a>
         </div>
       ) : (

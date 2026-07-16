@@ -39,6 +39,70 @@ describe('ChargesRepository', () => {
     });
   });
 
+  describe('setCheckoutInfo', () => {
+    it('grava externalChargeId e checkoutUrl sem tocar em status', async () => {
+      prisma.charge.update.mockResolvedValue({ id: 'charge-1', externalChargeId: 'order-1', checkoutUrl: 'https://paypal.com/x' });
+
+      const result = await repository.setCheckoutInfo('charge-1', { externalChargeId: 'order-1', checkoutUrl: 'https://paypal.com/x' });
+
+      expect(prisma.charge.update).toHaveBeenCalledWith({
+        where: { id: 'charge-1' },
+        data: { externalChargeId: 'order-1', checkoutUrl: 'https://paypal.com/x' },
+      });
+      expect(result).toEqual({ id: 'charge-1', externalChargeId: 'order-1', checkoutUrl: 'https://paypal.com/x' });
+    });
+  });
+
+  describe('linkSubscriptionCharges', () => {
+    it('grava o subscriptionId em todas as charges e o checkoutUrl só na primeira', async () => {
+      prisma.charge.updateMany = jest.fn().mockResolvedValue({ count: 3 });
+      prisma.charge.update.mockResolvedValue({ id: 'charge-1', checkoutUrl: 'https://paypal.com/approve/sub-1' });
+
+      const result = await repository.linkSubscriptionCharges(['charge-1', 'charge-2', 'charge-3'], {
+        subscriptionId: 'sub-1',
+        checkoutUrl: 'https://paypal.com/approve/sub-1',
+      });
+
+      expect(prisma.charge.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['charge-1', 'charge-2', 'charge-3'] } },
+        data: { externalChargeId: 'sub-1' },
+      });
+      expect(prisma.charge.update).toHaveBeenCalledWith({
+        where: { id: 'charge-1' },
+        data: { checkoutUrl: 'https://paypal.com/approve/sub-1' },
+      });
+      expect(result).toEqual({ id: 'charge-1', checkoutUrl: 'https://paypal.com/approve/sub-1' });
+    });
+  });
+
+  describe('findNextPendingBySubscriptionId', () => {
+    it('busca a parcela pendente mais antiga dessa assinatura', async () => {
+      prisma.charge.findFirst = jest.fn().mockResolvedValue({ id: 'charge-2', status: 'PENDING' });
+
+      const result = await repository.findNextPendingBySubscriptionId('sub-1');
+
+      expect(prisma.charge.findFirst).toHaveBeenCalledWith({
+        where: { externalChargeId: 'sub-1', gateway: 'PAYPAL', status: 'PENDING' },
+        orderBy: { dueDate: 'asc' },
+      });
+      expect(result).toEqual({ id: 'charge-2', status: 'PENDING' });
+    });
+  });
+
+  describe('findAllPendingBySubscriptionId', () => {
+    it('lista todas as parcelas ainda pendentes dessa assinatura', async () => {
+      prisma.charge.findMany = jest.fn().mockResolvedValue([{ id: 'charge-2' }, { id: 'charge-3' }]);
+
+      const result = await repository.findAllPendingBySubscriptionId('sub-1');
+
+      expect(prisma.charge.findMany).toHaveBeenCalledWith({
+        where: { externalChargeId: 'sub-1', gateway: 'PAYPAL', status: 'PENDING' },
+        orderBy: { dueDate: 'asc' },
+      });
+      expect(result).toEqual([{ id: 'charge-2' }, { id: 'charge-3' }]);
+    });
+  });
+
   describe('linkToPlan', () => {
     it('associa a charge ao plano de cobrança da negociação', async () => {
       prisma.charge.update.mockResolvedValue({ id: 'charge-1', negotiationChargePlanId: 'plan-1' });

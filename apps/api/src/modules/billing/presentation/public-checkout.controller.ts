@@ -3,6 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../../shared/decorators/public.decorator';
 import { GetPublicCheckoutUseCase } from '../application/get-public-checkout.use-case';
 import { SubmitPublicCieloCardPaymentUseCase } from '../application/submit-public-cielo-card-payment.use-case';
+import { CapturePaypalOrderChargeUseCase } from '../application/capture-paypal-order-charge.use-case';
 import { CreatePublicCieloCardChargeDto } from './create-public-cielo-card-charge.dto';
 
 // Único ponto de entrada do checkout público — protegido pelo token assinado (não
@@ -14,6 +15,7 @@ export class PublicCheckoutController {
   constructor(
     private readonly getPublicCheckoutUseCase: GetPublicCheckoutUseCase,
     private readonly submitPublicCieloCardPaymentUseCase: SubmitPublicCieloCardPaymentUseCase,
+    private readonly capturePaypalOrderChargeUseCase: CapturePaypalOrderChargeUseCase,
   ) {}
 
   @Get(':chargeId')
@@ -37,5 +39,14 @@ export class PublicCheckoutController {
     @Body() dto: CreatePublicCieloCardChargeDto,
   ) {
     return this.submitPublicCieloCardPaymentUseCase.execute(chargeId, token, dto.card);
+  }
+
+  // Chamado pela página de retorno do PayPal (depois que o cliente aprova a order
+  // no site do PayPal e é redirecionado de volta) — captura o pagamento de verdade.
+  @Post(':chargeId/paypal/capture')
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  capturePaypal(@Param('chargeId') chargeId: string, @Query('token') token: string | undefined) {
+    return this.capturePaypalOrderChargeUseCase.execute(chargeId, token);
   }
 }
