@@ -20,7 +20,12 @@ export function SearchCustomerModal({ isOpen, onClose, onSelectCustomer }: Searc
 
     useEffect(() => {
         if (!isOpen) return;
-        customersService.list(searchTerm ? { search: searchTerm } : undefined).then(data => setCustomers(data)).catch(() => {});
+        // Sem busca: pega a base inteira (cacheada — ver ListCustomersUseCase),
+        // senão a lista inicial mostrava só a primeira página (25 clientes).
+        // Com busca: usa a paginação/filtro do backend, rápido por natureza
+        // (poucos resultados), sem cair no full-scan cacheado a cada tecla.
+        const params = searchTerm ? { search: searchTerm } : { all: true as const };
+        customersService.list(params).then(data => setCustomers(data)).catch(() => {});
     }, [isOpen, searchTerm]);
 
     const inadimplenteCustomers = useMemo(() => {
