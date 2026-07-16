@@ -2,12 +2,23 @@ import { NegotiationChargePlansRepository } from './negotiation-charge-plans.rep
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 describe('NegotiationChargePlansRepository', () => {
-  let prisma: { negotiationChargePlan: { create: jest.Mock; update: jest.Mock } };
+  let prisma: { negotiationChargePlan: { create: jest.Mock; update: jest.Mock; findUnique: jest.Mock } };
   let repository: NegotiationChargePlansRepository;
 
   beforeEach(() => {
-    prisma = { negotiationChargePlan: { create: jest.fn(), update: jest.fn() } };
+    prisma = { negotiationChargePlan: { create: jest.fn(), update: jest.fn(), findUnique: jest.fn() } };
     repository = new NegotiationChargePlansRepository(prisma as unknown as PrismaService);
+  });
+
+  describe('findById', () => {
+    it('busca o plano pelo id', async () => {
+      prisma.negotiationChargePlan.findUnique.mockResolvedValue({ id: 'plan-1', negotiationId: 'neg-1' });
+
+      const result = await repository.findById('plan-1');
+
+      expect(prisma.negotiationChargePlan.findUnique).toHaveBeenCalledWith({ where: { id: 'plan-1' } });
+      expect(result).toEqual({ id: 'plan-1', negotiationId: 'neg-1' });
+    });
   });
 
   describe('create', () => {

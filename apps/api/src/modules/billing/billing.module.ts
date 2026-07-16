@@ -40,9 +40,11 @@ import { AsaasAdapter } from './infra/asaas.adapter';
 import { PAYMENT_GATEWAY_ADAPTER } from './domain/payment-gateway.adapter';
 import { NegotiationsModule } from '../negotiations/negotiations.module';
 import { CustomersModule } from '../customers/customers.module';
+import { ReceiptsModule } from '../receipts/receipts.module';
+import { ConfirmManualChargeUseCase } from './application/confirm-manual-charge.use-case';
 
 @Module({
-  imports: [NegotiationsModule, CustomersModule],
+  imports: [NegotiationsModule, CustomersModule, ReceiptsModule],
   controllers: [
     ChargesController,
     PaymentsController,
@@ -80,6 +82,7 @@ import { CustomersModule } from '../customers/customers.module';
     RefreshChargeStatusUseCase,
     GenerateNegotiationChargesUseCase,
     ListNegotiationChargePlansUseCase,
+    ConfirmManualChargeUseCase,
     PaymentsRepository,
     ChargesRepository,
     NegotiationChargePlansRepository,

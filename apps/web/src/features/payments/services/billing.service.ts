@@ -42,6 +42,14 @@ export const billingService = {
         api.post(`/billing/charges/${chargeId}/cancel`, {}),
 
     /**
+     * Confirma manualmente uma cobrança gateway=MANUAL (equivalente ao "Finalizar"
+     * do sistema antigo) — o backend exige que já exista um comprovante validado
+     * (módulo receipts) pra esta negociação, senão recusa com 409.
+     */
+    confirmManualCharge: (chargeId: string): Promise<Charge> =>
+        api.post(`/billing/charges/${chargeId}/confirm-manual`, {}),
+
+    /**
      * Gera as cobranças de uma negociação a partir das formas de pagamento
      * configuradas (CreateNegotiation.tsx) — cada item vira 1+ Charges
      * (parcelamento nativo do gateway quando installments > 1).

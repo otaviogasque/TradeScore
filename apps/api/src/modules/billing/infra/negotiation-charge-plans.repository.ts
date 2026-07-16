@@ -22,9 +22,16 @@ export class NegotiationChargePlansRepository {
     return this.prisma.negotiationChargePlan.update({ where: { id }, data: { status } });
   }
 
-  // Todo item configurado numa negociação vira um plano, mesmo os "manuais" que
-  // nunca geram Charge (ficam SKIPPED) — é a única forma de saber que essa forma de
-  // pagamento foi configurada, já que ela nunca aparece na lista de Charges.
+  findById(id: string) {
+    return this.prisma.negotiationChargePlan.findUnique({ where: { id } });
+  }
+
+  // Todo item configurado numa negociação vira um plano. Os "manuais" também geram
+  // Charge normalmente hoje (gateway=MANUAL, ver GenerateNegotiationChargesUseCase) —
+  // só fica SKIPPED o método sem nenhum gateway automático nem confirmação manual
+  // aplicável (config inconsistente no catálogo). Mesmo assim mantém a listagem por
+  // plano: é a única forma de saber que uma forma de pagamento foi configurada mesmo
+  // quando a tentativa de gerar cobrança falhou (FAILED) ou foi pulada (SKIPPED).
   findAllByNegotiationId(negotiationId: string) {
     return this.prisma.negotiationChargePlan.findMany({
       where: { negotiationId },

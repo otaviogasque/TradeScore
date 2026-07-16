@@ -163,6 +163,31 @@ export class ChargesRepository {
     return charge;
   }
 
+  // Confirmação manual (botão "Confirmar recebimento" — cobrança gateway=MANUAL,
+  // após comprovante validado). Não reusa applyStatusFromGateway: aqui não existe
+  // rawPayload de gateway nenhum, e a transição só acontece PENDING → CONFIRMED.
+  confirmManual(chargeId: string, confirmedByUserId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const charge = await tx.charge.update({ where: { id: chargeId }, data: { status: 'CONFIRMED' } });
+
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
+      if (payment.status !== 'CONFIRMED') {
+        await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'CONFIRMED', paidAt: new Date() } });
+      }
+
+      await tx.paymentEvent.create({
+        data: {
+          paymentId: charge.paymentId,
+          chargeId,
+          type: 'PAYMENT_CONFIRMED',
+          payload: { confirmedManuallyBy: confirmedByUserId, confirmedAt: new Date().toISOString() },
+        },
+      });
+
+      return charge;
+    });
+  }
+
   cancel(chargeId: string) {
     return this.prisma.$transaction(async (tx) => {
       const charge = await tx.charge.update({

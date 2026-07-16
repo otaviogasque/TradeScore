@@ -30,9 +30,10 @@ export class NegotiationChargePlanItemDto {
   firstDueDate: string;
 
   // Opcional — ausente/omitido preserva o comportamento já existente (Asaas via
-  // PAYMENT_GATEWAY_ADAPTER). Só method=CREDIT_CARD + gateway=CIELO tem um caminho
-  // próprio hoje (ver GenerateNegotiationChargesUseCase); qualquer outra combinação
-  // é ignorada e cai no comportamento padrão.
+  // PAYMENT_GATEWAY_ADAPTER). method=CREDIT_CARD + gateway=CIELO/PAYPAL tem um
+  // caminho próprio (ver GenerateNegotiationChargesUseCase); gateway=MANUAL (forma
+  // de pagamento "manual" no catálogo, qualquer method) cria a Charge sem chamar
+  // nenhum gateway externo — confirmação depende de comprovante validado.
   @IsOptional()
   @IsEnum(PaymentGateway)
   gateway?: PaymentGateway;

@@ -14,7 +14,7 @@ export type ChargeStatus =
     | 'CANCELLED'
     | 'REFUNDED';
 
-export type ChargeMethod = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'DEBIT_CARD';
+export type ChargeMethod = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'BANK_TRANSFER' | 'OTHER';
 
 export type ChargeGateway = 'ASAAS' | 'MERCADO_PAGO' | 'MANUAL' | 'CIELO' | 'PAYPAL';
 
@@ -58,10 +58,11 @@ export interface NegotiationChargePlanItem {
 export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 'FAILED';
 
 /**
- * Registro de TODO item configurado numa negociação (mesmo os "manuais", que nunca
- * geram Charge — ficam SKIPPED). Só leitura, usado pra tela de gerenciamento mostrar
- * até o que não tem cobrança/link automático, já que a lista de Charges (acima)
- * nunca teria como saber que essas formas de pagamento existem.
+ * Registro de TODO item configurado numa negociação. As formas "manuais" também
+ * viram Charge normalmente hoje (gateway=MANUAL — aparecem na lista de Charges,
+ * não aqui). Só ficam SKIPPED os métodos sem nenhum gateway automático nem
+ * confirmação manual aplicável (config inconsistente no catálogo). Só leitura,
+ * usado pra tela de gerenciamento mostrar até o que teve a tentativa pulada/falhou.
  */
 export interface NegotiationChargePlanRecord {
     id: string;
