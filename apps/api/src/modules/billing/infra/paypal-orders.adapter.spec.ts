@@ -78,4 +78,15 @@ describe('PaypalOrdersAdapter', () => {
       expect(result.status).toBe('FAILED');
     });
   });
+
+  describe('getOrder', () => {
+    it('consulta a order e mapeia o status atual', async () => {
+      http.request.mockResolvedValue({ id: 'order-1', status: 'APPROVED' });
+
+      const result = await adapter.getOrder('order-1');
+
+      expect(http.request).toHaveBeenCalledWith('GET', '/v2/checkout/orders/order-1');
+      expect(result.status).toBe('PROCESSING');
+    });
+  });
 });

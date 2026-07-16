@@ -8,6 +8,8 @@ import {
 import { mapAsaasErrorToHttpException } from '../../../infra/asaas/asaas-errors';
 import { CieloAdapter } from '../infra/cielo.adapter';
 import { mapCieloErrorToHttpException } from '../../../infra/cielo/cielo-errors';
+import { PaypalSubscriptionsAdapter } from '../infra/paypal-subscriptions.adapter';
+import { mapPaypalErrorToHttpException } from '../../../infra/paypal/paypal-errors';
 
 @Injectable()
 export class CancelChargeUseCase {
@@ -19,6 +21,7 @@ export class CancelChargeUseCase {
     // infra/cielo.adapter.ts) — usada só para o caminho de cancelamento de
     // cobranças criadas via o endpoint paralelo da Cielo.
     private readonly cielo: CieloAdapter,
+    private readonly paypalSubscriptions: PaypalSubscriptionsAdapter,
   ) {}
 
   async execute(chargeId: string) {
@@ -41,6 +44,18 @@ export class CancelChargeUseCase {
         await this.cielo.cancelCharge(charge.externalChargeId);
       } catch (error) {
         throw mapCieloErrorToHttpException(error);
+      }
+    } else if (charge.gateway === 'PAYPAL' && charge.externalChargeId) {
+      // Só assinaturas (Subscriptions) têm o que cancelar de verdade no PayPal — uma
+      // Order (à vista) ainda não capturada nunca chega a cobrar nada, então cancelar
+      // só localmente já é suficiente (ela simplesmente expira sozinha lá).
+      const isSubscription = (charge.metadata as { totalCycles?: number } | null)?.totalCycles !== undefined;
+      if (isSubscription) {
+        try {
+          await this.paypalSubscriptions.cancelSubscription(charge.externalChargeId);
+        } catch (error) {
+          throw mapPaypalErrorToHttpException(error);
+        }
       }
     }
 
