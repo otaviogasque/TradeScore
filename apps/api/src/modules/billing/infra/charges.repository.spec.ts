@@ -103,6 +103,17 @@ describe('ChargesRepository', () => {
     });
   });
 
+  describe('findByExternalChargeId', () => {
+    it('busca a charge pelo id externo (usado pelo webhook da Asaas)', async () => {
+      prisma.charge.findFirst = jest.fn().mockResolvedValue({ id: 'charge-1', externalChargeId: 'pay_1' });
+
+      const result = await repository.findByExternalChargeId('pay_1');
+
+      expect(prisma.charge.findFirst).toHaveBeenCalledWith({ where: { externalChargeId: 'pay_1' } });
+      expect(result).toEqual({ id: 'charge-1', externalChargeId: 'pay_1' });
+    });
+  });
+
   describe('linkToPlan', () => {
     it('associa a charge ao plano de cobrança da negociação', async () => {
       prisma.charge.update.mockResolvedValue({ id: 'charge-1', negotiationChargePlanId: 'plan-1' });
