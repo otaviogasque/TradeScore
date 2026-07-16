@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PaymentGateway } from '@prisma/client';
+import { PaymentGateway, InstallmentDateRule } from '@prisma/client';
 import { PaymentMethodsRepository } from '../infra/payment-methods.repository';
 import { toPaymentMethodResponse } from '../domain/payments.entity';
 
@@ -21,6 +21,10 @@ export class UpdatePaymentMethodUseCase {
     bankAccount: string;
     bankAgency: string;
     pixKey: string;
+    externalAccount: string;
+    externalSubCategory: string;
+    externalTypePayment: string;
+    installmentDateRule: InstallmentDateRule;
   }>) {
     const pm = await this.repo.update(id, data);
     return toPaymentMethodResponse(pm);

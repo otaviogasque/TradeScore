@@ -27,6 +27,7 @@ export type {
     PaymentMethodType,
     PaymentMethodMethod,
     PaymentMethodGateway,
+    PaymentMethodInstallmentDateRule,
     PaymentLink,
     PaymentMethod,
     PaymentLinkFilters,
