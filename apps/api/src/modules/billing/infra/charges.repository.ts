@@ -17,6 +17,12 @@ export class ChargesRepository {
     });
   }
 
+  // Usado pelo webhook da Asaas — o evento só carrega o id da Asaas (payment.id),
+  // não o id interno da nossa Charge.
+  findByExternalChargeId(externalChargeId: string) {
+    return this.prisma.charge.findFirst({ where: { externalChargeId } });
+  }
+
   // PayPal (Orders) precisa da Charge já criada (pra ter um id de embutir no
   // return_url) antes de poder criar a order — diferente de Asaas/Cielo, que
   // recebem o resultado do gateway antes de persistir. Só grava o id/link
