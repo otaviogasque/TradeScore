@@ -6,6 +6,7 @@ import { CheckoutLinkController } from './presentation/checkout-link.controller'
 import { PublicCheckoutController } from './presentation/public-checkout.controller';
 import { CieloChargesController } from './presentation/cielo-charges.controller';
 import { PaypalWebhookController } from './presentation/paypal-webhook.controller';
+import { AsaasWebhookController } from './presentation/asaas-webhook.controller';
 import { GenerateCheckoutLinkUseCase } from './application/generate-checkout-link.use-case';
 import { GetPublicCheckoutUseCase } from './application/get-public-checkout.use-case';
 import { SubmitPublicCieloCardPaymentUseCase } from './application/submit-public-cielo-card-payment.use-case';
@@ -19,6 +20,7 @@ import { PaypalOrdersAdapter } from './infra/paypal-orders.adapter';
 import { PaypalSubscriptionsAdapter } from './infra/paypal-subscriptions.adapter';
 import { PaypalWebhooksAdapter } from './infra/paypal-webhooks.adapter';
 import { HandlePaypalWebhookUseCase } from './application/handle-paypal-webhook.use-case';
+import { HandleAsaasWebhookUseCase } from './application/handle-asaas-webhook.use-case';
 import { CreateChargeUseCase } from './application/create-charge.use-case';
 import { CancelChargeUseCase } from './application/cancel-charge.use-case';
 import { GetChargeUseCase } from './application/get-charge.use-case';
@@ -49,6 +51,7 @@ import { CustomersModule } from '../customers/customers.module';
     PublicCheckoutController,
     CieloChargesController,
     PaypalWebhookController,
+    AsaasWebhookController,
   ],
   providers: [
     GenerateCheckoutLinkUseCase,
@@ -64,6 +67,7 @@ import { CustomersModule } from '../customers/customers.module';
     PaypalSubscriptionsAdapter,
     PaypalWebhooksAdapter,
     HandlePaypalWebhookUseCase,
+    HandleAsaasWebhookUseCase,
     CreateChargeUseCase,
     CancelChargeUseCase,
     GetChargeUseCase,
