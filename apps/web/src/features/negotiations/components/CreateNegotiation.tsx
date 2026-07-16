@@ -276,7 +276,16 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     setIsGeneratingLinks(true);
     try {
       if (items.length > 0) {
-        await billingService.generateNegotiationCharges(savedNegotiationId, items);
+        // O backend nunca lança um erro HTTP por item que falhou — captura
+        // internamente e devolve 200 com o motivo em cada resultado (results[].error).
+        // Sem ler isso aqui, a mensagem real do gateway se perdia: a tela só mostrava
+        // um erro genérico (ou nada), e não tinha nenhum log de exceção pra procurar.
+        const results: Array<{ plan: { method: string; status: string }; error?: string }> =
+          await billingService.generateNegotiationCharges(savedNegotiationId, items);
+        const failed = results.filter((r) => r.plan?.status === 'FAILED');
+        failed.forEach((r) => {
+          toast.error(`Falha ao gerar cobrança (${r.plan.method}): ${r.error ?? 'motivo não informado pelo gateway'}`);
+        });
       }
     } catch {
       toast.error('Erro ao gerar cobranças. As formas de pagamento sem cobrança podem ser geradas depois na tela de gerenciamento.');
