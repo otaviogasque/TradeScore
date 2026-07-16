@@ -19,3 +19,10 @@ export const CLOSEABLE_STATUSES: NegotiationStatus[] = [
   NegotiationStatus.IN_PROGRESS,
   NegotiationStatus.AGREED,
 ];
+
+// Só negociações em estado terminal podem ser arquivadas — evita esconder
+// da listagem padrão uma negociação ainda ativa/acionável.
+export const ARCHIVABLE_STATUSES: NegotiationStatus[] = [
+  NegotiationStatus.COMPLETED,
+  NegotiationStatus.CANCELLED,
+];

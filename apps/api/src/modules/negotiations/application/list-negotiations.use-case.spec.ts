@@ -48,7 +48,7 @@ describe('ListNegotiationsUseCase', () => {
 
     await useCase.execute(undefined, undefined, OPERATOR_A);
 
-    expect(mockRepo.findAll).toHaveBeenCalledWith(undefined, undefined, OPERATOR_A);
+    expect(mockRepo.findAll).toHaveBeenCalledWith(undefined, undefined, OPERATOR_A, undefined);
   });
 
   it('não filtra por createdById quando undefined (MANAGER/ADMIN)', async () => {
@@ -56,7 +56,7 @@ describe('ListNegotiationsUseCase', () => {
 
     await useCase.execute(undefined, undefined, undefined);
 
-    expect(mockRepo.findAll).toHaveBeenCalledWith(undefined, undefined, undefined);
+    expect(mockRepo.findAll).toHaveBeenCalledWith(undefined, undefined, undefined, undefined);
   });
 
   it('combina filtro customerId + createdById — OPERATOR vê apenas as próprias dentro do cliente', async () => {
@@ -65,7 +65,15 @@ describe('ListNegotiationsUseCase', () => {
 
     await useCase.execute('cst-001', undefined, OPERATOR_A);
 
-    expect(mockRepo.findAll).toHaveBeenCalledWith('cst-001', undefined, OPERATOR_A);
+    expect(mockRepo.findAll).toHaveBeenCalledWith('cst-001', undefined, OPERATOR_A, undefined);
+  });
+
+  it('repassa includeArchived ao repositório quando fornecido', async () => {
+    (mockRepo.findAll as jest.Mock).mockResolvedValue(allNegotiations);
+
+    await useCase.execute(undefined, undefined, undefined, true);
+
+    expect(mockRepo.findAll).toHaveBeenCalledWith(undefined, undefined, undefined, true);
   });
 
   it('retorna lista mapeada pelo domain mapper', async () => {

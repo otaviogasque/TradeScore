@@ -25,5 +25,12 @@ export function toNegotiationResponse(neg: any) {
     amountRecovered: neg.amountRecovered != null ? Number(neg.amountRecovered) : null,
     remainingBalance: neg.remainingBalance != null ? Number(neg.remainingBalance) : null,
     createdByName: neg.createdBy?.name ?? null,
+    paymentPlan: Array.isArray(neg.paymentPlan)
+      ? neg.paymentPlan.map((p: any) => ({
+          ...p,
+          amount: p.amount != null ? Number(p.amount) : null,
+          paidAmount: p.paidAmount != null ? Number(p.paidAmount) : null,
+        }))
+      : neg.paymentPlan,
   };
 }

@@ -29,7 +29,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
         negotiations, titles, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt,
         getDaysOverdue, handleSaveNotes, handleDeleteNote,
-        confirmUploadReceipt, handleViewReceipt, handleManualApproval, getRoleColor,
+        confirmUploadReceipt, handleViewReceipt, handleManualApproval, handleArchiveNegotiation, getRoleColor,
     } = useCustomerDetail(customer, currentUser, onBack);
 
     const isOperator = currentUser.role === 'operador';
@@ -200,6 +200,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                 onUploadReceipt={handleUploadReceipt}
                 onViewReceipt={handleViewReceiptById}
                 onManualApproval={handleOpenManualApproval}
+                onArchiveNegotiation={handleArchiveNegotiation}
                 lockedByOther={lockedByOther}
                 lockedByName={lockedByName}
             />

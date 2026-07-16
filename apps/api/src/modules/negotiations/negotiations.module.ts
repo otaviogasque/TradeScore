@@ -5,6 +5,7 @@ import { ListNegotiationsUseCase } from './application/list-negotiations.use-cas
 import { GetNegotiationUseCase } from './application/get-negotiation.use-case';
 import { UpdateNegotiationUseCase } from './application/update-negotiation.use-case';
 import { CloseNegotiationUseCase } from './application/close-negotiation.use-case';
+import { ArchiveNegotiationUseCase } from './application/archive-negotiation.use-case';
 import { DeleteNegotiationUseCase } from './application/delete-negotiation.use-case';
 import { ListNegotiationNotesUseCase } from './application/list-negotiation-notes.use-case';
 import { CreateNegotiationNoteUseCase } from './application/create-negotiation-note.use-case';
@@ -23,6 +24,7 @@ import { CustomersModule } from '../customers/customers.module';
     GetNegotiationUseCase,
     UpdateNegotiationUseCase,
     CloseNegotiationUseCase,
+    ArchiveNegotiationUseCase,
     DeleteNegotiationUseCase,
     ListNegotiationNotesUseCase,
     CreateNegotiationNoteUseCase,

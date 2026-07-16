@@ -1,7 +1,11 @@
-import { NegotiationStatus, CLOSEABLE_STATUSES } from './negotiation-status';
+import { NegotiationStatus, CLOSEABLE_STATUSES, ARCHIVABLE_STATUSES } from './negotiation-status';
 
 export function canCloseNegotiation(currentStatus: NegotiationStatus): boolean {
   return CLOSEABLE_STATUSES.includes(currentStatus);
+}
+
+export function canArchiveNegotiation(currentStatus: NegotiationStatus): boolean {
+  return ARCHIVABLE_STATUSES.includes(currentStatus);
 }
 
 export function calculateDiscount(
