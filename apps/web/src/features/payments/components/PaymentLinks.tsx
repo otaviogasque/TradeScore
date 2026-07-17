@@ -12,9 +12,10 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import {
     ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle,
-    ExternalLink, RefreshCw, Ban, Share2,
+    ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck,
 } from 'lucide-react';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
+import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 
 // Mesma regra do backend (domain/charge-rules.ts canCancelCharge): só não
 // pode cancelar cobrança já paga, já cancelada ou já estornada.
@@ -34,8 +35,17 @@ interface NegotiationSection {
     chargePlans: NegotiationChargePlanRecord[];
 }
 
+const METHOD_LABELS: Record<string, string> = {
+    PIX: 'PIX',
+    BOLETO: 'Boleto',
+    CREDIT_CARD: 'Cartão de Crédito',
+    DEBIT_CARD: 'Cartão de Débito',
+    BANK_TRANSFER: 'Transferência Bancária',
+    OTHER: 'Outro',
+};
+
 function methodLabel(method: string): string {
-    return method === 'PIX' ? 'PIX' : method === 'BOLETO' ? 'Boleto' : 'Cartão de Crédito';
+    return METHOD_LABELS[method] ?? method;
 }
 
 const NEGOTIATION_STATUS_LABELS: Record<string, string> = {
@@ -207,6 +217,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
                         key={section.negotiation.id}
                         section={section}
                         customer={customer}
+                        currentUser={currentUser}
                         onChargeUpdated={(charge) => handleChargeUpdated(section.negotiation.id, charge)}
                     />
                 ))}
@@ -224,19 +235,43 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
 function NegotiationSectionCard({
     section,
     customer,
+    currentUser,
     onChargeUpdated,
 }: {
     section: NegotiationSection;
     customer: Customer;
+    currentUser: User;
     onChargeUpdated: (charge: Charge) => void;
 }) {
     const { negotiation, links, charges, chargePlans } = section;
 
-    // Planos SKIPPED (manual, nunca vira Charge) ou FAILED (tentou gerar e o gateway
-    // recusou) não têm nenhuma Charge pra mostrar na tabela abaixo — sem isso, essas
-    // formas de pagamento configuradas na negociação ficariam invisíveis, como se
-    // nunca tivessem existido.
+    // Planos SKIPPED (método sem nenhum gateway automático nem confirmação manual
+    // aplicável — config inconsistente no catálogo) ou FAILED (tentou gerar e o
+    // gateway recusou) não têm nenhuma Charge pra mostrar na tabela abaixo — sem
+    // isso, essas formas de pagamento configuradas na negociação ficariam
+    // invisíveis, como se nunca tivessem existido. Formas "manuais" de verdade já
+    // aparecem na lista de Charges normal (gateway=MANUAL, plano GENERATED).
     const invisiblePlans = chargePlans.filter((p) => p.status === 'SKIPPED' || p.status === 'FAILED');
+
+    const [receiptsModalOpen, setReceiptsModalOpen] = useState(false);
+    const [confirmingId, setConfirmingId] = useState<string | null>(null);
+
+    const canConfirmManual = currentUser.role === 'admin' || currentUser.role === 'gestor';
+
+    const handleConfirmManual = async (charge: Charge) => {
+        if (!window.confirm('Confirmar o recebimento manual desta cobrança? Essa ação não pode ser desfeita.')) return;
+        setConfirmingId(charge.id);
+        try {
+            const updated = await billingService.confirmManualCharge(charge.id);
+            onChargeUpdated({ ...updated, negotiationId: negotiation.id });
+            toast.success('Recebimento manual confirmado.');
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Erro ao confirmar recebimento manual.';
+            try { toast.error(JSON.parse(msg).message ?? msg); } catch { toast.error(msg); }
+        } finally {
+            setConfirmingId(null);
+        }
+    };
 
     // --- PaymentLink legado: cópia exata do comportamento/tabela atual, só escopado por seção ---
     const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
@@ -500,13 +535,19 @@ function NegotiationSectionCard({
                                 <tr key={charge.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4"><ChargeStatusBadge status={charge.status} /></td>
                                     <td className="px-6 py-4 text-gray-900">
-                                        {charge.method === 'PIX' ? 'PIX' : charge.method === 'BOLETO' ? 'Boleto' : 'Cartão de Crédito'}
+                                        {methodLabel(charge.method)}
                                     </td>
                                     <td className="px-6 py-4 text-gray-600">{charge.gateway}</td>
                                     <td className="px-6 py-4 text-gray-900">{formatCurrency(charge.amount)}</td>
                                     <td className="px-6 py-4 text-gray-900">{formatDate(charge.dueDate)}</td>
                                     <td className="px-6 py-4 text-gray-400">—</td>
                                     <td className="px-6 py-4">
+                                        {charge.gateway === 'MANUAL' ? (
+                                            <span className="text-amber-600 text-xs" title="Cobrança manual, sem link — a confirmação depende de um comprovante validado (ver Ações)">
+                                                {charge.status === 'CONFIRMED' ? 'Confirmado manualmente' : 'Aguardando comprovante'}
+                                            </span>
+                                        ) : (
+                                        <>
                                         {charge.method === 'PIX' && (
                                             <div className="flex items-center gap-2">
                                                 {charge.pixQrCode && (
@@ -563,9 +604,41 @@ function NegotiationSectionCard({
                                                 </span>
                                             ) : <span className="text-gray-400">—</span>
                                         )}
+                                        </>
+                                        )}
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-center gap-2">
+                                            {charge.gateway === 'MANUAL' ? (
+                                                <>
+                                                    <button
+                                                        onClick={() => setReceiptsModalOpen(true)}
+                                                        className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors"
+                                                        title="Enviar/ver comprovante desta negociação"
+                                                    >
+                                                        <FileText className="w-4 h-4" />
+                                                    </button>
+                                                    {charge.status === 'PENDING' && canConfirmManual && (
+                                                        <button
+                                                            onClick={() => handleConfirmManual(charge)}
+                                                            disabled={confirmingId === charge.id}
+                                                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50"
+                                                            title="Confirmar recebimento manual (exige comprovante validado)"
+                                                        >
+                                                            <BadgeCheck className="w-4 h-4" />
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        onClick={() => handleCancelCharge(charge)}
+                                                        disabled={cancellingId === charge.id || NON_CANCELLABLE_CHARGE_STATUSES.includes(charge.status)}
+                                                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                        title="Cancelar cobrança"
+                                                    >
+                                                        <Ban className="w-4 h-4" />
+                                                    </button>
+                                                </>
+                                            ) : (
+                                            <>
                                             <button
                                                 onClick={() => handleCopyChargeLink(charge)}
                                                 disabled={loadingLinkChargeId === charge.id}
@@ -590,6 +663,8 @@ function NegotiationSectionCard({
                                             >
                                                 <Ban className="w-4 h-4" />
                                             </button>
+                                            </>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -599,6 +674,15 @@ function NegotiationSectionCard({
                     </tbody>
                 </table>
             </div>
+
+            {receiptsModalOpen && (
+                <ReceiptsModal
+                    negotiationId={negotiation.id}
+                    debtorName={customer.name}
+                    currentUser={currentUser}
+                    onClose={() => setReceiptsModalOpen(false)}
+                />
+            )}
 
             {/* Footer Help — mesmo texto de hoje */}
             <div className="p-6 bg-gray-50 border-t">

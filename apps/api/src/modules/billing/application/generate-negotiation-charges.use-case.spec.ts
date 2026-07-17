@@ -146,6 +146,57 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(result[0].charges).toEqual([]);
   });
 
+  it('gateway=MANUAL cria a(s) Charge(s) de verdade (gateway MANUAL, sem chamar nenhum use-case de gateway)', async () => {
+    (paymentsRepository.createWithCharges as jest.Mock).mockResolvedValue({
+      payment: { id: 'payment-manual' },
+      charges: [{ id: 'charge-manual-1', gateway: 'MANUAL', status: 'PENDING' }],
+    });
+
+    const result = await useCase.execute('neg-1', [
+      { method: 'BANK_TRANSFER', totalValue: 500, installments: 1, firstDueDate: '2026-08-01', gateway: 'MANUAL' },
+    ]);
+
+    expect(paymentsRepository.createWithCharges).toHaveBeenCalledWith({
+      customerId: 'cust-1',
+      negotiationId: 'neg-1',
+      totalAmount: 500,
+      gateway: 'MANUAL',
+      charges: [
+        { method: 'BANK_TRANSFER', amount: 500, dueDate: new Date(Date.UTC(2026, 7, 1)), gateway: 'MANUAL', negotiationChargePlanId: 'plan-1' },
+      ],
+    });
+    expect(createPixChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(createBoletoChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(createCardChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'GENERATED');
+    expect(result[0].charges).toEqual([{ id: 'charge-manual-1', gateway: 'MANUAL', status: 'PENDING' }]);
+  });
+
+  it('gateway=MANUAL parcelado gera uma Charge por parcela com vencimento mensal UTC-safe', async () => {
+    (paymentsRepository.createWithCharges as jest.Mock).mockResolvedValue({
+      payment: { id: 'payment-manual' },
+      charges: [
+        { id: 'charge-manual-1', gateway: 'MANUAL', status: 'PENDING' },
+        { id: 'charge-manual-2', gateway: 'MANUAL', status: 'PENDING' },
+        { id: 'charge-manual-3', gateway: 'MANUAL', status: 'PENDING' },
+      ],
+    });
+
+    await useCase.execute('neg-1', [
+      { method: 'OTHER', totalValue: 300, installments: 3, firstDueDate: '2026-08-01', gateway: 'MANUAL' },
+    ]);
+
+    expect(paymentsRepository.createWithCharges).toHaveBeenCalledWith(
+      expect.objectContaining({
+        charges: [
+          expect.objectContaining({ amount: 100, dueDate: new Date(Date.UTC(2026, 7, 1)) }),
+          expect.objectContaining({ amount: 100, dueDate: new Date(Date.UTC(2026, 8, 1)) }),
+          expect.objectContaining({ amount: 100, dueDate: new Date(Date.UTC(2026, 9, 1)) }),
+        ],
+      }),
+    );
+  });
+
   it('cartão com gateway=CIELO cria uma cobrança PENDENTE (sem dado de cartão) e vincula ao plano', async () => {
     const result = await useCase.execute('neg-1', [
       { method: 'CREDIT_CARD', totalValue: 700, installments: 1, firstDueDate: '2026-08-01', gateway: 'CIELO' },

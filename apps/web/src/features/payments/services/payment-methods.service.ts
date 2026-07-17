@@ -18,6 +18,10 @@ export const paymentMethodsService = {
         bankAccount?: string;
         bankAgency?: string;
         pixKey?: string;
+        externalAccount?: string;
+        externalSubCategory?: string;
+        externalTypePayment?: string;
+        installmentDateRule?: string;
     }) => api.post('/payment-methods', data),
 
     update: (id: string, data: Partial<{
@@ -34,6 +38,10 @@ export const paymentMethodsService = {
         bankAccount: string;
         bankAgency: string;
         pixKey: string;
+        externalAccount: string;
+        externalSubCategory: string;
+        externalTypePayment: string;
+        installmentDateRule: string;
     }>) => api.put(`/payment-methods/${id}`, data),
 
     remove: (id: string) => api.delete(`/payment-methods/${id}`),

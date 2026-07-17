@@ -1,6 +1,6 @@
 import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
-import { PaymentGateway } from '@prisma/client';
+import { PaymentGateway, InstallmentDateRule } from '@prisma/client';
 
 export class CreatePaymentMethodDto {
   @IsString()
@@ -59,4 +59,22 @@ export class CreatePaymentMethodDto {
   @IsOptional()
   @IsString()
   pixKey?: string;
+
+  // Integração com o sistema financeiro (Tradestars Admin) — ver comentário no
+  // schema.prisma.
+  @IsOptional()
+  @IsString()
+  externalAccount?: string;
+
+  @IsOptional()
+  @IsString()
+  externalSubCategory?: string;
+
+  @IsOptional()
+  @IsString()
+  externalTypePayment?: string;
+
+  @IsOptional()
+  @IsEnum(InstallmentDateRule)
+  installmentDateRule?: InstallmentDateRule;
 }

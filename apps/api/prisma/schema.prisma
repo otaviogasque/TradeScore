@@ -108,6 +108,8 @@ enum ChargeMethod {
   BOLETO
   CREDIT_CARD
   DEBIT_CARD
+  BANK_TRANSFER
+  OTHER
 }
 
 enum PaymentGateway {
@@ -714,11 +716,28 @@ model PaymentMethod {
   bankAccount         String?
   bankAgency          String?
   pixKey              String?
+  // Campos usados só na integração com o sistema financeiro (Tradestars Admin —
+  // ver ts-payment legado, tradestars-admin-input.builder.ts). Strings livres, não
+  // enums: são rótulos configuráveis pelo próprio operador (contas/categorias
+  // contábeis mudam com o tempo, sem exigir migration pra adicionar uma nova).
+  externalAccount      String?
+  externalSubCategory  String?
+  externalTypePayment  String?
+  // Só installmentDateRule é um enum de verdade — governa como a data de
+  // competência/vencimento de cada parcela é calculada pro relatório contábil
+  // (varia por gateway — ex.: Cielo recorrente usa uma regra diferente da Asaas).
+  installmentDateRule InstallmentDateRule?
   createdById         String?
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
   @@map("payment_methods")
+}
+
+enum InstallmentDateRule {
+  NEXT_MONTH_MONTHLY
+  SAME_DAY_MONTHLY
+  NEXT_DAY
 }
 
 model Setting {

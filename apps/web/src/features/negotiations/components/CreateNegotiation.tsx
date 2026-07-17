@@ -55,12 +55,20 @@ const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
 };
 
 // Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
-// ChargeMethod do billing — só os 3 com gateway configurado nesta epic.
+// ChargeMethod do billing — todo método do catálogo tem equivalente hoje (mesmo os
+// sem gateway automático, que viram Charge manual — ver GATEWAY_CAPABLE_METHODS).
 const CATALOG_METHOD_TO_CHARGE_METHOD: Record<string, ChargeMethod | undefined> = {
   pix: 'PIX',
   boleto: 'BOLETO',
   cartao_credito: 'CREDIT_CARD',
+  transferencia_bancaria: 'BANK_TRANSFER',
+  outro: 'OTHER',
 };
+
+// Métodos com um gateway automático de verdade (Asaas/Cielo/PayPal) — os demais
+// (transferência bancária, outro) nunca têm cobrança automática, mesmo que a forma
+// de pagamento esteja marcada como "automatico" no catálogo por engano.
+const GATEWAY_CAPABLE_METHODS: ChargeMethod[] = ['PIX', 'BOLETO', 'CREDIT_CARD'];
 
 const CurrencyFormattedInput = ({
   value,
@@ -255,20 +263,24 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     const items = paymentSimulations
       .map((sim): NegotiationChargePlanItem | null => {
         const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
-        // Só formas marcadas como "automatico" no catálogo devem gerar cobrança real
-        // via gateway — "manual" é processado fora do sistema (não deve chamar a Asaas).
-        if (catalogPaymentMethod?.type !== 'automatico') return null;
-        const method = CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method];
+        const method = catalogPaymentMethod ? CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method] : undefined;
         if (!method) return null;
+        // Formas marcadas como "manual" no catálogo (ou métodos sem gateway
+        // automático, como transferência bancária/outro) não chamam nenhum gateway —
+        // ainda assim viram uma Charge de verdade (gateway=MANUAL), que só é
+        // confirmada depois via comprovante validado (ver PaymentLinks.tsx).
+        const isManual = catalogPaymentMethod?.type !== 'automatico' || !GATEWAY_CAPABLE_METHODS.includes(method);
         return {
           method,
           totalValue: sim.totalValue,
           installments: sim.installments,
           firstDueDate: sim.firstInstallmentDate,
-          // Só faz diferença para method=CREDIT_CARD — vem do catálogo (a forma de
-          // pagamento escolhida já define o gateway), ignorado pelo backend para
-          // os demais métodos.
-          gateway: method === 'CREDIT_CARD' ? (catalogPaymentMethod.gateway ?? 'ASAAS') : undefined,
+          gateway: isManual
+            ? 'MANUAL'
+            // Só faz diferença para method=CREDIT_CARD — vem do catálogo (a forma de
+            // pagamento escolhida já define o gateway), ignorado pelo backend para
+            // os demais métodos.
+            : method === 'CREDIT_CARD' ? (catalogPaymentMethod!.gateway ?? 'ASAAS') : undefined,
         };
       })
       .filter((item): item is NegotiationChargePlanItem => item !== null);
@@ -276,7 +288,16 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     setIsGeneratingLinks(true);
     try {
       if (items.length > 0) {
-        await billingService.generateNegotiationCharges(savedNegotiationId, items);
+        // O backend nunca lança um erro HTTP por item que falhou — captura
+        // internamente e devolve 200 com o motivo em cada resultado (results[].error).
+        // Sem ler isso aqui, a mensagem real do gateway se perdia: a tela só mostrava
+        // um erro genérico (ou nada), e não tinha nenhum log de exceção pra procurar.
+        const results: Array<{ plan: { method: string; status: string }; error?: string }> =
+          await billingService.generateNegotiationCharges(savedNegotiationId, items);
+        const failed = results.filter((r) => r.plan?.status === 'FAILED');
+        failed.forEach((r) => {
+          toast.error(`Falha ao gerar cobrança (${r.plan.method}): ${r.error ?? 'motivo não informado pelo gateway'}`);
+        });
       }
     } catch {
       toast.error('Erro ao gerar cobranças. As formas de pagamento sem cobrança podem ser geradas depois na tela de gerenciamento.');
@@ -409,39 +430,33 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
               <tbody className="divide-y divide-gray-200">
                 {paymentSimulations.map((sim) => {
                   const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
-                  // PIX e boleto não têm alternativa de gateway hoje — sempre vão pra
-                  // Asaas por baixo dos panos (só cartão escolhe entre Asaas/Cielo/PayPal).
-                  // Mesmo assim mostra isso explicitamente, em vez de deixar a coluna vazia
-                  // como se não tivesse gateway nenhum vinculado.
                   const chargeMethod = catalogPaymentMethod ? CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method] : undefined;
-                  const isGatewaySupportedRow = Boolean(chargeMethod);
+                  const isGatewayCapableRow = chargeMethod ? GATEWAY_CAPABLE_METHODS.includes(chargeMethod) : false;
                   const rowGateway = chargeMethod === 'CREDIT_CARD' ? (catalogPaymentMethod?.gateway ?? 'ASAAS') : 'ASAAS';
-                  // Só formas "automatico" no catálogo geram cobrança real ao clicar em
-                  // "Gerar Links de Pagamento" (ver handleGeneratePaymentLinks) — se for
-                  // "manual", a linha é silenciosamente ignorada, mesmo com gateway
-                  // selecionado. Avisa aqui em vez de deixar passar despercebido.
-                  const isAutomatic = catalogPaymentMethod?.type === 'automatico';
+                  // Formas "automatico" no catálogo com método com gateway configurado
+                  // (PIX/boleto/cartão) geram cobrança real ao clicar em "Gerar Links de
+                  // Pagamento" (ver handleGeneratePaymentLinks). Qualquer outra combinação
+                  // ("manual", ou método sem gateway automático como transferência
+                  // bancária/outro) ainda gera uma Charge — só que manual, confirmada depois
+                  // via comprovante (ver "Gestão de Cobranças" da negociação).
+                  const isAutomatic = catalogPaymentMethod?.type === 'automatico' && isGatewayCapableRow;
                   return (
                   <tr key={sim.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
                     <td className="px-4 py-3">
-                      {isGatewaySupportedRow ? (
-                        isAutomatic ? (
-                          // Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
-                          // configurado em "Formas de Pagamento") — aqui é só leitura.
-                          <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
-                            {GATEWAY_LABELS[rowGateway]}
-                          </span>
-                        ) : (
-                          <span
-                            className="text-amber-600 text-xs"
-                            title='Esta forma de pagamento está marcada como "Manual" no catálogo — nenhuma cobrança será gerada automaticamente ao clicar em "Gerar Links de Pagamento". Marque-a como "Automático" em Formas de Pagamento se quiser cobrar automaticamente.'
-                          >
-                            Manual — sem cobrança automática
-                          </span>
-                        )
+                      {isAutomatic ? (
+                        // Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
+                        // configurado em "Formas de Pagamento") — aqui é só leitura.
+                        <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
+                          {GATEWAY_LABELS[rowGateway]}
+                        </span>
                       ) : (
-                        <span className="text-gray-400 text-xs">—</span>
+                        <span
+                          className="text-amber-600 text-xs"
+                          title='Esta forma de pagamento não gera cobrança automática (marcada como "Manual" no catálogo, ou método sem gateway configurado) — ao clicar em "Gerar Links de Pagamento" ela cria uma cobrança manual, que precisa de comprovante enviado e validado antes de poder ser confirmada.'
+                        >
+                          Manual — confirmação via comprovante
+                        </span>
                       )}
                     </td>
                     <td className="px-4 py-3">

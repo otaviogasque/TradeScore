@@ -39,6 +39,13 @@ export interface PaymentLink {
 /** Só relevante quando method="cartao_credito" — ver PaymentMethod.gateway. */
 export type PaymentMethodGateway = 'ASAAS' | 'CIELO' | 'PAYPAL';
 
+/**
+ * Regra de cálculo da data de competência/vencimento de cada parcela pro
+ * relatório do sistema financeiro (Tradestars Admin) — varia por gateway (ex.:
+ * Cielo recorrente usa uma regra diferente da Asaas). Trazido do ts-payment legado.
+ */
+export type PaymentMethodInstallmentDateRule = 'NEXT_MONTH_MONTHLY' | 'SAME_DAY_MONTHLY' | 'NEXT_DAY';
+
 export interface PaymentMethod {
     id: string;
     name: string;
@@ -59,6 +66,11 @@ export interface PaymentMethod {
     bankAccount?: string;
     bankAgency?: string;
     pixKey?: string;
+    /** Integração com o sistema financeiro (Tradestars Admin) — trazidos do ts-payment legado. */
+    externalAccount?: string;
+    externalSubCategory?: string;
+    externalTypePayment?: string;
+    installmentDateRule?: PaymentMethodInstallmentDateRule;
     createdBy?: string;
     createdAt: string;
     updatedAt: string;
