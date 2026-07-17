@@ -22,4 +22,17 @@ export class TtlCacheService {
     this.store.set(key, { value, expiresAt: Date.now() + ttlMs });
     return value;
   }
+
+  // Sem prefixo, limpa tudo — mutações (create/update/delete) precisam
+  // invalidar antes do TTL expirar, senão a tela mostra dado desatualizado
+  // (ex.: cliente apagado que continua aparecendo na listagem por até 30s).
+  invalidate(prefix?: string): void {
+    if (!prefix) {
+      this.store.clear();
+      return;
+    }
+    for (const key of this.store.keys()) {
+      if (key.startsWith(prefix)) this.store.delete(key);
+    }
+  }
 }

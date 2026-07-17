@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import { CustomerImportRepository } from '../infra/customer-import.repository';
 import { isValidEmail, isValidCpfOrCnpj } from '../domain/customer.validators';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 interface ImportRow {
   nome?: string;
@@ -90,7 +91,10 @@ function addMonths(date: Date, months: number): Date {
 
 @Injectable()
 export class ImportCustomersUseCase {
-  constructor(private readonly customerImportRepository: CustomerImportRepository) {}
+  constructor(
+    private readonly customerImportRepository: CustomerImportRepository,
+    private readonly cache: TtlCacheService,
+  ) {}
 
   async execute(fileBuffer: Buffer, originalName: string, createdById: string) {
     const workbook = XLSX.read(fileBuffer, { type: 'buffer', cellDates: false });
@@ -198,6 +202,11 @@ export class ImportCustomersUseCase {
           results.errors.push({ row: rowNum, reason: 'Erro ao importar registro' });
         }
       }
+    }
+
+    if (results.created > 0) {
+      this.cache.invalidate('customers-all');
+      this.cache.invalidate('dashboard-stats');
     }
 
     return results;

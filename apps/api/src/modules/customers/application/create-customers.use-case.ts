@@ -4,12 +4,14 @@ import { CreateCustomerDto } from '../presentation/create-customer.dto';
 import { toCustomerResponse } from '../domain/customer.entity';
 import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
 import { NotificationsService } from '../../notifications/application/notifications.service';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 @Injectable()
 export class CreateCustomersUseCase {
   constructor(
     private readonly customersRepository: CustomersRepository,
     private readonly notificationsService: NotificationsService,
+    private readonly cache: TtlCacheService,
   ) {}
 
   async execute(dto: CreateCustomerDto, createdById: string) {
@@ -38,6 +40,8 @@ export class CreateCustomersUseCase {
       }
       throw new InternalServerErrorException('Erro ao processar a solicitação');
     }
+    this.cache.invalidate('customers-all');
+    this.cache.invalidate('dashboard-stats');
     const response = toCustomerResponse(customer);
     this.notificationsService.notifyManagers(
       'INFO',
