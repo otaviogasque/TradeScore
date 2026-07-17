@@ -175,6 +175,22 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         }
     };
 
+    const handleDiscardNegotiation = async (negotiationId: string) => {
+        if (!window.confirm('Descartar esta negociação? Ela sai da lista, mas pode ser restaurada depois em "Negociações Descartadas".')) return;
+        try {
+            await negotiationsService.remove(negotiationId);
+            setNegotiations(prev => prev.filter(n => n.id !== negotiationId));
+            auditService.create({
+                action: 'Descartar Negociação',
+                module: 'negociações',
+                entityId: negotiationId,
+                details: `Negociação #${negotiationId.slice(0, 8)} descartada.`,
+            });
+        } catch {
+            alert('Erro ao descartar negociação. Tente novamente.');
+        }
+    };
+
     const getRoleColor = (authorName: string) => {
         const user = users.find(u => u.name === authorName);
         const role = user?.role || 'operador';
@@ -220,6 +236,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         confirmUploadReceipt,
         handleViewReceipt,
         handleManualApproval,
+        handleDiscardNegotiation,
         getRoleColor,
     };
 }

@@ -21,7 +21,7 @@ interface CustomerDetailProps {
     onBack: () => void;
     onEdit: (customer: Customer) => void;
     onCreateNegotiation?: (customer: Customer) => void;
-    onShowPaymentLinks?: (customer: Customer) => void;
+    onShowPaymentLinks?: (customer: Customer, negotiationId?: string) => void;
 }
 
 export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: CustomerDetailProps) {
@@ -29,12 +29,15 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
         negotiations, titles, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt,
         getDaysOverdue, handleSaveNotes, handleDeleteNote,
-        confirmUploadReceipt, handleViewReceipt, handleManualApproval, getRoleColor,
+        confirmUploadReceipt, handleViewReceipt, handleManualApproval, handleDiscardNegotiation, getRoleColor,
     } = useCustomerDetail(customer, currentUser, onBack);
 
     const isOperator = currentUser.role === 'operador';
     const lockedByOther = isOperator && !!lockInfo.lockedById && lockInfo.lockedById !== currentUser.id;
     const lockedByName = lockInfo.lockedByName;
+    // Alinhado com as roles exigidas pelo DELETE /negotiations/:id no backend
+    // (ver negotiations.controller.ts) — evita mostrar um botão que vai dar 403.
+    const canDiscardNegotiation = ['admin', 'dev'].includes(currentUser.role);
 
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [showDebtSection, setShowDebtSection] = useState(true);
@@ -196,10 +199,11 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                 negotiations={negotiations}
                 localReceipts={localReceipts}
                 onCreateNegotiation={() => onCreateNegotiation?.(customer)}
-                onShowPaymentLinks={() => onShowPaymentLinks?.(customer)}
+                onShowPaymentLinks={(negotiationId) => onShowPaymentLinks?.(customer, negotiationId)}
                 onUploadReceipt={handleUploadReceipt}
                 onViewReceipt={handleViewReceiptById}
                 onManualApproval={handleOpenManualApproval}
+                onDiscardNegotiation={canDiscardNegotiation ? handleDiscardNegotiation : undefined}
                 lockedByOther={lockedByOther}
                 lockedByName={lockedByName}
             />
