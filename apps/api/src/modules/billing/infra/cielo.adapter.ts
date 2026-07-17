@@ -42,12 +42,31 @@ export interface CieloCardChargeInput {
     securityCode: string;
     brand: CieloCardBrand;
   };
+  // Pede pra Cielo tokenizar o cartão (retorna CreditCard.CardToken na resposta) —
+  // usado só no 1º ciclo de uma cobrança recorrente, pra permitir recobrar os
+  // ciclos seguintes sem o cliente preencher o cartão de novo (ver
+  // createTokenizedCardCharge). Nunca usado no parcelado normal.
+  saveCard?: boolean;
+}
+
+export interface CieloTokenizedCardChargeInput {
+  customer: {
+    name: string;
+    email: string | null;
+  };
+  amount: number;
+  externalReference: string;
+  description?: string;
+  cardToken: string;
 }
 
 export interface CieloCardChargeResult {
   externalChargeId: string;
   status: ChargeStatus;
   raw: unknown;
+  // Só vem preenchido quando a chamada pediu saveCard=true e a Cielo tokenizou o
+  // cartão com sucesso.
+  cardToken?: string;
 }
 
 interface CieloSaleResponse {
@@ -55,6 +74,9 @@ interface CieloSaleResponse {
     paymentId: string;
     status: number;
     returnMessage?: string;
+    creditCard?: {
+      cardToken?: string;
+    };
   };
 }
 
@@ -88,6 +110,40 @@ export class CieloAdapter {
           ExpirationDate: input.card.expirationDate,
           SecurityCode: input.card.securityCode,
           Brand: input.card.brand,
+          SaveCard: input.saveCard || undefined,
+        },
+      },
+    });
+
+    return {
+      externalChargeId: response.payment.paymentId,
+      status: mapCieloStatusToChargeStatus(response.payment.status),
+      raw: response as unknown as Prisma.InputJsonValue,
+      cardToken: response.payment.creditCard?.cardToken,
+    };
+  }
+
+  // Recarga de um ciclo recorrente (2º em diante) — usa o CardToken tokenizado no
+  // 1º ciclo (createCardCharge com saveCard=true) em vez dos dados crus do cartão,
+  // que o TradeScore nunca guarda. Sempre 1x: o parcelamento é decidido só no 1º
+  // ciclo, os demais são cobranças avulsas de uma parcela cada.
+  async createTokenizedCardCharge(input: CieloTokenizedCardChargeInput): Promise<CieloCardChargeResult> {
+    const amountInCents = Math.round(input.amount * 100);
+
+    const response = await this.http.request<CieloSaleResponse>('POST', '/1/sales/', {
+      MerchantOrderId: input.externalReference,
+      Customer: {
+        Name: input.customer.name,
+        Email: input.customer.email ?? undefined,
+      },
+      Payment: {
+        Type: 'CreditCard',
+        Amount: amountInCents,
+        Installments: 1,
+        Capture: true,
+        SoftDescriptor: input.description?.slice(0, SOFT_DESCRIPTOR_MAX_LENGTH),
+        CreditCard: {
+          CardToken: input.cardToken,
         },
       },
     });

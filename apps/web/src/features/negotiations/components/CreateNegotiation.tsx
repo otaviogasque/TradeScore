@@ -37,6 +37,8 @@ interface PaymentSimulation {
   maxInstallments: number;
   discountPercent: number;
   originalValue: number;
+  /** Só faz diferença para cartão via Cielo — ver GATEWAY_CAPABLE_METHODS/rowGateway. */
+  cieloRecurring: boolean;
 }
 
 // Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
@@ -175,6 +177,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       maxInstallments: paymentMethod.maxInstallments,
       discountPercent: 0,
       originalValue: 0,
+      cieloRecurring: false,
     };
     setPaymentSimulations([...paymentSimulations, newSimulation]);
     setShowAddPaymentMethodModal(false);
@@ -281,6 +284,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             // pagamento escolhida já define o gateway), ignorado pelo backend para
             // os demais métodos.
             : method === 'CREDIT_CARD' ? (catalogPaymentMethod!.gateway ?? 'ASAAS') : undefined,
+          // Só faz diferença para method=CREDIT_CARD + gateway=CIELO automático — ver
+          // checkbox "Recorrente" na coluna Gateway (generatePendingCieloCharge vs.
+          // generateCieloRecurringCharge no backend).
+          recurring: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' ? sim.cieloRecurring : undefined,
         };
       })
       .filter((item): item is NegotiationChargePlanItem => item !== null);
@@ -445,11 +452,26 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                     <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
                     <td className="px-4 py-3">
                       {isAutomatic ? (
-                        // Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
-                        // configurado em "Formas de Pagamento") — aqui é só leitura.
-                        <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
-                          {GATEWAY_LABELS[rowGateway]}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          {/* Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
+                              configurado em "Formas de Pagamento") — aqui é só leitura. */}
+                          <span className={`px-2 py-1 rounded-md text-xs font-medium w-fit ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
+                            {GATEWAY_LABELS[rowGateway]}
+                          </span>
+                          {rowGateway === 'CIELO' && (
+                            <label
+                              className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer"
+                              title='Parcelado (padrão): uma única transação, a Cielo/bandeira divide em N vezes. Recorrente: N cobranças reais, uma por ciclo mensal, cobradas automaticamente pelo cartão tokenizado no 1º ciclo.'
+                            >
+                              <input
+                                type="checkbox"
+                                checked={sim.cieloRecurring}
+                                onChange={(e) => handleUpdateSimulation(sim.id, 'cieloRecurring', e.target.checked)}
+                              />
+                              Recorrente
+                            </label>
+                          )}
+                        </div>
                       ) : (
                         <span
                           className="text-amber-600 text-xs"

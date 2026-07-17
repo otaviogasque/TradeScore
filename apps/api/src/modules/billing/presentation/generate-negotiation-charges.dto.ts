@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsISO8601,
   IsInt,
@@ -37,6 +38,12 @@ export class NegotiationChargePlanItemDto {
   @IsOptional()
   @IsEnum(PaymentGateway)
   gateway?: PaymentGateway;
+
+  // Só relevante quando method=CREDIT_CARD + gateway=CIELO — ver comentário no
+  // GenerateNegotiationChargesUseCase (parcelado vs. recorrente via token).
+  @IsOptional()
+  @IsBoolean()
+  recurring?: boolean;
 }
 
 export class GenerateNegotiationChargesDto {
