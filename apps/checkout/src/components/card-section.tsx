@@ -3,14 +3,13 @@ import { StatusBadge } from "./status-badge";
 
 const PAYABLE_STATUSES = new Set(["PENDING", "PROCESSING"]);
 
-// A página de pagamento com cartão é a própria página hospedada pelo gateway
-// (charge.checkoutUrl — Asaas ou, desde a migração pro Checkout Cielo, também
-// Cielo). Uma tentativa anterior embutia a página da Asaas via <iframe>, mas ela
-// bloqueia deliberadamente esse embutimento (X-Frame-Options/CSP — prática padrão
-// de gateways de pagamento contra clickjacking), confirmado em teste real: o
-// iframe fica em branco/recusa a conexão, enquanto o link direto funciona
-// normalmente. Por isso o cartão é sempre um redirecionamento direto, sem tentar
-// embutir.
+// A página de pagamento com cartão é a própria página hospedada pela Asaas
+// (charge.checkoutUrl). Uma tentativa anterior embutia essa página via <iframe>,
+// mas a Asaas bloqueia deliberadamente esse embutimento (X-Frame-Options/CSP —
+// prática padrão de gateways de pagamento contra clickjacking), confirmado em
+// teste real: o iframe fica em branco/recusa a conexão, enquanto o link direto
+// funciona normalmente. Por isso o cartão é sempre um redirecionamento direto,
+// sem tentar embutir.
 export function CardSection({ charge }: { charge: PublicCharge }) {
   const isPayable = PAYABLE_STATUSES.has(charge.status) && Boolean(charge.checkoutUrl);
   const isPaypal = charge.gateway === "PAYPAL";

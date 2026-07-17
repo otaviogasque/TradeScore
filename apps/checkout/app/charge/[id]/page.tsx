@@ -7,6 +7,7 @@ import { formatCurrency } from "@/lib/format";
 import { PixSection } from "@/components/pix-section";
 import { BoletoSection } from "@/components/boleto-section";
 import { CardSection } from "@/components/card-section";
+import { CieloCardPaymentForm } from "@/components/cielo-card-payment-form";
 
 // Atualização de status só por polling — não existe endpoint público de "atualizar
 // agora" (mantém a superfície pública estritamente de leitura, ver plano técnico).
@@ -68,6 +69,13 @@ export default function ChargeCheckoutPage() {
   }
 
   const { charge } = data;
+  // Uma cobrança de cartão via Cielo ainda não resolvida (PENDING/FAILED) é sempre
+  // a que o operador já configurou de antemão — o formulário aparece no lugar do
+  // redirecionamento padrão de cartão.
+  const isResolvableCieloCard =
+    charge.method === "CREDIT_CARD" &&
+    charge.gateway === "CIELO" &&
+    (charge.status === "PENDING" || charge.status === "FAILED");
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-10">
@@ -81,7 +89,19 @@ export default function ChargeCheckoutPage() {
 
       {charge.method === "PIX" && <PixSection charge={charge} />}
       {charge.method === "BOLETO" && <BoletoSection charge={charge} />}
-      {charge.method === "CREDIT_CARD" && <CardSection charge={charge} />}
+      {charge.method === "CREDIT_CARD" && (
+        isResolvableCieloCard ? (
+          <CieloCardPaymentForm
+            chargeId={charge.id}
+            token={token}
+            amount={charge.amount}
+            installments={charge.installments}
+            onPaid={load}
+          />
+        ) : (
+          <CardSection charge={charge} />
+        )
+      )}
 
       <footer className="mt-10 text-center text-xs text-[var(--muted)]">
         Pagamento processado com segurança via TradeScore.
