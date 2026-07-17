@@ -7,12 +7,15 @@ import { PublicCheckoutController } from './presentation/public-checkout.control
 import { CieloChargesController } from './presentation/cielo-charges.controller';
 import { PaypalWebhookController } from './presentation/paypal-webhook.controller';
 import { AsaasWebhookController } from './presentation/asaas-webhook.controller';
+import { CieloCheckoutWebhookController } from './presentation/cielo-checkout-webhook.controller';
 import { GenerateCheckoutLinkUseCase } from './application/generate-checkout-link.use-case';
 import { GetPublicCheckoutUseCase } from './application/get-public-checkout.use-case';
-import { SubmitPublicCieloCardPaymentUseCase } from './application/submit-public-cielo-card-payment.use-case';
 import { CreateCieloCardChargeUseCase } from './application/create-cielo-card-charge.use-case';
 import { CreatePendingCieloCardChargeUseCase } from './application/create-pending-cielo-card-charge.use-case';
+import { HandleCieloCheckoutNotificationUseCase } from './application/handle-cielo-checkout-notification.use-case';
 import { CieloAdapter } from './infra/cielo.adapter';
+import { CieloCheckoutAdapter } from './infra/cielo-checkout.adapter';
+import { CieloCheckoutHttpClient } from '../../infra/cielo/cielo-checkout-http.client';
 import { CreatePaypalOrderChargeUseCase } from './application/create-paypal-order-charge.use-case';
 import { CapturePaypalOrderChargeUseCase } from './application/capture-paypal-order-charge.use-case';
 import { CreatePaypalSubscriptionChargeUseCase } from './application/create-paypal-subscription-charge.use-case';
@@ -54,14 +57,17 @@ import { ConfirmManualChargeUseCase } from './application/confirm-manual-charge.
     CieloChargesController,
     PaypalWebhookController,
     AsaasWebhookController,
+    CieloCheckoutWebhookController,
   ],
   providers: [
     GenerateCheckoutLinkUseCase,
     GetPublicCheckoutUseCase,
-    SubmitPublicCieloCardPaymentUseCase,
     CreateCieloCardChargeUseCase,
     CreatePendingCieloCardChargeUseCase,
+    HandleCieloCheckoutNotificationUseCase,
     CieloAdapter,
+    CieloCheckoutAdapter,
+    CieloCheckoutHttpClient,
     CreatePaypalOrderChargeUseCase,
     CapturePaypalOrderChargeUseCase,
     CreatePaypalSubscriptionChargeUseCase,

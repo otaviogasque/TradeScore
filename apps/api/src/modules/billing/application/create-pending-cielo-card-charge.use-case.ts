@@ -4,18 +4,23 @@ import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
+import { CieloCheckoutAdapter } from '../infra/cielo-checkout.adapter';
+import { mapCieloErrorToHttpException } from '../../../infra/cielo/cielo-errors';
 import { CreatePendingCieloCardChargeDto } from '../presentation/create-pending-cielo-card-charge.dto';
 
-// Cria a cobrança de cartão via Cielo do mesmo jeito que o cartão Asaas hoje: o
-// operador escolhe o método/valor antecipadamente, SEM dado de cartão (a Cielo só
-// recebe isso depois, quando o cliente final preenche pelo link público — ver
-// SubmitPublicCieloCardPaymentUseCase). Fica PENDING até lá, sem externalChargeId.
+// Mesmo modelo do cartão Asaas/PayPal: o operador escolhe método/valor
+// antecipadamente e a cobrança já nasce com uma checkoutUrl — o cliente final é
+// redirecionado pra página hospedada da própria Cielo pra digitar o cartão, que
+// nunca passa pelo nosso backend (reduz o escopo de PCI-DSS pra SAQ A). Antes disso
+// existia um formulário de cartão inline nesta tela que enviava PAN/CVV pro nosso
+// backend — migrado por decisão explícita após auditoria de segurança.
 @Injectable()
 export class CreatePendingCieloCardChargeUseCase {
   constructor(
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly chargesRepository: ChargesRepository,
     private readonly paymentsRepository: PaymentsRepository,
+    private readonly cieloCheckout: CieloCheckoutAdapter,
   ) {}
 
   async execute(dto: CreatePendingCieloCardChargeDto) {
@@ -33,9 +38,22 @@ export class CreatePendingCieloCardChargeUseCase {
     const existing = await this.chargesRepository.findActiveByIdempotencyKey(idempotencyKey);
     if (existing) return existing;
 
-    // Parcelas escolhidas pelo operador agora, guardadas em metadata (Charge não tem
-    // coluna própria pra isso) — recuperadas em SubmitPublicCieloCardPaymentUseCase na
-    // hora de mandar a transação de verdade pra Cielo.
+    // OrderNumber do Checkout Cielo tem limite de 20 caracteres — não dá pra usar o
+    // idempotencyKey inteiro (sha256 hex = 64 chars) nem o UUID da negociação.
+    const orderNumber = idempotencyKey.slice(0, 20);
+
+    let result;
+    try {
+      result = await this.cieloCheckout.createOrder({
+        orderNumber,
+        amount: dto.amount,
+        customer: { name: negotiation.customer.name, email: negotiation.customer.email },
+        description: dto.description,
+      });
+    } catch (error) {
+      throw mapCieloErrorToHttpException(error);
+    }
+
     const metadata: Record<string, unknown> = { installments };
     if (dto.description) metadata.description = dto.description;
 
@@ -49,6 +67,8 @@ export class CreatePendingCieloCardChargeUseCase {
         amount: dto.amount,
         dueDate: new Date(),
         gateway: 'CIELO',
+        externalChargeId: orderNumber,
+        checkoutUrl: result.checkoutUrl,
         idempotencyKey,
         metadata: metadata as Prisma.InputJsonValue,
       },

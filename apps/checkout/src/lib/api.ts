@@ -14,8 +14,8 @@ export type ChargeGateway = "ASAAS" | "MERCADO_PAGO" | "MANUAL" | "CIELO" | "PAY
 export interface PublicCharge {
   id: string;
   method: ChargeMethod;
-  // Não é sensível — só diz qual UI renderizar (cartão via Cielo é um formulário
-  // inline; via Asaas é um redirecionamento para a página hospedada por ela).
+  // Não é sensível — informativo apenas (todo gateway de cartão hoje é um
+  // redirecionamento para a página hospedada por ele, nunca um formulário inline).
   gateway: ChargeGateway;
   status: ChargeStatus;
   amount: string;
@@ -43,27 +43,6 @@ export class CheckoutApiError extends Error {
   ) {
     super(message);
   }
-}
-
-export const CIELO_CARD_BRANDS = [
-  "Visa", "Master", "Amex", "Elo", "Aura", "JCB", "Diners", "Discover", "Hipercard",
-] as const;
-
-export type CieloCardBrand = (typeof CIELO_CARD_BRANDS)[number];
-
-export interface CieloCardData {
-  number: string;
-  holder: string;
-  expirationDate: string;
-  securityCode: string;
-  brand: CieloCardBrand;
-}
-
-export interface CieloCardChargeResult {
-  id: string;
-  method: ChargeMethod;
-  status: ChargeStatus;
-  amount: string;
 }
 
 export interface PaypalCaptureResult {
@@ -94,36 +73,6 @@ export async function fetchPublicCheckout(
   }
 
   return res.json();
-}
-
-// Autoatendimento: o cliente digita o cartão aqui, que vai direto para a Cielo — o
-// valor cobrado é sempre o saldo já registrado na cobrança (nunca escolhido aqui), e
-// as parcelas são as que o operador definiu antecipadamente. Mesma credencial de
-// acesso do fetchPublicCheckout (token assinado da URL), sem sessão/cookie.
-export async function submitCieloCardPayment(
-  chargeId: string,
-  token: string,
-  card: CieloCardData,
-): Promise<CieloCardChargeResult> {
-  const res = await fetch(
-    `/api/public/charges/${chargeId}/cielo/card?token=${encodeURIComponent(token)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ card }),
-    },
-  );
-
-  const body = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    throw new CheckoutApiError(
-      res.status,
-      body?.message ?? "Não foi possível processar o pagamento com cartão.",
-    );
-  }
-
-  return body;
 }
 
 // Chamado pela página de retorno do PayPal (depois que o cliente aprova a order no

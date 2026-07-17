@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { capturePaypalOrder, CheckoutApiError, fetchPublicCheckout, submitCieloCardPayment } from "./api";
+import { capturePaypalOrder, CheckoutApiError, fetchPublicCheckout } from "./api";
 
 function mockFetchOnce(response: { ok: boolean; status?: number; json: () => Promise<any> }) {
   vi.stubGlobal(
@@ -59,44 +59,6 @@ describe("fetchPublicCheckout", () => {
       expect(err).toBeInstanceOf(CheckoutApiError);
       expect((err as CheckoutApiError).status).toBe(401);
     }
-  });
-});
-
-describe("submitCieloCardPayment", () => {
-  it("envia só o campo card no corpo — nunca amount/installments", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ id: "c1", method: "CREDIT_CARD", status: "CONFIRMED", amount: "100.00" }),
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    await submitCieloCardPayment("charge-1", "tok", {
-      number: "4111111111111111",
-      holder: "Fulano",
-      expirationDate: "12/2030",
-      securityCode: "123",
-      brand: "Visa",
-    });
-
-    const [, options] = fetchMock.mock.calls[0];
-    const sentBody = JSON.parse(options.body);
-    expect(Object.keys(sentBody)).toEqual(["card"]);
-    expect(sentBody.card.number).toBe("4111111111111111");
-  });
-
-  it("propaga CheckoutApiError quando o pagamento é recusado com erro HTTP", async () => {
-    mockFetchOnce({ ok: false, status: 422, json: async () => ({ message: "Cartão recusado" }) });
-
-    await expect(
-      submitCieloCardPayment("charge-1", "tok", {
-        number: "4111111111111111",
-        holder: "Fulano",
-        expirationDate: "12/2030",
-        securityCode: "123",
-        brand: "Visa",
-      }),
-    ).rejects.toMatchObject({ status: 422, message: "Cartão recusado" });
   });
 });
 

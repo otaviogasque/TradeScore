@@ -23,9 +23,10 @@ export class CieloChargesController {
     return this.createCieloCardChargeUseCase.execute(dto);
   }
 
-  // Cria a cobrança sem dado de cartão (PENDING) — o operador escolhe Cielo como
-  // método/valor, igual ao cartão Asaas, e envia o link do checkout público para o
-  // cliente preencher o cartão depois (ver SubmitPublicCieloCardPaymentUseCase).
+  // Cria a cobrança já com checkoutUrl (Checkout Cielo hospedado) — o operador
+  // escolhe Cielo como método/valor, igual ao cartão Asaas/PayPal, e envia o link
+  // do checkout público; o cliente final digita o cartão na página da própria
+  // Cielo, nunca no nosso backend (ver CreatePendingCieloCardChargeUseCase).
   @Post('card-link')
   @Roles('ADMIN', 'DEV')
   createPendingCard(@Body() dto: CreatePendingCieloCardChargeDto) {
