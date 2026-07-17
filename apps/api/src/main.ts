@@ -34,7 +34,23 @@ function getAllowedOrigins(): string[] {
   ];
 }
 
+// Sem essas envs, o respectivo webhook de gateway sempre falha (500) na primeira
+// chamada real — o que só se descobre em produção, dias depois de configurado, no
+// momento que o gateway tenta notificar um pagamento. Aviso no boot em vez de crash:
+// travar a aplicação inteira por causa de uma integração de webhook seria pior que
+// o problema original (quebraria ambientes de dev sem essas chaves configuradas).
+function warnAboutMissingWebhookSecrets(): void {
+  const required = ['ASAAS_WEBHOOK_TOKEN', 'PAYPAL_WEBHOOK_ID'];
+  const missing = required.filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    logger.warn(
+      `Variáveis de ambiente ausentes: ${missing.join(', ')} — o(s) webhook(s) correspondente(s) vão falhar até serem configuradas.`,
+    );
+  }
+}
+
 async function bootstrap() {
+  warnAboutMissingWebhookSecrets();
   const app = await NestFactory.create(AppModule, { logger });
 
   app.enableCors({

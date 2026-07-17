@@ -48,7 +48,9 @@ export class CsrfMiddleware implements NestMiddleware {
       return next();
     }
 
-    const allowed = this.allowedOrigins.some((o) => origin === o || origin.startsWith(o));
+    // Comparação exata — nunca startsWith: "https://trade-score-web.vercel.app.attacker.com"
+    // começa com a origem legítima e passaria numa checagem de prefixo.
+    const allowed = this.allowedOrigins.some((o) => origin === o);
     if (!allowed) {
       throw new ForbiddenException('Origin não permitida');
     }
