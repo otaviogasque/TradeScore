@@ -82,6 +82,67 @@ describe('CieloAdapter', () => {
       expect(result.status).toBe('FAILED');
       expect(result.externalChargeId).toBe('pay_2');
     });
+
+    it('pede tokenização (SaveCard) quando saveCard=true e devolve o cardToken recebido', async () => {
+      http.request.mockResolvedValue({
+        payment: { paymentId: 'pay_1', status: 2, creditCard: { cardToken: 'token-abc' } },
+      });
+
+      const result = await adapter.createCardCharge({ ...baseInput, saveCard: true });
+
+      expect(http.request).toHaveBeenCalledWith(
+        'POST',
+        '/1/sales/',
+        expect.objectContaining({ Payment: expect.objectContaining({ CreditCard: expect.objectContaining({ SaveCard: true }) }) }),
+      );
+      expect(result.cardToken).toBe('token-abc');
+    });
+
+    it('não manda SaveCard quando não pedido', async () => {
+      http.request.mockResolvedValue({ payment: { paymentId: 'pay_1', status: 2 } });
+
+      await adapter.createCardCharge(baseInput);
+
+      const [, , body] = http.request.mock.calls[0];
+      expect((body as any).Payment.CreditCard.SaveCard).toBeUndefined();
+    });
+  });
+
+  describe('createTokenizedCardCharge', () => {
+    const tokenizedInput = {
+      customer: { name: 'Fulano', email: 'a@b.com' },
+      amount: 199.9,
+      externalReference: 'key-cycle-2',
+      cardToken: 'token-abc',
+    };
+
+    it('cobra usando o CardToken, sempre em 1x, sem dado de cartão', async () => {
+      http.request.mockResolvedValue({ payment: { paymentId: 'pay_9', status: 2 } });
+
+      const result = await adapter.createTokenizedCardCharge(tokenizedInput);
+
+      expect(http.request).toHaveBeenCalledWith(
+        'POST',
+        '/1/sales/',
+        expect.objectContaining({
+          MerchantOrderId: 'key-cycle-2',
+          Payment: expect.objectContaining({
+            Amount: 19990,
+            Installments: 1,
+            CreditCard: { CardToken: 'token-abc' },
+          }),
+        }),
+      );
+      expect(result).toEqual({ externalChargeId: 'pay_9', status: 'CONFIRMED', raw: { payment: { paymentId: 'pay_9', status: 2 } } });
+    });
+
+    it('mapeia recusa (status 3) para FAILED sem lançar erro', async () => {
+      http.request.mockResolvedValue({ payment: { paymentId: 'pay_9', status: 3 } });
+
+      const result = await adapter.createTokenizedCardCharge(tokenizedInput);
+
+      expect(result.status).toBe('FAILED');
+    });
   });
 
   describe('cancelCharge', () => {

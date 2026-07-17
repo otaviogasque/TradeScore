@@ -3,6 +3,7 @@ import {
   canRegisterAttempt,
   chargeStatusForAttempt,
   isChargeIdempotencyReusable,
+  redactChargeMetadata,
 } from './charge-rules';
 
 describe('canCancelCharge', () => {
@@ -44,6 +45,23 @@ describe('isChargeIdempotencyReusable', () => {
     ['FAILED', false],
   ] as const)('retorna %s para status %s', (status, expected) => {
     expect(isChargeIdempotencyReusable(status)).toBe(expected);
+  });
+});
+
+describe('redactChargeMetadata', () => {
+  it('remove só o cardToken, preservando os demais campos', () => {
+    expect(redactChargeMetadata({ totalCycles: 3, cycleIndex: 1, cardToken: 'token-abc' })).toEqual({
+      totalCycles: 3,
+      cycleIndex: 1,
+    });
+  });
+
+  it('devolve a metadata sem alteração quando não há cardToken', () => {
+    expect(redactChargeMetadata({ description: 'boleto' })).toEqual({ description: 'boleto' });
+  });
+
+  it.each([null, undefined])('devolve %s sem lançar erro', (value) => {
+    expect(redactChargeMetadata(value)).toBe(value);
   });
 });
 

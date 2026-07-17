@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ChargesRepository } from '../infra/charges.repository';
+import { redactChargeMetadata } from '../domain/charge-rules';
 
 @Injectable()
 export class GetChargeUseCase {
@@ -10,6 +11,6 @@ export class GetChargeUseCase {
     if (!charge) {
       throw new NotFoundException(`Cobrança com ID ${chargeId} não encontrada`);
     }
-    return charge;
+    return { ...charge, metadata: redactChargeMetadata(charge.metadata) };
   }
 }

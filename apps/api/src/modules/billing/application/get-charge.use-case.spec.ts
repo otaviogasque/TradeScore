@@ -24,4 +24,16 @@ describe('GetChargeUseCase', () => {
 
     expect(result).toEqual({ id: 'charge-1', attempts: [] });
   });
+
+  it('nunca devolve o cardToken da Cielo (recorrência) na metadata', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      attempts: [],
+      metadata: { totalCycles: 3, cardToken: 'token-abc' },
+    });
+
+    const result = await useCase.execute('charge-1');
+
+    expect(result.metadata).toEqual({ totalCycles: 3 });
+  });
 });
