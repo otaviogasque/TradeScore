@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { CreateReceiptsUseCase } from './create-receipts.use-case';
 import { ReceiptsRepository } from '../infra/receipts.repository';
+import { S3StorageProvider } from '../infra/s3-storage.provider';
 
 // Valid base64 prefixes derived from actual magic bytes — the use-case only reads the first 9 bytes
 const MAGIC = {
@@ -28,12 +29,18 @@ const mockRepo: Partial<ReceiptsRepository> = {
   create: jest.fn().mockResolvedValue(mockCreatedReceipt),
 };
 
+const mockS3: Partial<S3StorageProvider> = {
+  isConfigured: jest.fn().mockReturnValue(false),
+  upload: jest.fn(),
+};
+
 describe('CreateReceiptsUseCase', () => {
   let useCase: CreateReceiptsUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new CreateReceiptsUseCase(mockRepo as ReceiptsRepository);
+    (mockS3.isConfigured as jest.Mock).mockReturnValue(false);
+    useCase = new CreateReceiptsUseCase(mockRepo as ReceiptsRepository, mockS3 as S3StorageProvider);
   });
 
   // ─── Tipos válidos ───────────────────────────────────────────────────────────
@@ -134,5 +141,43 @@ describe('CreateReceiptsUseCase', () => {
 
     await expect(useCase.execute(dto as any)).rejects.toThrow(BadRequestException);
     expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  // ─── S3 configurado ──────────────────────────────────────────────────────────
+
+  it('faz upload pro S3 e persiste a key (não o base64) quando o S3 está configurado', async () => {
+    (mockS3.isConfigured as jest.Mock).mockReturnValue(true);
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('application/pdf', MAGIC.pdf),
+      fileName: 'comprovante.pdf',
+    };
+
+    await useCase.execute(dto as any);
+
+    expect(mockS3.upload).toHaveBeenCalledTimes(1);
+    const [buffer, key, contentType] = (mockS3.upload as jest.Mock).mock.calls[0];
+    expect(buffer).toBeInstanceOf(Buffer);
+    expect(key).toMatch(/^receipts\/neg-001\/.+comprovante\.pdf$/);
+    expect(contentType).toBe('application/pdf');
+
+    const createArg = (mockRepo.create as jest.Mock).mock.calls[0][0];
+    expect(createArg.fileUrl).toBe(key);
+    expect(createArg.fileUrl).not.toContain('base64');
+  });
+
+  it('sanitiza o nome do arquivo na key do S3 (sem path traversal)', async () => {
+    (mockS3.isConfigured as jest.Mock).mockReturnValue(true);
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('application/pdf', MAGIC.pdf),
+      fileName: '../../etc/passwd.pdf',
+    };
+
+    await useCase.execute(dto as any);
+
+    const [, key] = (mockS3.upload as jest.Mock).mock.calls[0];
+    expect(key).not.toContain('..');
+    expect(key).not.toContain('/etc/');
   });
 });

@@ -4,10 +4,11 @@ import { CreateReceiptsUseCase } from './application/create-receipts.use-case';
 import { ListReceiptsUseCase } from './application/list-receipts.use-case';
 import { UpdateReceiptStatusUseCase } from './application/update-receipt-status.use-case';
 import { ReceiptsRepository } from './infra/receipts.repository';
+import { S3StorageProvider } from './infra/s3-storage.provider';
 
 @Module({
   controllers: [ReceiptsController],
-  providers: [CreateReceiptsUseCase, ListReceiptsUseCase, UpdateReceiptStatusUseCase, ReceiptsRepository],
+  providers: [CreateReceiptsUseCase, ListReceiptsUseCase, UpdateReceiptStatusUseCase, ReceiptsRepository, S3StorageProvider],
   exports: [ReceiptsRepository],
 })
 export class ReceiptsModule {}
