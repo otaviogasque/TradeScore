@@ -1,10 +1,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { PaymentMethod, PaymentMethodType, PaymentMethodMethod, PaymentMethodGateway } from '@/types';
+import { PaymentMethod, PaymentMethodType, PaymentMethodMethod, PaymentMethodGateway, PaymentMethodInstallmentDateRule } from '@/types';
 import { Download, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import {
+    FINANCIAL_SYSTEM_ACCOUNTS,
+    FINANCIAL_SYSTEM_SUBCATEGORIES,
+    FINANCIAL_SYSTEM_TYPE_PAYMENTS,
+    INSTALLMENT_DATE_RULE_OPTIONS,
+} from '../constants/financial-system';
 
 export interface PaymentMethodPayload {
     name: string;
@@ -20,6 +26,10 @@ export interface PaymentMethodPayload {
     bankAccount?: string;
     bankAgency?: string;
     pixKey?: string;
+    externalAccount?: string;
+    externalSubCategory?: string;
+    externalTypePayment?: string;
+    installmentDateRule?: PaymentMethodInstallmentDateRule;
 }
 
 interface FormState {
@@ -36,6 +46,10 @@ interface FormState {
     bankAccount: string;
     bankAgency: string;
     pixKey: string;
+    externalAccount: string;
+    externalSubCategory: string;
+    externalTypePayment: string;
+    installmentDateRule: PaymentMethodInstallmentDateRule | '';
 }
 
 const DEFAULT_FORM: FormState = {
@@ -52,6 +66,10 @@ const DEFAULT_FORM: FormState = {
     bankAccount: '',
     bankAgency: '',
     pixKey: '',
+    externalAccount: '',
+    externalSubCategory: '',
+    externalTypePayment: '',
+    installmentDateRule: '',
 };
 
 interface PaymentMethodModalProps {
@@ -81,6 +99,10 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
             bankAccount: editingMethod.bankAccount || '',
             bankAgency: editingMethod.bankAgency || '',
             pixKey: editingMethod.pixKey || '',
+            externalAccount: editingMethod.externalAccount || '',
+            externalSubCategory: editingMethod.externalSubCategory || '',
+            externalTypePayment: editingMethod.externalTypePayment || '',
+            installmentDateRule: editingMethod.installmentDateRule ?? '',
         } : DEFAULT_FORM;
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setFormData(next);
@@ -100,6 +122,10 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                 bankAccount: formData.bankAccount || undefined,
                 bankAgency: formData.bankAgency || undefined,
                 pixKey: formData.pixKey || undefined,
+                externalAccount: formData.externalAccount || undefined,
+                externalSubCategory: formData.externalSubCategory || undefined,
+                externalTypePayment: formData.externalTypePayment || undefined,
+                installmentDateRule: formData.installmentDateRule || undefined,
             });
         } catch {
             alert('Erro ao salvar forma de pagamento. Tente novamente.');
@@ -210,6 +236,58 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             <option value="Portugal">Portugal</option>
                             <option value="Moçambique">Moçambique</option>
                         </FloatingLabelSelect>
+
+                        <div className="pt-2 border-t">
+                            <p className="text-gray-500 text-xs uppercase tracking-wide mb-3">Dados Sistema Financeiro</p>
+                        </div>
+
+                        <FloatingLabelSelect
+                            label="Conta do Sistema Financeiro"
+                            value={formData.externalAccount}
+                            onChange={(e) => setFormData({ ...formData, externalAccount: e.target.value })}
+                        >
+                            <option value="" disabled hidden></option>
+                            {FINANCIAL_SYSTEM_ACCOUNTS.map((account) => (
+                                <option key={account} value={account}>{account}</option>
+                            ))}
+                        </FloatingLabelSelect>
+
+                        <FloatingLabelSelect
+                            label="Subcategoria do Sistema Financeiro"
+                            value={formData.externalSubCategory}
+                            onChange={(e) => setFormData({ ...formData, externalSubCategory: e.target.value })}
+                        >
+                            <option value="" disabled hidden></option>
+                            {FINANCIAL_SYSTEM_SUBCATEGORIES.map((subCategory) => (
+                                <option key={subCategory} value={subCategory}>{subCategory}</option>
+                            ))}
+                        </FloatingLabelSelect>
+
+                        <FloatingLabelSelect
+                            label="Tipo de Pagamento do Sistema Financeiro"
+                            value={formData.externalTypePayment}
+                            onChange={(e) => setFormData({ ...formData, externalTypePayment: e.target.value })}
+                        >
+                            <option value="" disabled hidden></option>
+                            {FINANCIAL_SYSTEM_TYPE_PAYMENTS.map((typePayment) => (
+                                <option key={typePayment} value={typePayment}>{typePayment}</option>
+                            ))}
+                        </FloatingLabelSelect>
+
+                        <FloatingLabelSelect
+                            label="Regra de Data das Parcelas"
+                            value={formData.installmentDateRule}
+                            onChange={(e) => setFormData({ ...formData, installmentDateRule: e.target.value as PaymentMethodInstallmentDateRule })}
+                        >
+                            <option value="" disabled hidden></option>
+                            {INSTALLMENT_DATE_RULE_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                        </FloatingLabelSelect>
+
+                        <div className="pt-2 border-t">
+                            <p className="text-gray-500 text-xs uppercase tracking-wide mb-3">Dados Bancários</p>
+                        </div>
 
                         <FloatingLabelInput
                             label="Banco"

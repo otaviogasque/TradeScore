@@ -63,15 +63,18 @@ export class GenerateNegotiationChargesUseCase {
 
       const isCieloCard = item.method === 'CREDIT_CARD' && item.gateway === 'CIELO';
       const isPaypalCard = item.method === 'CREDIT_CARD' && item.gateway === 'PAYPAL';
+      const isManual = item.gateway === 'MANUAL';
 
-      if (!isCieloCard && !isPaypalCard && !GATEWAY_SUPPORTED_METHODS.includes(item.method)) {
+      if (!isManual && !isCieloCard && !isPaypalCard && !GATEWAY_SUPPORTED_METHODS.includes(item.method)) {
         const skipped = await this.negotiationChargePlansRepository.updateStatus(plan.id, 'SKIPPED');
         results.push({ plan: skipped, charges: [] });
         continue;
       }
 
       try {
-        if (isCieloCard) {
+        if (isManual) {
+          results.push(await this.generateManualCharge(negotiation, item, plan.id));
+        } else if (isCieloCard) {
           results.push(await this.generatePendingCieloCharge(negotiationId, item, plan.id));
         } else if (isPaypalCard && item.installments > 1) {
           results.push(await this.generatePaypalSubscriptionCharge(negotiationId, item, plan.id));
@@ -89,6 +92,45 @@ export class GenerateNegotiationChargesUseCase {
     }
 
     return results;
+  }
+
+  // Forma de pagamento "manual" no catálogo (ou método sem gateway automático,
+  // como transferência bancária/outro) — nenhuma chamada externa acontece, mas a
+  // Charge é criada de verdade (gateway=MANUAL, status PENDING) pra não desaparecer
+  // depois da tela de negociação. Confirmação (ConfirmManualChargeUseCase) exige
+  // comprovante validado (módulo receipts) e é feita manualmente pelo backoffice.
+  private async generateManualCharge(
+    negotiation: { id: string; customerId: string },
+    item: NegotiationChargePlanItemInput,
+    planId: string,
+  ) {
+    const installmentAmount = Math.round((item.totalValue / item.installments) * 100) / 100;
+    const firstDueDate = new Date(item.firstDueDate);
+    const chargesInput = Array.from({ length: item.installments }, (_, i) => {
+      const dueDate = new Date(Date.UTC(
+        firstDueDate.getUTCFullYear(),
+        firstDueDate.getUTCMonth() + i,
+        firstDueDate.getUTCDate(),
+      ));
+      return {
+        method: item.method,
+        amount: installmentAmount,
+        dueDate,
+        gateway: 'MANUAL' as const,
+        negotiationChargePlanId: planId,
+      };
+    });
+
+    const { charges } = await this.paymentsRepository.createWithCharges({
+      customerId: negotiation.customerId,
+      negotiationId: negotiation.id,
+      totalAmount: item.totalValue,
+      gateway: 'MANUAL',
+      charges: chargesInput,
+    });
+
+    const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
+    return { plan: generated, charges };
   }
 
   private async generatePendingCieloCharge(

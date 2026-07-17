@@ -1,0 +1,47 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ChargesRepository } from '../infra/charges.repository';
+import { NegotiationChargePlansRepository } from '../infra/negotiation-charge-plans.repository';
+import { ReceiptsRepository } from '../../receipts/infra/receipts.repository';
+
+// Equivalente ao botão "Finalizar" do sistema antigo (ver sale-payment-table-finished.tsx
+// legado): confirma manualmente uma Charge gateway=MANUAL depois que o comprovante
+// (módulo receipts, upload feito na negociação) foi validado por um ADMIN/MANAGER — nunca
+// antes disso, senão a confirmação vira só a palavra de quem clicou, sem nenhuma evidência.
+@Injectable()
+export class ConfirmManualChargeUseCase {
+  constructor(
+    private readonly chargesRepository: ChargesRepository,
+    private readonly negotiationChargePlansRepository: NegotiationChargePlansRepository,
+    private readonly receiptsRepository: ReceiptsRepository,
+  ) {}
+
+  async execute(chargeId: string, confirmedByUserId: string) {
+    const charge = await this.chargesRepository.findById(chargeId);
+    if (!charge) {
+      throw new NotFoundException(`Cobrança com ID ${chargeId} não encontrada`);
+    }
+    if (charge.gateway !== 'MANUAL') {
+      throw new ConflictException('Esta cobrança não é manual — não pode ser confirmada por este fluxo.');
+    }
+    if (charge.status !== 'PENDING') {
+      throw new ConflictException(`Cobrança já está com status ${charge.status} — só é possível confirmar cobranças pendentes.`);
+    }
+    if (!charge.negotiationChargePlanId) {
+      throw new ConflictException('Cobrança manual sem plano de negociação associado.');
+    }
+
+    const plan = await this.negotiationChargePlansRepository.findById(charge.negotiationChargePlanId);
+    if (!plan) {
+      throw new ConflictException('Plano de negociação associado a esta cobrança não foi encontrado.');
+    }
+
+    const validatedReceipts = await this.receiptsRepository.findAll(plan.negotiationId, 'validado');
+    if (validatedReceipts.length === 0) {
+      throw new ConflictException(
+        'É necessário validar ao menos um comprovante desta negociação antes de confirmar o recebimento manual.',
+      );
+    }
+
+    return this.chargesRepository.confirmManual(chargeId, confirmedByUserId);
+  }
+}

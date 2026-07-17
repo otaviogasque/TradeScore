@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateChargeUseCase } from '../application/create-charge.use-case';
 import { CancelChargeUseCase } from '../application/cancel-charge.use-case';
 import { GetChargeUseCase } from '../application/get-charge.use-case';
@@ -8,6 +9,7 @@ import { CreatePixChargeUseCase } from '../application/create-pix-charge.use-cas
 import { CreateBoletoChargeUseCase } from '../application/create-boleto-charge.use-case';
 import { CreateCardChargeUseCase } from '../application/create-card-charge.use-case';
 import { RefreshChargeStatusUseCase } from '../application/refresh-charge-status.use-case';
+import { ConfirmManualChargeUseCase } from '../application/confirm-manual-charge.use-case';
 import { CreateChargeDto } from './create-charge.dto';
 import { RegisterPaymentAttemptDto } from './register-payment-attempt.dto';
 import { CreateGatewayChargeDto } from './create-gateway-charge.dto';
@@ -23,6 +25,7 @@ export class ChargesController {
     private readonly createBoletoChargeUseCase: CreateBoletoChargeUseCase,
     private readonly createCardChargeUseCase: CreateCardChargeUseCase,
     private readonly refreshChargeStatusUseCase: RefreshChargeStatusUseCase,
+    private readonly confirmManualChargeUseCase: ConfirmManualChargeUseCase,
   ) {}
 
   @Post()
@@ -59,6 +62,15 @@ export class ChargesController {
   @Roles('ADMIN', 'DEV')
   refresh(@Param('id') id: string) {
     return this.refreshChargeStatusUseCase.execute(id);
+  }
+
+  // Confirmação manual (cobrança gateway=MANUAL) — mesmo grupo de papéis do
+  // módulo receipts (validar/rejeitar comprovante), já que exige um comprovante
+  // validado antes de aceitar.
+  @Post(':id/confirm-manual')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  confirmManual(@Param('id') id: string, @CurrentUser() user: { id: string }) {
+    return this.confirmManualChargeUseCase.execute(id, user.id);
   }
 
   @Get(':id')
