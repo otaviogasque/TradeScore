@@ -112,6 +112,10 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (formData.method === 'cartao_credito' && !formData.gateway) {
+            alert('Selecione um gateway para o método Cartão de Crédito.');
+            return;
+        }
         setIsSubmitting(true);
         try {
             await onSave({
@@ -181,6 +185,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                 label="Gateway"
                                 value={formData.gateway}
                                 onChange={(e) => setFormData({ ...formData, gateway: e.target.value as PaymentMethodGateway })}
+                                required
                             >
                                 <option value="" disabled hidden></option>
                                 <option value="ASAAS">Asaas (cobrança direta)</option>
@@ -189,13 +194,22 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             </FloatingLabelSelect>
                         )}
 
-                        <FloatingLabelInput
-                            label="Máx. de Parcelas"
-                            type="number"
-                            value={formData.maxInstallments}
-                            onChange={(e) => setFormData({ ...formData, maxInstallments: Math.max(1, parseInt(e.target.value) || 1) })}
-                            required
-                        />
+                        <div className="grid grid-cols-2 gap-4">
+                            <FloatingLabelInput
+                                label="Máx. de Parcelas"
+                                type="number"
+                                value={formData.maxInstallments}
+                                onChange={(e) => setFormData({ ...formData, maxInstallments: Math.min(360, Math.max(1, parseInt(e.target.value) || 1)) })}
+                                required
+                            />
+                            <FloatingLabelInput
+                                label="Valor Mínimo de Parcela"
+                                type="number"
+                                value={formData.minInstallmentValue}
+                                onChange={(e) => setFormData({ ...formData, minInstallmentValue: Math.max(0, parseFloat(e.target.value) || 0) })}
+                                required
+                            />
+                        </div>
 
                         <div className="space-y-3">
                             <label className="flex items-center gap-3 cursor-pointer">

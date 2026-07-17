@@ -31,11 +31,13 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
+    const [loadError, setLoadError] = useState(false);
 
     useEffect(() => {
         paymentMethodsService.list().then((data: PaymentMethod[]) => {
             setPaymentMethodsState(data);
-        }).catch(() => {});
+            setLoadError(false);
+        }).catch(() => setLoadError(true));
     }, []);
 
     const handleCreate = () => {
@@ -88,6 +90,12 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                     </Button>
                 )}
             </div>
+
+            {loadError && (
+                <div className="mb-4 px-4 py-3 rounded-md bg-red-50 text-red-700 text-sm">
+                    Não foi possível carregar as formas de pagamento. Recarregue a página e tente novamente.
+                </div>
+            )}
 
             <div className="mb-4 flex items-center justify-between">
                 <p className="text-gray-600">
@@ -186,9 +194,15 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
                                     <td className="px-6 py-4">
                                         {method.method === 'cartao_credito' ? (
-                                            <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[method.gateway ?? 'ASAAS']}`}>
-                                                {GATEWAY_LABELS[method.gateway ?? 'ASAAS']}
-                                            </span>
+                                            method.gateway && GATEWAY_BADGE_STYLES[method.gateway] ? (
+                                                <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[method.gateway]}`}>
+                                                    {GATEWAY_LABELS[method.gateway]}
+                                                </span>
+                                            ) : (
+                                                <span className="px-2 py-1 rounded-md text-xs font-medium bg-red-100 text-red-700">
+                                                    Gateway não configurado
+                                                </span>
+                                            )
                                         ) : (
                                             <span className="text-gray-400 text-xs">—</span>
                                         )}
