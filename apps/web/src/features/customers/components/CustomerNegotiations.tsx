@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Link as LinkIcon, Upload, Eye, Plus, CheckCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp, Link as LinkIcon, Upload, Eye, Plus, CheckCircle, Trash2 } from 'lucide-react';
 import { Customer, Negotiation } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
@@ -21,10 +21,11 @@ interface CustomerNegotiationsProps {
     negotiations: Negotiation[];
     localReceipts: LocalReceipt[];
     onCreateNegotiation: () => void;
-    onShowPaymentLinks: () => void;
+    onShowPaymentLinks: (negotiationId: string) => void;
     onUploadReceipt: (negotiationId: string) => void;
     onViewReceipt: (receiptId: string) => void;
     onManualApproval: (negotiationId: string) => void;
+    onDiscardNegotiation?: (negotiationId: string) => void;
     lockedByOther?: boolean;
     lockedByName?: string | null;
 }
@@ -56,6 +57,7 @@ export function CustomerNegotiations({
     onUploadReceipt,
     onViewReceipt,
     onManualApproval,
+    onDiscardNegotiation,
     lockedByOther,
     lockedByName,
 }: CustomerNegotiationsProps) {
@@ -150,12 +152,22 @@ export function CustomerNegotiations({
                                         </div>
                                         <div className="flex items-center gap-2 ml-4">
                                             <div
-                                                onClick={(e) => { e.stopPropagation(); onShowPaymentLinks(); }}
+                                                onClick={(e) => { e.stopPropagation(); onShowPaymentLinks(negotiation.id); }}
                                                 className="inline-flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-sm cursor-pointer"
                                             >
                                                 <LinkIcon className="w-5 h-5" />
                                                 Links
                                             </div>
+                                            {onDiscardNegotiation && (
+                                                <div
+                                                    onClick={(e) => { e.stopPropagation(); onDiscardNegotiation(negotiation.id); }}
+                                                    className="inline-flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-md transition-colors text-sm cursor-pointer"
+                                                    title="Descartar negociação"
+                                                >
+                                                    <Trash2 className="w-5 h-5" />
+                                                    Descartar
+                                                </div>
+                                            )}
                                             {expandedNegotiations.includes(negotiation.id)
                                                 ? <ChevronUp className="w-5 h-5 text-gray-400" />
                                                 : <ChevronDown className="w-5 h-5 text-gray-400" />
