@@ -1,7 +1,10 @@
 import {
+  Logger,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+
+const logger = new Logger('AsaasAdapter');
 
 export class AsaasTransientError extends Error {
   constructor(
@@ -30,11 +33,17 @@ export function classifyAsaasStatus(
 
 export function mapAsaasErrorToHttpException(error: unknown): Error {
   if (error instanceof AsaasTransientError) {
+    // Nunca expor o body cru da Asaas ao cliente (pode conter dado sensível) — mas
+    // logar server-side é essencial pra diagnosticar por que a chamada falhou (a
+    // mensagem HTTP devolvida é sempre genérica de propósito). Mesmo padrão de
+    // mapCieloErrorToHttpException/mapPaypalErrorToHttpException.
+    logger.warn(`Asaas retornou erro temporário (status ${error.statusCode}): ${JSON.stringify(error.body)}`);
     return new ServiceUnavailableException(
       'Gateway de pagamentos indisponível no momento — tente novamente.',
     );
   }
   if (error instanceof AsaasPermanentError) {
+    logger.warn(`Asaas rejeitou a solicitação (status ${error.statusCode}): ${JSON.stringify(error.body)}`);
     return new UnprocessableEntityException(
       'Gateway de pagamentos rejeitou a solicitação.',
     );
