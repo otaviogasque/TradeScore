@@ -42,6 +42,9 @@ import { NegotiationsModule } from '../negotiations/negotiations.module';
 import { CustomersModule } from '../customers/customers.module';
 import { ReceiptsModule } from '../receipts/receipts.module';
 import { ConfirmManualChargeUseCase } from './application/confirm-manual-charge.use-case';
+import { CreateCieloRecurringChargeUseCase } from './application/create-cielo-recurring-charge.use-case';
+import { ProcessCieloRecurringChargesUseCase } from './application/process-cielo-recurring-charges.use-case';
+import { CieloRecurringChargeScheduler } from './infra/cielo-recurring-charge.scheduler';
 
 @Module({
   imports: [NegotiationsModule, CustomersModule, ReceiptsModule],
@@ -83,6 +86,9 @@ import { ConfirmManualChargeUseCase } from './application/confirm-manual-charge.
     GenerateNegotiationChargesUseCase,
     ListNegotiationChargePlansUseCase,
     ConfirmManualChargeUseCase,
+    CreateCieloRecurringChargeUseCase,
+    ProcessCieloRecurringChargesUseCase,
+    CieloRecurringChargeScheduler,
     PaymentsRepository,
     ChargesRepository,
     NegotiationChargePlansRepository,

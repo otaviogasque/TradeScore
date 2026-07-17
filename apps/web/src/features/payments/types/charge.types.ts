@@ -33,7 +33,12 @@ export interface Charge {
     pixQrCode?: string | null;
     boletoUrl?: string | null;
     checkoutUrl?: string | null;
-    metadata?: { description?: string; identificationField?: string } | null;
+    /**
+     * cycleIndex/totalCycles só existem em cobranças recorrentes (PayPal Subscriptions
+     * ou Cielo recorrente — ver CreateCieloRecurringChargeUseCase); cardToken (Cielo)
+     * nunca é exposto pelo backend (redactChargeMetadata), não faz parte deste tipo.
+     */
+    metadata?: { description?: string; identificationField?: string; cycleIndex?: number; totalCycles?: number } | null;
     createdAt: string;
 }
 
@@ -53,6 +58,13 @@ export interface NegotiationChargePlanItem {
      * aprova uma vez e o PayPal cobra sozinho todo mês, sem link novo por parcela.
      */
     gateway?: ChargeGateway;
+    /**
+     * Só relevante quando method=CREDIT_CARD + gateway=CIELO. false/ausente = parcelado
+     * (uma única transação, a Cielo/bandeira divide em installments vezes). true = N
+     * cobranças reais, uma por ciclo mensal, cobradas automaticamente via cartão
+     * tokenizado no 1º ciclo (ver CreateCieloRecurringChargeUseCase).
+     */
+    recurring?: boolean;
 }
 
 export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 'FAILED';

@@ -29,3 +29,17 @@ export function chargeStatusForAttempt(status: PaymentAttemptStatus): ChargeStat
       return 'PENDING';
   }
 }
+
+// Charge.metadata guarda o cardToken tokenizado pela Cielo pra recobrar os ciclos
+// recorrentes (ver ProcessCieloRecurringChargesUseCase) — é um dado que permite
+// cobrar o cartão de novo, nunca deve sair em nenhuma resposta HTTP pro
+// admin/backoffice (diferente de installments/cycleIndex/description, que são só
+// informativos). Usado pelos endpoints que hoje devolvem a Charge/metadata quase
+// crua (GetChargeUseCase, GetPaymentHistoryUseCase) — o checkout público
+// (GetPublicCheckoutUseCase) já não tem esse risco, monta a resposta a dedo.
+export function redactChargeMetadata(metadata: unknown): unknown {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return metadata;
+  if (!('cardToken' in metadata)) return metadata;
+  const { cardToken: _cardToken, ...rest } = metadata as Record<string, unknown>;
+  return rest;
+}

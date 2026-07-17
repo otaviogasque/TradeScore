@@ -188,6 +188,68 @@ export class ChargesRepository {
     });
   }
 
+  // Cielo recorrente: depois que o 1º ciclo tokeniza o cartão com sucesso, grava o
+  // mesmo cardToken nas cobranças PENDING restantes do mesmo plano — é assim que o
+  // scheduler (ProcessCieloRecurringChargesUseCase) sabe que uma cobrança está
+  // pronta pra ser recobrada automaticamente (sem token, é o 1º ciclo, ainda
+  // aguardando o cliente preencher o cartão pelo link público).
+  async linkCieloRecurringToken(
+    negotiationChargePlanId: string,
+    cardToken: string,
+    excludeChargeId: string,
+  ): Promise<void> {
+    const siblings = await this.prisma.charge.findMany({
+      where: { negotiationChargePlanId, gateway: 'CIELO', status: 'PENDING', id: { not: excludeChargeId } },
+    });
+
+    await Promise.all(
+      siblings.map((sibling) =>
+        this.prisma.charge.update({
+          where: { id: sibling.id },
+          data: { metadata: { ...(sibling.metadata as Record<string, unknown> | null), cardToken } },
+        }),
+      ),
+    );
+  }
+
+  // Usado pelo scheduler diário: cobranças Cielo recorrentes cujo ciclo já venceu
+  // e já têm um cardToken pronto (1º ciclo ainda depende do cliente preencher o
+  // cartão pelo link público — nunca aparece aqui). Inclui o cliente porque a
+  // recarga via token não tem link público nenhum pra buscar esse dado depois.
+  async findDueCieloRecurringCharges(now: Date) {
+    const dueCharges = await this.prisma.charge.findMany({
+      where: {
+        gateway: 'CIELO',
+        status: 'PENDING',
+        dueDate: { lte: now },
+        negotiationChargePlanId: { not: null },
+      },
+      include: { payment: { include: { customer: true } } },
+      orderBy: { dueDate: 'asc' },
+    });
+
+    return dueCharges.filter((charge) => Boolean((charge.metadata as { cardToken?: string } | null)?.cardToken));
+  }
+
+  // Cancelamento de uma cobrança recorrente Cielo cancela também os ciclos futuros
+  // (ainda PENDING) do mesmo plano — diferente do PayPal, a Cielo não tem um
+  // objeto de assinatura pra cancelar via API; a única forma de "parar" a
+  // recorrência é impedir localmente que o scheduler tente esses ciclos.
+  async cancelPendingByPlanId(negotiationChargePlanId: string, excludeChargeId: string): Promise<void> {
+    const siblings = await this.prisma.charge.findMany({
+      where: { negotiationChargePlanId, status: 'PENDING', id: { not: excludeChargeId } },
+    });
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const sibling of siblings) {
+        await tx.charge.update({ where: { id: sibling.id }, data: { status: 'CANCELLED' } });
+        await tx.paymentEvent.create({
+          data: { paymentId: sibling.paymentId, chargeId: sibling.id, type: 'CHARGE_CANCELLED' },
+        });
+      }
+    });
+  }
+
   cancel(chargeId: string) {
     return this.prisma.$transaction(async (tx) => {
       const charge = await tx.charge.update({

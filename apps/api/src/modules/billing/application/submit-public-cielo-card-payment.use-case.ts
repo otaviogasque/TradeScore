@@ -43,6 +43,13 @@ export class SubmitPublicCieloCardPaymentUseCase {
     // CreatePendingCieloCardChargeUseCase) — o cliente final nunca escolhe aqui.
     const installments = (charge.metadata as { installments?: number } | null)?.installments ?? 1;
 
+    // 1º ciclo de uma cobrança recorrente (ver CreateCieloRecurringChargeUseCase) —
+    // pede tokenização do cartão pra poder recobrar os ciclos seguintes sozinho
+    // (ProcessCieloRecurringChargesUseCase), sem o cliente preencher o cartão de
+    // novo. Nunca acontece no parcelado normal (metadata sem totalCycles).
+    const metadata = charge.metadata as { totalCycles?: number } | null;
+    const isRecurringFirstCycle = metadata?.totalCycles !== undefined;
+
     let result;
     try {
       result = await this.cielo.createCardCharge({
@@ -51,6 +58,7 @@ export class SubmitPublicCieloCardPaymentUseCase {
         externalReference,
         installments,
         card,
+        saveCard: isRecurringFirstCycle,
       });
     } catch (error) {
       throw mapCieloErrorToHttpException(error);
@@ -61,6 +69,17 @@ export class SubmitPublicCieloCardPaymentUseCase {
       status: result.status,
       raw: result.raw as Prisma.InputJsonValue,
     });
+
+    // Sem o token os ciclos seguintes nunca vão aparecer como "vencidos" pro
+    // scheduler (findDueCieloRecurringCharges só pega charge com cardToken) — ficam
+    // PENDING parados, visíveis na Gestão de Cobranças pra alguém agir manualmente.
+    if (isRecurringFirstCycle && result.cardToken && charge.negotiationChargePlanId) {
+      await this.chargesRepository.linkCieloRecurringToken(
+        charge.negotiationChargePlanId,
+        result.cardToken,
+        charge.id,
+      );
+    }
 
     // Resposta pública mínima — nunca o objeto interno completo.
     return {
