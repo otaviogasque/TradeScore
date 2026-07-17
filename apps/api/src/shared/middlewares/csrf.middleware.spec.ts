@@ -42,6 +42,13 @@ describe('CsrfMiddleware', () => {
       .toThrow(ForbiddenException);
   });
 
+  it('rejeita uma origem que apenas começa com uma origem permitida (bypass de prefixo)', () => {
+    // "http://localhost:3002.attacker.com" começa com "http://localhost:3002" —
+    // startsWith() aceitaria isso indevidamente; só igualdade exata é segura.
+    expect(() => middleware.use(makeRequest({ origin: 'http://localhost:3002.attacker.com' }), {} as any, next))
+      .toThrow(ForbiddenException);
+  });
+
   it('rotas /api/public/* pulam a checagem de origem, mesmo sem estar na lista permitida', () => {
     middleware.use(
       makeRequest({ path: '/api/public/checkout/neg-1/cielo/card', origin: 'http://localhost:3002' }),

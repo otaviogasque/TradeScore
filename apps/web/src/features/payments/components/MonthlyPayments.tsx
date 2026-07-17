@@ -41,6 +41,12 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
         customersService.list({ all: true }).then(data => setAllCustomers(data)).catch(() => {});
     }, []);
 
+    // Maps em vez de .find() dentro do loop — com a base de clientes carregada
+    // inteira (ver customersService.list({all:true})), um .find() por link vira
+    // uma varredura linear repetida a cada payment do mês.
+    const negotiationsById = useMemo(() => new Map(allNegotiations.map(n => [n.id, n])), [allNegotiations]);
+    const customersById = useMemo(() => new Map(allCustomers.map(c => [c.id, c])), [allCustomers]);
+
     const monthlyPayments = useMemo(() => {
         const payments: PaymentData[] = [];
 
@@ -52,8 +58,8 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
             const paymentDate = new Date(dueDate);
             if (paymentDate.getMonth() !== selectedMonth || paymentDate.getFullYear() !== selectedYear) return;
 
-            const negotiation = allNegotiations.find(n => n.id === link.negotiationId);
-            const customer = negotiation ? allCustomers.find(c => c.id === negotiation.customerId) : undefined;
+            const negotiation = negotiationsById.get(link.negotiationId);
+            const customer = negotiation ? customersById.get(negotiation.customerId) : undefined;
 
             payments.push({
                 id: link.id,
@@ -70,7 +76,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
         });
 
         return payments.sort((a, b) => new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime());
-    }, [allLinks, allNegotiations, allCustomers, selectedMonth, selectedYear]);
+    }, [allLinks, negotiationsById, customersById, selectedMonth, selectedYear]);
 
     const summary = useMemo(() => ({
         total: monthlyPayments.length,

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CIELO_CARD_BRANDS, CheckoutApiError, CieloCardBrand, submitCieloCardPayment } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { isValidCardNumber, isValidExpirationDate, isValidSecurityCode } from "@/lib/card-validation";
 
 interface CieloCardPaymentFormProps {
   chargeId: string;
@@ -45,13 +46,34 @@ export function CieloCardPaymentForm({ chargeId, token, amount, installments, on
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [declined, setDeclined] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+
+  function clearCardFields() {
+    setNumber("");
+    setSecurityCode("");
+    setExpirationDate("");
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
     setDeclined(false);
+    setFieldError(null);
 
+    if (!isValidCardNumber(number)) {
+      setFieldError("Número do cartão inválido — confira os dígitos.");
+      return;
+    }
+    if (!isValidExpirationDate(expirationDate)) {
+      setFieldError("Validade inválida ou o cartão já está vencido.");
+      return;
+    }
+    if (!isValidSecurityCode(securityCode)) {
+      setFieldError("CVV inválido — deve ter 3 ou 4 dígitos.");
+      return;
+    }
+
+    setSubmitting(true);
     try {
       const result = await submitCieloCardPayment(chargeId, token, {
         number: number.replace(/\s/g, ""),
@@ -65,6 +87,10 @@ export function CieloCardPaymentForm({ chargeId, token, amount, installments, on
         onPaid();
       } else {
         setDeclined(true);
+        // Recusa não é erro de digitação — os dados podem estar corretos e o
+        // cliente só precisa tentar outro cartão. Ainda assim não deixamos
+        // número/CVV parados na tela mais tempo que o necessário.
+        clearCardFields();
       }
     } catch (err) {
       setError(
@@ -72,6 +98,7 @@ export function CieloCardPaymentForm({ chargeId, token, amount, installments, on
           ? err.message
           : "Não foi possível processar o pagamento com cartão. Tente novamente.",
       );
+      clearCardFields();
     } finally {
       setSubmitting(false);
     }
@@ -87,9 +114,11 @@ export function CieloCardPaymentForm({ chargeId, token, amount, installments, on
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <input
           required
+          inputMode="numeric"
           placeholder="Número do cartão"
           value={number}
-          onChange={(e) => setNumber(e.target.value)}
+          onChange={(e) => setNumber(e.target.value.replace(/[^\d\s]/g, ""))}
+          maxLength={19}
           className="rounded-md border border-[var(--border)] px-3 py-2 text-sm"
         />
         <input
@@ -110,9 +139,11 @@ export function CieloCardPaymentForm({ chargeId, token, amount, installments, on
           />
           <input
             required
+            inputMode="numeric"
             placeholder="CVV"
             value={securityCode}
-            onChange={(e) => setSecurityCode(e.target.value)}
+            onChange={(e) => setSecurityCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            maxLength={4}
             className="rounded-md border border-[var(--border)] px-3 py-2 text-sm"
           />
           <select
@@ -128,6 +159,7 @@ export function CieloCardPaymentForm({ chargeId, token, amount, installments, on
           </select>
         </div>
 
+        {fieldError && <p className="text-sm text-red-600">{fieldError}</p>}
         {declined && (
           <p className="text-sm text-red-600">
             Pagamento recusado. Verifique os dados do cartão e tente novamente.

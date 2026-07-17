@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ChargeStatus, Prisma } from '@prisma/client';
 import { CieloHttpClient } from '../../../infra/cielo/cielo-http.client';
 import { mapCieloStatusToChargeStatus } from '../domain/cielo-status-mapping';
+import { sanitizeForLog } from '../../../shared/utils/sanitize-for-log';
 
 // Classe independente, deliberadamente FORA da interface PaymentGatewayAdapter — a
 // Cielo (no modelo usado hoje) recebe os dados do cartão diretamente na chamada de
@@ -94,7 +95,10 @@ export class CieloAdapter {
     return {
       externalChargeId: response.payment.paymentId,
       status: mapCieloStatusToChargeStatus(response.payment.status),
-      raw: response as unknown as Prisma.InputJsonValue,
+      // Sanitiza antes de persistir: a Cielo já mascara o PAN por padrão na resposta,
+      // mas isso não é uma garantia contratual — não custa nada remover como defesa
+      // extra antes de gravar o payload inteiro no banco.
+      raw: sanitizeForLog(response) as Prisma.InputJsonValue,
     };
   }
 
