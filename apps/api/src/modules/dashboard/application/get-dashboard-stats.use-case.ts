@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { deriveCustomerSummary, CustomerDerivedStatus } from '../../customers/domain/customer-summary';
+import { resolveLateFeeConfig } from '../../customers/domain/late-fee-config';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
+import { toSettingsMap } from '../../settings/domain/settings.entity';
 
 const CACHE_TTL_MS = 30_000;
 
@@ -40,6 +43,7 @@ export class GetDashboardStatsUseCase {
     private readonly customersRepository: CustomersRepository,
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly cache: TtlCacheService,
+    private readonly settingsRepository: SettingsRepository,
   ) {}
 
   execute(createdById?: string) {
@@ -50,12 +54,14 @@ export class GetDashboardStatsUseCase {
     const now = new Date();
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-    const [customers, negotiations] = await Promise.all([
+    const [customers, negotiations, settings] = await Promise.all([
       this.customersRepository.findAllForStats(createdById),
       this.negotiationsRepository.findForStats(createdById, sixMonthsAgo),
+      this.settingsRepository.findAll(),
     ]);
 
-    const summaries = customers.map((c) => deriveCustomerSummary(c.financialTitles as any));
+    const lateFeeConfig = resolveLateFeeConfig(toSettingsMap(settings));
+    const summaries = customers.map((c) => deriveCustomerSummary(c.financialTitles as any, lateFeeConfig));
     const activeSummaries = summaries.filter((s) => ACTIVE_CUSTOMER_STATUSES.includes(s.status));
 
     const totalOpenAmount = activeSummaries.reduce((sum, s) => sum + s.openAmount, 0);

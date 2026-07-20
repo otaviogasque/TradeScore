@@ -12,9 +12,10 @@ import { ImportCustomersUseCase } from './application/import-customers.use-case'
 import { CustomersRepository } from './infra/customers.repository';
 import { CustomerImportRepository } from './infra/customer-import.repository';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, SettingsModule],
   controllers: [CustomersController],
   providers: [
     CreateCustomersUseCase,

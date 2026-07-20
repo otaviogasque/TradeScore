@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { CustomersRepository } from '../infra/customers.repository';
 import { toCustomerResponse } from '../domain/customer.entity';
+import { resolveLateFeeConfig } from '../domain/late-fee-config';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
+import { toSettingsMap } from '../../settings/domain/settings.entity';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 const ALL_CACHE_TTL_MS = 30_000;
@@ -9,8 +12,14 @@ const ALL_CACHE_TTL_MS = 30_000;
 export class ListCustomersUseCase {
   constructor(
     private readonly customersRepository: CustomersRepository,
+    private readonly settingsRepository: SettingsRepository,
     private readonly cache: TtlCacheService,
   ) {}
+
+  private async getLateFeeConfig() {
+    const settings = await this.settingsRepository.findAll();
+    return resolveLateFeeConfig(toSettingsMap(settings));
+  }
 
   async execute(search?: string, createdById?: string, page = 1, limit = 25, all = false) {
     if (all) {
@@ -18,15 +27,21 @@ export class ListCustomersUseCase {
       // avançados/paginação são client-side) — cacheado porque essa consulta
       // agrega ~85 mil parcelas e leva alguns segundos (ver GetDashboardStatsUseCase).
       return this.cache.getOrSet(`customers-all:${search ?? ''}:${createdById ?? 'all'}`, ALL_CACHE_TTL_MS, async () => {
-        const data = await this.customersRepository.findAllUnpaginated(search, createdById);
-        const mapped = data.map(toCustomerResponse);
+        const [data, lateFeeConfig] = await Promise.all([
+          this.customersRepository.findAllUnpaginated(search, createdById),
+          this.getLateFeeConfig(),
+        ]);
+        const mapped = data.map((customer) => toCustomerResponse(customer, lateFeeConfig));
         return { data: mapped, total: mapped.length, page: 1, limit: mapped.length, totalPages: 1 };
       });
     }
 
-    const { data, total } = await this.customersRepository.findAll(search, createdById, page, limit);
+    const [{ data, total }, lateFeeConfig] = await Promise.all([
+      this.customersRepository.findAll(search, createdById, page, limit),
+      this.getLateFeeConfig(),
+    ]);
     return {
-      data: data.map(toCustomerResponse),
+      data: data.map((customer) => toCustomerResponse(customer, lateFeeConfig)),
       total,
       page,
       limit,

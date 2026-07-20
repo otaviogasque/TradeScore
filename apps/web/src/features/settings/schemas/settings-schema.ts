@@ -14,6 +14,8 @@ export const SETTINGS_KEYS = [
     'min_installment_value',
     'system_name',
     'support_email',
+    'late_payment_penalty_percent',
+    'late_payment_interest_rate_monthly',
 ] as const;
 
 export type SettingKey = typeof SETTINGS_KEYS[number];
