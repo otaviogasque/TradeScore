@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { User } from '@/types';
-import { Customer } from '@/features/customers/types/customer.types';
+import { Customer, FinancialTitle } from '@/features/customers/types/customer.types';
 import { canEditInModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatPhone, formatCPFCNPJ, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
 import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus, Receipt } from 'lucide-react';
@@ -15,6 +15,8 @@ import { CustomerReceiptUploadModal } from '@/features/customers/components/Cust
 import { CustomerViewReceiptModal } from '@/features/customers/components/CustomerViewReceiptModal';
 import { CustomerManualApprovalModal } from '@/features/customers/components/CustomerManualApprovalModal';
 import { CustomerFinancialTitleModal } from '@/features/customers/components/CustomerFinancialTitleModal';
+import { CustomerFinancialTitleEditModal } from '@/features/customers/components/CustomerFinancialTitleEditModal';
+import { CustomerFinancialTitles } from '@/features/customers/components/CustomerFinancialTitles';
 
 interface CustomerDetailProps {
     customer: Customer;
@@ -30,19 +32,24 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
         negotiations, titles, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt,
         getDaysOverdue, handleSaveNotes, handleDeleteNote,
-        confirmUploadReceipt, handleViewReceipt, handleManualApproval, handleArchiveNegotiation, handleCreateFinancialTitle, getRoleColor,
+        confirmUploadReceipt, handleViewReceipt, handleManualApproval, handleArchiveNegotiation,
+        handleCreateFinancialTitle, handleUpdateFinancialTitle, handleDeleteFinancialTitle, handleRestoreFinancialTitle,
+        getRoleColor,
     } = useCustomerDetail(customer, currentUser, onBack);
 
     const isOperator = currentUser.role === 'operador';
     const lockedByOther = isOperator && !!lockInfo.lockedById && lockInfo.lockedById !== currentUser.id;
     const lockedByName = lockInfo.lockedByName;
-    // Alinhado com as roles exigidas pelo POST /financial-titles no backend
+    // Alinhado com as roles exigidas pelo POST/PATCH /financial-titles no backend
     // (ver financial-titles.controller.ts) — evita mostrar um botão que vai dar 403.
     const canCreateFinancialTitle = ['admin', 'dev', 'gestor'].includes(currentUser.role);
+    // DELETE/restore de título exige ADMIN/DEV no backend — mais restrito que criar/editar.
+    const canDeleteFinancialTitle = ['admin', 'dev'].includes(currentUser.role);
 
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [showDebtSection, setShowDebtSection] = useState(true);
     const [showFinancialTitleModal, setShowFinancialTitleModal] = useState(false);
+    const [editingTitle, setEditingTitle] = useState<FinancialTitle | null>(null);
 
     // Receipt upload (por negociação — o backend ainda não vincula parcelas
     // individuais a uma negociação, ver useCustomerDetail)
@@ -202,6 +209,17 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                 )}
             </div>
 
+            <CustomerFinancialTitles
+                customerId={customer.id}
+                titles={titles}
+                canEdit={canCreateFinancialTitle}
+                canDelete={canDeleteFinancialTitle}
+                canViewDiscarded={canCreateFinancialTitle}
+                onEdit={setEditingTitle}
+                onDelete={handleDeleteFinancialTitle}
+                onRestore={handleRestoreFinancialTitle}
+            />
+
             <CustomerInstallments
                 installments={allInstallments}
                 installmentStats={installmentStats}
@@ -260,6 +278,13 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                 isOpen={showFinancialTitleModal}
                 onClose={() => setShowFinancialTitleModal(false)}
                 onConfirm={handleCreateFinancialTitle}
+            />
+
+            <CustomerFinancialTitleEditModal
+                isOpen={editingTitle !== null}
+                title={editingTitle}
+                onClose={() => setEditingTitle(null)}
+                onConfirm={handleUpdateFinancialTitle}
             />
         </div>
     );

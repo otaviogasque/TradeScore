@@ -5,7 +5,7 @@ import { usersService } from '@/features/users/services/users.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { customersService } from '@/features/customers/services/customers.service';
-import { financialTitlesService, CreateFinancialTitlePayload } from '@/features/customers/services/financial-titles.service';
+import { financialTitlesService, CreateFinancialTitlePayload, UpdateFinancialTitlePayload } from '@/features/customers/services/financial-titles.service';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
 
 export interface InstallmentStats {
@@ -215,6 +215,56 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         }
     };
 
+    const handleUpdateFinancialTitle = async (id: string, payload: UpdateFinancialTitlePayload): Promise<boolean> => {
+        try {
+            const updated: FinancialTitle = await financialTitlesService.update(id, payload);
+            setTitles(prev => prev.map(t => (t.id === id ? updated : t)));
+            auditService.create({
+                action: 'Editar Dívida',
+                module: 'devedores',
+                entityId: id,
+                details: `Título financeiro #${id.slice(0, 8)} editado para ${customer.name}.`,
+            });
+            return true;
+        } catch {
+            alert('Erro ao editar dívida. Tente novamente.');
+            return false;
+        }
+    };
+
+    const handleDeleteFinancialTitle = async (id: string) => {
+        if (!window.confirm('Excluir esta dívida? Ela sai da lista, mas pode ser restaurada depois.')) return;
+        try {
+            await financialTitlesService.remove(id);
+            setTitles(prev => prev.filter(t => t.id !== id));
+            auditService.create({
+                action: 'Excluir Dívida',
+                module: 'devedores',
+                entityId: id,
+                details: `Título financeiro #${id.slice(0, 8)} excluído para ${customer.name}.`,
+            });
+        } catch {
+            alert('Erro ao excluir dívida. Tente novamente.');
+        }
+    };
+
+    const handleRestoreFinancialTitle = async (id: string): Promise<boolean> => {
+        try {
+            const restored: FinancialTitle = await financialTitlesService.restore(id);
+            setTitles(prev => [restored, ...prev]);
+            auditService.create({
+                action: 'Restaurar Dívida',
+                module: 'devedores',
+                entityId: id,
+                details: `Título financeiro #${id.slice(0, 8)} restaurado para ${customer.name}.`,
+            });
+            return true;
+        } catch {
+            alert('Erro ao restaurar dívida. Tente novamente.');
+            return false;
+        }
+    };
+
     const getRoleColor = (authorName: string) => {
         const user = users.find(u => u.name === authorName);
         const role = user?.role || 'operador';
@@ -262,6 +312,9 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         handleManualApproval,
         handleArchiveNegotiation,
         handleCreateFinancialTitle,
+        handleUpdateFinancialTitle,
+        handleDeleteFinancialTitle,
+        handleRestoreFinancialTitle,
         getRoleColor,
     };
 }
