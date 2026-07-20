@@ -24,6 +24,7 @@ interface CustomersProps {
     selectedCustomerId?: string | null;
     openPaymentLinksForCustomer?: string | null;
     createNegotiationForCustomer?: string | null;
+    onSelectCustomer?: (customerId: string | null) => void;
     onClearSelection?: () => void;
 }
 
@@ -43,6 +44,7 @@ export function Customers({
     selectedCustomerId,
     openPaymentLinksForCustomer,
     createNegotiationForCustomer,
+    onSelectCustomer,
     onClearSelection,
 }: CustomersProps) {
     const { customers, sellers, loadData, refreshCustomers } = useCustomers();
@@ -169,6 +171,7 @@ export function Customers({
     const handleViewDetails = (customer: Customer) => {
         setSelectedCustomer(customer);
         setShowDetailView(true);
+        if (onSelectCustomer) onSelectCustomer(customer.id);
     };
 
     const handleBackFromDetail = () => {
