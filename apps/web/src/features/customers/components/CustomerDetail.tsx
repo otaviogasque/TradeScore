@@ -5,7 +5,7 @@ import { User } from '@/types';
 import { Customer } from '@/features/customers/types/customer.types';
 import { canEditInModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatPhone, formatCPFCNPJ, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
-import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus } from 'lucide-react';
+import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useCustomerDetail } from '@/features/customers/hooks/useCustomerDetail';
 import { CustomerInstallments } from '@/features/customers/components/CustomerInstallments';
@@ -14,6 +14,7 @@ import { CustomerNotesModal } from '@/features/customers/components/CustomerNote
 import { CustomerReceiptUploadModal } from '@/features/customers/components/CustomerReceiptUploadModal';
 import { CustomerViewReceiptModal } from '@/features/customers/components/CustomerViewReceiptModal';
 import { CustomerManualApprovalModal } from '@/features/customers/components/CustomerManualApprovalModal';
+import { CustomerFinancialTitleModal } from '@/features/customers/components/CustomerFinancialTitleModal';
 
 interface CustomerDetailProps {
     customer: Customer;
@@ -29,15 +30,19 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
         negotiations, titles, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt,
         getDaysOverdue, handleSaveNotes, handleDeleteNote,
-        confirmUploadReceipt, handleViewReceipt, handleManualApproval, handleArchiveNegotiation, getRoleColor,
+        confirmUploadReceipt, handleViewReceipt, handleManualApproval, handleArchiveNegotiation, handleCreateFinancialTitle, getRoleColor,
     } = useCustomerDetail(customer, currentUser, onBack);
 
     const isOperator = currentUser.role === 'operador';
     const lockedByOther = isOperator && !!lockInfo.lockedById && lockInfo.lockedById !== currentUser.id;
     const lockedByName = lockInfo.lockedByName;
+    // Alinhado com as roles exigidas pelo POST /financial-titles no backend
+    // (ver financial-titles.controller.ts) — evita mostrar um botão que vai dar 403.
+    const canCreateFinancialTitle = ['admin', 'dev', 'gestor'].includes(currentUser.role);
 
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [showDebtSection, setShowDebtSection] = useState(true);
+    const [showFinancialTitleModal, setShowFinancialTitleModal] = useState(false);
 
     // Receipt upload (por negociação — o backend ainda não vincula parcelas
     // individuais a uma negociação, ver useCustomerDetail)
@@ -165,13 +170,25 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
 
             {/* Resumo de Títulos */}
             <div className="bg-white rounded-lg shadow mb-6">
-                <button
-                    onClick={() => setShowDebtSection(!showDebtSection)}
-                    className="w-full p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition-colors"
-                >
-                    <h2 className="text-gray-900 text-[18px] md:text-[20px] font-semibold">Resumo de Títulos</h2>
-                    {showDebtSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                </button>
+                <div className="w-full p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition-colors">
+                    <button
+                        onClick={() => setShowDebtSection(!showDebtSection)}
+                        className="flex-1 flex items-center gap-2 text-left"
+                    >
+                        <h2 className="text-gray-900 text-[18px] md:text-[20px] font-semibold">Resumo de Títulos</h2>
+                        {showDebtSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    </button>
+                    {canCreateFinancialTitle && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            icon={Receipt}
+                            onClick={(e) => { e.stopPropagation(); setShowFinancialTitleModal(true); }}
+                        >
+                            Nova Dívida
+                        </Button>
+                    )}
+                </div>
                 {showDebtSection && (
                     <div className="px-4 md:px-6 pb-4 md:pb-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
@@ -237,6 +254,12 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                     setNegotiationIdForApproval('');
                 }}
                 onConfirm={handleConfirmManualApproval}
+            />
+
+            <CustomerFinancialTitleModal
+                isOpen={showFinancialTitleModal}
+                onClose={() => setShowFinancialTitleModal(false)}
+                onConfirm={handleCreateFinancialTitle}
             />
         </div>
     );
