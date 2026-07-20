@@ -5,7 +5,7 @@ import { usersService } from '@/features/users/services/users.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { customersService } from '@/features/customers/services/customers.service';
-import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
+import { financialTitlesService, CreateFinancialTitlePayload } from '@/features/customers/services/financial-titles.service';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
 
 export interface InstallmentStats {
@@ -198,6 +198,23 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         }
     };
 
+    const handleCreateFinancialTitle = async (payload: Omit<CreateFinancialTitlePayload, 'customerId'>): Promise<boolean> => {
+        try {
+            const created: FinancialTitle = await financialTitlesService.create({ ...payload, customerId: customer.id });
+            setTitles(prev => [created, ...prev]);
+            auditService.create({
+                action: 'Criar Dívida',
+                module: 'devedores',
+                entityId: customer.id,
+                details: `Novo título financeiro criado para ${customer.name} (${payload.totalInstallments}x, total ${payload.totalAmount ?? '-'}).`,
+            });
+            return true;
+        } catch {
+            alert('Erro ao criar dívida. Tente novamente.');
+            return false;
+        }
+    };
+
     const getRoleColor = (authorName: string) => {
         const user = users.find(u => u.name === authorName);
         const role = user?.role || 'operador';
@@ -244,6 +261,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         handleViewReceipt,
         handleManualApproval,
         handleArchiveNegotiation,
+        handleCreateFinancialTitle,
         getRoleColor,
     };
 }
