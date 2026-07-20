@@ -199,10 +199,10 @@ export function Customers({
         if (onClearSelection) onClearSelection();
     };
 
-    const handleShowPaymentLinks = (customer: Customer) => {
+    const handleShowPaymentLinks = (customer: Customer, negotiationId?: string) => {
         setSelectedCustomer(customer);
         setShowDetailView(false);
-        setSelectedNegotiationId(null);
+        setSelectedNegotiationId(negotiationId ?? null);
         setShowPaymentLinks(true);
     };
 

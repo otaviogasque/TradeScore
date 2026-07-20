@@ -21,7 +21,7 @@ interface CustomerDetailProps {
     onBack: () => void;
     onEdit: (customer: Customer) => void;
     onCreateNegotiation?: (customer: Customer) => void;
-    onShowPaymentLinks?: (customer: Customer) => void;
+    onShowPaymentLinks?: (customer: Customer, negotiationId?: string) => void;
 }
 
 export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: CustomerDetailProps) {
@@ -196,7 +196,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                 negotiations={negotiations}
                 localReceipts={localReceipts}
                 onCreateNegotiation={() => onCreateNegotiation?.(customer)}
-                onShowPaymentLinks={() => onShowPaymentLinks?.(customer)}
+                onShowPaymentLinks={(negotiationId) => onShowPaymentLinks?.(customer, negotiationId)}
                 onUploadReceipt={handleUploadReceipt}
                 onViewReceipt={handleViewReceiptById}
                 onManualApproval={handleOpenManualApproval}

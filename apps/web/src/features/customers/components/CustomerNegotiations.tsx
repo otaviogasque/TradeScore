@@ -22,7 +22,7 @@ interface CustomerNegotiationsProps {
     negotiations: Negotiation[];
     localReceipts: LocalReceipt[];
     onCreateNegotiation: () => void;
-    onShowPaymentLinks: () => void;
+    onShowPaymentLinks: (negotiationId: string) => void;
     onUploadReceipt: (negotiationId: string) => void;
     onViewReceipt: (receiptId: string) => void;
     onManualApproval: (negotiationId: string) => void;
@@ -167,7 +167,7 @@ export function CustomerNegotiations({
                                         </div>
                                     </AccordionTrigger>
                                     <button
-                                        onClick={(e) => { e.stopPropagation(); onShowPaymentLinks(); }}
+                                        onClick={(e) => { e.stopPropagation(); onShowPaymentLinks(negotiation.id); }}
                                         className="inline-flex items-center gap-2 px-4 py-2 mr-4 text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-sm cursor-pointer flex-shrink-0"
                                     >
                                         <LinkIcon className="w-5 h-5" />
