@@ -285,6 +285,19 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(result[0].charges).toEqual([{ id: 'charge-paypal-order', status: 'PENDING', gateway: 'PAYPAL' }]);
   });
 
+  it('cartão com gateway=PAYPAL e currency informada repassa a moeda pro use-case de order', async () => {
+    await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 300, installments: 1, firstDueDate: '2026-08-01', gateway: 'PAYPAL', currency: 'EUR' },
+    ]);
+
+    expect(createPaypalOrderChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      amount: 300,
+      currency: 'EUR',
+      dueDate: '2026-08-01',
+    });
+  });
+
   it('cartão com gateway=PAYPAL e installments > 1 cria uma assinatura recorrente (N charges já vinculadas ao plano)', async () => {
     const result = await useCase.execute('neg-1', [
       { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'PAYPAL' },
@@ -304,6 +317,21 @@ describe('GenerateNegotiationChargesUseCase', () => {
       { id: 'charge-paypal-sub-1', status: 'PENDING', gateway: 'PAYPAL' },
       { id: 'charge-paypal-sub-2', status: 'PENDING', gateway: 'PAYPAL' },
     ]);
+  });
+
+  it('cartão com gateway=PAYPAL parcelado e currency informada repassa a moeda pro use-case de subscription', async () => {
+    await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'PAYPAL', currency: 'GBP' },
+    ]);
+
+    expect(createPaypalSubscriptionChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      totalValue: 600,
+      currency: 'GBP',
+      installments: 2,
+      firstDueDate: '2026-08-01',
+      negotiationChargePlanId: 'plan-1',
+    });
   });
 
   it('cartão sem gateway informado (padrão) continua indo para a Asaas, como antes', async () => {

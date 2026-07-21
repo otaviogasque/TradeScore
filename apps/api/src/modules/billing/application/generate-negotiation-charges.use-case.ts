@@ -12,6 +12,7 @@ import { CreatePendingCieloCardChargeUseCase } from './create-pending-cielo-card
 import { CreateCieloRecurringChargeUseCase } from './create-cielo-recurring-charge.use-case';
 import { CreatePaypalOrderChargeUseCase } from './create-paypal-order-charge.use-case';
 import { CreatePaypalSubscriptionChargeUseCase } from './create-paypal-subscription-charge.use-case';
+import { PaypalCurrency } from '../infra/paypal-orders.adapter';
 import {
   PAYMENT_GATEWAY_ADAPTER,
   PaymentGatewayAdapter,
@@ -31,6 +32,9 @@ interface NegotiationChargePlanItemInput {
   // cobranças reais, uma por ciclo mensal, cobradas automaticamente via token —
   // ver CreateCieloRecurringChargeUseCase). Ignorado por qualquer outra combinação.
   recurring?: boolean;
+  // Só relevante quando method=CREDIT_CARD + gateway=PAYPAL — ausente preserva o
+  // comportamento atual (BRL). Ignorado por qualquer outra combinação.
+  currency?: PaypalCurrency;
 }
 
 @Injectable()
@@ -187,6 +191,7 @@ export class GenerateNegotiationChargesUseCase {
     const charge = await this.createPaypalOrderChargeUseCase.execute({
       negotiationId,
       amount: item.totalValue,
+      currency: item.currency,
       dueDate: item.firstDueDate,
     });
 
@@ -205,6 +210,7 @@ export class GenerateNegotiationChargesUseCase {
     const { charges } = await this.createPaypalSubscriptionChargeUseCase.execute({
       negotiationId,
       totalValue: item.totalValue,
+      currency: item.currency,
       installments: item.installments,
       firstDueDate: item.firstDueDate,
       negotiationChargePlanId: planId,

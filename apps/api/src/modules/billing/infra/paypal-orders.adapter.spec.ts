@@ -53,6 +53,29 @@ describe('PaypalOrdersAdapter', () => {
       });
     });
 
+    it('usa a moeda informada no lugar de BRL quando currency é passado', async () => {
+      http.request.mockResolvedValue({
+        id: 'order-1',
+        status: 'CREATED',
+        links: [{ rel: 'approve', href: 'https://paypal.com/approve/order-1' }],
+      });
+
+      await adapter.createOrder({ ...baseInput, currency: 'EUR' });
+
+      expect(http.request).toHaveBeenCalledWith(
+        'POST',
+        '/v2/checkout/orders',
+        expect.objectContaining({
+          purchase_units: [
+            expect.objectContaining({
+              amount: { currency_code: 'EUR', value: '199.90' },
+            }),
+          ],
+        }),
+        { 'PayPal-Request-Id': 'key-1' },
+      );
+    });
+
     it('lança erro se a resposta não trouxer o link de aprovação', async () => {
       http.request.mockResolvedValue({ id: 'order-1', status: 'CREATED', links: [] });
 
