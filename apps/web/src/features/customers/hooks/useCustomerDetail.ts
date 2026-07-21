@@ -139,38 +139,31 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         return localReceipts.find(r => r.id === receiptId) || null;
     };
 
-    // Simplificado ao nível da negociação: o backend ainda não implementa o
-    // vínculo Negotiation<->Installment (negotiation_installments), então a
-    // aprovação manual passa a marcar a negociação inteira como recuperada,
-    // em vez de uma parcela específica.
+    // A baixa de fato (parcelas cobertas + amountRecovered/remainingBalance) roda
+    // no backend (ver ManualApprovalNegotiationUseCase) — aqui só refletimos o
+    // resultado que ele devolve.
     const handleManualApproval = async (negotiationId: string) => {
         if (approvingIds.has(negotiationId)) return;
-        const negotiation = negotiations.find(n => n.id === negotiationId);
-        if (!negotiation) return;
+        const previous = negotiations.find(n => n.id === negotiationId);
+        if (!previous) return;
 
         setApprovingIds(prev => new Set([...prev, negotiationId]));
-
-        const amountRecovered = negotiation.proposedAmount;
-        const remainingBalance = 0;
-
-        setNegotiations(prev => prev.map(n => n.id === negotiationId
-            ? { ...n, amountRecovered, remainingBalance, status: 'concluido' }
-            : n));
+        setNegotiations(prev => prev.map(n => n.id === negotiationId ? { ...n, status: 'concluido' } : n));
 
         try {
-            await negotiationsService.update(negotiationId, {
-                amountRecovered,
-                remainingBalance,
-                status: 'concluido',
-            });
+            const updated = await negotiationsService.manualApprove(negotiationId);
+            setNegotiations(prev => prev.map(n => n.id === negotiationId ? updated : n));
             auditService.create({
                 action: 'Aprovação Manual',
                 module: 'negociações',
                 entityId: customer.id,
                 details: `Negociação aprovada manualmente para ${customer.name}`,
             });
-        } catch { /* atualização otimista já aplicada */ }
-        finally {
+        } catch {
+            // Reverte a atualização otimista — sem isso a tela ficava mostrando
+            // "concluído" mesmo quando o backend rejeitou a aprovação.
+            setNegotiations(prev => prev.map(n => n.id === negotiationId ? previous : n));
+        } finally {
             setApprovingIds(prev => { const s = new Set(prev); s.delete(negotiationId); return s; });
         }
     };

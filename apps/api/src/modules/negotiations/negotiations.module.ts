@@ -13,12 +13,15 @@ import { ListNegotiationNotesUseCase } from './application/list-negotiation-note
 import { CreateNegotiationNoteUseCase } from './application/create-negotiation-note.use-case';
 import { DeleteNegotiationNoteUseCase } from './application/delete-negotiation-note.use-case';
 import { NegotiationsRepository } from './infra/negotiations.repository';
+import { ManualApprovalNegotiationUseCase } from './application/manual-approval-negotiation.use-case';
+import { NegotiationCompletionSideEffectsService } from './application/negotiation-completion-side-effects.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CommissionsModule } from '../commissions/commissions.module';
 import { CustomersModule } from '../customers/customers.module';
+import { FinancialTitlesModule } from '../financial-titles/financial-titles.module';
 
 @Module({
-  imports: [NotificationsModule, CommissionsModule, CustomersModule],
+  imports: [NotificationsModule, CommissionsModule, CustomersModule, FinancialTitlesModule],
   controllers: [NegotiationsController],
   providers: [
     CreateNegotiationsUseCase,
@@ -33,8 +36,10 @@ import { CustomersModule } from '../customers/customers.module';
     ListNegotiationNotesUseCase,
     CreateNegotiationNoteUseCase,
     DeleteNegotiationNoteUseCase,
+    ManualApprovalNegotiationUseCase,
+    NegotiationCompletionSideEffectsService,
     NegotiationsRepository,
   ],
-  exports: [NegotiationsRepository],
+  exports: [NegotiationsRepository, NegotiationCompletionSideEffectsService],
 })
 export class NegotiationsModule {}

@@ -1,14 +1,18 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
+import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
 import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
+
+const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
 
 @Injectable()
 export class CreateNegotiationsUseCase {
   constructor(
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly customersRepository: CustomersRepository,
+    private readonly financialTitlesRepository: FinancialTitlesRepository,
   ) {}
 
   async execute(dto: CreateNegotiationDto, createdById: string, userRole: string) {
@@ -26,17 +30,46 @@ export class CreateNegotiationsUseCase {
       }
     }
 
-    const negotiation = await this.negotiationsRepository.create({
-      customerId: dto.customerId,
-      createdById,
-      status: dto.status ? (NEGOTIATION_STATUS_TO_PRISMA[dto.status] as any) : undefined,
-      originalAmount: dto.originalAmount,
-      proposedAmount: dto.proposedAmount,
-      discountAmount: dto.discountAmount,
-      discountPercent: dto.discountPercent,
-      plannedInstallments: dto.plannedInstallments ?? 1,
-      notes: dto.notes,
-    });
+    const installments = await this.financialTitlesRepository.findInstallmentsByIds(dto.installmentIds);
+
+    const foundIds = new Set(installments.map((i) => i.id));
+    const missingIds = dto.installmentIds.filter((id) => !foundIds.has(id));
+    if (missingIds.length > 0) {
+      throw new ConflictException(`Parcelas não encontradas: ${missingIds.join(', ')}`);
+    }
+
+    const fromOtherCustomer = installments.filter((i) => (i as any).financialTitle.customerId !== dto.customerId);
+    if (fromOtherCustomer.length > 0) {
+      throw new ConflictException(
+        `Parcelas não pertencem ao cliente informado: ${fromOtherCustomer.map((i) => i.id).join(', ')}`,
+      );
+    }
+
+    const notOpen = installments.filter((i) => !OPEN_INSTALLMENT_STATUSES.includes(i.status));
+    if (notOpen.length > 0) {
+      throw new ConflictException(
+        `Parcelas já quitadas ou em negociação não podem ser selecionadas: ${notOpen.map((i) => i.id).join(', ')}`,
+      );
+    }
+
+    const alreadyCovered = await this.negotiationsRepository.findActiveNegotiationInstallmentIds(dto.installmentIds);
+    if (alreadyCovered.length > 0) {
+      throw new ConflictException(`Parcelas já cobertas por outra negociação ativa: ${alreadyCovered.join(', ')}`);
+    }
+
+    const negotiation = await this.negotiationsRepository.createWithInstallments(
+      {
+        customerId: dto.customerId,
+        createdById,
+        status: dto.status ? (NEGOTIATION_STATUS_TO_PRISMA[dto.status] as any) : undefined,
+        proposedAmount: dto.proposedAmount,
+        discountAmount: dto.discountAmount,
+        discountPercent: dto.discountPercent,
+        plannedInstallments: dto.plannedInstallments ?? 1,
+        notes: dto.notes,
+      },
+      installments.map((i) => ({ id: i.id, amount: i.amount, financialTitleId: i.financialTitleId })),
+    );
     return toNegotiationResponse(negotiation);
   }
 }

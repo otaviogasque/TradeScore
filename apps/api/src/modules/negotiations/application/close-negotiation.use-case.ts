@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
-import { toNegotiationResponse, NEGOTIATION_STATUS_TO_PRISMA } from '../domain/negotiations.entity';
+import { toNegotiationResponse } from '../domain/negotiations.entity';
 import { ResourceNotFoundException, InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
 import { canCloseNegotiation } from '../domain/negotiation-rules';
 import { NegotiationStatus } from '../domain/negotiation-status';
@@ -24,8 +24,8 @@ export class CloseNegotiationUseCase {
       );
     }
 
-    const updated = await this.negotiationsRepository.update(id, {
-      status: NEGOTIATION_STATUS_TO_PRISMA[NegotiationStatus.CANCELLED] as any,
+    const updated = await this.negotiationsRepository.closeAndRevertInstallments(id, {
+      status: NegotiationStatus.CANCELLED,
       notes: reason
         ? `${negotiation.notes ? negotiation.notes + '\n' : ''}Encerrada: ${reason}`
         : negotiation.notes,

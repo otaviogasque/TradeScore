@@ -112,6 +112,16 @@ export class FinancialTitlesRepository {
     });
   }
 
+  // Usado na criação de negociação — precisa saber a quem (customerId, via
+  // financialTitle) e a que status cada parcela selecionada pertence, para validar
+  // antes de vincular (ver CreateNegotiationsUseCase).
+  findInstallmentsByIds(ids: string[]) {
+    return this.prisma.installment.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      include: { financialTitle: { select: { customerId: true } } },
+    });
+  }
+
   addInstallments(
     financialTitleId: string,
     installments: {

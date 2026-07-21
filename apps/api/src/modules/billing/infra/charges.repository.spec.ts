@@ -9,20 +9,34 @@ describe('ChargesRepository', () => {
     paymentAttempt: { count: jest.Mock; create: jest.Mock };
   };
   let prisma: { $transaction: jest.Mock; charge: any };
+  let negotiationsRepository: { registerRecoveryTx: jest.Mock };
+  let negotiationCompletionSideEffects: { handle: jest.Mock };
   let repository: ChargesRepository;
 
   beforeEach(() => {
     tx = {
       charge: { update: jest.fn(), count: jest.fn().mockResolvedValue(0), findUnique: jest.fn() },
-      payment: { update: jest.fn(), findUniqueOrThrow: jest.fn().mockResolvedValue({ status: 'PENDING' }) },
+      payment: {
+        update: jest.fn(),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 100 }),
+      },
       paymentEvent: { create: jest.fn(), createMany: jest.fn() },
       paymentAttempt: { count: jest.fn().mockResolvedValue(0), create: jest.fn() },
-    };
+      negotiationInstallment: { findMany: jest.fn().mockResolvedValue([]) },
+    } as any;
     prisma = {
       $transaction: jest.fn((callback) => callback(tx)),
       charge: { ...tx.charge, findFirst: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     };
-    repository = new ChargesRepository(prisma as unknown as PrismaService);
+    negotiationsRepository = {
+      registerRecoveryTx: jest.fn().mockResolvedValue({ negotiation: { id: 'negotiation-1' }, justCompleted: false }),
+    };
+    negotiationCompletionSideEffects = { handle: jest.fn().mockResolvedValue(undefined) };
+    repository = new ChargesRepository(
+      prisma as unknown as PrismaService,
+      negotiationsRepository as any,
+      negotiationCompletionSideEffects as any,
+    );
   });
 
   describe('findByIdWithCustomer', () => {
@@ -372,6 +386,79 @@ describe('ChargesRepository', () => {
           { paymentId: 'payment-1', chargeId: 'charge-1', type: 'PAYMENT_ATTEMPT_FAILED', payload: { raw: true } },
         ],
       });
+    });
+  });
+
+  describe('baixa de negociação ao confirmar pagamento (applyStatusFromGateway/confirmManual/registerAttempt)', () => {
+    it('applyStatusFromGateway registra a recuperação na negociação quando o payment confirma pela primeira vez', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 100 });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 100);
+    });
+
+    it('applyStatusFromGateway NÃO registra recuperação de novo quando o payment já estava CONFIRMED (webhook duplicado)', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 100 });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(negotiationsRepository.registerRecoveryTx).not.toHaveBeenCalled();
+    });
+
+    it('dispara os efeitos colaterais de conclusão quando a recuperação completa a negociação', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 100 });
+      negotiationsRepository.registerRecoveryTx.mockResolvedValue({
+        negotiation: { id: 'negotiation-1', status: 'COMPLETED' },
+        justCompleted: true,
+      });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(negotiationCompletionSideEffects.handle).toHaveBeenCalledWith(
+        { id: 'negotiation-1', status: 'COMPLETED' },
+        'concluido',
+      );
+    });
+
+    it('não dispara efeitos colaterais quando a negociação ainda não foi completamente recuperada', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 100 });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(negotiationCompletionSideEffects.handle).not.toHaveBeenCalled();
+    });
+
+    it('confirmManual também registra a recuperação na negociação', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 250 });
+
+      await repository.confirmManual('charge-1', 'user-1');
+
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 250);
+    });
+
+    it('registerAttempt também registra a recuperação quando a tentativa confirma o payment', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 80 });
+
+      await repository.registerAttempt('charge-1', { attemptStatus: 'SUCCEEDED' });
+
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 80);
+    });
+
+    it('registerAttempt NÃO registra recuperação quando o payment já estava CONFIRMED', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 80 });
+
+      await repository.registerAttempt('charge-1', { attemptStatus: 'SUCCEEDED' });
+
+      expect(negotiationsRepository.registerRecoveryTx).not.toHaveBeenCalled();
+      expect(tx.payment.update).not.toHaveBeenCalled();
     });
   });
 });

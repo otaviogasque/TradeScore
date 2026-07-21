@@ -1,0 +1,181 @@
+import { NegotiationsRepository } from './negotiations.repository';
+import { PrismaService } from '../../../infra/prisma/prisma.service';
+
+describe('NegotiationsRepository', () => {
+  let tx: {
+    negotiation: { findUniqueOrThrow: jest.Mock; update: jest.Mock; create: jest.Mock };
+    negotiationInstallment: { createMany: jest.Mock; findMany: jest.Mock };
+    installment: { updateMany: jest.Mock; findMany: jest.Mock; update: jest.Mock };
+    financialTitle: { updateMany: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
+  };
+  let prisma: { $transaction: jest.Mock; negotiationInstallment: any };
+  let repository: NegotiationsRepository;
+
+  beforeEach(() => {
+    tx = {
+      negotiation: { findUniqueOrThrow: jest.fn(), update: jest.fn(), create: jest.fn() },
+      negotiationInstallment: { createMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+      installment: { updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
+      financialTitle: { updateMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    };
+    prisma = {
+      $transaction: jest.fn((callback) => callback(tx)),
+      negotiationInstallment: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    repository = new NegotiationsRepository(prisma as unknown as PrismaService);
+  });
+
+  describe('registerRecoveryTx', () => {
+    it('incrementa amountRecovered e decrementa remainingBalance sem completar a negociação', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: 200,
+        remainingBalance: 800,
+        status: 'IN_PROGRESS',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1', amountRecovered: 500, remainingBalance: 500 });
+
+      const result = await repository.registerRecoveryTx(tx as any, 'neg-1', 300);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith({
+        where: { id: 'neg-1' },
+        data: { amountRecovered: 500, remainingBalance: 500 },
+        include: { customer: { select: { name: true } } },
+      });
+      expect(result.justCompleted).toBe(false);
+    });
+
+    it('inicializa remainingBalance a partir de proposedAmount quando ainda é null', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: null,
+        remainingBalance: null,
+        status: 'PENDING',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1' });
+
+      await repository.registerRecoveryTx(tx as any, 'neg-1', 400);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith({
+        where: { id: 'neg-1' },
+        data: { amountRecovered: 400, remainingBalance: 600 },
+        include: { customer: { select: { name: true } } },
+      });
+    });
+
+    it('marca justCompleted e status COMPLETED quando o pagamento zera o restante', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: 700,
+        remainingBalance: 300,
+        status: 'IN_PROGRESS',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1', status: 'COMPLETED' });
+
+      const result = await repository.registerRecoveryTx(tx as any, 'neg-1', 300);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith({
+        where: { id: 'neg-1' },
+        data: { amountRecovered: 1000, remainingBalance: 0, status: 'COMPLETED' },
+        include: { customer: { select: { name: true } } },
+      });
+      expect(result.justCompleted).toBe(true);
+    });
+
+    it('não deixa remainingBalance negativo quando o valor pago excede o restante', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: 900,
+        remainingBalance: 100,
+        status: 'IN_PROGRESS',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1' });
+
+      await repository.registerRecoveryTx(tx as any, 'neg-1', 250);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ remainingBalance: 0 }) }),
+      );
+    });
+
+    it('não repete justCompleted (nem regrava status) quando a negociação já está COMPLETED', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: 1000,
+        remainingBalance: 0,
+        status: 'COMPLETED',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1' });
+
+      const result = await repository.registerRecoveryTx(tx as any, 'neg-1', 0);
+
+      expect(result.justCompleted).toBe(false);
+      expect(tx.negotiation.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { amountRecovered: 1000, remainingBalance: 0 } }),
+      );
+    });
+  });
+
+  describe('findActiveNegotiationInstallmentIds', () => {
+    it('retorna vazio sem consultar o banco quando a lista de ids é vazia', async () => {
+      const result = await repository.findActiveNegotiationInstallmentIds([]);
+
+      expect(result).toEqual([]);
+      expect(prisma.negotiationInstallment.findMany).not.toHaveBeenCalled();
+    });
+
+    it('busca vínculos com negociação ainda não cancelada', async () => {
+      prisma.negotiationInstallment.findMany.mockResolvedValue([{ installmentId: 'inst-2' }]);
+
+      const result = await repository.findActiveNegotiationInstallmentIds(['inst-1', 'inst-2']);
+
+      expect(prisma.negotiationInstallment.findMany).toHaveBeenCalledWith({
+        where: {
+          installmentId: { in: ['inst-1', 'inst-2'] },
+          negotiation: { status: { not: 'CANCELLED' }, deletedAt: null },
+        },
+        select: { installmentId: true },
+      });
+      expect(result).toEqual(['inst-2']);
+    });
+  });
+
+  describe('createWithInstallments', () => {
+    it('cria a negociação com originalAmount calculado, vincula as parcelas e marca RENEGOTIATED/IN_NEGOTIATION', async () => {
+      tx.negotiation.create.mockResolvedValue({ id: 'neg-1', originalAmount: 1500 });
+
+      const result = await repository.createWithInstallments(
+        { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200 },
+        [
+          { id: 'inst-1', amount: 1000, financialTitleId: 'title-1' },
+          { id: 'inst-2', amount: 500, financialTitleId: 'title-1' },
+        ],
+      );
+
+      expect(tx.negotiation.create).toHaveBeenCalledWith({
+        data: { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200, originalAmount: 1500 },
+        include: { createdBy: { select: { id: true, name: true } } },
+      });
+      expect(tx.negotiationInstallment.createMany).toHaveBeenCalledWith({
+        data: [
+          { negotiationId: 'neg-1', installmentId: 'inst-1' },
+          { negotiationId: 'neg-1', installmentId: 'inst-2' },
+        ],
+      });
+      expect(tx.installment.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['inst-1', 'inst-2'] } },
+        data: { status: 'RENEGOTIATED' },
+      });
+      expect(tx.financialTitle.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['title-1'] }, status: { in: ['OPEN', 'PARTIALLY_PAID'] } },
+        data: { status: 'IN_NEGOTIATION' },
+      });
+      expect(result).toEqual({ id: 'neg-1', originalAmount: 1500 });
+    });
+  });
+});
