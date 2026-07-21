@@ -88,4 +88,21 @@ describe('BigQueryInadimplentesAdapter', () => {
       }),
     );
   });
+
+  it('filtra por dias_atraso >= 15 via parâmetro', async () => {
+    const query = jest.fn().mockResolvedValue([[]]);
+    const bigQueryService = {
+      getClient: jest.fn().mockReturnValue({ query }),
+    } as unknown as BigQueryService;
+    const adapter = new BigQueryInadimplentesAdapter(bigQueryService);
+
+    await adapter.fetchAll();
+
+    expect(query).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.stringContaining('WHERE dias_atraso >= @minDaysOverdue'),
+        params: { minDaysOverdue: 15 },
+      }),
+    );
+  });
 });

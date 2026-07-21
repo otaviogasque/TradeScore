@@ -4,6 +4,10 @@ import { InadimplenteSourceRow } from '../domain/inadimplente-source-row';
 
 const TABLE = 'leads-ts.Financeiro.inadimplentes';
 
+// Limiar de dias em atraso a partir do qual um título é considerado
+// inadimplência para fins de sincronização.
+const MIN_DAYS_OVERDUE = 15;
+
 // O SDK do BigQuery devolve DATE/TIMESTAMP como wrappers (BigQueryDate,
 // BigQueryTimestamp) com uma propriedade `.value` — normalizamos aqui para
 // que o resto do módulo (mapper, strategy, ledger) só veja valores planos.
@@ -33,7 +37,9 @@ export class BigQueryInadimplentesAdapter {
           forma_recebimento, centro_custo, unidade, parcela, parcelas_total,
           valor, valor_cents, eh_distrato, profile, email, telefone, _carregado_em
         FROM \`${TABLE}\`
+        WHERE dias_atraso >= @minDaysOverdue
       `,
+      params: { minDaysOverdue: MIN_DAYS_OVERDUE },
     });
     return rows.map((row: any) => this.normalize(row));
   }
