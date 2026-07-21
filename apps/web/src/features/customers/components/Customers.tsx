@@ -23,8 +23,11 @@ interface CustomersProps {
     currentUser: User;
     selectedCustomerId?: string | null;
     openPaymentLinksForCustomer?: string | null;
+    paymentLinksNegotiationId?: string | null;
     createNegotiationForCustomer?: string | null;
     onSelectCustomer?: (customerId: string | null) => void;
+    onOpenPaymentLinks?: (customerId: string, negotiationId?: string | null) => void;
+    onOpenCreateNegotiation?: (customerId: string) => void;
     onClearSelection?: () => void;
 }
 
@@ -43,8 +46,11 @@ export function Customers({
     currentUser,
     selectedCustomerId,
     openPaymentLinksForCustomer,
+    paymentLinksNegotiationId,
     createNegotiationForCustomer,
     onSelectCustomer,
+    onOpenPaymentLinks,
+    onOpenCreateNegotiation,
     onClearSelection,
 }: CustomersProps) {
     const { customers, sellers, loadData, refreshCustomers } = useCustomers();
@@ -85,9 +91,9 @@ export function Customers({
     useEffect(() => {
         if (openPaymentLinksForCustomer) {
             const customer = customers.find(c => c.id === openPaymentLinksForCustomer);
-            if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setSelectedNegotiationId(null); setShowPaymentLinks(true); }
+            if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setSelectedNegotiationId(paymentLinksNegotiationId ?? null); setShowPaymentLinks(true); }
         }
-    }, [openPaymentLinksForCustomer, customers]);
+    }, [openPaymentLinksForCustomer, paymentLinksNegotiationId, customers]);
 
     // Auto-open create negotiation
     useEffect(() => {
@@ -193,6 +199,7 @@ export function Customers({
         setSelectedCustomer(customer);
         setShowDetailView(false);
         setShowCreateNegotiation(true);
+        if (onOpenCreateNegotiation) onOpenCreateNegotiation(customer.id);
     };
 
     const handleBackFromNegotiation = () => {
@@ -207,11 +214,15 @@ export function Customers({
         setShowDetailView(false);
         setSelectedNegotiationId(negotiationId ?? null);
         setShowPaymentLinks(true);
+        if (onOpenPaymentLinks) onOpenPaymentLinks(customer.id, negotiationId ?? null);
     };
 
     const handleBackFromPaymentLinks = () => {
         setShowPaymentLinks(false);
-        if (selectedCustomer) setShowDetailView(true);
+        if (selectedCustomer) {
+            setShowDetailView(true);
+            if (onSelectCustomer) onSelectCustomer(selectedCustomer.id);
+        }
     };
 
     const handleModalSuccess = async () => {
@@ -295,6 +306,7 @@ export function Customers({
                     setSelectedNegotiationId(negotiationId);
                     setShowCreateNegotiation(false);
                     setShowPaymentLinks(true);
+                    if (onOpenPaymentLinks) onOpenPaymentLinks(selectedCustomer.id, negotiationId);
                 }}
             />
         );
