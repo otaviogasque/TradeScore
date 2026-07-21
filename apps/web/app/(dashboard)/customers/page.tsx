@@ -19,11 +19,22 @@ function CustomersPageContent() {
 
     if (!currentUser) return null;
 
+    const customerId = searchParams.get('id');
+    const view = searchParams.get('view');
+    const negotiationId = searchParams.get('negotiationId');
+
     return (
         <Customers
             currentUser={currentUser}
-            selectedCustomerId={searchParams.get('id')}
+            selectedCustomerId={customerId}
+            openPaymentLinksForCustomer={view === 'links' ? customerId : null}
+            paymentLinksNegotiationId={negotiationId}
+            createNegotiationForCustomer={view === 'negotiation' ? customerId : null}
             onSelectCustomer={(id) => router.replace(id ? `/customers?id=${id}` : '/customers')}
+            onOpenPaymentLinks={(id, negId) =>
+                router.replace(negId ? `/customers?id=${id}&view=links&negotiationId=${negId}` : `/customers?id=${id}&view=links`)
+            }
+            onOpenCreateNegotiation={(id) => router.replace(`/customers?id=${id}&view=negotiation`)}
             onClearSelection={() => router.replace('/customers')}
         />
     );
