@@ -88,6 +88,16 @@ describe('CreatePaypalOrderChargeUseCase', () => {
     expect(result).toEqual({ id: 'charge-1', checkoutUrl: 'https://paypal.com/approve/order-1' });
   });
 
+  it('repassa a currency informada pro repository e pro adapter do PayPal', async () => {
+    await useCase.execute({ ...dto, currency: 'USD' });
+
+    expect(paymentsRepository.createWithCharge).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: 'USD' }),
+    );
+    const createOrderCall = (paypalOrders.createOrder as jest.Mock).mock.calls[0][0];
+    expect(createOrderCall.currency).toBe('USD');
+  });
+
   it('marca a Charge como FAILED se o PayPal recusar a criação da order', async () => {
     (paypalOrders.createOrder as jest.Mock).mockRejectedValue(new Error('boom'));
 

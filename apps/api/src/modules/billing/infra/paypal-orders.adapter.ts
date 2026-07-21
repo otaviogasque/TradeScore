@@ -8,8 +8,11 @@ import { mapPaypalOrderStatusToChargeStatus } from '../domain/paypal-status-mapp
 // site do PayPal e volta pro TradeScore, que então captura o pagamento. Adapter
 // dedicado (fora de PaymentGatewayAdapter) seguindo o mesmo padrão da Cielo — o
 // token PAYMENT_GATEWAY_ADAPTER continua apontando só pra Asaas.
+export type PaypalCurrency = 'BRL' | 'USD' | 'EUR' | 'GBP';
+
 export interface PaypalOrderChargeInput {
   amount: number;
+  currency?: PaypalCurrency;
   externalReference: string;
   description?: string;
   returnUrl: string;
@@ -50,7 +53,7 @@ export class PaypalOrdersAdapter {
             reference_id: input.externalReference,
             custom_id: input.externalReference,
             description: input.description?.slice(0, SOFT_DESCRIPTION_MAX_LENGTH),
-            amount: { currency_code: 'BRL', value: input.amount.toFixed(2) },
+            amount: { currency_code: input.currency ?? 'BRL', value: input.amount.toFixed(2) },
           },
         ],
         application_context: {

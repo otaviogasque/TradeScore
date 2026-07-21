@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ChargeStatus } from '@prisma/client';
 import { PaypalHttpClient } from '../../../infra/paypal/paypal-http.client';
 import { mapPaypalSubscriptionStatusToChargeStatus } from '../domain/paypal-status-mapping';
+import { PaypalCurrency } from './paypal-orders.adapter';
 
 // Fluxo recorrente/parcelado do PayPal (Billing Plans + Subscriptions) — diferente
 // de Orders (uma cobrança única): o cliente aprova UMA VEZ, e o PayPal cobra
@@ -10,6 +11,7 @@ import { mapPaypalSubscriptionStatusToChargeStatus } from '../domain/paypal-stat
 // — mantém a criação simples, sem precisar rastrear um catálogo compartilhado).
 export interface PaypalSubscriptionChargeInput {
   installmentAmount: number;
+  currency?: PaypalCurrency;
   totalCycles: number;
   externalReference: string;
   description?: string;
@@ -68,7 +70,7 @@ export class PaypalSubscriptionsAdapter {
             sequence: 1,
             total_cycles: input.totalCycles,
             pricing_scheme: {
-              fixed_price: { value: input.installmentAmount.toFixed(2), currency_code: 'BRL' },
+              fixed_price: { value: input.installmentAmount.toFixed(2), currency_code: input.currency ?? 'BRL' },
             },
           },
         ],

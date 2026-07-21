@@ -6,7 +6,7 @@ import { auditService } from '@/features/audit/services/audit.service';
 import { toast } from 'sonner';
 import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
 import { billingService } from '@/features/payments/services/billing.service';
-import { ChargeMethod, NegotiationChargePlanItem } from '@/features/payments/types/charge.types';
+import { ChargeMethod, NegotiationChargePlanItem, PaypalCurrency } from '@/features/payments/types/charge.types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
 import { FinancialTitle, Installment } from '@/features/customers/types/customer.types';
@@ -41,7 +41,16 @@ interface PaymentSimulation {
   originalValue: number;
   /** Só faz diferença para cartão via Cielo — ver GATEWAY_CAPABLE_METHODS/rowGateway. */
   cieloRecurring: boolean;
+  /** Só faz diferença para cartão via PayPal — ver rowGateway. */
+  paypalCurrency: PaypalCurrency;
 }
+
+const PAYPAL_CURRENCY_OPTIONS: { value: PaypalCurrency; label: string }[] = [
+  { value: 'BRL', label: 'BRL — Real' },
+  { value: 'USD', label: 'USD — Dólar' },
+  { value: 'EUR', label: 'EUR — Euro' },
+  { value: 'GBP', label: 'GBP — Libra Esterlina' },
+];
 
 // Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
 // catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
@@ -215,6 +224,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       discountPercent: 0,
       originalValue: 0,
       cieloRecurring: false,
+      paypalCurrency: 'BRL',
     };
     setPaymentSimulations([...paymentSimulations, newSimulation]);
     setShowAddPaymentMethodModal(false);
@@ -326,6 +336,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           // checkbox "Recorrente" na coluna Gateway (generatePendingCieloCharge vs.
           // generateCieloRecurringCharge no backend).
           recurring: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' ? sim.cieloRecurring : undefined,
+          // Só faz diferença para method=CREDIT_CARD + gateway=PAYPAL — ver seletor de
+          // moeda na coluna Gateway. Ausente/BRL preserva o comportamento atual.
+          currency: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'PAYPAL' ? sim.paypalCurrency : undefined,
         };
       })
       .filter((item): item is NegotiationChargePlanItem => item !== null);
@@ -556,6 +569,18 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                               />
                               Recorrente
                             </label>
+                          )}
+                          {rowGateway === 'PAYPAL' && (
+                            <select
+                              value={sim.paypalCurrency}
+                              onChange={(e) => handleUpdateSimulation(sim.id, 'paypalCurrency', e.target.value)}
+                              className="text-xs border border-gray-300 rounded-md px-1 py-0.5 focus:outline-none focus:border-[#0066ff]"
+                              title='Moeda em que a cobrança é criada no PayPal. O "Valor Total" já deve ser digitado nessa moeda — não há conversão automática.'
+                            >
+                              {PAYPAL_CURRENCY_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
                           )}
                         </div>
                       ) : (

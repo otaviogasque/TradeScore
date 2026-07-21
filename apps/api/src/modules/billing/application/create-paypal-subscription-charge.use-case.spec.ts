@@ -103,6 +103,16 @@ describe('CreatePaypalSubscriptionChargeUseCase', () => {
     expect(result.charges[0]).toEqual(expect.objectContaining({ id: 'charge-1', checkoutUrl: 'https://paypal.com/approve/sub-1' }));
   });
 
+  it('repassa a currency informada pro repository e pro adapter do PayPal', async () => {
+    await useCase.execute({ ...input, currency: 'GBP' });
+
+    expect(paymentsRepository.createWithCharges).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: 'GBP' }),
+    );
+    const call = (paypalSubscriptions.createSubscription as jest.Mock).mock.calls[0][0];
+    expect(call.currency).toBe('GBP');
+  });
+
   it('marca todas as charges como FAILED se o PayPal recusar a criação da assinatura', async () => {
     (paypalSubscriptions.createSubscription as jest.Mock).mockRejectedValue(new Error('boom'));
 

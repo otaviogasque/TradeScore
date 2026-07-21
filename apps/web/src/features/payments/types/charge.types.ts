@@ -18,6 +18,9 @@ export type ChargeMethod = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'BA
 
 export type ChargeGateway = 'ASAAS' | 'MERCADO_PAGO' | 'MANUAL' | 'CIELO' | 'PAYPAL';
 
+/** Só usado quando gateway=PAYPAL — ver NegotiationChargePlanItem.currency. */
+export type PaypalCurrency = 'BRL' | 'USD' | 'EUR' | 'GBP';
+
 export interface Charge {
     id: string;
     paymentId: string;
@@ -65,6 +68,12 @@ export interface NegotiationChargePlanItem {
      * tokenizado no 1º ciclo (ver CreateCieloRecurringChargeUseCase).
      */
     recurring?: boolean;
+    /**
+     * Só relevante quando method=CREDIT_CARD + gateway=PAYPAL. Ausente/BRL preserva
+     * o comportamento padrão — não há conversão automática, o valor de totalValue
+     * é enviado ao PayPal já na moeda escolhida.
+     */
+    currency?: PaypalCurrency;
 }
 
 export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 'FAILED';

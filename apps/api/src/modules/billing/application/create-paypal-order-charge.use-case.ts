@@ -44,6 +44,7 @@ export class CreatePaypalOrderChargeUseCase {
       negotiationId: negotiation.id,
       totalAmount: dto.amount,
       gateway: 'PAYPAL',
+      currency: dto.currency,
       charge: {
         method: 'CREDIT_CARD',
         amount: dto.amount,
@@ -62,6 +63,7 @@ export class CreatePaypalOrderChargeUseCase {
     try {
       result = await this.paypalOrders.createOrder({
         amount: dto.amount,
+        currency: dto.currency,
         externalReference: idempotencyKey,
         description: dto.description,
         returnUrl: `${baseUrl}/charge/${charge.id}/paypal-return?t=${token}`,
