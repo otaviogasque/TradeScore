@@ -2,9 +2,12 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { CustomersRepository } from '../infra/customers.repository';
 import { CreateCustomerDto } from '../presentation/create-customer.dto';
 import { toCustomerResponse } from '../domain/customer.entity';
+import { resolveLateFeeConfig } from '../domain/late-fee-config';
 import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
+import { toSettingsMap } from '../../settings/domain/settings.entity';
 
 @Injectable()
 export class CreateCustomersUseCase {
@@ -12,6 +15,7 @@ export class CreateCustomersUseCase {
     private readonly customersRepository: CustomersRepository,
     private readonly notificationsService: NotificationsService,
     private readonly cache: TtlCacheService,
+    private readonly settingsRepository: SettingsRepository,
   ) {}
 
   async execute(dto: CreateCustomerDto, createdById: string) {
@@ -42,7 +46,8 @@ export class CreateCustomersUseCase {
     }
     this.cache.invalidate('customers-all');
     this.cache.invalidate('dashboard-stats');
-    const response = toCustomerResponse(customer);
+    const settings = await this.settingsRepository.findAll();
+    const response = toCustomerResponse(customer, resolveLateFeeConfig(toSettingsMap(settings)));
     this.notificationsService.notifyManagers(
       'INFO',
       'Novo cliente cadastrado',

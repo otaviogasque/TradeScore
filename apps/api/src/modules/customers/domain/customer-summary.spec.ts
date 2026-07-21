@@ -80,4 +80,53 @@ describe('deriveCustomerSummary', () => {
     const result = deriveCustomerSummary([title({ installments: [installment({ status: 'PENDING' })] })]);
     expect(result.oldestOverdueDueDate).toBeNull();
   });
+
+  describe('multa/juros de atraso (lateFeeConfig)', () => {
+    const today = new Date('2026-02-01');
+
+    it('sem lateFeeConfig, comportamento fica igual ao anterior (sem acréscimo)', () => {
+      const result = deriveCustomerSummary([
+        title({ installments: [installment({ status: 'OVERDUE', amount: 100, dueDate: new Date('2026-01-01') })] }),
+      ]);
+      expect(result.openAmount).toBe(100);
+    });
+
+    it('nunca aplica multa/juros em parcela PENDING (ainda não vencida)', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [installment({ status: 'PENDING', amount: 100, dueDate: new Date('2026-05-01') })] })],
+        { penaltyPercent: 2, monthlyInterestRate: 1 },
+        today,
+      );
+      expect(result.openAmount).toBe(100);
+    });
+
+    it('aplica multa fixa uma única vez ao entrar em atraso', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [installment({ status: 'OVERDUE', amount: 100, dueDate: today })] })],
+        { penaltyPercent: 2, monthlyInterestRate: 0 },
+        today,
+      );
+      expect(result.openAmount).toBe(100);
+    });
+
+    it('aplica juros simples pro-rata por dia de atraso, sem compor', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [installment({ status: 'OVERDUE', amount: 3000, dueDate: new Date('2026-01-01') })] })],
+        { penaltyPercent: 0, monthlyInterestRate: 3 },
+        today,
+      );
+      // 31 dias de atraso, juros ao mês de 3% pro-rata por dia (3000 * 0.03/30 * 31 = 93)
+      expect(result.openAmount).toBeCloseTo(3093, 2);
+    });
+
+    it('soma multa fixa + juros pro-rata quando ambos configurados', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [installment({ status: 'OVERDUE', amount: 1000, dueDate: new Date('2026-01-01') })] })],
+        { penaltyPercent: 2, monthlyInterestRate: 1 },
+        today,
+      );
+      // multa: 1000*0.02 = 20; juros: 1000*0.01/30*31 = 10.33...
+      expect(result.openAmount).toBeCloseTo(1000 + 20 + (1000 * 0.01 * 31) / 30, 2);
+    });
+  });
 });

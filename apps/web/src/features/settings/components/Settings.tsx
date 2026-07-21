@@ -20,6 +20,14 @@ const PREDEFINED_KEYS = [
     { key: 'default_payment_days', label: 'Prazo Padrão de Pagamento (dias)' },
 ];
 
+// Usadas em deriveCustomerSummary (via resolveLateFeeConfig) para acrescentar
+// multa + juros simples pro-rata/dia ao valor em aberto de parcelas OVERDUE.
+// Vazio/inválido é tratado como 0 no backend, então não é obrigatório preencher.
+const LATE_FEE_KEYS = [
+    { key: 'late_payment_penalty_percent', label: 'Multa por Atraso (%)' },
+    { key: 'late_payment_interest_rate_monthly', label: 'Juros ao Mês por Atraso (%)' },
+];
+
 const HIDDEN_KEYS = ['default_commission_rate', 'payment_link_expiration_days'];
 
 export function Settings({ currentUser }: SettingsProps) {
@@ -64,7 +72,7 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
         );
     }
 
-    const customKeys = Object.keys(settings).filter(k => !PREDEFINED_KEYS.find(p => p.key === k) && !HIDDEN_KEYS.includes(k));
+    const customKeys = Object.keys(settings).filter(k => ![...PREDEFINED_KEYS, ...LATE_FEE_KEYS].find(p => p.key === k) && !HIDDEN_KEYS.includes(k));
 
     return (
         <div className="p-6 max-w-2xl mx-auto">
@@ -85,6 +93,20 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                 ))}
             </div>
 
+            <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-5 mb-6">
+                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Multa e Juros por Atraso</h2>
+                <p className="text-sm text-gray-500 -mt-3">
+                    Aplicados ao valor em aberto de parcelas vencidas (juros pro-rata por dia de atraso). Deixe em branco para não aplicar acréscimo.
+                </p>
+                {LATE_FEE_KEYS.map(({ key, label }) => (
+                    <FloatingLabelInput
+                        key={key}
+                        label={label}
+                        value={getValue(key)}
+                        onChange={e => handleChange(key, e.target.value)}
+                    />
+                ))}
+            </div>
 
             <div className="flex justify-end">
                 <Button onClick={handleSaveAll} disabled={!hasChanges || saving}>
