@@ -2,6 +2,7 @@ import { NotFoundException, ConflictException } from '@nestjs/common';
 import { CreateNegotiationsUseCase } from './create-negotiations.use-case';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
+import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
 
 const mockCustomer = { id: 'cst-001', name: 'João Silva' };
 
@@ -10,11 +11,11 @@ const mockCreatedNeg = {
   customerId: 'cst-001',
   createdById: 'usr-001',
   status: 'PENDING',
-  originalAmount: '5000.00',
-  proposedAmount: '3500.00',
-  discountAmount: '1500.00',
-  discountPercent: '30.00',
-  plannedInstallments: 3,
+  originalAmount: '1500.00',
+  proposedAmount: '1200.00',
+  discountAmount: null,
+  discountPercent: null,
+  plannedInstallments: 1,
   amountRecovered: null,
   remainingBalance: null,
   notes: null,
@@ -23,117 +24,127 @@ const mockCreatedNeg = {
   updatedAt: new Date(),
 };
 
+const mockInstallments = [
+  { id: 'inst-1', amount: 1000, status: 'PENDING', financialTitleId: 'title-1', financialTitle: { customerId: 'cst-001' } },
+  { id: 'inst-2', amount: 500, status: 'OVERDUE', financialTitleId: 'title-1', financialTitle: { customerId: 'cst-001' } },
+];
+
 const mockRepo: Partial<NegotiationsRepository> = {
-  create: jest.fn().mockResolvedValue(mockCreatedNeg),
+  createWithInstallments: jest.fn().mockResolvedValue(mockCreatedNeg),
   findActiveByCustomer: jest.fn().mockResolvedValue(null),
+  findActiveNegotiationInstallmentIds: jest.fn().mockResolvedValue([]),
 };
 
 const mockCustomersRepo: Partial<CustomersRepository> = {
   findById: jest.fn().mockResolvedValue(mockCustomer),
 };
 
+const mockFinancialTitlesRepo: Partial<FinancialTitlesRepository> = {
+  findInstallmentsByIds: jest.fn().mockResolvedValue(mockInstallments),
+};
+
 describe('CreateNegotiationsUseCase', () => {
   let useCase: CreateNegotiationsUseCase;
+
+  const baseDto = {
+    customerId: 'cst-001',
+    installmentIds: ['inst-1', 'inst-2'],
+    proposedAmount: 1200,
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
     (mockCustomersRepo.findById as jest.Mock).mockResolvedValue(mockCustomer);
+    (mockFinancialTitlesRepo.findInstallmentsByIds as jest.Mock).mockResolvedValue(mockInstallments);
+    (mockRepo.findActiveNegotiationInstallmentIds as jest.Mock).mockResolvedValue([]);
+    (mockRepo.findActiveByCustomer as jest.Mock).mockResolvedValue(null);
     useCase = new CreateNegotiationsUseCase(
       mockRepo as NegotiationsRepository,
       mockCustomersRepo as CustomersRepository,
+      mockFinancialTitlesRepo as FinancialTitlesRepository,
     );
   });
 
-  it('cria negociação e retorna resposta mapeada', async () => {
-    const dto = {
-      customerId: 'cst-001',
-      originalAmount: 5000,
-      proposedAmount: 3500,
-      plannedInstallments: 3,
-    };
+  it('cria negociação vinculando as parcelas selecionadas e retorna resposta mapeada', async () => {
+    const result = await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
 
-    const result = await useCase.execute(dto as any, 'usr-001', 'ADMIN');
-
-
-    expect(mockRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      customerId: 'cst-001',
-      createdById: 'usr-001',
-      originalAmount: 5000,
-      proposedAmount: 3500,
-      plannedInstallments: 3,
-    }));
+    expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: 'cst-001', createdById: 'usr-001', proposedAmount: 1200 }),
+      [
+        { id: 'inst-1', amount: 1000, financialTitleId: 'title-1' },
+        { id: 'inst-2', amount: 500, financialTitleId: 'title-1' },
+      ],
+    );
     expect(result.status).toBe('pendente');
-    expect(result.originalAmount).toBe(5000);
-    expect(result.proposedAmount).toBe(3500);
+    expect(result.proposedAmount).toBe(1200);
   });
 
   it('converte status frontend para Prisma ao persistir', async () => {
-    const dto = {
-      customerId: 'cst-001',
-      originalAmount: 1000,
-      proposedAmount: 900,
-      status: 'em_andamento',
-    };
+    await useCase.execute({ ...baseDto, status: 'em_andamento' } as any, 'usr-001', 'ADMIN');
 
-    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
-
-    expect(mockRepo.create).toHaveBeenCalledWith(
+    expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'IN_PROGRESS' }),
+      expect.anything(),
     );
   });
 
   it('usa plannedInstallments=1 como padrão quando não informado', async () => {
-    const dto = {
-      customerId: 'cst-001',
-      originalAmount: 1000,
-      proposedAmount: 800,
-    };
+    await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
 
-    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
-
-    expect(mockRepo.create).toHaveBeenCalledWith(
+    expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
       expect.objectContaining({ plannedInstallments: 1 }),
+      expect.anything(),
     );
   });
-
-  it('inclui campos opcionais quando fornecidos', async () => {
-    const dto = {
-      customerId: 'cst-001',
-      originalAmount: 1000,
-      proposedAmount: 700,
-      discountAmount: 300,
-      discountPercent: 30,
-      notes: 'Condições especiais acordadas',
-    };
-
-    await useCase.execute(dto as any, 'usr-001', 'ADMIN');
-
-    const call = (mockRepo.create as jest.Mock).mock.calls[0][0];
-    expect(call.discountAmount).toBe(300);
-    expect(call.discountPercent).toBe(30);
-    expect(call.notes).toBe('Condições especiais acordadas');
-  });
-
-  // ── F-09: Verificação de existência do cliente ─────────────────────────────
 
   it('lança NotFoundException quando customerId não existe', async () => {
     (mockCustomersRepo.findById as jest.Mock).mockResolvedValue(null);
 
-    const dto = { customerId: 'nao-existe', originalAmount: 1000, proposedAmount: 800 };
-
-    await expect(useCase.execute(dto as any, 'usr-001', 'ADMIN'))
-      .rejects.toThrow(NotFoundException);
-
-    expect(mockRepo.create).not.toHaveBeenCalled();
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN')).rejects.toThrow(NotFoundException);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
   });
 
   it('lança ConflictException quando operador tenta negociar débito já em andamento com outro', async () => {
-    const activeNeg = { createdById: 'outro-usr', createdBy: { name: 'Maria' } };
-    (mockRepo.findActiveByCustomer as jest.Mock).mockResolvedValue(activeNeg);
+    (mockRepo.findActiveByCustomer as jest.Mock).mockResolvedValue({
+      createdById: 'outro-usr',
+      createdBy: { name: 'Maria' },
+    });
 
-    const dto = { customerId: 'cst-001', originalAmount: 1000, proposedAmount: 800 };
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'OPERATOR')).rejects.toThrow(ConflictException);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+  });
 
-    await expect(useCase.execute(dto as any, 'usr-001', 'OPERATOR'))
-      .rejects.toThrow(ConflictException);
+  it('lança ConflictException quando alguma parcela informada não existe', async () => {
+    (mockFinancialTitlesRepo.findInstallmentsByIds as jest.Mock).mockResolvedValue([mockInstallments[0]]);
+
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN')).rejects.toThrow(ConflictException);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+  });
+
+  it('lança ConflictException quando alguma parcela pertence a outro cliente', async () => {
+    (mockFinancialTitlesRepo.findInstallmentsByIds as jest.Mock).mockResolvedValue([
+      mockInstallments[0],
+      { ...mockInstallments[1], financialTitle: { customerId: 'outro-cliente' } },
+    ]);
+
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN')).rejects.toThrow(ConflictException);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+  });
+
+  it('lança ConflictException quando alguma parcela não está PENDING/OVERDUE', async () => {
+    (mockFinancialTitlesRepo.findInstallmentsByIds as jest.Mock).mockResolvedValue([
+      mockInstallments[0],
+      { ...mockInstallments[1], status: 'PAID' },
+    ]);
+
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN')).rejects.toThrow(ConflictException);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+  });
+
+  it('lança ConflictException quando alguma parcela já está coberta por outra negociação ativa', async () => {
+    (mockRepo.findActiveNegotiationInstallmentIds as jest.Mock).mockResolvedValue(['inst-2']);
+
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN')).rejects.toThrow(ConflictException);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
   });
 });

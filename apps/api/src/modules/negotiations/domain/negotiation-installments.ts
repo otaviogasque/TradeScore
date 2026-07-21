@@ -1,0 +1,84 @@
+import { Prisma } from '@prisma/client';
+
+// Quando uma negociação termina de ser paga (remainingBalance chega a 0), as
+// parcelas originais que ela cobre (NegotiationInstallment) são baixadas por
+// completo — a diferença entre a soma das parcelas e o valor efetivamente
+// recebido (proposedAmount) é o desconto negociado, não uma dívida residual.
+export async function completeCoveredInstallmentsTx(
+  tx: Prisma.TransactionClient,
+  negotiationId: string,
+): Promise<void> {
+  const links = await tx.negotiationInstallment.findMany({ where: { negotiationId } });
+  if (links.length === 0) return;
+
+  const installmentIds = links.map((link) => link.installmentId);
+  const installments = await tx.installment.findMany({
+    where: { id: { in: installmentIds }, deletedAt: null },
+  });
+  const now = new Date();
+
+  for (const installment of installments) {
+    if (installment.status === 'PAID') continue;
+    await tx.installment.update({
+      where: { id: installment.id },
+      data: { status: 'PAID', paidAmount: installment.amount, paidAt: now },
+    });
+  }
+
+  await syncFinancialTitleStatuses(tx, [...new Set(installments.map((i) => i.financialTitleId))]);
+}
+
+// Ao cancelar uma negociação, as parcelas que ela cobria voltam a ficar em
+// aberto (PENDING/OVERDUE conforme o vencimento) — só as que ainda estavam
+// RENEGOTIATED por causa dela; as já pagas ou renegociadas por outra
+// negociação não são tocadas.
+export async function revertCoveredInstallmentsTx(
+  tx: Prisma.TransactionClient,
+  negotiationId: string,
+): Promise<void> {
+  const links = await tx.negotiationInstallment.findMany({ where: { negotiationId } });
+  if (links.length === 0) return;
+
+  const installmentIds = links.map((link) => link.installmentId);
+  const installments = await tx.installment.findMany({
+    where: { id: { in: installmentIds }, deletedAt: null },
+  });
+  const now = new Date();
+
+  for (const installment of installments) {
+    if (installment.status !== 'RENEGOTIATED') continue;
+    const revertedStatus = installment.dueDate < now ? 'OVERDUE' : 'PENDING';
+    await tx.installment.update({ where: { id: installment.id }, data: { status: revertedStatus } });
+  }
+
+  await syncFinancialTitleStatuses(tx, [...new Set(installments.map((i) => i.financialTitleId))]);
+}
+
+async function syncFinancialTitleStatuses(
+  tx: Prisma.TransactionClient,
+  financialTitleIds: string[],
+): Promise<void> {
+  for (const financialTitleId of financialTitleIds) {
+    const title = await tx.financialTitle.findUnique({ where: { id: financialTitleId } });
+    if (!title || title.status === 'WRITTEN_OFF' || title.status === 'CANCELLED') continue;
+
+    const titleInstallments = await tx.installment.findMany({
+      where: { financialTitleId, deletedAt: null },
+    });
+    if (titleInstallments.length === 0) continue;
+
+    const allPaid = titleInstallments.every((i) => i.status === 'PAID');
+    const anyInNegotiation = titleInstallments.some((i) => i.status === 'RENEGOTIATED');
+    const anyPaid = titleInstallments.some((i) => i.status === 'PAID');
+
+    const status = allPaid
+      ? 'PAID'
+      : anyInNegotiation
+        ? 'IN_NEGOTIATION'
+        : anyPaid
+          ? 'PARTIALLY_PAID'
+          : 'OPEN';
+
+    await tx.financialTitle.update({ where: { id: financialTitleId }, data: { status } });
+  }
+}

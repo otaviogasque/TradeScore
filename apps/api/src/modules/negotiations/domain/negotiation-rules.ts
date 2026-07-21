@@ -4,6 +4,12 @@ export function canCloseNegotiation(currentStatus: NegotiationStatus): boolean {
   return CLOSEABLE_STATUSES.includes(currentStatus);
 }
 
+// Mesmo critério de "ainda não é um estado final" que fecha a negociação — só não
+// pode aprovar manualmente algo que já terminou (COMPLETED/CANCELLED).
+export function canManuallyApprove(currentStatus: NegotiationStatus): boolean {
+  return CLOSEABLE_STATUSES.includes(currentStatus);
+}
+
 export function canArchiveNegotiation(currentStatus: NegotiationStatus): boolean {
   return ARCHIVABLE_STATUSES.includes(currentStatus);
 }

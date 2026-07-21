@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { ArrayMinSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateNegotiationDto {
@@ -10,10 +10,12 @@ export class CreateNegotiationDto {
   @IsIn(['pendente', 'em_andamento', 'acordado', 'cancelado', 'concluido'])
   status?: string;
 
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  originalAmount: number;
+  // Parcelas (Installment) que esta negociação está cobrindo — originalAmount é
+  // calculado no backend a partir delas, não recebido do cliente.
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsUUID('4', { each: true })
+  installmentIds: string[];
 
   @Type(() => Number)
   @IsNumber()
