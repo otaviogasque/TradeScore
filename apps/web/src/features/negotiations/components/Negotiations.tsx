@@ -16,7 +16,7 @@ import { NegotiationTable } from './NegotiationTable';
 interface NegotiationsProps {
     currentUser: User;
     onViewCustomer: (customerId: string) => void;
-    onViewPaymentLinks?: (customerId: string) => void;
+    onViewPaymentLinks?: (customerId: string, negotiationId: string) => void;
     onCreateNegotiation?: () => void;
 }
 
