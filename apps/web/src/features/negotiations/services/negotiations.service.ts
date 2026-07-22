@@ -12,6 +12,11 @@ export const negotiationsService = {
 
     update: (id: string, data: any) => api.put(`/negotiations/${id}`, data),
 
+    // Baixa de fato (parcelas cobertas + amountRecovered/remainingBalance) roda no
+    // backend — ver ManualApprovalNegotiationUseCase. Não envia nenhum valor calculado
+    // aqui, só o id.
+    manualApprove: (id: string) => api.post(`/negotiations/${id}/manual-approval`, {}),
+
     archive: (id: string) => api.put(`/negotiations/${id}/archive`, {}),
 
     // Soft-delete (reversível — ver listDiscarded/restore abaixo).

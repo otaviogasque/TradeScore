@@ -133,16 +133,26 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
     );
 
     const allVisibleLinks = useMemo(() => visibleSections.flatMap((s) => s.links), [visibleSections]);
+    // Charges (billing) são o modelo atual de cobrança — os PaymentLinks legados
+    // praticamente não são mais gerados pelo fluxo hoje (ver payments.service.ts).
+    // Sem isso, os cards de resumo abaixo ficam sempre ~zerados mesmo com
+    // cobranças reais visíveis na tabela.
+    const allVisibleCharges = useMemo(() => visibleSections.flatMap((s) => s.charges), [visibleSections]);
 
     const stats = useMemo(() => {
-        const total = allVisibleLinks.length;
-        const paid = allVisibleLinks.filter((l) => l.status === 'pago').length;
-        const pending = allVisibleLinks.filter((l) => l.status === 'pendente').length;
-        const expired = allVisibleLinks.filter((l) => l.status === 'expirado').length;
-        const totalValue = allVisibleLinks.reduce((sum, l) => sum + (l.valor ?? 0), 0);
-        const paidValue = allVisibleLinks.filter((l) => l.status === 'pago').reduce((sum, l) => sum + (l.valor ?? 0), 0);
+        const total = allVisibleLinks.length + allVisibleCharges.length;
+        const paid = allVisibleLinks.filter((l) => l.status === 'pago').length
+            + allVisibleCharges.filter((c) => c.status === 'CONFIRMED').length;
+        const pending = allVisibleLinks.filter((l) => l.status === 'pendente').length
+            + allVisibleCharges.filter((c) => c.status === 'PENDING' || c.status === 'PROCESSING').length;
+        const expired = allVisibleLinks.filter((l) => l.status === 'expirado').length
+            + allVisibleCharges.filter((c) => c.status === 'EXPIRED').length;
+        const totalValue = allVisibleLinks.reduce((sum, l) => sum + (l.valor ?? 0), 0)
+            + allVisibleCharges.reduce((sum, c) => sum + (c.amount ?? 0), 0);
+        const paidValue = allVisibleLinks.filter((l) => l.status === 'pago').reduce((sum, l) => sum + (l.valor ?? 0), 0)
+            + allVisibleCharges.filter((c) => c.status === 'CONFIRMED').reduce((sum, c) => sum + (c.amount ?? 0), 0);
         return { total, paid, pending, expired, totalValue, paidValue };
-    }, [allVisibleLinks]);
+    }, [allVisibleLinks, allVisibleCharges]);
 
     const handleChargeUpdated = (negotiationIdOfSection: string, updated: Charge) => {
         setSections((prev) => prev.map((s) => (
@@ -540,7 +550,22 @@ function NegotiationSectionCard({
                                     <td className="px-6 py-4 text-gray-600">{charge.gateway}</td>
                                     <td className="px-6 py-4 text-gray-900">{formatCurrency(charge.amount)}</td>
                                     <td className="px-6 py-4 text-gray-900">{formatDate(charge.dueDate)}</td>
-                                    <td className="px-6 py-4 text-gray-400">—</td>
+                                    <td className="px-6 py-4">
+                                        {charge.metadata?.totalCycles ? (
+                                            <span
+                                                className="px-2 py-1 rounded-md text-xs font-medium bg-purple-100 text-purple-700"
+                                                title={
+                                                    charge.gateway === 'CIELO'
+                                                        ? 'Cobrança recorrente via Cielo — cobrada automaticamente pelo cartão tokenizado no 1º ciclo.'
+                                                        : 'Assinatura PayPal — cobrada automaticamente todo mês.'
+                                                }
+                                            >
+                                                Ciclo {charge.metadata.cycleIndex ?? '?'}/{charge.metadata.totalCycles}
+                                            </span>
+                                        ) : (
+                                            <span className="text-gray-400">—</span>
+                                        )}
+                                    </td>
                                     <td className="px-6 py-4">
                                         {charge.gateway === 'MANUAL' ? (
                                             <span className="text-amber-600 text-xs" title="Cobrança manual, sem link — a confirmação depende de um comprovante validado (ver Ações)">
@@ -598,6 +623,10 @@ function NegotiationSectionCard({
                                                         {copiedChargeId === charge.id ? <CheckCircle className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
                                                     </button>
                                                 </div>
+                                            ) : charge.gateway === 'CIELO' && (charge.metadata?.cycleIndex ?? 1) > 1 && (charge.status === 'PENDING' || charge.status === 'FAILED') ? (
+                                                <span className="text-purple-600 text-xs" title="Ciclo recorrente — cobrado automaticamente pelo cartão tokenizado no 1º ciclo, sem link nenhum pro cliente preencher.">
+                                                    Cobrança automática (ciclo {charge.metadata!.cycleIndex})
+                                                </span>
                                             ) : charge.gateway === 'CIELO' && (charge.status === 'PENDING' || charge.status === 'FAILED') ? (
                                                 <span className="text-amber-600 text-xs" title="Sem link próprio — use o botão de compartilhar link (nas Ações) desta cobrança; o cliente preenche o cartão por lá">
                                                     Aguardando cliente (via link de pagamento)

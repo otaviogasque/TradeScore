@@ -1,6 +1,7 @@
 import { ListCustomersUseCase } from './list-customers.use-case';
 import { CustomersRepository } from '../infra/customers.repository';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
 
 const customer = (id: string) => ({
   id,
@@ -32,12 +33,21 @@ const mockRepo: Partial<CustomersRepository> = {
   findAllUnpaginated: jest.fn(),
 };
 
+const mockSettingsRepo: Partial<SettingsRepository> = {
+  findAll: jest.fn().mockResolvedValue([]),
+};
+
 describe('ListCustomersUseCase', () => {
   let useCase: ListCustomersUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new ListCustomersUseCase(mockRepo as CustomersRepository, new TtlCacheService());
+    (mockSettingsRepo.findAll as jest.Mock).mockResolvedValue([]);
+    useCase = new ListCustomersUseCase(
+      mockRepo as CustomersRepository,
+      mockSettingsRepo as SettingsRepository,
+      new TtlCacheService(),
+    );
   });
 
   it('pagina por padrão, repassando search/createdById/page/limit ao repositório', async () => {

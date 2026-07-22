@@ -59,6 +59,17 @@ export class CancelChargeUseCase {
       }
     }
 
+    // Cielo recorrente não tem um objeto de assinatura pra cancelar via API (ao
+    // contrário do PayPal) — a única forma de "parar" os ciclos futuros é cancelar
+    // localmente as demais Charges PENDING do mesmo plano, senão o scheduler
+    // (ProcessCieloRecurringChargesUseCase) continuaria recobrando o cliente todo mês.
+    const isCieloRecurring =
+      charge.gateway === 'CIELO' &&
+      (charge.metadata as { totalCycles?: number } | null)?.totalCycles !== undefined;
+    if (isCieloRecurring && charge.negotiationChargePlanId) {
+      await this.chargesRepository.cancelPendingByPlanId(charge.negotiationChargePlanId, chargeId);
+    }
+
     return this.chargesRepository.cancel(chargeId);
   }
 }

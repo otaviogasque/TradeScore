@@ -37,6 +37,66 @@ export class FinancialTitlesRepository {
     });
   }
 
+  findByIdIncludingDeleted(id: string) {
+    return this.prisma.financialTitle.findFirst({
+      where: { id },
+      include: { installments: { orderBy: { sequenceNumber: 'asc' } } },
+    });
+  }
+
+  findAllDiscarded(customerId?: string) {
+    const where: { deletedAt: { not: null }; customerId?: string } = { deletedAt: { not: null } };
+    if (customerId) where.customerId = customerId;
+    return this.prisma.financialTitle.findMany({
+      where,
+      include: { installments: { orderBy: { sequenceNumber: 'asc' } } },
+      orderBy: { deletedAt: 'desc' },
+    });
+  }
+
+  async update(
+    id: string,
+    data: {
+      description?: string;
+      installments?: { id: string; dueDate?: Date; amount?: number }[];
+    },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      if (data.description !== undefined) {
+        await tx.financialTitle.update({ where: { id }, data: { description: data.description } });
+      }
+
+      for (const installment of data.installments ?? []) {
+        await tx.installment.update({
+          where: { id: installment.id },
+          data: {
+            ...(installment.dueDate ? { dueDate: installment.dueDate } : {}),
+            ...(installment.amount != null ? { amount: installment.amount } : {}),
+          },
+        });
+      }
+
+      const installments = await tx.installment.findMany({
+        where: { financialTitleId: id, deletedAt: null },
+      });
+      const totalAmount = installments.reduce((sum, i) => sum + Number(i.amount), 0);
+      await tx.financialTitle.update({ where: { id }, data: { totalAmount } });
+
+      return tx.financialTitle.findFirst({
+        where: { id },
+        include: { installments: { orderBy: { sequenceNumber: 'asc' } } },
+      });
+    });
+  }
+
+  softDelete(id: string) {
+    return this.prisma.financialTitle.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  restore(id: string) {
+    return this.prisma.financialTitle.update({ where: { id }, data: { deletedAt: null } });
+  }
+
   findByCustomer(customerId: string) {
     return this.prisma.financialTitle.findMany({
       where: { customerId, deletedAt: null },
@@ -49,6 +109,16 @@ export class FinancialTitlesRepository {
     return this.prisma.installment.findMany({
       where: { financialTitleId, deletedAt: null },
       orderBy: { sequenceNumber: 'asc' },
+    });
+  }
+
+  // Usado na criação de negociação — precisa saber a quem (customerId, via
+  // financialTitle) e a que status cada parcela selecionada pertence, para validar
+  // antes de vincular (ver CreateNegotiationsUseCase).
+  findInstallmentsByIds(ids: string[]) {
+    return this.prisma.installment.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      include: { financialTitle: { select: { customerId: true } } },
     });
   }
 

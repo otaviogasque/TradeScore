@@ -6,8 +6,10 @@ import { auditService } from '@/features/audit/services/audit.service';
 import { toast } from 'sonner';
 import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
 import { billingService } from '@/features/payments/services/billing.service';
-import { ChargeMethod, NegotiationChargePlanItem } from '@/features/payments/types/charge.types';
+import { ChargeMethod, NegotiationChargePlanItem, PaypalCurrency } from '@/features/payments/types/charge.types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
+import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
+import { FinancialTitle, Installment } from '@/features/customers/types/customer.types';
 import { validateNegotiationSimulation, NegotiationFormErrors } from '@/features/negotiations/schemas/negotiation-schema';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } from 'lucide-react';
@@ -37,7 +39,18 @@ interface PaymentSimulation {
   maxInstallments: number;
   discountPercent: number;
   originalValue: number;
+  /** Só faz diferença para cartão via Cielo — ver GATEWAY_CAPABLE_METHODS/rowGateway. */
+  cieloRecurring: boolean;
+  /** Só faz diferença para cartão via PayPal — ver rowGateway. */
+  paypalCurrency: PaypalCurrency;
 }
+
+const PAYPAL_CURRENCY_OPTIONS: { value: PaypalCurrency; label: string }[] = [
+  { value: 'BRL', label: 'BRL — Real' },
+  { value: 'USD', label: 'USD — Dólar' },
+  { value: 'EUR', label: 'EUR — Euro' },
+  { value: 'GBP', label: 'GBP — Libra Esterlina' },
+];
 
 // Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
 // catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
@@ -123,11 +136,9 @@ const CurrencyFormattedInput = ({
   );
 };
 
-export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
-  // customer.openAmount já vem pronto do backend (agregado a partir de
-  // FinancialTitle/Installment) — não recalcular a partir de parcelas aqui.
-  const currentDebt = customer.openAmount;
+const OPEN_INSTALLMENT_STATUSES: Installment['status'][] = ['PENDING', 'OVERDUE'];
 
+export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
   const isAdmin = currentUser.role === 'admin';
   const [maxDiscountPercent, setMaxDiscountPercent] = useState(isAdmin ? 100 : 10);
 
@@ -138,16 +149,53 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const [isSaving, setIsSaving] = useState(false);
   const [isGeneratingLinks, setIsGeneratingLinks] = useState(false);
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [titles, setTitles] = useState<FinancialTitle[]>([]);
+  const [selectedInstallmentIds, setSelectedInstallmentIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
+    financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {});
     if (!isAdmin) {
       settingsService.getAll().then((settings: Record<string, string>) => {
         const configured = parseFloat(settings['max_discount_percent']);
         if (!isNaN(configured) && configured >= 0) setMaxDiscountPercent(configured);
       }).catch(() => {});
     }
-  }, []);
+  }, [customer.id]);
+
+  // Só parcelas ainda em aberto podem ser negociadas — o backend rejeita qualquer
+  // outro status (ver CreateNegotiationsUseCase).
+  const openInstallments = useMemo(
+    () => titles.flatMap(t => t.installments ?? []).filter(i => OPEN_INSTALLMENT_STATUSES.includes(i.status)),
+    [titles],
+  );
+
+  const selectedInstallments = useMemo(
+    () => openInstallments.filter(i => selectedInstallmentIds.has(i.id)),
+    [openInstallments, selectedInstallmentIds],
+  );
+
+  // Dívida negociada = soma das parcelas selecionadas, não o total em aberto do
+  // cliente — a negociação passa a cobrir só o que foi marcado (ver
+  // NegotiationInstallment no backend).
+  const currentDebt = useMemo(
+    () => selectedInstallments.reduce((sum, i) => sum + (i.amount ?? 0), 0),
+    [selectedInstallments],
+  );
+
+  const toggleInstallment = (id: string) => {
+    setSelectedInstallmentIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllInstallments = () => {
+    setSelectedInstallmentIds(prev =>
+      prev.size === openInstallments.length ? new Set() : new Set(openInstallments.map(i => i.id)),
+    );
+  };
 
   const availablePaymentMethods = useMemo(() => {
     const selectedIds = paymentSimulations.map(ps => ps.paymentMethodId);
@@ -175,6 +223,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       maxInstallments: paymentMethod.maxInstallments,
       discountPercent: 0,
       originalValue: 0,
+      cieloRecurring: false,
+      paypalCurrency: 'BRL',
     };
     setPaymentSimulations([...paymentSimulations, newSimulation]);
     setShowAddPaymentMethodModal(false);
@@ -213,6 +263,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
 
   const handleSaveDraft = async () => {
     if (isSaving) return;
+    if (selectedInstallmentIds.size === 0) { alert('Selecione pelo menos uma parcela em aberto para negociar.'); return; }
     if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento.'); return; }
 
     const newErrors: Record<string, NegotiationFormErrors> = {};
@@ -231,7 +282,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     try {
       const created = await negotiationsService.create({
         customerId: customer.id,
-        originalAmount: currentDebt,
+        installmentIds: Array.from(selectedInstallmentIds),
         proposedAmount: totalNegociado,
         discountPercent: descontoPercentual,
         discountAmount: descontoAplicado,
@@ -281,6 +332,13 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             // pagamento escolhida já define o gateway), ignorado pelo backend para
             // os demais métodos.
             : method === 'CREDIT_CARD' ? (catalogPaymentMethod!.gateway ?? 'ASAAS') : undefined,
+          // Só faz diferença para method=CREDIT_CARD + gateway=CIELO automático — ver
+          // checkbox "Recorrente" na coluna Gateway (generatePendingCieloCharge vs.
+          // generateCieloRecurringCharge no backend).
+          recurring: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' ? sim.cieloRecurring : undefined,
+          // Só faz diferença para method=CREDIT_CARD + gateway=PAYPAL — ver seletor de
+          // moeda na coluna Gateway. Ausente/BRL preserva o comportamento atual.
+          currency: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'PAYPAL' ? sim.paypalCurrency : undefined,
         };
       })
       .filter((item): item is NegotiationChargePlanItem => item !== null);
@@ -378,6 +436,54 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       </div>
 
       <div className="bg-white rounded-lg shadow p-6 mb-6">
+        <h2 className="text-gray-900 mb-4">Parcelas a Negociar</h2>
+        {openInstallments.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="px-4 py-3 text-left">
+                    <input
+                      type="checkbox"
+                      checked={selectedInstallmentIds.size === openInstallments.length}
+                      onChange={toggleAllInstallments}
+                    />
+                  </th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Nº Parcela</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Vencimento</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Status</th>
+                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {openInstallments.map((installment) => (
+                  <tr key={installment.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedInstallmentIds.has(installment.id)}
+                        onChange={() => toggleInstallment(installment.id)}
+                      />
+                    </td>
+                    <td className="px-4 py-3 text-gray-900">{installment.sequenceNumber}</td>
+                    <td className="px-4 py-3 text-gray-900">{formatDate(installment.dueDate)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-1 rounded text-xs ${installment.status === 'OVERDUE' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
+                        {installment.status === 'OVERDUE' ? 'Vencida' : 'Pendente'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.amount ?? 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-gray-500 text-center py-8">Este cliente não tem parcelas em aberto para negociar.</p>
+        )}
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-6 mb-6">
         <h2 className="text-gray-900 mb-4">Resumo da Dívida Atual</h2>
         <div className="grid grid-cols-4 gap-6">
           <div>
@@ -445,11 +551,38 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                     <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
                     <td className="px-4 py-3">
                       {isAutomatic ? (
-                        // Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
-                        // configurado em "Formas de Pagamento") — aqui é só leitura.
-                        <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
-                          {GATEWAY_LABELS[rowGateway]}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          {/* Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
+                              configurado em "Formas de Pagamento") — aqui é só leitura. */}
+                          <span className={`px-2 py-1 rounded-md text-xs font-medium w-fit ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
+                            {GATEWAY_LABELS[rowGateway]}
+                          </span>
+                          {rowGateway === 'CIELO' && (
+                            <label
+                              className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer"
+                              title='Parcelado (padrão): uma única transação, a Cielo/bandeira divide em N vezes. Recorrente: N cobranças reais, uma por ciclo mensal, cobradas automaticamente pelo cartão tokenizado no 1º ciclo.'
+                            >
+                              <input
+                                type="checkbox"
+                                checked={sim.cieloRecurring}
+                                onChange={(e) => handleUpdateSimulation(sim.id, 'cieloRecurring', e.target.checked)}
+                              />
+                              Recorrente
+                            </label>
+                          )}
+                          {rowGateway === 'PAYPAL' && (
+                            <select
+                              value={sim.paypalCurrency}
+                              onChange={(e) => handleUpdateSimulation(sim.id, 'paypalCurrency', e.target.value)}
+                              className="text-xs border border-gray-300 rounded-md px-1 py-0.5 focus:outline-none focus:border-[#0066ff]"
+                              title='Moeda em que a cobrança é criada no PayPal. O "Valor Total" já deve ser digitado nessa moeda — não há conversão automática.'
+                            >
+                              {PAYPAL_CURRENCY_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
                       ) : (
                         <span
                           className="text-amber-600 text-xs"
@@ -545,7 +678,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           </Button>
           <div className="flex gap-3">
             <Button variant="outline" icon={X} onClick={onBack}>Cancelar</Button>
-            <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={isSaving || savedNegotiationId !== null || paymentSimulations.length === 0}>
+            <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={isSaving || savedNegotiationId !== null || paymentSimulations.length === 0 || selectedInstallmentIds.size === 0}>
               {isSaving ? 'Salvando...' : savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
             </Button>
             <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId || isGeneratingLinks}>

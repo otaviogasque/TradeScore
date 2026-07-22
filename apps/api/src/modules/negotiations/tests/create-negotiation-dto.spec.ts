@@ -6,7 +6,7 @@ describe('CreateNegotiationDto — validação de campos', () => {
 
   const validBase = {
     customerId: '550e8400-e29b-41d4-a716-446655440000',
-    originalAmount: 5000,
+    installmentIds: ['4a9a7f0e-8f8a-4c8e-9b0a-1c2d3e4f5061'],
     proposedAmount: 3500,
   };
 
@@ -100,7 +100,7 @@ describe('CreateNegotiationDto — validação de campos', () => {
 
   it('rejeita payload sem customerId', async () => {
     const errors = await validate(plainToInstance(CreateNegotiationDto, {
-      originalAmount: 1000,
+      installmentIds: ['4a9a7f0e-8f8a-4c8e-9b0a-1c2d3e4f5061'],
       proposedAmount: 800,
     }));
     expect(hasError(errors, 'customerId')).toBe(true);
@@ -116,9 +116,31 @@ describe('CreateNegotiationDto — validação de campos', () => {
     expect(hasError(errors, 'proposedAmount')).toBe(true);
   });
 
-  it('rejeita originalAmount negativo', async () => {
-    const errors = await errorsFor({ originalAmount: -1 });
-    expect(hasError(errors, 'originalAmount')).toBe(true);
+  // ── installmentIds: parcelas cobertas pela negociação ─────────────────────
+
+  it('rejeita payload sem installmentIds', async () => {
+    const errors = await validate(plainToInstance(CreateNegotiationDto, {
+      customerId: '550e8400-e29b-41d4-a716-446655440000',
+      proposedAmount: 800,
+    }));
+    expect(hasError(errors, 'installmentIds')).toBe(true);
+  });
+
+  it('rejeita installmentIds vazio', async () => {
+    const errors = await errorsFor({ installmentIds: [] });
+    expect(hasError(errors, 'installmentIds')).toBe(true);
+  });
+
+  it('rejeita installmentIds com item que não é UUID', async () => {
+    const errors = await errorsFor({ installmentIds: ['nao-e-uuid'] });
+    expect(hasError(errors, 'installmentIds')).toBe(true);
+  });
+
+  it('aceita installmentIds com múltiplos UUIDs válidos', async () => {
+    const errors = await errorsFor({
+      installmentIds: ['4a9a7f0e-8f8a-4c8e-9b0a-1c2d3e4f5061', '4a9a7f0e-8f8a-4c8e-9b0a-1c2d3e4f5062'],
+    });
+    expect(hasError(errors, 'installmentIds')).toBe(false);
   });
 
   it('rejeita plannedInstallments igual a zero', async () => {

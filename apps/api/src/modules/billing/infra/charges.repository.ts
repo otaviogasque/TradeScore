@@ -2,13 +2,53 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { ChargeStatus, PaymentAttemptStatus, PaymentEventType, Prisma } from '@prisma/client';
 import { chargeStatusForAttempt } from '../domain/charge-rules';
+import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { NegotiationCompletionSideEffectsService } from '../../negotiations/application/negotiation-completion-side-effects.service';
+import { completeCoveredInstallmentsTx } from '../../negotiations/domain/negotiation-installments';
 
 const TERMINAL_CHARGE_STATUSES: ChargeStatus[] = ['CONFIRMED', 'CANCELLED', 'FAILED', 'REFUNDED', 'EXPIRED'];
 const IDEMPOTENCY_ALLOWS_NEW_CHARGE_STATUSES: ChargeStatus[] = ['CANCELLED', 'EXPIRED', 'FAILED'];
 
+interface PaymentConfirmationResult {
+  justCompleted: boolean;
+  negotiation?: any;
+}
+
 @Injectable()
 export class ChargesRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly negotiationsRepository: NegotiationsRepository,
+    private readonly negotiationCompletionSideEffects: NegotiationCompletionSideEffectsService,
+  ) {}
+
+  // Chamado fora da transação de confirmação (é best-effort — notificação/comissão
+  // não podem derrubar a confirmação do pagamento em si). A baixa de saldo devedor
+  // em si (registerRecoveryTx + completeCoveredInstallmentsTx) já rodou dentro da
+  // mesma transação da Charge/Payment — só o efeito colateral fica de fora.
+  private fireCompletionSideEffects(result: PaymentConfirmationResult): void {
+    if (result.justCompleted && result.negotiation) {
+      this.negotiationCompletionSideEffects.handle(result.negotiation, 'concluido').catch(() => {});
+    }
+  }
+
+  // Roda dentro da MESMA transação da Charge/Payment: nunca existe um estado onde
+  // o pagamento está CONFIRMED mas a negociação/parcelas cobertas não refletem isso.
+  private async registerNegotiationRecoveryTx(
+    tx: Prisma.TransactionClient,
+    negotiationId: string,
+    amount: Prisma.Decimal | number,
+  ): Promise<PaymentConfirmationResult> {
+    const { negotiation, justCompleted } = await this.negotiationsRepository.registerRecoveryTx(
+      tx,
+      negotiationId,
+      Number(amount),
+    );
+    if (justCompleted) {
+      await completeCoveredInstallmentsTx(tx, negotiationId);
+    }
+    return { justCompleted, negotiation };
+  }
 
   findById(id: string) {
     return this.prisma.charge.findUnique({
@@ -100,7 +140,12 @@ export class ChargesRepository {
   }
 
   applyStatusFromGateway(chargeId: string, status: ChargeStatus, rawPayload: Prisma.InputJsonValue) {
-    return this.prisma.$transaction((tx) => this.applyStatusFromGatewayTx(tx, chargeId, status, rawPayload));
+    return this.prisma
+      .$transaction((tx) => this.applyStatusFromGatewayTx(tx, chargeId, status, rawPayload))
+      .then(({ charge, ...result }) => {
+        this.fireCompletionSideEffects(result);
+        return charge;
+      });
   }
 
   // Usado quando uma Charge PENDING (ainda sem externalChargeId, criada de antemão
@@ -111,13 +156,18 @@ export class ChargesRepository {
     chargeId: string,
     input: { externalChargeId: string; status: ChargeStatus; raw: Prisma.InputJsonValue },
   ) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.charge.update({
-        where: { id: chargeId },
-        data: { externalChargeId: input.externalChargeId },
+    return this.prisma
+      .$transaction(async (tx) => {
+        await tx.charge.update({
+          where: { id: chargeId },
+          data: { externalChargeId: input.externalChargeId },
+        });
+        return this.applyStatusFromGatewayTx(tx, chargeId, input.status, input.raw);
+      })
+      .then(({ charge, ...result }) => {
+        this.fireCompletionSideEffects(result);
+        return charge;
       });
-      return this.applyStatusFromGatewayTx(tx, chargeId, input.status, input.raw);
-    });
   }
 
   private async applyStatusFromGatewayTx(
@@ -125,10 +175,11 @@ export class ChargesRepository {
     chargeId: string,
     status: ChargeStatus,
     rawPayload: Prisma.InputJsonValue,
-  ) {
+  ): Promise<{ charge: any } & PaymentConfirmationResult> {
     const charge = await tx.charge.update({ where: { id: chargeId }, data: { status } });
 
     const events: PaymentEventType[] = ['WEBHOOK_RECEIVED'];
+    let confirmationResult: PaymentConfirmationResult = { justCompleted: false };
 
     if (status === 'CONFIRMED') {
       const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
@@ -138,6 +189,7 @@ export class ChargesRepository {
           data: { status: 'CONFIRMED', paidAt: new Date() },
         });
         events.push('PAYMENT_CONFIRMED');
+        confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, payment.totalAmount);
       }
     } else if (TERMINAL_CHARGE_STATUSES.includes(status)) {
       const remainingActive = await tx.charge.count({
@@ -160,31 +212,100 @@ export class ChargesRepository {
       data: events.map((type) => ({ paymentId: charge.paymentId, chargeId, type, payload: rawPayload })),
     });
 
-    return charge;
+    return { charge, ...confirmationResult };
   }
 
   // Confirmação manual (botão "Confirmar recebimento" — cobrança gateway=MANUAL,
   // após comprovante validado). Não reusa applyStatusFromGateway: aqui não existe
   // rawPayload de gateway nenhum, e a transição só acontece PENDING → CONFIRMED.
   confirmManual(chargeId: string, confirmedByUserId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const charge = await tx.charge.update({ where: { id: chargeId }, data: { status: 'CONFIRMED' } });
+    return this.prisma
+      .$transaction(async (tx) => {
+        const charge = await tx.charge.update({ where: { id: chargeId }, data: { status: 'CONFIRMED' } });
 
-      const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
-      if (payment.status !== 'CONFIRMED') {
-        await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'CONFIRMED', paidAt: new Date() } });
-      }
+        const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
+        let confirmationResult: PaymentConfirmationResult = { justCompleted: false };
+        if (payment.status !== 'CONFIRMED') {
+          await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'CONFIRMED', paidAt: new Date() } });
+          confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, payment.totalAmount);
+        }
 
-      await tx.paymentEvent.create({
-        data: {
-          paymentId: charge.paymentId,
-          chargeId,
-          type: 'PAYMENT_CONFIRMED',
-          payload: { confirmedManuallyBy: confirmedByUserId, confirmedAt: new Date().toISOString() },
-        },
+        await tx.paymentEvent.create({
+          data: {
+            paymentId: charge.paymentId,
+            chargeId,
+            type: 'PAYMENT_CONFIRMED',
+            payload: { confirmedManuallyBy: confirmedByUserId, confirmedAt: new Date().toISOString() },
+          },
+        });
+
+        return { charge, ...confirmationResult };
+      })
+      .then(({ charge, ...result }) => {
+        this.fireCompletionSideEffects(result);
+        return charge;
       });
+  }
 
-      return charge;
+  // Cielo recorrente: depois que o 1º ciclo tokeniza o cartão com sucesso, grava o
+  // mesmo cardToken nas cobranças PENDING restantes do mesmo plano — é assim que o
+  // scheduler (ProcessCieloRecurringChargesUseCase) sabe que uma cobrança está
+  // pronta pra ser recobrada automaticamente (sem token, é o 1º ciclo, ainda
+  // aguardando o cliente preencher o cartão pelo link público).
+  async linkCieloRecurringToken(
+    negotiationChargePlanId: string,
+    cardToken: string,
+    excludeChargeId: string,
+  ): Promise<void> {
+    const siblings = await this.prisma.charge.findMany({
+      where: { negotiationChargePlanId, gateway: 'CIELO', status: 'PENDING', id: { not: excludeChargeId } },
+    });
+
+    await Promise.all(
+      siblings.map((sibling) =>
+        this.prisma.charge.update({
+          where: { id: sibling.id },
+          data: { metadata: { ...(sibling.metadata as Record<string, unknown> | null), cardToken } },
+        }),
+      ),
+    );
+  }
+
+  // Usado pelo scheduler diário: cobranças Cielo recorrentes cujo ciclo já venceu
+  // e já têm um cardToken pronto (1º ciclo ainda depende do cliente preencher o
+  // cartão pelo link público — nunca aparece aqui). Inclui o cliente porque a
+  // recarga via token não tem link público nenhum pra buscar esse dado depois.
+  async findDueCieloRecurringCharges(now: Date) {
+    const dueCharges = await this.prisma.charge.findMany({
+      where: {
+        gateway: 'CIELO',
+        status: 'PENDING',
+        dueDate: { lte: now },
+        negotiationChargePlanId: { not: null },
+      },
+      include: { payment: { include: { customer: true } } },
+      orderBy: { dueDate: 'asc' },
+    });
+
+    return dueCharges.filter((charge) => Boolean((charge.metadata as { cardToken?: string } | null)?.cardToken));
+  }
+
+  // Cancelamento de uma cobrança recorrente Cielo cancela também os ciclos futuros
+  // (ainda PENDING) do mesmo plano — diferente do PayPal, a Cielo não tem um
+  // objeto de assinatura pra cancelar via API; a única forma de "parar" a
+  // recorrência é impedir localmente que o scheduler tente esses ciclos.
+  async cancelPendingByPlanId(negotiationChargePlanId: string, excludeChargeId: string): Promise<void> {
+    const siblings = await this.prisma.charge.findMany({
+      where: { negotiationChargePlanId, status: 'PENDING', id: { not: excludeChargeId } },
+    });
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const sibling of siblings) {
+        await tx.charge.update({ where: { id: sibling.id }, data: { status: 'CANCELLED' } });
+        await tx.paymentEvent.create({
+          data: { paymentId: sibling.paymentId, chargeId: sibling.id, type: 'CHARGE_CANCELLED' },
+        });
+      }
     });
   }
 
@@ -224,53 +345,63 @@ export class ChargesRepository {
       gatewayPayload?: Prisma.InputJsonValue;
     },
   ) {
-    return this.prisma.$transaction(async (tx) => {
-      const attemptNumber = (await tx.paymentAttempt.count({ where: { chargeId } })) + 1;
+    return this.prisma
+      .$transaction(async (tx) => {
+        const attemptNumber = (await tx.paymentAttempt.count({ where: { chargeId } })) + 1;
 
-      const attempt = await tx.paymentAttempt.create({
-        data: {
-          chargeId,
-          attemptNumber,
-          status: input.attemptStatus,
-          errorCode: input.errorCode,
-          errorMessage: input.errorMessage,
-          gatewayPayload: input.gatewayPayload,
-        },
-      });
-
-      const newChargeStatus = chargeStatusForAttempt(input.attemptStatus);
-      const charge = await tx.charge.update({
-        where: { id: chargeId },
-        data: { status: newChargeStatus },
-      });
-
-      const events: PaymentEventType[] = ['WEBHOOK_RECEIVED'];
-
-      if (newChargeStatus === 'CONFIRMED') {
-        await tx.payment.update({
-          where: { id: charge.paymentId },
-          data: { status: 'CONFIRMED', paidAt: new Date() },
-        });
-        events.push('PAYMENT_CONFIRMED');
-      } else if (newChargeStatus === 'FAILED') {
-        const remainingActive = await tx.charge.count({
-          where: {
-            paymentId: charge.paymentId,
-            id: { not: chargeId },
-            status: { notIn: TERMINAL_CHARGE_STATUSES },
+        const attempt = await tx.paymentAttempt.create({
+          data: {
+            chargeId,
+            attemptNumber,
+            status: input.attemptStatus,
+            errorCode: input.errorCode,
+            errorMessage: input.errorMessage,
+            gatewayPayload: input.gatewayPayload,
           },
         });
-        if (remainingActive === 0) {
-          await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'FAILED' } });
+
+        const newChargeStatus = chargeStatusForAttempt(input.attemptStatus);
+        const charge = await tx.charge.update({
+          where: { id: chargeId },
+          data: { status: newChargeStatus },
+        });
+
+        const events: PaymentEventType[] = ['WEBHOOK_RECEIVED'];
+        let confirmationResult: PaymentConfirmationResult = { justCompleted: false };
+
+        if (newChargeStatus === 'CONFIRMED') {
+          const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
+          if (payment.status !== 'CONFIRMED') {
+            await tx.payment.update({
+              where: { id: charge.paymentId },
+              data: { status: 'CONFIRMED', paidAt: new Date() },
+            });
+            events.push('PAYMENT_CONFIRMED');
+            confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, payment.totalAmount);
+          }
+        } else if (newChargeStatus === 'FAILED') {
+          const remainingActive = await tx.charge.count({
+            where: {
+              paymentId: charge.paymentId,
+              id: { not: chargeId },
+              status: { notIn: TERMINAL_CHARGE_STATUSES },
+            },
+          });
+          if (remainingActive === 0) {
+            await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'FAILED' } });
+          }
+          events.push('PAYMENT_ATTEMPT_FAILED');
         }
-        events.push('PAYMENT_ATTEMPT_FAILED');
-      }
 
-      await tx.paymentEvent.createMany({
-        data: events.map((type) => ({ paymentId: charge.paymentId, chargeId, type })),
+        await tx.paymentEvent.createMany({
+          data: events.map((type) => ({ paymentId: charge.paymentId, chargeId, type })),
+        });
+
+        return { charge, attempt, ...confirmationResult };
+      })
+      .then(({ charge, attempt, ...result }) => {
+        this.fireCompletionSideEffects(result);
+        return { charge, attempt };
       });
-
-      return { charge, attempt };
-    });
   }
 }

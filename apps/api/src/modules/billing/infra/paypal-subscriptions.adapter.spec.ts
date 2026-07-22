@@ -74,6 +74,33 @@ describe('PaypalSubscriptionsAdapter', () => {
       });
     });
 
+    it('usa a moeda informada no lugar de BRL quando currency é passado', async () => {
+      http.request
+        .mockResolvedValueOnce({ id: 'product-1' })
+        .mockResolvedValueOnce({ id: 'plan-1' })
+        .mockResolvedValueOnce({
+          id: 'sub-1',
+          status: 'APPROVAL_PENDING',
+          links: [{ rel: 'approve', href: 'https://paypal.com/approve/sub-1' }],
+        });
+
+      await adapter.createSubscription({ ...baseInput, currency: 'USD' });
+
+      expect(http.request).toHaveBeenNthCalledWith(
+        2,
+        'POST',
+        '/v1/billing/plans',
+        expect.objectContaining({
+          billing_cycles: [
+            expect.objectContaining({
+              pricing_scheme: { fixed_price: { value: '100.50', currency_code: 'USD' } },
+            }),
+          ],
+        }),
+        { 'PayPal-Request-Id': 'plan-key-1' },
+      );
+    });
+
     it('lança erro se a subscription não trouxer o link de aprovação', async () => {
       http.request
         .mockResolvedValueOnce({ id: 'product-1' })

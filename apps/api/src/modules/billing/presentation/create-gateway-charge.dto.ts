@@ -1,5 +1,7 @@
-import { IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { IsIn, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { Type } from 'class-transformer';
+
+const SUPPORTED_CURRENCIES = ['BRL', 'USD', 'EUR', 'GBP'] as const;
 
 export class CreateGatewayChargeDto {
   @IsUUID()
@@ -16,4 +18,10 @@ export class CreateGatewayChargeDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  // Só relevante para gateway=PAYPAL — ver PaypalOrdersAdapter/PaypalSubscriptionsAdapter.
+  // Ausente preserva o comportamento atual (BRL).
+  @IsOptional()
+  @IsIn(SUPPORTED_CURRENCIES)
+  currency?: (typeof SUPPORTED_CURRENCIES)[number];
 }

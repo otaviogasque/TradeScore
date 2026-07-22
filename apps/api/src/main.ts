@@ -4,6 +4,7 @@ import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
 import cookieParser = require('cookie-parser');
 import helmet from 'helmet';
+import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 
 const logger = WinstonModule.createLogger({
@@ -62,6 +63,12 @@ async function bootstrap() {
 
   app.use(cookieParser());
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  // Body-parser padrão do Express limita o JSON a 100kb — bem abaixo do que o
+  // upload de comprovantes (base64, até ~10MB, ver CreateReceiptDto) precisa.
+  // Sem isso, qualquer comprovante real (imagem/PDF) falha com 413 antes de
+  // chegar na validação do DTO.
+  app.use(json({ limit: '11mb' }));
+  app.use(urlencoded({ extended: true, limit: '11mb' }));
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
     new ValidationPipe({

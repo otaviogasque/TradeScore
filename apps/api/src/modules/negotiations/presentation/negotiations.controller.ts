@@ -13,6 +13,7 @@ import { RestoreNegotiationUseCase } from '../application/restore-negotiation.us
 import { ListNegotiationNotesUseCase } from '../application/list-negotiation-notes.use-case';
 import { CreateNegotiationNoteUseCase } from '../application/create-negotiation-note.use-case';
 import { DeleteNegotiationNoteUseCase } from '../application/delete-negotiation-note.use-case';
+import { ManualApprovalNegotiationUseCase } from '../application/manual-approval-negotiation.use-case';
 import { CreateNegotiationDto } from './create-negotiation.dto';
 import { UpdateNegotiationDto } from './update-negotiation.dto';
 import { CloseNegotiationDto } from './close-negotiation.dto';
@@ -33,6 +34,7 @@ export class NegotiationsController {
     private readonly listNotesUseCase: ListNegotiationNotesUseCase,
     private readonly createNoteUseCase: CreateNegotiationNoteUseCase,
     private readonly deleteNoteUseCase: DeleteNegotiationNoteUseCase,
+    private readonly manualApprovalNegotiationUseCase: ManualApprovalNegotiationUseCase,
   ) {}
 
   @Get()
@@ -80,6 +82,13 @@ export class NegotiationsController {
   @Roles('ADMIN', 'DEV', 'MANAGER')
   close(@Param('id') id: string, @Body() dto: CloseNegotiationDto) {
     return this.closeNegotiationUseCase.execute(id, dto.reason);
+  }
+
+  @Post(':id/manual-approval')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @HttpCode(HttpStatus.OK)
+  manualApproval(@Param('id') id: string) {
+    return this.manualApprovalNegotiationUseCase.execute(id);
   }
 
   @Put(':id/archive')

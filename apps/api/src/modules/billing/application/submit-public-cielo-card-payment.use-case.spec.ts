@@ -37,6 +37,7 @@ describe('SubmitPublicCieloCardPaymentUseCase', () => {
         status: 'CONFIRMED',
         amount: 500,
       }),
+      linkCieloRecurringToken: jest.fn().mockResolvedValue(undefined),
     };
     cielo = {
       createCardCharge: jest.fn().mockResolvedValue({
@@ -139,6 +140,48 @@ describe('SubmitPublicCieloCardPaymentUseCase', () => {
     });
 
     await expect(useCase.execute('charge-1', token, card)).rejects.toThrow(ConflictException);
+  });
+
+  it('não pede tokenização (saveCard) no parcelado normal (metadata sem totalCycles)', async () => {
+    const { token } = generateCheckoutLinkToken('charge-1');
+
+    await useCase.execute('charge-1', token, card);
+
+    expect(cielo.createCardCharge).toHaveBeenCalledWith(expect.objectContaining({ saveCard: false }));
+    expect(chargesRepository.linkCieloRecurringToken).not.toHaveBeenCalled();
+  });
+
+  it('pede tokenização (saveCard) no 1º ciclo de uma cobrança recorrente (metadata com totalCycles)', async () => {
+    const { token } = generateCheckoutLinkToken('charge-1');
+    (chargesRepository.findByIdWithCustomer as jest.Mock).mockResolvedValue({
+      ...pendingCieloCharge,
+      metadata: { cycleIndex: 1, totalCycles: 3 },
+      negotiationChargePlanId: 'plan-1',
+    });
+    (cielo.createCardCharge as jest.Mock).mockResolvedValue({
+      externalChargeId: 'pay_cielo_1',
+      status: 'CONFIRMED',
+      raw: {},
+      cardToken: 'token-abc',
+    });
+
+    await useCase.execute('charge-1', token, card);
+
+    expect(cielo.createCardCharge).toHaveBeenCalledWith(expect.objectContaining({ saveCard: true }));
+    expect(chargesRepository.linkCieloRecurringToken).toHaveBeenCalledWith('plan-1', 'token-abc', 'charge-1');
+  });
+
+  it('não propaga token quando a Cielo não tokenizou (sem cardToken na resposta)', async () => {
+    const { token } = generateCheckoutLinkToken('charge-1');
+    (chargesRepository.findByIdWithCustomer as jest.Mock).mockResolvedValue({
+      ...pendingCieloCharge,
+      metadata: { cycleIndex: 1, totalCycles: 3 },
+      negotiationChargePlanId: 'plan-1',
+    });
+
+    await useCase.execute('charge-1', token, card);
+
+    expect(chargesRepository.linkCieloRecurringToken).not.toHaveBeenCalled();
   });
 
   it('retorna só um resumo seguro, sem externalChargeId/metadata', async () => {

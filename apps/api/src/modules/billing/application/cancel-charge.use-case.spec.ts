@@ -16,6 +16,7 @@ describe('CancelChargeUseCase', () => {
     chargesRepository = {
       findById: jest.fn(),
       cancel: jest.fn().mockResolvedValue({ id: 'charge-1', status: 'CANCELLED' }),
+      cancelPendingByPlanId: jest.fn().mockResolvedValue(undefined),
     };
     gateway = { cancelCharge: jest.fn().mockResolvedValue(undefined) };
     cielo = { cancelCharge: jest.fn().mockResolvedValue(undefined) };
@@ -105,6 +106,53 @@ describe('CancelChargeUseCase', () => {
 
     await expect(useCase.execute('charge-1')).rejects.toThrow();
     expect(chargesRepository.cancel).not.toHaveBeenCalled();
+  });
+
+  it('não cancela ciclos futuros pra uma cobrança Cielo comum (parcelado, sem totalCycles)', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      status: 'PENDING',
+      gateway: 'CIELO',
+      externalChargeId: 'pay_cielo_1',
+      metadata: { installments: 6 },
+      negotiationChargePlanId: 'plan-1',
+    });
+
+    await useCase.execute('charge-1');
+
+    expect(chargesRepository.cancelPendingByPlanId).not.toHaveBeenCalled();
+  });
+
+  it('cancela também os ciclos futuros do mesmo plano quando a cobrança Cielo é recorrente (totalCycles definido)', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      status: 'PENDING',
+      gateway: 'CIELO',
+      externalChargeId: 'pay_cielo_1',
+      metadata: { cycleIndex: 2, totalCycles: 3 },
+      negotiationChargePlanId: 'plan-1',
+    });
+
+    await useCase.execute('charge-1');
+
+    expect(chargesRepository.cancelPendingByPlanId).toHaveBeenCalledWith('plan-1', 'charge-1');
+    expect(chargesRepository.cancel).toHaveBeenCalledWith('charge-1');
+  });
+
+  it('cancela os ciclos futuros mesmo quando o ciclo atual ainda não foi cobrado (sem externalChargeId)', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-2',
+      status: 'PENDING',
+      gateway: 'CIELO',
+      externalChargeId: null,
+      metadata: { cycleIndex: 2, totalCycles: 3, cardToken: 'token-abc' },
+      negotiationChargePlanId: 'plan-1',
+    });
+
+    await useCase.execute('charge-2');
+
+    expect(cielo.cancelCharge).not.toHaveBeenCalled();
+    expect(chargesRepository.cancelPendingByPlanId).toHaveBeenCalledWith('plan-1', 'charge-2');
   });
 
   it('cancela a assinatura no PayPal antes de cancelar localmente quando a charge tem totalCycles (Subscriptions)', async () => {

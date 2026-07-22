@@ -8,6 +8,7 @@ import { CreatePixChargeUseCase } from './create-pix-charge.use-case';
 import { CreateBoletoChargeUseCase } from './create-boleto-charge.use-case';
 import { CreateCardChargeUseCase } from './create-card-charge.use-case';
 import { CreatePendingCieloCardChargeUseCase } from './create-pending-cielo-card-charge.use-case';
+import { CreateCieloRecurringChargeUseCase } from './create-cielo-recurring-charge.use-case';
 import { CreatePaypalOrderChargeUseCase } from './create-paypal-order-charge.use-case';
 import { CreatePaypalSubscriptionChargeUseCase } from './create-paypal-subscription-charge.use-case';
 import { PaymentGatewayAdapter } from '../domain/payment-gateway.adapter';
@@ -22,6 +23,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   let createBoletoChargeUseCase: Partial<CreateBoletoChargeUseCase>;
   let createCardChargeUseCase: Partial<CreateCardChargeUseCase>;
   let createPendingCieloCardChargeUseCase: Partial<CreatePendingCieloCardChargeUseCase>;
+  let createCieloRecurringChargeUseCase: Partial<CreateCieloRecurringChargeUseCase>;
   let createPaypalOrderChargeUseCase: Partial<CreatePaypalOrderChargeUseCase>;
   let createPaypalSubscriptionChargeUseCase: Partial<CreatePaypalSubscriptionChargeUseCase>;
   let gateway: Partial<PaymentGatewayAdapter>;
@@ -46,6 +48,14 @@ describe('GenerateNegotiationChargesUseCase', () => {
     createCardChargeUseCase = { execute: jest.fn().mockResolvedValue({ id: 'charge-card' }) };
     createPendingCieloCardChargeUseCase = {
       execute: jest.fn().mockResolvedValue({ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }),
+    };
+    createCieloRecurringChargeUseCase = {
+      execute: jest.fn().mockResolvedValue({
+        charges: [
+          { id: 'charge-cielo-rec-1', status: 'PENDING', gateway: 'CIELO' },
+          { id: 'charge-cielo-rec-2', status: 'PENDING', gateway: 'CIELO' },
+        ],
+      }),
     };
     createPaypalOrderChargeUseCase = {
       execute: jest.fn().mockResolvedValue({ id: 'charge-paypal-order', status: 'PENDING', gateway: 'PAYPAL' }),
@@ -72,6 +82,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
       createBoletoChargeUseCase as CreateBoletoChargeUseCase,
       createCardChargeUseCase as CreateCardChargeUseCase,
       createPendingCieloCardChargeUseCase as CreatePendingCieloCardChargeUseCase,
+      createCieloRecurringChargeUseCase as CreateCieloRecurringChargeUseCase,
       createPaypalOrderChargeUseCase as CreatePaypalOrderChargeUseCase,
       createPaypalSubscriptionChargeUseCase as CreatePaypalSubscriptionChargeUseCase,
       gateway as PaymentGatewayAdapter,
@@ -214,6 +225,36 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(result[0].charges).toEqual([{ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }]);
   });
 
+  it('cartão com gateway=CIELO e recurring=true cria N charges recorrentes, sem chamar o parcelado', async () => {
+    const result = await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'CIELO', recurring: true },
+    ]);
+
+    expect(createCieloRecurringChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      totalValue: 600,
+      installments: 2,
+      firstDueDate: '2026-08-01',
+      negotiationChargePlanId: 'plan-1',
+    });
+    expect(createPendingCieloCardChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-1', 'GENERATED');
+    expect(result[0].charges).toEqual([
+      { id: 'charge-cielo-rec-1', status: 'PENDING', gateway: 'CIELO' },
+      { id: 'charge-cielo-rec-2', status: 'PENDING', gateway: 'CIELO' },
+    ]);
+  });
+
+  it('cartão com gateway=CIELO sem recurring (ou recurring=false) continua indo pro parcelado normal', async () => {
+    const result = await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 700, installments: 3, firstDueDate: '2026-08-01', gateway: 'CIELO', recurring: false },
+    ]);
+
+    expect(createPendingCieloCardChargeUseCase.execute).toHaveBeenCalled();
+    expect(createCieloRecurringChargeUseCase.execute).not.toHaveBeenCalled();
+    expect(result[0].charges).toEqual([{ id: 'charge-cielo-pending', status: 'PENDING', gateway: 'CIELO' }]);
+  });
+
   it('cartão com gateway=CIELO e installments > 1 cria a cobrança PENDENTE com as parcelas escolhidas', async () => {
     const result = await useCase.execute('neg-1', [
       { method: 'CREDIT_CARD', totalValue: 700, installments: 3, firstDueDate: '2026-08-01', gateway: 'CIELO' },
@@ -244,6 +285,19 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(result[0].charges).toEqual([{ id: 'charge-paypal-order', status: 'PENDING', gateway: 'PAYPAL' }]);
   });
 
+  it('cartão com gateway=PAYPAL e currency informada repassa a moeda pro use-case de order', async () => {
+    await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 300, installments: 1, firstDueDate: '2026-08-01', gateway: 'PAYPAL', currency: 'EUR' },
+    ]);
+
+    expect(createPaypalOrderChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      amount: 300,
+      currency: 'EUR',
+      dueDate: '2026-08-01',
+    });
+  });
+
   it('cartão com gateway=PAYPAL e installments > 1 cria uma assinatura recorrente (N charges já vinculadas ao plano)', async () => {
     const result = await useCase.execute('neg-1', [
       { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'PAYPAL' },
@@ -263,6 +317,21 @@ describe('GenerateNegotiationChargesUseCase', () => {
       { id: 'charge-paypal-sub-1', status: 'PENDING', gateway: 'PAYPAL' },
       { id: 'charge-paypal-sub-2', status: 'PENDING', gateway: 'PAYPAL' },
     ]);
+  });
+
+  it('cartão com gateway=PAYPAL parcelado e currency informada repassa a moeda pro use-case de subscription', async () => {
+    await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'PAYPAL', currency: 'GBP' },
+    ]);
+
+    expect(createPaypalSubscriptionChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      totalValue: 600,
+      currency: 'GBP',
+      installments: 2,
+      firstDueDate: '2026-08-01',
+      negotiationChargePlanId: 'plan-1',
+    });
   });
 
   it('cartão sem gateway informado (padrão) continua indo para a Asaas, como antes', async () => {

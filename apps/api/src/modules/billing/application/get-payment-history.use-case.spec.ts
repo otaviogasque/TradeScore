@@ -25,4 +25,21 @@ describe('GetPaymentHistoryUseCase', () => {
 
     expect(result).toEqual(payment);
   });
+
+  it('nunca devolve o cardToken da Cielo (recorrência) na metadata de nenhuma charge', async () => {
+    const payment = {
+      id: 'payment-1',
+      events: [],
+      charges: [
+        { id: 'charge-1', metadata: { totalCycles: 3, cycleIndex: 1, cardToken: 'token-abc' } },
+        { id: 'charge-2', metadata: { description: 'boleto' } },
+      ],
+    };
+    (paymentsRepository.findWithHistory as jest.Mock).mockResolvedValue(payment);
+
+    const result = await useCase.execute('payment-1');
+
+    expect(result.charges[0].metadata).toEqual({ totalCycles: 3, cycleIndex: 1 });
+    expect(result.charges[1].metadata).toEqual({ description: 'boleto' });
+  });
 });

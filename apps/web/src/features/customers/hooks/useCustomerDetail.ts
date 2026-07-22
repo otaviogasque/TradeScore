@@ -5,7 +5,7 @@ import { usersService } from '@/features/users/services/users.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { customersService } from '@/features/customers/services/customers.service';
-import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
+import { financialTitlesService, CreateFinancialTitlePayload, UpdateFinancialTitlePayload } from '@/features/customers/services/financial-titles.service';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
 
 export interface InstallmentStats {
@@ -139,38 +139,31 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         return localReceipts.find(r => r.id === receiptId) || null;
     };
 
-    // Simplificado ao nível da negociação: o backend ainda não implementa o
-    // vínculo Negotiation<->Installment (negotiation_installments), então a
-    // aprovação manual passa a marcar a negociação inteira como recuperada,
-    // em vez de uma parcela específica.
+    // A baixa de fato (parcelas cobertas + amountRecovered/remainingBalance) roda
+    // no backend (ver ManualApprovalNegotiationUseCase) — aqui só refletimos o
+    // resultado que ele devolve.
     const handleManualApproval = async (negotiationId: string) => {
         if (approvingIds.has(negotiationId)) return;
-        const negotiation = negotiations.find(n => n.id === negotiationId);
-        if (!negotiation) return;
+        const previous = negotiations.find(n => n.id === negotiationId);
+        if (!previous) return;
 
         setApprovingIds(prev => new Set([...prev, negotiationId]));
-
-        const amountRecovered = negotiation.proposedAmount;
-        const remainingBalance = 0;
-
-        setNegotiations(prev => prev.map(n => n.id === negotiationId
-            ? { ...n, amountRecovered, remainingBalance, status: 'concluido' }
-            : n));
+        setNegotiations(prev => prev.map(n => n.id === negotiationId ? { ...n, status: 'concluido' } : n));
 
         try {
-            await negotiationsService.update(negotiationId, {
-                amountRecovered,
-                remainingBalance,
-                status: 'concluido',
-            });
+            const updated = await negotiationsService.manualApprove(negotiationId);
+            setNegotiations(prev => prev.map(n => n.id === negotiationId ? updated : n));
             auditService.create({
                 action: 'Aprovação Manual',
                 module: 'negociações',
                 entityId: customer.id,
                 details: `Negociação aprovada manualmente para ${customer.name}`,
             });
-        } catch { /* atualização otimista já aplicada */ }
-        finally {
+        } catch {
+            // Reverte a atualização otimista — sem isso a tela ficava mostrando
+            // "concluído" mesmo quando o backend rejeitou a aprovação.
+            setNegotiations(prev => prev.map(n => n.id === negotiationId ? previous : n));
+        } finally {
             setApprovingIds(prev => { const s = new Set(prev); s.delete(negotiationId); return s; });
         }
     };
@@ -195,6 +188,73 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             // reverte a remoção otimista se o backend rejeitar (ex: status não-terminal)
             setNegotiations(prev => [...prev, negotiation]);
             alert('Não foi possível arquivar a negociação. Tente novamente.');
+        }
+    };
+
+    const handleCreateFinancialTitle = async (payload: Omit<CreateFinancialTitlePayload, 'customerId'>): Promise<boolean> => {
+        try {
+            const created: FinancialTitle = await financialTitlesService.create({ ...payload, customerId: customer.id });
+            setTitles(prev => [created, ...prev]);
+            auditService.create({
+                action: 'Criar Dívida',
+                module: 'devedores',
+                entityId: customer.id,
+                details: `Novo título financeiro criado para ${customer.name} (${payload.totalInstallments}x, total ${payload.totalAmount ?? '-'}).`,
+            });
+            return true;
+        } catch {
+            alert('Erro ao criar dívida. Tente novamente.');
+            return false;
+        }
+    };
+
+    const handleUpdateFinancialTitle = async (id: string, payload: UpdateFinancialTitlePayload): Promise<boolean> => {
+        try {
+            const updated: FinancialTitle = await financialTitlesService.update(id, payload);
+            setTitles(prev => prev.map(t => (t.id === id ? updated : t)));
+            auditService.create({
+                action: 'Editar Dívida',
+                module: 'devedores',
+                entityId: id,
+                details: `Título financeiro #${id.slice(0, 8)} editado para ${customer.name}.`,
+            });
+            return true;
+        } catch {
+            alert('Erro ao editar dívida. Tente novamente.');
+            return false;
+        }
+    };
+
+    const handleDeleteFinancialTitle = async (id: string) => {
+        if (!window.confirm('Excluir esta dívida? Ela sai da lista, mas pode ser restaurada depois.')) return;
+        try {
+            await financialTitlesService.remove(id);
+            setTitles(prev => prev.filter(t => t.id !== id));
+            auditService.create({
+                action: 'Excluir Dívida',
+                module: 'devedores',
+                entityId: id,
+                details: `Título financeiro #${id.slice(0, 8)} excluído para ${customer.name}.`,
+            });
+        } catch {
+            alert('Erro ao excluir dívida. Tente novamente.');
+        }
+    };
+
+    const handleRestoreFinancialTitle = async (id: string): Promise<boolean> => {
+        try {
+            const restored: FinancialTitle = await financialTitlesService.restore(id);
+            setTitles(prev => [restored, ...prev]);
+            auditService.create({
+                action: 'Restaurar Dívida',
+                module: 'devedores',
+                entityId: id,
+                details: `Título financeiro #${id.slice(0, 8)} restaurado para ${customer.name}.`,
+            });
+            return true;
+        } catch {
+            alert('Erro ao restaurar dívida. Tente novamente.');
+            return false;
         }
     };
 
@@ -244,6 +304,10 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         handleViewReceipt,
         handleManualApproval,
         handleArchiveNegotiation,
+        handleCreateFinancialTitle,
+        handleUpdateFinancialTitle,
+        handleDeleteFinancialTitle,
+        handleRestoreFinancialTitle,
         getRoleColor,
     };
 }

@@ -9,8 +9,10 @@ import { CreatePixChargeUseCase } from './create-pix-charge.use-case';
 import { CreateBoletoChargeUseCase } from './create-boleto-charge.use-case';
 import { CreateCardChargeUseCase } from './create-card-charge.use-case';
 import { CreatePendingCieloCardChargeUseCase } from './create-pending-cielo-card-charge.use-case';
+import { CreateCieloRecurringChargeUseCase } from './create-cielo-recurring-charge.use-case';
 import { CreatePaypalOrderChargeUseCase } from './create-paypal-order-charge.use-case';
 import { CreatePaypalSubscriptionChargeUseCase } from './create-paypal-subscription-charge.use-case';
+import { PaypalCurrency } from '../infra/paypal-orders.adapter';
 import {
   PAYMENT_GATEWAY_ADAPTER,
   PaymentGatewayAdapter,
@@ -25,6 +27,14 @@ interface NegotiationChargePlanItemInput {
   installments: number;
   firstDueDate: string;
   gateway?: PaymentGateway;
+  // Só relevante quando method=CREDIT_CARD + gateway=CIELO — decide entre parcelado
+  // (uma transação, a Cielo/bandeira divide em installments vezes) e recorrente (N
+  // cobranças reais, uma por ciclo mensal, cobradas automaticamente via token —
+  // ver CreateCieloRecurringChargeUseCase). Ignorado por qualquer outra combinação.
+  recurring?: boolean;
+  // Só relevante quando method=CREDIT_CARD + gateway=PAYPAL — ausente preserva o
+  // comportamento atual (BRL). Ignorado por qualquer outra combinação.
+  currency?: PaypalCurrency;
 }
 
 @Injectable()
@@ -38,6 +48,7 @@ export class GenerateNegotiationChargesUseCase {
     private readonly createBoletoChargeUseCase: CreateBoletoChargeUseCase,
     private readonly createCardChargeUseCase: CreateCardChargeUseCase,
     private readonly createPendingCieloCardChargeUseCase: CreatePendingCieloCardChargeUseCase,
+    private readonly createCieloRecurringChargeUseCase: CreateCieloRecurringChargeUseCase,
     private readonly createPaypalOrderChargeUseCase: CreatePaypalOrderChargeUseCase,
     private readonly createPaypalSubscriptionChargeUseCase: CreatePaypalSubscriptionChargeUseCase,
     @Inject(PAYMENT_GATEWAY_ADAPTER)
@@ -74,6 +85,8 @@ export class GenerateNegotiationChargesUseCase {
       try {
         if (isManual) {
           results.push(await this.generateManualCharge(negotiation, item, plan.id));
+        } else if (isCieloCard && item.recurring) {
+          results.push(await this.generateCieloRecurringCharge(negotiation, item, plan.id));
         } else if (isCieloCard) {
           results.push(await this.generatePendingCieloCharge(negotiationId, item, plan.id));
         } else if (isPaypalCard && item.installments > 1) {
@@ -149,6 +162,27 @@ export class GenerateNegotiationChargesUseCase {
     return { plan: generated, charges: [charge] };
   }
 
+  // Cartão via Cielo recorrente (N cobranças reais, um por ciclo mensal — ver
+  // CreateCieloRecurringChargeUseCase). Diferente de generatePendingCieloCharge
+  // (parcelado, uma única Charge): aqui não faz linkToPlan porque as N Charges já
+  // nascem vinculadas ao plano na criação, mesmo padrão do PayPal Subscriptions.
+  private async generateCieloRecurringCharge(
+    negotiation: { id: string; customerId: string },
+    item: NegotiationChargePlanItemInput,
+    planId: string,
+  ) {
+    const { charges } = await this.createCieloRecurringChargeUseCase.execute({
+      negotiationId: negotiation.id,
+      totalValue: item.totalValue,
+      installments: item.installments,
+      firstDueDate: item.firstDueDate,
+      negotiationChargePlanId: planId,
+    });
+
+    const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
+    return { plan: generated, charges };
+  }
+
   private async generatePaypalOrderCharge(
     negotiationId: string,
     item: NegotiationChargePlanItemInput,
@@ -157,6 +191,7 @@ export class GenerateNegotiationChargesUseCase {
     const charge = await this.createPaypalOrderChargeUseCase.execute({
       negotiationId,
       amount: item.totalValue,
+      currency: item.currency,
       dueDate: item.firstDueDate,
     });
 
@@ -175,6 +210,7 @@ export class GenerateNegotiationChargesUseCase {
     const { charges } = await this.createPaypalSubscriptionChargeUseCase.execute({
       negotiationId,
       totalValue: item.totalValue,
+      currency: item.currency,
       installments: item.installments,
       firstDueDate: item.firstDueDate,
       negotiationChargePlanId: planId,

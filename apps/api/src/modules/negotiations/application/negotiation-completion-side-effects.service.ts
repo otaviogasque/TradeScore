@@ -1,0 +1,52 @@
+import { Injectable } from '@nestjs/common';
+import { NotificationsService } from '../../notifications/application/notifications.service';
+import { CommissionsRepository } from '../../commissions/infra/commissions.repository';
+import { DEFAULT_COMMISSION_PERCENTAGE } from '../../commissions/domain/commission.entity';
+
+type CompletionEvent = 'acordado' | 'concluido';
+
+const EVENT_COPY: Record<CompletionEvent, { title: string; verb: string }> = {
+  acordado: { title: 'Acordo fechado', verb: 'chegou a um acordo' },
+  concluido: { title: 'Negociação concluída', verb: 'foi concluída' },
+};
+
+// Efeitos colaterais best-effort (nunca bloqueiam o fluxo principal) de quando uma
+// negociação fecha um acordo ou termina de ser paga: notificar gestores e lançar a
+// comissão de quem negociou. Centralizado aqui porque hoje isso é disparado de
+// vários pontos (update manual, aprovação manual, confirmação de pagamento via
+// billing) e a lógica de cálculo de taxa/comissão é a mesma nos três.
+@Injectable()
+export class NegotiationCompletionSideEffectsService {
+  constructor(
+    private readonly notificationsService: NotificationsService,
+    private readonly commissionsRepository: CommissionsRepository,
+  ) {}
+
+  async handle(negotiation: any, event: CompletionEvent): Promise<void> {
+    const copy = EVENT_COPY[event];
+    this.notificationsService.notifyManagers(
+      'SUCCESS',
+      copy.title,
+      `Negociação com ${negotiation.customer?.name ?? 'cliente'} ${copy.verb}.`,
+    ).catch(() => {});
+
+    const userId = negotiation.createdById;
+    if (!userId) return;
+
+    // Payment method vive em FinancialTitle, e uma negociação pode cobrir parcelas
+    // de mais de um título (potencialmente com métodos diferentes) — sem uma regra
+    // clara de qual prevalece, cai no rate padrão em vez de arriscar escolher errado.
+    const paymentMethod = '';
+    const rule = paymentMethod ? await this.commissionsRepository.findRuleByPaymentMethod(paymentMethod) : null;
+    const rate = rule ? Number(rule.percentage) : DEFAULT_COMMISSION_PERCENTAGE;
+    const recovered = Number(negotiation.amountRecovered ?? negotiation.proposedAmount ?? 0);
+
+    this.commissionsRepository.createCommission({
+      negotiationId: negotiation.id,
+      userId,
+      paymentMethod,
+      amount: (recovered * rate) / 100,
+      rate,
+    }).catch(() => {});
+  }
+}

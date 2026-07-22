@@ -2,7 +2,9 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEnum,
+  IsIn,
   IsISO8601,
   IsInt,
   IsNumber,
@@ -11,6 +13,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ChargeMethod, PaymentGateway } from '@prisma/client';
+
+const SUPPORTED_PAYPAL_CURRENCIES = ['BRL', 'USD', 'EUR', 'GBP'] as const;
 
 export class NegotiationChargePlanItemDto {
   @IsEnum(ChargeMethod)
@@ -37,6 +41,18 @@ export class NegotiationChargePlanItemDto {
   @IsOptional()
   @IsEnum(PaymentGateway)
   gateway?: PaymentGateway;
+
+  // Só relevante quando method=CREDIT_CARD + gateway=CIELO — ver comentário no
+  // GenerateNegotiationChargesUseCase (parcelado vs. recorrente via token).
+  @IsOptional()
+  @IsBoolean()
+  recurring?: boolean;
+
+  // Só relevante quando method=CREDIT_CARD + gateway=PAYPAL — ausente/omitido
+  // preserva o comportamento atual (BRL). Ignorado por qualquer outra combinação.
+  @IsOptional()
+  @IsIn(SUPPORTED_PAYPAL_CURRENCIES)
+  currency?: (typeof SUPPORTED_PAYPAL_CURRENCIES)[number];
 }
 
 export class GenerateNegotiationChargesDto {

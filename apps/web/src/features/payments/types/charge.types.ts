@@ -18,6 +18,9 @@ export type ChargeMethod = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'BA
 
 export type ChargeGateway = 'ASAAS' | 'MERCADO_PAGO' | 'MANUAL' | 'CIELO' | 'PAYPAL';
 
+/** Só usado quando gateway=PAYPAL — ver NegotiationChargePlanItem.currency. */
+export type PaypalCurrency = 'BRL' | 'USD' | 'EUR' | 'GBP';
+
 export interface Charge {
     id: string;
     paymentId: string;
@@ -33,7 +36,12 @@ export interface Charge {
     pixQrCode?: string | null;
     boletoUrl?: string | null;
     checkoutUrl?: string | null;
-    metadata?: { description?: string; identificationField?: string } | null;
+    /**
+     * cycleIndex/totalCycles só existem em cobranças recorrentes (PayPal Subscriptions
+     * ou Cielo recorrente — ver CreateCieloRecurringChargeUseCase); cardToken (Cielo)
+     * nunca é exposto pelo backend (redactChargeMetadata), não faz parte deste tipo.
+     */
+    metadata?: { description?: string; identificationField?: string; cycleIndex?: number; totalCycles?: number } | null;
     createdAt: string;
 }
 
@@ -53,6 +61,19 @@ export interface NegotiationChargePlanItem {
      * aprova uma vez e o PayPal cobra sozinho todo mês, sem link novo por parcela.
      */
     gateway?: ChargeGateway;
+    /**
+     * Só relevante quando method=CREDIT_CARD + gateway=CIELO. false/ausente = parcelado
+     * (uma única transação, a Cielo/bandeira divide em installments vezes). true = N
+     * cobranças reais, uma por ciclo mensal, cobradas automaticamente via cartão
+     * tokenizado no 1º ciclo (ver CreateCieloRecurringChargeUseCase).
+     */
+    recurring?: boolean;
+    /**
+     * Só relevante quando method=CREDIT_CARD + gateway=PAYPAL. Ausente/BRL preserva
+     * o comportamento padrão — não há conversão automática, o valor de totalValue
+     * é enviado ao PayPal já na moeda escolhida.
+     */
+    currency?: PaypalCurrency;
 }
 
 export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 'FAILED';

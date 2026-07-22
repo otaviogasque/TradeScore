@@ -12,7 +12,7 @@ interface NegotiationTableProps {
     onPageChange: (page: number) => void;
     onItemsPerPageChange: (perPage: number) => void;
     onViewCustomer: (customerId: string) => void;
-    onViewPaymentLinks?: (customerId: string) => void;
+    onViewPaymentLinks?: (customerId: string, negotiationId: string) => void;
     // Uma tela em modo normal passa onDelete (mostra o ícone de lixeira); a tela de
     // negociações descartadas passa onRestore (mostra o ícone de restaurar) — nunca
     // os dois ao mesmo tempo.
@@ -146,7 +146,7 @@ export function NegotiationTable({
                                                     </button>
                                                     {onViewPaymentLinks && (
                                                         <button
-                                                            onClick={() => onViewPaymentLinks(negotiation.customerId)}
+                                                            onClick={() => onViewPaymentLinks(negotiation.customerId, negotiation.id)}
                                                             className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg"
                                                             title="Ver Links"
                                                         >

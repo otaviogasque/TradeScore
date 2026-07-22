@@ -2,6 +2,7 @@ import { GetDashboardStatsUseCase } from './get-dashboard-stats.use-case';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
 
 const customer = (id: string, overrides: { titleStatus?: string; installmentStatus?: string; amount?: string; dueDate?: Date } = {}) => ({
   id,
@@ -28,15 +29,21 @@ const mockNegotiationsRepo: Partial<NegotiationsRepository> = {
   findForStats: jest.fn(),
 };
 
+const mockSettingsRepo: Partial<SettingsRepository> = {
+  findAll: jest.fn(),
+};
+
 describe('GetDashboardStatsUseCase', () => {
   let useCase: GetDashboardStatsUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (mockSettingsRepo.findAll as jest.Mock).mockResolvedValue([]);
     useCase = new GetDashboardStatsUseCase(
       mockCustomersRepo as CustomersRepository,
       mockNegotiationsRepo as NegotiationsRepository,
       new TtlCacheService(),
+      mockSettingsRepo as SettingsRepository,
     );
   });
 

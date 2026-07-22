@@ -5,12 +5,14 @@ import { NegotiationsRepository } from '../../negotiations/infra/negotiations.re
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { PaypalSubscriptionsAdapter } from '../infra/paypal-subscriptions.adapter';
+import { PaypalCurrency } from '../infra/paypal-orders.adapter';
 import { generateCheckoutLinkToken } from '../domain/checkout-link-token';
 import { mapPaypalErrorToHttpException } from '../../../infra/paypal/paypal-errors';
 
 interface CreatePaypalSubscriptionChargeInput {
   negotiationId: string;
   totalValue: number;
+  currency?: PaypalCurrency;
   installments: number;
   firstDueDate: string;
   negotiationChargePlanId: string;
@@ -67,6 +69,7 @@ export class CreatePaypalSubscriptionChargeUseCase {
       customerId: negotiation.customerId,
       negotiationId: negotiation.id,
       totalAmount: input.totalValue,
+      currency: input.currency,
       gateway: 'PAYPAL',
       charges: chargesInput,
     });
@@ -78,6 +81,7 @@ export class CreatePaypalSubscriptionChargeUseCase {
     try {
       result = await this.paypalSubscriptions.createSubscription({
         installmentAmount,
+        currency: input.currency,
         totalCycles: input.installments,
         externalReference,
         description: `Negociação ${negotiation.id}`,
