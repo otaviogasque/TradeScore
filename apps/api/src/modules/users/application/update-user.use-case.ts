@@ -33,10 +33,13 @@ export class UpdateUserUseCase {
     if (dto.role === 'dev' && requester?.role !== 'DEV') {
       const isSelf = requester?.id === id;
       const spotUser = isSelf ? await this.spotUserLookupService.lookup(existing.email) : null;
-      // eslint-disable-next-line no-console
-      console.log('[DEBUG self-restore]', JSON.stringify({ targetId: id, targetEmail: existing.email, requester, isSelf, spotUser }));
       if (!isSelf || spotUser?.role !== 'DEV') {
-        throw new ForbiddenException('Só um usuário DEV pode atribuir o papel Dev');
+        // DEBUG TEMPORÁRIO — remover depois de diagnosticar. Mensagem inclui o
+        // estado que a guarda usou pra decidir, visível no toast do frontend
+        // (não depende de log de servidor, que pode não ser o ambiente sendo testado).
+        throw new ForbiddenException(
+          `Só um usuário DEV pode atribuir o papel Dev [DEBUG: ${JSON.stringify({ targetId: id, requesterId: requester?.id, requesterRole: requester?.role, isSelf, spotUserRole: spotUser?.role })}]`,
+        );
       }
     }
 
