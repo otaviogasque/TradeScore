@@ -6,13 +6,13 @@ describe('CsrfMiddleware', () => {
   let next: jest.Mock;
 
   beforeEach(() => {
-    process.env.FRONTEND_URL = 'http://localhost:3000,http://localhost:3002';
+    process.env.FRONTEND_URL_SANDBOX = 'http://localhost:3000,http://localhost:3002';
     middleware = new CsrfMiddleware();
     next = jest.fn();
   });
 
   afterEach(() => {
-    delete process.env.FRONTEND_URL;
+    delete process.env.FRONTEND_URL_SANDBOX;
   });
 
   function makeRequest(overrides: Partial<{ method: string; path: string; origin: string }>) {
