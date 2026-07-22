@@ -173,6 +173,11 @@ model User {
   negotiationNotes  NegotiationNote[]
   syncRunsTriggered SyncRun[]
 
+  // GIN/trgm pra busca por texto parcial (contains/ILIKE) em
+  // UsersRepository.findAll — sem isso é sequential scan a cada tecla.
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_name_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
+  @@index([department(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_department_trgm_idx")
   @@map("users")
 }
 
@@ -263,6 +268,11 @@ model Customer {
 
   @@index([cpfCnpj])
   @@index([email])
+  // GIN/trgm pra busca por texto parcial (contains/ILIKE) em
+  // CustomersRepository.buildWhere — sem isso é sequential scan a cada tecla.
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_name_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_email_trgm_idx")
+  @@index([cpfCnpj(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_cpf_cnpj_trgm_idx")
   @@map("customers")
 }
 
