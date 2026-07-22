@@ -16,12 +16,17 @@ interface DashboardProps {
 }
 
 export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: DashboardProps) {
+  const isOperator = currentUser.role === 'operador';
   const [selectedManager, setSelectedManager] = useState<string>('all');
   const [allUsers, setAllUsers] = useState<any[]>([]);
 
   useEffect(() => {
+    // Operador é sempre escopado à própria carteira no backend (ver
+    // DashboardController), então esse filtro não tem efeito nenhum pra ele —
+    // nem vale a pena chamar GET /users, que é bloqueado (403) pra esse papel.
+    if (isOperator) return;
     usersService.listAll().then(data => setAllUsers(data)).catch(() => {});
-  }, []);
+  }, [isOperator]);
 
   const managers = allUsers.filter((u: any) => u.role === 'admin' || u.role === 'gestor');
 
@@ -92,20 +97,24 @@ export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: Dashboa
             <p className="text-gray-600 text-sm md:text-base">Visão Geral da Carteira de Inadimplentes</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-gray-500" />
-              <span className="text-gray-600 text-sm whitespace-nowrap">Filtrar por:</span>
-            </div>
-            <select
-              value={selectedManager}
-              onChange={(e) => setSelectedManager(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent transition-all hover:border-gray-400 min-w-[180px]"
-            >
-              <option value="all">Todos os Gestores</option>
-              {managers.map((manager: any) => (
-                <option key={manager.id} value={manager.id}>{manager.name}</option>
-              ))}
-            </select>
+            {!isOperator && (
+              <>
+                <div className="flex items-center gap-2">
+                  <Filter className="w-4 h-4 text-gray-500" />
+                  <span className="text-gray-600 text-sm whitespace-nowrap">Filtrar por:</span>
+                </div>
+                <select
+                  value={selectedManager}
+                  onChange={(e) => setSelectedManager(e.target.value)}
+                  className="px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent transition-all hover:border-gray-400 min-w-[180px]"
+                >
+                  <option value="all">Todos os Gestores</option>
+                  {managers.map((manager: any) => (
+                    <option key={manager.id} value={manager.id}>{manager.name}</option>
+                  ))}
+                </select>
+              </>
+            )}
             <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 md:flex-initial">
               <span className="hidden sm:inline">Exportar</span>
               <span className="sm:hidden">Exportar</span>
