@@ -42,7 +42,9 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         payment_methods: { module: 'payment_methods', canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
         receipts:        { module: 'receipts',        canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
         settings:        { module: 'settings',        canView: true, canCreate: false, canEdit: true,  canDelete: false, canExport: false },
-        users:           { module: 'users',           canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
+        // Gestor só visualiza usuários agora — trocar papel/permissões de
+        // qualquer um passou a ser exclusivo de DEV/ADMIN.
+        users:           { module: 'users',           canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         audit:           { module: 'audit',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         notifications:   { module: 'notifications',   canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: false },
     },

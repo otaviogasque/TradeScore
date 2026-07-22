@@ -10,6 +10,8 @@ export interface UpdateUserRequester {
   role: string;
 }
 
+const USER_MANAGER_ROLES = ['DEV', 'ADMIN'];
+
 @Injectable()
 export class UpdateUserUseCase {
   constructor(
@@ -17,24 +19,41 @@ export class UpdateUserUseCase {
     private readonly spotUserLookupService: SpotUserLookupService,
   ) {}
 
-  // Só quem já é DEV pode atribuir o papel 'dev' a alguém — senão qualquer
-  // papel com manage_users poderia se auto-promover a DEV via este endpoint.
+  // Editar qualquer usuário (papel, permissões ou dados) é exclusivo de
+  // DEV/ADMIN — Gestor e Operador só visualizam a lista (ver
+  // PermissionsGuard/RolesGuard nas rotas de create/delete/permissions).
   //
-  // Exceção: um DEV que trocou o PRÓPRIO papel pra testar outros perfis (ex.:
-  // "gestor") perde essa permissão e ficaria trancado fora do próprio papel.
-  // Nesse caso — e só quando o alvo é a própria conta — reconsulta o TradeSpot
-  // ao vivo (mesma fonte de verdade usada no login) e confirma que o setor
-  // dessa pessoa realmente resolve pra DEV antes de permitir a auto-restauração.
-  // Isso não abre brecha: ninguém sem o setor TEI no TradeSpot passa por aqui.
+  // Exceção: alguém do setor TEI no TradeSpot pode sempre trocar o PRÓPRIO
+  // papel, mesmo estando com um cargo local diferente (ex.: um DEV testando
+  // "gestor" e depois voltando a "dev") — verificado ao vivo no TradeSpot,
+  // nunca pelo campo local `department`, que é editável por quem tem
+  // permissão e por isso não pode ser fonte de autoprivilégio. Essa exceção
+  // só cobre o campo `role`; qualquer outro campo alterado ao mesmo tempo
+  // exige DEV/ADMIN normalmente.
   async execute(id: string, dto: UpdateUserDto, requester?: UpdateUserRequester) {
     const existing = await this.usersRepository.findById(id);
     if (!existing) throw new NotFoundException('Usuário não encontrado');
 
-    if (dto.role === 'dev' && requester?.role !== 'DEV') {
+    const canManage = !!requester && USER_MANAGER_ROLES.includes(requester.role);
+
+    if (!canManage) {
       const isSelf = requester?.id === id;
-      const spotUser = isSelf ? await this.spotUserLookupService.lookup(existing.email) : null;
-      if (!isSelf || spotUser?.role !== 'DEV') {
-        throw new ForbiddenException('Só um usuário DEV pode atribuir o papel Dev');
+      const onlyRoleChanging =
+        dto.role !== undefined &&
+        dto.password === undefined &&
+        (dto.name === undefined || dto.name === existing.name) &&
+        (dto.email === undefined || dto.email === existing.email) &&
+        (dto.department === undefined || dto.department === existing.department) &&
+        (dto.phone === undefined || dto.phone === existing.phone) &&
+        (dto.ddi === undefined || dto.ddi === existing.ddi) &&
+        (dto.isActive === undefined || dto.isActive === (existing.status === 'ACTIVE'));
+
+      const spotUser =
+        isSelf && onlyRoleChanging ? await this.spotUserLookupService.lookup(existing.email) : null;
+      const isTei = spotUser?.department?.toUpperCase() === 'TEI';
+
+      if (!isSelf || !onlyRoleChanging || !isTei) {
+        throw new ForbiddenException('Acesso negado: permissão insuficiente');
       }
     }
 

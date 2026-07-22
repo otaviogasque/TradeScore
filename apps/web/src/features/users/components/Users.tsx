@@ -37,7 +37,10 @@ const PERMISSION_LABELS: Record<string, string> = {
     generate_links: 'Gerar Links de Pagamento',
     mark_adimplente: 'Marcar como Adimplente',
     delete_negotiation: 'Excluir Negociação',
-    manage_users: 'Gerenciar Usuários',
+    // Renomeado: essa chave só controla se a pessoa VÊ a lista de usuários —
+    // editar (papel, dados, permissões) é exclusivo de DEV/ADMIN por regra de
+    // negócio, não mais algo que essa exceção individual possa conceder.
+    manage_users: 'Visualizar Usuários',
     view_reports: 'Visualizar Relatórios',
 };
 
@@ -222,9 +225,9 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
 
                 const updatedUser = await usersService.update(editingUser.id, payload);
 
-                // Só DEV edita permissão individual, e só manda as chaves que o
-                // DEV de fato clicou — ver touchedPermissions.
-                if (currentUser.role === 'dev') {
+                // Só DEV/ADMIN editam permissão individual, e só manda as chaves que
+                // de fato foram clicadas — ver touchedPermissions.
+                if (currentUser.role === 'dev' || currentUser.role === 'admin') {
                     const changed = Object.fromEntries(
                         Object.entries(permissions).filter(([key]) => touchedPermissions.has(key)),
                     );
@@ -288,7 +291,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
 
     // Só DEV, e só editando um usuário já existente (um usuário novo ainda não
     // tem id pra atrelar uma exceção individual — ver PUT /users/:id/permissions).
-    const canEditPermissions = currentUser.role === 'dev' && !!editingUser;
+    const canEditPermissions = (currentUser.role === 'dev' || currentUser.role === 'admin') && !!editingUser;
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
@@ -420,7 +423,10 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '-'}
                                 </td>
                                 <td className="px-6 py-4">
-                                    {canEditInModule(currentUser.role, 'users') && (
+                                    {/* Mesmo sem manage_users, a própria conta continua editável na
+                                        UI — o back-end é quem decide se a troca de papel vale (só
+                                        segue se for TEI no TradeSpot); aqui só destravamos o botão. */}
+                                    {(canEditInModule(currentUser.role, 'users') || user.id === currentUser.id) && (
                                         <button
                                             onClick={() => handleEdit(user)}
                                             className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
@@ -633,11 +639,11 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                                 </div>
                                                 <p className="text-xs text-amber-600 mt-1">Copie esta senha agora — ela não será exibida novamente.</p>
                                             </div>
-                                        ) : (
+                                        ) : canEditPermissions ? (
                                             <Button type="button" variant="outline" icon={RefreshCw} onClick={handleResetPassword} disabled={isResettingPassword}>
                                                 {isResettingPassword ? 'Resetando...' : 'Resetar Senha'}
                                             </Button>
-                                        )}
+                                        ) : null}
                                     </div>
                                 )}
 

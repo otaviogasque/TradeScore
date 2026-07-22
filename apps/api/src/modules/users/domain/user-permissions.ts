@@ -19,6 +19,11 @@ export const PERMISSION_KEYS: PermissionKey[] = [
 // nunca alterar isso pra "abrir" ou "fechar" acesso de um papel inteiro; isso
 // muda o comportamento de todo mundo daquele papel de uma vez. Pra exceção
 // individual, usar customPermissions no usuário (ver hasUserPermission abaixo).
+//
+// `manage_users` aqui só controla se a pessoa VÊ a lista/detalhe de usuários
+// (GET) — criar, editar, excluir e trocar permissão de qualquer usuário é
+// exclusivo de DEV/ADMIN por regra de negócio (ver UpdateUserUseCase e
+// UsersController), nunca controlável por essa chave ou por customPermissions.
 export const DEFAULT_PERMISSIONS: Record<string, Record<PermissionKey, boolean>> = {
   ADMIN: {
     create_negotiation: true,

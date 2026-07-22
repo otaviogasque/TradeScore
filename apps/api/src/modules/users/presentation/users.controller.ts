@@ -43,13 +43,17 @@ export class UsersController {
   }
 
   @Post()
-  @RequirePermission('manage_users')
+  @Roles('ADMIN', 'DEV')
   create(@Body() dto: CreateUserDto) {
     return this.createUsersUseCase.execute(dto);
   }
 
+  // Sem @Roles aqui de propósito — Gestor/Operador editando a própria conta
+  // (ex.: setor TEI restaurando o próprio papel) precisa chegar até o use
+  // case pra passar pela checagem ao vivo no TradeSpot. A autorização real
+  // (DEV/ADMIN têm acesso total; qualquer outro só o próprio papel, só se
+  // for TEI) fica inteira em UpdateUserUseCase.execute().
   @Put(':id')
-  @RequirePermission('manage_users')
   update(
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
@@ -65,12 +69,12 @@ export class UsersController {
     return this.deleteUserUseCase.execute(id);
   }
 
-  // Só DEV — exceção por usuário às 6 ações granulares (ver
-  // apps/api/src/modules/users/domain/user-permissions.ts). Admin/Gestor
+  // Só DEV/ADMIN — exceção por usuário às 6 ações granulares (ver
+  // apps/api/src/modules/users/domain/user-permissions.ts). Gestor/Operador
   // continuam vendo o efeito (effectivePermissions em toUserResponse), mas
   // não editam.
   @Put(':id/permissions')
-  @Roles('DEV')
+  @Roles('ADMIN', 'DEV')
   updatePermissions(@Param('id') id: string, @Body() dto: UpdateUserPermissionsDto) {
     return this.updateUserPermissionsUseCase.execute(id, dto);
   }
