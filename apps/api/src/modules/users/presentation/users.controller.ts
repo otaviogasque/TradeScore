@@ -1,10 +1,8 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
-import { CreateUsersUseCase } from '../application/create-users.use-case';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Put, Query } from '@nestjs/common';
 import { ListUsersUseCase } from '../application/list-users.use-case';
 import { GetUserUseCase } from '../application/get-user.use-case';
 import { UpdateUserUseCase } from '../application/update-user.use-case';
 import { DeleteUserUseCase } from '../application/delete-user.use-case';
-import { CreateUserDto } from './create-user.dto';
 import { UpdateUserDto } from './update-user.dto';
 import { UpdateUserPermissionsDto } from './update-user-permissions.dto';
 import { UpdateUserPermissionsUseCase } from '../application/update-user-permissions.use-case';
@@ -15,7 +13,6 @@ import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 @Controller('users')
 export class UsersController {
   constructor(
-    private readonly createUsersUseCase: CreateUsersUseCase,
     private readonly listUsersUseCase: ListUsersUseCase,
     private readonly getUserUseCase: GetUserUseCase,
     private readonly updateUserUseCase: UpdateUserUseCase,
@@ -40,12 +37,6 @@ export class UsersController {
   @RequirePermission('manage_users')
   get(@Param('id') id: string) {
     return this.getUserUseCase.execute(id);
-  }
-
-  @Post()
-  @Roles('ADMIN', 'DEV')
-  create(@Body() dto: CreateUserDto) {
-    return this.createUsersUseCase.execute(dto);
   }
 
   // Sem @Roles aqui de propósito — Gestor/Operador editando a própria conta

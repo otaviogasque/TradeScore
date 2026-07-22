@@ -8,7 +8,6 @@ import { authService } from '@/features/auth/services/auth.service';
 interface AuthContextValue {
     currentUser: User | null;
     isLoading: boolean;
-    login: (email: string, password: string) => Promise<User>;
     sessionLogin: (idToken: string) => Promise<User>;
     logout: () => Promise<void>;
     setUser: (user: User | null) => void;
@@ -25,13 +24,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (user) setCurrentUserState(user);
         setIsLoading(false);
     }, []);
-
-    const login = async (email: string, password: string): Promise<User> => {
-        const user = await authService.login(email, password);
-        setCurrentUser(user);
-        setCurrentUserState(user);
-        return user;
-    };
 
     // Firebase SAML: recebe idToken, envia ao backend que cria o cookie HTTP-Only 'session'.
     const sessionLogin = async (idToken: string): Promise<User> => {
@@ -54,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ currentUser, isLoading, login, sessionLogin, logout, setUser }}>
+        <AuthContext.Provider value={{ currentUser, isLoading, sessionLogin, logout, setUser }}>
             {children}
         </AuthContext.Provider>
     );

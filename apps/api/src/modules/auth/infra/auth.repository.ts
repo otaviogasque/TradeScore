@@ -9,10 +9,6 @@ export class AuthRepository {
     private readonly spotUserLookupService: SpotUserLookupService,
   ) {}
 
-  findByEmail(email: string) {
-    return this.prisma.user.findUnique({ where: { email } });
-  }
-
   findById(id: string) {
     return this.prisma.user.findUnique({ where: { id } });
   }

@@ -6,9 +6,9 @@ import { usersService } from '@/features/users/services/users.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { validateUserForm, UserFormErrors } from '@/features/users/schemas/user-schema';
 import { toast } from 'sonner';
-import { canCreateInModule, canEditInModule } from '@/lib/utils/permissions';
+import { canEditInModule } from '@/lib/utils/permissions';
 import { getRoleLabel } from '@/lib/utils/formatters';
-import { Plus, X, ChevronLeft, ChevronRight, Copy, Check, RefreshCw, Shield, Search } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Shield, Search } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
 
@@ -44,29 +44,6 @@ const PERMISSION_LABELS: Record<string, string> = {
     view_reports: 'Visualizar Relatórios',
 };
 
-function secureRandom(max: number): number {
-    const array = new Uint32Array(1);
-    crypto.getRandomValues(array);
-    return array[0] % max;
-}
-
-function generateTempPassword(): string {
-    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    const lower = 'abcdefghjkmnpqrstuvwxyz';
-    const digits = '23456789';
-    const symbols = '@#$!';
-    const all = upper + lower + digits + symbols;
-    const pick = (s: string) => s[secureRandom(s.length)];
-    const base = [pick(upper), pick(lower), pick(digits), pick(symbols)];
-    for (let i = 0; i < 6; i++) base.push(pick(all));
-    // Fisher-Yates com fonte segura
-    for (let i = base.length - 1; i > 0; i--) {
-        const j = secureRandom(i + 1);
-        [base[i], base[j]] = [base[j], base[i]];
-    }
-    return base.join('');
-}
-
 const ALLOWED_DEPARTMENTS = ['tei', 'cobrança', 'cobranca'];
 const isVisible = (u: User) =>
     ALLOWED_DEPARTMENTS.some(d => (u.department ?? '').toLowerCase() === d) ||
@@ -78,9 +55,6 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [itemsPerPage, setItemsPerPage] = useState(25);
     const [search, setSearch] = useState('');
     const [showModal, setShowModal] = useState(false);
-    const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
-    const [copied, setCopied] = useState(false);
-    const [isResettingPassword, setIsResettingPassword] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const fetchUsers = (q?: string) => {
@@ -114,13 +88,11 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [formData, setFormData] = useState({
         name: '',
         email: '',
-        password: '',
         role: 'operador' as UserRole,
         department: '',
         ddi: '+55',
         phone: '',
         isActive: true,
-        requirePasswordChange: false,
         permissions: {} as Record<string, boolean>,
     });
     // Só as chaves que o DEV de fato clicou aqui viram exceção salva — nunca
@@ -131,40 +103,16 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [touchedPermissions, setTouchedPermissions] = useState<Set<string>>(new Set());
     const [formErrors, setFormErrors] = useState<UserFormErrors>({});
 
-    const handleCreate = () => {
-        const tempPassword = generateTempPassword();
-        setEditingUser(null);
-        setRevealedPassword(null);
-        setFormData({
-            name: '',
-            email: '',
-            password: tempPassword,
-            role: 'operador',
-            department: '',
-            ddi: '+55',
-            phone: '',
-            isActive: true,
-            requirePasswordChange: false,
-            permissions: { ...DEFAULT_PERMISSIONS['operador'] },
-        });
-        setTouchedPermissions(new Set());
-        setFormErrors({});
-        setShowModal(true);
-    };
-
     const handleEdit = (user: User) => {
         setEditingUser(user);
-        setRevealedPassword(null);
         setFormData({
             name: user.name,
             email: user.email,
-            password: '',
             role: user.role,
             department: user.department || '',
             ddi: user.ddi || '+55',
             phone: user.phone || '',
             isActive: user.status !== 'INACTIVE',
-            requirePasswordChange: false,
             permissions: { ...(user.effectivePermissions ?? {}) },
         });
         setTouchedPermissions(new Set());
@@ -172,38 +120,12 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
         setShowModal(true);
     };
 
-    const handleCopyPassword = (pwd: string) => {
-        navigator.clipboard.writeText(pwd).catch(() => {});
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
-
-    const handleResetPassword = async () => {
-        if (!editingUser) return;
-        if (!confirm(`Resetar a senha de ${editingUser.name}? Uma nova senha temporária será gerada.`)) return;
-        const newPassword = generateTempPassword();
-        setIsResettingPassword(true);
-        try {
-            await usersService.update(editingUser.id, { password: newPassword });
-            setRevealedPassword(newPassword);
-            auditService.create({
-                action: 'Resetar Senha',
-                module: 'usuários',
-                entityId: editingUser.id,
-                details: `Senha resetada para: ${editingUser.name}`,
-            });
-        } catch {
-            toast.error('Erro ao resetar senha. Tente novamente.');
-        } finally {
-            setIsResettingPassword(false);
-        }
-    };
-
     const handleSubmit = async (e: React.SyntheticEvent) => {
         e.preventDefault();
+        if (!editingUser) return;
 
-        const { isActive, requirePasswordChange, permissions, ...stringFields } = formData;
-        const errors = validateUserForm(stringFields as Record<string, string>, !!editingUser);
+        const { isActive, permissions, ...stringFields } = formData;
+        const errors = validateUserForm(stringFields as Record<string, string>);
         if (Object.keys(errors).length > 0) {
             setFormErrors(errors);
             return;
@@ -211,67 +133,43 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
         setFormErrors({});
 
         try {
-            if (editingUser) {
-                const payload: any = {
-                    name: formData.name,
-                    email: formData.email,
-                    role: formData.role,
-                    department: formData.department || undefined,
-                    ddi: formData.ddi || undefined,
-                    phone: formData.phone || undefined,
-                    isActive: formData.isActive,
-                };
-                if (formData.password) payload.password = formData.password;
+            const payload: any = {
+                name: formData.name,
+                email: formData.email,
+                role: formData.role,
+                department: formData.department || undefined,
+                ddi: formData.ddi || undefined,
+                phone: formData.phone || undefined,
+                isActive: formData.isActive,
+            };
 
-                const updatedUser = await usersService.update(editingUser.id, payload);
+            const updatedUser = await usersService.update(editingUser.id, payload);
 
-                // Só DEV/ADMIN editam permissão individual, e só manda as chaves que
-                // de fato foram clicadas — ver touchedPermissions.
-                if (currentUser.role === 'dev' || currentUser.role === 'admin') {
-                    const changed = Object.fromEntries(
-                        Object.entries(permissions).filter(([key]) => touchedPermissions.has(key)),
-                    );
-                    if (Object.keys(changed).length > 0) {
-                        await usersService.updatePermissions(editingUser.id, changed);
-                    }
+            // Só DEV/ADMIN editam permissão individual, e só manda as chaves que
+            // de fato foram clicadas — ver touchedPermissions.
+            if (currentUser.role === 'dev' || currentUser.role === 'admin') {
+                const changed = Object.fromEntries(
+                    Object.entries(permissions).filter(([key]) => touchedPermissions.has(key)),
+                );
+                if (Object.keys(changed).length > 0) {
+                    await usersService.updatePermissions(editingUser.id, changed);
                 }
-
-                // Editando a própria conta (ex.: voltando de "gestor" pra "dev" após
-                // testar outro perfil) — sem isso currentUser.role fica preso ao valor
-                // lido no carregamento da página, e telas guardadas por papel (como as
-                // permissões abaixo) continuam se comportando como se nada tivesse mudado.
-                if (editingUser.id === currentUser.id) {
-                    onSelfUpdate?.(updatedUser);
-                }
-
-                auditService.create({
-                    action: 'Editar',
-                    module: 'usuários',
-                    entityId: editingUser.id,
-                    details: `Editado usuário: ${formData.name}`,
-                });
-            } else {
-                const createdPassword = formData.password;
-                const newUser = await usersService.create({
-                    name: formData.name,
-                    email: formData.email,
-                    password: createdPassword,
-                    role: formData.role,
-                    department: formData.department || undefined,
-                    ddi: formData.ddi || undefined,
-                    phone: formData.phone || undefined,
-                });
-                auditService.create({
-                    action: 'Criar',
-                    module: 'usuários',
-                    entityId: newUser.id,
-                    details: `Criado novo usuário: ${newUser.name}`,
-                });
-                fetchUsers(search || undefined);
-                setRevealedPassword(createdPassword);
-                toast.success(`Usuário ${formData.name} criado`);
-                return;
             }
+
+            // Editando a própria conta (ex.: voltando de "gestor" pra "dev" após
+            // testar outro perfil) — sem isso currentUser.role fica preso ao valor
+            // lido no carregamento da página, e telas guardadas por papel (como as
+            // permissões abaixo) continuam se comportando como se nada tivesse mudado.
+            if (editingUser.id === currentUser.id) {
+                onSelfUpdate?.(updatedUser);
+            }
+
+            auditService.create({
+                action: 'Editar',
+                module: 'usuários',
+                entityId: editingUser.id,
+                details: `Editado usuário: ${formData.name}`,
+            });
 
             fetchUsers(search || undefined);
             toast.success(`Usuário ${formData.name} atualizado`);
@@ -289,24 +187,17 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const currentItems = users.slice(startIndex, startIndex + itemsPerPage);
 
-    // Só DEV, e só editando um usuário já existente (um usuário novo ainda não
-    // tem id pra atrelar uma exceção individual — ver PUT /users/:id/permissions).
-    const canEditPermissions = (currentUser.role === 'dev' || currentUser.role === 'admin') && !!editingUser;
+    // Contas só nascem no primeiro login via Google/SAML — aqui só se edita
+    // papel/dados/permissões de quem já existe. Só DEV/ADMIN editam a
+    // exceção individual de permissões.
+    const canEditPermissions = currentUser.role === 'dev' || currentUser.role === 'admin';
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
             {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-                <div>
-                    <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Usuários</h1>
-                    <p className="text-gray-600">Gestão de equipe e permissões</p>
-                </div>
-
-                {canCreateInModule(currentUser.role, 'users') && (
-                    <Button variant="primary" size="md" icon={Plus} onClick={handleCreate}>
-                        Novo Usuário
-                    </Button>
-                )}
+            <div className="mb-6">
+                <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Usuários</h1>
+                <p className="text-gray-600">Gestão de equipe e permissões</p>
             </div>
 
             {/* Search */}
@@ -441,14 +332,12 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                 </table>
             </div>
 
-            {/* Create/Edit Modal */}
-            {showModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) { setShowModal(false); setRevealedPassword(null); } }}>
+            {/* Edit Modal */}
+            {showModal && editingUser && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowModal(false); }}>
                     <div className="bg-white rounded-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto">
                         <div className="p-8">
-                            <h2 className="text-gray-900 mb-6">
-                                {editingUser ? 'Editar Usuário' : 'Criar novo usuário'}
-                            </h2>
+                            <h2 className="text-gray-900 mb-6">Editar Usuário</h2>
 
                             <form onSubmit={handleSubmit} className="space-y-6">
                                 <div className="grid grid-cols-2 gap-4">
@@ -578,84 +467,25 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                         />
                                         Usuário Ativo
                                     </label>
-                                    {!editingUser && (
-                                        <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                                            <input
-                                                type="checkbox"
-                                                checked={formData.requirePasswordChange}
-                                                onChange={(e) => setFormData(p => ({ ...p, requirePasswordChange: e.target.checked }))}
-                                                className="rounded text-[#0066ff]"
-                                            />
-                                            Exigir mudança de senha no primeiro login
-                                        </label>
-                                    )}
-                                    {editingUser && (
-                                        <div className="grid grid-cols-2 gap-4 pt-1">
-                                            <div>
-                                                <p className="text-xs text-gray-400">Data de Criação</p>
-                                                <p className="text-sm text-gray-700">{editingUser.createdAt ? new Date(editingUser.createdAt).toLocaleString('pt-BR') : '-'}</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-xs text-gray-400">Última Atualização</p>
-                                                <p className="text-sm text-gray-700">{editingUser.updatedAt ? new Date(editingUser.updatedAt).toLocaleString('pt-BR') : '-'}</p>
-                                            </div>
+                                    <div className="grid grid-cols-2 gap-4 pt-1">
+                                        <div>
+                                            <p className="text-xs text-gray-400">Data de Criação</p>
+                                            <p className="text-sm text-gray-700">{editingUser.createdAt ? new Date(editingUser.createdAt).toLocaleString('pt-BR') : '-'}</p>
                                         </div>
-                                    )}
+                                        <div>
+                                            <p className="text-xs text-gray-400">Última Atualização</p>
+                                            <p className="text-sm text-gray-700">{editingUser.updatedAt ? new Date(editingUser.updatedAt).toLocaleString('pt-BR') : '-'}</p>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                {!editingUser ? (
-                                    <div>
-                                        <label className="block text-xs text-gray-500 mb-1">
-                                            {revealedPassword ? 'Usuário criado! Senha temporária:' : 'Senha temporária (gerada automaticamente)'}
-                                        </label>
-                                        <div className="flex items-center gap-2 px-4 py-3 border-2 border-green-300 bg-green-50 rounded-md">
-                                            <span className="flex-1 font-mono text-sm text-gray-900 tracking-wider">{revealedPassword ?? formData.password}</span>
-                                            <button type="button" onClick={() => handleCopyPassword(revealedPassword ?? formData.password)} className="p-1 text-gray-500 hover:text-green-600 transition-colors" title="Copiar senha">
-                                                {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
-                                            </button>
-                                            {!revealedPassword && (
-                                                <button type="button" onClick={() => setFormData(p => ({ ...p, password: generateTempPassword() }))} className="p-1 text-gray-500 hover:text-blue-600 transition-colors" title="Gerar nova senha">
-                                                    <RefreshCw className="w-4 h-4" />
-                                                </button>
-                                            )}
-                                        </div>
-                                        <p className="text-xs text-amber-600 mt-1">
-                                            {revealedPassword
-                                                ? 'Copie esta senha agora — ela não será exibida novamente após fechar.'
-                                                : 'Copie esta senha antes de salvar — ela não será exibida novamente após fechar.'}
-                                        </p>
-                                        {formErrors.password && <p className="text-xs text-red-500 mt-1">{formErrors.password}</p>}
-                                    </div>
-                                ) : (
-                                    <div>
-                                        {revealedPassword ? (
-                                            <div>
-                                                <label className="block text-xs text-gray-500 mb-1">Nova senha temporária</label>
-                                                <div className="flex items-center gap-2 px-4 py-3 border-2 border-green-300 bg-green-50 rounded-md">
-                                                    <span className="flex-1 font-mono text-sm text-gray-900 tracking-wider">{revealedPassword}</span>
-                                                    <button type="button" onClick={() => handleCopyPassword(revealedPassword)} className="p-1 text-gray-500 hover:text-green-600 transition-colors" title="Copiar senha">
-                                                        {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
-                                                    </button>
-                                                </div>
-                                                <p className="text-xs text-amber-600 mt-1">Copie esta senha agora — ela não será exibida novamente.</p>
-                                            </div>
-                                        ) : canEditPermissions ? (
-                                            <Button type="button" variant="outline" icon={RefreshCw} onClick={handleResetPassword} disabled={isResettingPassword}>
-                                                {isResettingPassword ? 'Resetando...' : 'Resetar Senha'}
-                                            </Button>
-                                        ) : null}
-                                    </div>
-                                )}
-
                                 <div className="flex gap-3 justify-end pt-4 border-t">
-                                    <Button type="button" variant="outline" icon={X} onClick={() => { setShowModal(false); setRevealedPassword(null); }}>
-                                        {revealedPassword ? 'Fechar' : 'Cancelar'}
+                                    <Button type="button" variant="outline" icon={X} onClick={() => setShowModal(false)}>
+                                        Cancelar
                                     </Button>
-                                    {(!revealedPassword || !!editingUser) && (
-                                        <Button type="submit" variant="primary" icon={Plus}>
-                                            {editingUser ? 'Salvar' : 'Criar'}
-                                        </Button>
-                                    )}
+                                    <Button type="submit" variant="primary">
+                                        Salvar
+                                    </Button>
                                 </div>
                             </form>
                         </div>

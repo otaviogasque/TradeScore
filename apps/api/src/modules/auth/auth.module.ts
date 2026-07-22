@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './presentation/auth.controller';
-import { LoginUseCase } from './application/login.use-case';
 import { LogoutUseCase } from './application/logout.use-case';
 import { RefreshTokenUseCase } from './application/refresh-token.use-case';
 import { AuthRepository } from './infra/auth.repository';
@@ -28,7 +27,7 @@ import { AuditModule } from '../audit/audit.module';
     AuditModule,
   ],
   controllers: [AuthController],
-  providers: [LoginUseCase, LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy, SamlConfigGuard, FirebaseAdminService, SpotUserLookupService],
+  providers: [LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy, SamlConfigGuard, FirebaseAdminService, SpotUserLookupService],
   // FirebaseAdminService exportado para que SessionCookieMiddleware (AppModule) possa injetá-lo.
   // SpotUserLookupService exportado pro UsersModule reverificar a fonte de verdade (TradeSpot)
   // quando um DEV tenta se auto-restaurar ao papel dev depois de ter trocado de papel pra teste.

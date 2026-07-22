@@ -1,7 +1,7 @@
 // Type definitions have been moved to feature-level type files.
 // This file re-exports them for backward compatibility.
 
-export type { UserRole, User, UserFilters, UserFormData } from '@/features/users/types/user.types';
+export type { UserRole, User, UserFilters } from '@/features/users/types/user.types';
 
 export type {
     CustomerStatus,

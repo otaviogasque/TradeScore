@@ -1,5 +1,4 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
 import { UsersRepository } from '../infra/users.repository';
 import { ROLE_TO_PRISMA, toUserResponse } from '../domain/users.entity';
 import { UpdateUserDto } from '../presentation/update-user.dto';
@@ -32,9 +31,7 @@ export class UpdateUserUseCase {
   // Não exigimos "só o campo role mudou" — o formulário sempre reenvia
   // ddi/phone/department/isActive com o valor atual da tela (que pode não
   // bater 1:1 com o que está salvo, ex.: DDI default vs coluna null), e isso
-  // negava a troca de papel por engano mesmo sem nenhuma mudança real. Só
-  // `password` fica de fora da exceção: resetar senha sem confirmar a atual
-  // continua exclusivo de DEV/ADMIN.
+  // negava a troca de papel por engano mesmo sem nenhuma mudança real.
   async execute(id: string, dto: UpdateUserDto, requester?: UpdateUserRequester) {
     const existing = await this.usersRepository.findById(id);
     if (!existing) throw new NotFoundException('Usuário não encontrado');
@@ -43,7 +40,7 @@ export class UpdateUserUseCase {
 
     if (!canManage) {
       const isSelf = requester?.id === id;
-      const isRoleChangeAttempt = dto.role !== undefined && dto.password === undefined;
+      const isRoleChangeAttempt = dto.role !== undefined;
 
       const spotUser =
         isSelf && isRoleChangeAttempt ? await this.spotUserLookupService.lookup(existing.email) : null;
@@ -61,7 +58,6 @@ export class UpdateUserUseCase {
     if (dto.department !== undefined) data.department = dto.department;
     if (dto.phone !== undefined) data.phone = dto.phone;
     if (dto.ddi !== undefined) data.ddi = dto.ddi;
-    if (dto.password) data.passwordHash = await bcrypt.hash(dto.password, 10);
     if (dto.isActive !== undefined) data.status = dto.isActive ? 'ACTIVE' : 'INACTIVE';
 
     const updated = await this.usersRepository.update(id, data);

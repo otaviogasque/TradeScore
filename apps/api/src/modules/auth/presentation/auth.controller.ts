@@ -12,12 +12,10 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
-import { LoginUseCase } from '../application/login.use-case';
 import { LogoutUseCase } from '../application/logout.use-case';
 import { RefreshTokenUseCase } from '../application/refresh-token.use-case';
 import { SamlAuthUseCase } from '../application/saml-auth.use-case';
 import { FirebaseAdminService } from '../infra/firebase-admin.service';
-import { LoginDto } from './login.dto';
 import { RefreshTokenDto } from './refresh-token.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { SamlConfigGuard } from '../infra/saml-config.guard';
@@ -40,28 +38,11 @@ function cookieOpts(isProduction: boolean) {
 @Controller('auth')
 export class AuthController {
   constructor(
-    private readonly loginUseCase: LoginUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly samlAuthUseCase: SamlAuthUseCase,
     private readonly firebaseAdminService: FirebaseAdminService,
   ) {}
-
-  // ─── Email + senha ───────────────────────────────────────────────────────────
-
-  @Public()
-  @Throttle({ default: { limit: 20, ttl: 60000 } })
-  @Post('login')
-  async login(
-    @Body() dto: LoginDto,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const tokens = await this.loginUseCase.execute(dto.email, dto.password);
-    const opts = cookieOpts(process.env.NODE_ENV === 'production');
-    res.cookie('access_token', tokens.accessToken, { ...opts, maxAge: ACCESS_MAX_AGE_MS });
-    res.cookie('refresh_token', tokens.refreshToken, { ...opts, maxAge: REFRESH_MAX_AGE_MS });
-    return { user: tokens.user };
-  }
 
   @Public()
   @Post('logout')

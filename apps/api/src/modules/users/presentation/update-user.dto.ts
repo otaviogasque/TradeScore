@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { FrontendRole } from '../domain/users.entity';
 
 // 'dev' é aceito aqui, mas só DEV pode de fato atribuí-lo — ver a checagem em
@@ -16,11 +16,6 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEmail({}, { message: 'Email inválido' })
   email?: string;
-
-  @IsOptional()
-  @IsString()
-  @MinLength(8, { message: 'Senha deve ter no mínimo 8 caracteres' })
-  password?: string;
 
   @IsOptional()
   @IsIn(VALID_ROLES)

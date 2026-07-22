@@ -1,5 +1,4 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
 import { UpdateUserUseCase } from './update-user.use-case';
 import { UsersRepository } from '../infra/users.repository';
 import { SpotUserLookupService } from '../../auth/infra/spot-user-lookup.service';
@@ -73,32 +72,12 @@ describe('UpdateUserUseCase', () => {
     );
   });
 
-  it('gera novo hash quando nova senha é fornecida', async () => {
-    jest.spyOn(bcrypt, 'hash').mockResolvedValue('new_hash' as never);
-
-    await useCase.execute('usr-001', { password: 'nova_senha' }, DEV_REQUESTER);
-
-    expect(bcrypt.hash).toHaveBeenCalledWith('nova_senha', 10);
-    expect(mockRepo.update).toHaveBeenCalledWith(
-      'usr-001',
-      expect.objectContaining({ passwordHash: 'new_hash' }),
-    );
-  });
-
-  it('não inclui passwordHash quando senha não é fornecida', async () => {
-    await useCase.execute('usr-001', { name: 'Novo Nome' }, DEV_REQUESTER);
-
-    const call = (mockRepo.update as jest.Mock).mock.calls[0][1];
-    expect(call.passwordHash).toBeUndefined();
-  });
-
   it('não inclui campos ausentes no objeto de atualização', async () => {
     await useCase.execute('usr-001', { name: 'Apenas Nome' }, DEV_REQUESTER);
 
     const call = (mockRepo.update as jest.Mock).mock.calls[0][1];
     expect(call.role).toBeUndefined();
     expect(call.email).toBeUndefined();
-    expect(call.passwordHash).toBeUndefined();
   });
 
   it('nega por padrão (deny-by-default) se requester não for informado', async () => {
@@ -151,18 +130,6 @@ describe('UpdateUserUseCase', () => {
     );
 
     expect(mockRepo.update).toHaveBeenCalledWith('usr-001', expect.objectContaining({ role: 'DEV' }));
-  });
-
-  it('nega reset de senha por conta própria do TEI mesmo junto com troca de papel', async () => {
-    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
-      name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI',
-    });
-
-    await expect(
-      useCase.execute('usr-001', { role: 'dev', password: 'novaSenha123' }, { id: 'usr-001', role: 'MANAGER' }),
-    ).rejects.toThrow(ForbiddenException);
-    expect(mockSpotLookup.lookup).not.toHaveBeenCalled();
-    expect(mockRepo.update).not.toHaveBeenCalled();
   });
 
   it('nega troca de papel se o TradeSpot não confirma o setor TEI', async () => {

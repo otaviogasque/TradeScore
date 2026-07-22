@@ -28,30 +28,13 @@ export class UsersRepository {
     return this.prisma.user.findFirst({ where: { id, deletedAt: null } });
   }
 
-  findByEmail(email: string) {
-    return this.prisma.user.findFirst({ where: { email, deletedAt: null } });
-  }
-
   softDelete(id: string) {
     return this.prisma.user.update({ where: { id }, data: { deletedAt: new Date() } });
-  }
-
-  create(data: {
-    name: string;
-    email: string;
-    passwordHash: string;
-    role: any;
-    department?: string;
-    phone?: string;
-    ddi?: string;
-  }) {
-    return this.prisma.user.create({ data });
   }
 
   update(id: string, data: {
     name?: string;
     email?: string;
-    passwordHash?: string;
     role?: any;
     department?: string;
     phone?: string;
