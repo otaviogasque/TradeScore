@@ -1,7 +1,11 @@
 import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 import { FrontendRole } from '../domain/users.entity';
 
-const VALID_ROLES: FrontendRole[] = ['admin', 'gestor', 'operador'];
+// 'dev' é aceito aqui, mas só DEV pode de fato atribuí-lo — ver a checagem em
+// UpdateUserUseCase.execute(), que recebe o papel de quem está chamando.
+// Precisa existir pra permitir o próprio DEV alternar entre papéis pra testar
+// o sistema e depois voltar a ser DEV, sem precisar de um script manual.
+const VALID_ROLES: FrontendRole[] = ['admin', 'gestor', 'operador', 'dev'];
 
 export class UpdateUserDto {
   @IsOptional()

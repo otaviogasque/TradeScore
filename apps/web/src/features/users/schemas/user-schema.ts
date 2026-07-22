@@ -34,7 +34,7 @@ export function validateUserForm(data: Record<string, string>, isEditing: boolea
         errors.password = 'Nova senha deve ter no mínimo 6 caracteres';
     }
 
-    if (!data.role || !['admin', 'gestor', 'operador'].includes(data.role))
+    if (!data.role || !['admin', 'gestor', 'operador', 'dev'].includes(data.role))
         errors.role = 'Função é obrigatória';
 
     if (!data.department?.trim()) errors.department = 'Time é obrigatório';

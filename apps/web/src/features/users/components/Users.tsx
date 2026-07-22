@@ -194,13 +194,7 @@ export function Users({ currentUser }: UsersProps) {
         e.preventDefault();
 
         const { isActive, requirePasswordChange, permissions, ...stringFields } = formData;
-        // Papel "dev" só é atribuído pela sincronização com o TradeSpot — o select
-        // fica desabilitado nesse caso (ver FloatingLabelSelect da Função abaixo),
-        // então não valida nem envia "role" pro backend, que rejeitaria com 400
-        // (UpdateUserDto.VALID_ROLES não inclui 'dev').
-        const isLockedDevRole = !!editingUser && formData.role === 'dev';
         const errors = validateUserForm(stringFields as Record<string, string>, !!editingUser);
-        if (isLockedDevRole) delete errors.role;
         if (Object.keys(errors).length > 0) {
             setFormErrors(errors);
             return;
@@ -212,7 +206,7 @@ export function Users({ currentUser }: UsersProps) {
                 const payload: any = {
                     name: formData.name,
                     email: formData.email,
-                    ...(isLockedDevRole ? {} : { role: formData.role }),
+                    role: formData.role,
                     department: formData.department || undefined,
                     ddi: formData.ddi || undefined,
                     phone: formData.phone || undefined,
@@ -480,14 +474,11 @@ export function Users({ currentUser }: UsersProps) {
                                         }}
                                         required
                                         error={formErrors.role}
-                                        disabled={!!editingUser && formData.role === 'dev'}
                                     >
-                                        {/* "dev" só aparece pra quem já é dev (atribuído via TradeSpot) —
-                                            não é um destino selecionável pra ninguém, o select fica travado. */}
-                                        {editingUser && formData.role === 'dev' && <option value="dev">Dev</option>}
                                         <option value="operador">Operador</option>
                                         <option value="gestor">Gestor</option>
                                         <option value="admin">Administrador</option>
+                                        <option value="dev">Dev</option>
                                     </FloatingLabelSelect>
                                 </div>
 

@@ -10,6 +10,7 @@ import { UpdateUserPermissionsDto } from './update-user-permissions.dto';
 import { UpdateUserPermissionsUseCase } from '../application/update-user-permissions.use-case';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
+import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 
 @Controller('users')
 export class UsersController {
@@ -49,8 +50,12 @@ export class UsersController {
 
   @Put(':id')
   @RequirePermission('manage_users')
-  update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
-    return this.updateUserUseCase.execute(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserDto,
+    @CurrentUser() requester: { role: string },
+  ) {
+    return this.updateUserUseCase.execute(id, dto, requester.role);
   }
 
   @Delete(':id')

@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { UpdateUserUseCase } from './update-user.use-case';
 import { UsersRepository } from '../infra/users.repository';
@@ -80,5 +80,24 @@ describe('UpdateUserUseCase', () => {
     expect(call.role).toBeUndefined();
     expect(call.email).toBeUndefined();
     expect(call.passwordHash).toBeUndefined();
+  });
+
+  it('lança ForbiddenException se quem não é DEV tentar atribuir o papel dev', async () => {
+    await expect(useCase.execute('usr-001', { role: 'dev' }, 'ADMIN')).rejects.toThrow(ForbiddenException);
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('permite um DEV atribuir o papel dev a outro usuário', async () => {
+    await useCase.execute('usr-001', { role: 'dev' }, 'DEV');
+
+    expect(mockRepo.update).toHaveBeenCalledWith(
+      'usr-001',
+      expect.objectContaining({ role: 'DEV' }),
+    );
+  });
+
+  it('nega por padrão (deny-by-default) se requesterRole não for informado', async () => {
+    await expect(useCase.execute('usr-001', { role: 'dev' })).rejects.toThrow(ForbiddenException);
+    expect(mockRepo.update).not.toHaveBeenCalled();
   });
 });
