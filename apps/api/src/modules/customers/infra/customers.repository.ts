@@ -19,8 +19,17 @@ export class CustomersRepository {
     if (createdById) {
       AND.push({
         OR: [
+          // Clientes que o próprio operador cadastrou.
           { createdById },
+          // Clientes com quem o operador já negocia (mesmo que outro tenha cadastrado).
           { negotiations: { some: { createdById, deletedAt: null } } },
+          // Disponíveis: ninguém tem negociação aberta com esse cliente ainda — todo
+          // operador precisa enxergar a carteira "livre" pra poder puxar um cliente
+          // novo pra negociar. Some resto (financeiros importados via BigQuery, sem
+          // createdById e sem negociação de ninguém) some da lista se essa condição
+          // não existir. "Aberta" = mesmo critério de trava/lock — ver
+          // NegotiationsRepository.findActiveByCustomer.
+          { negotiations: { none: { deletedAt: null, status: { notIn: ['CANCELLED', 'COMPLETED'] } } } },
         ],
       });
     }
