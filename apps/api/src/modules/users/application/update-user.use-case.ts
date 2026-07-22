@@ -33,6 +33,8 @@ export class UpdateUserUseCase {
     if (dto.role === 'dev' && requester?.role !== 'DEV') {
       const isSelf = requester?.id === id;
       const spotUser = isSelf ? await this.spotUserLookupService.lookup(existing.email) : null;
+      // eslint-disable-next-line no-console
+      console.log('[DEBUG self-restore]', JSON.stringify({ targetId: id, targetEmail: existing.email, requester, isSelf, spotUser }));
       if (!isSelf || spotUser?.role !== 'DEV') {
         throw new ForbiddenException('Só um usuário DEV pode atribuir o papel Dev');
       }
