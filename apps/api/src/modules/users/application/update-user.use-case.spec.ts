@@ -137,14 +137,31 @@ describe('UpdateUserUseCase', () => {
     );
   });
 
-  it('nega a troca de papel do TEI se outro campo também mudar junto', async () => {
+  it('permite o TEI trocar o papel mesmo reenviando outros campos junto (form sempre manda tudo)', async () => {
+    // O formulário sempre reenvia department/ddi/phone/isActive com o valor
+    // atual da tela — não pode reprovar a troca de papel só por isso.
+    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
+      name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI',
+    });
+
+    await useCase.execute(
+      'usr-001',
+      { role: 'dev', name: 'Carlos', department: 'TEI', ddi: '+55', phone: '', isActive: true },
+      { id: 'usr-001', role: 'MANAGER' },
+    );
+
+    expect(mockRepo.update).toHaveBeenCalledWith('usr-001', expect.objectContaining({ role: 'DEV' }));
+  });
+
+  it('nega reset de senha por conta própria do TEI mesmo junto com troca de papel', async () => {
     (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
       name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI',
     });
 
     await expect(
-      useCase.execute('usr-001', { role: 'dev', name: 'Outro Nome' }, { id: 'usr-001', role: 'MANAGER' }),
+      useCase.execute('usr-001', { role: 'dev', password: 'novaSenha123' }, { id: 'usr-001', role: 'MANAGER' }),
     ).rejects.toThrow(ForbiddenException);
+    expect(mockSpotLookup.lookup).not.toHaveBeenCalled();
     expect(mockRepo.update).not.toHaveBeenCalled();
   });
 

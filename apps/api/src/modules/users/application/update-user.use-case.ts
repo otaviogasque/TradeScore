@@ -27,9 +27,14 @@ export class UpdateUserUseCase {
   // papel, mesmo estando com um cargo local diferente (ex.: um DEV testando
   // "gestor" e depois voltando a "dev") — verificado ao vivo no TradeSpot,
   // nunca pelo campo local `department`, que é editável por quem tem
-  // permissão e por isso não pode ser fonte de autoprivilégio. Essa exceção
-  // só cobre o campo `role`; qualquer outro campo alterado ao mesmo tempo
-  // exige DEV/ADMIN normalmente.
+  // permissão e por isso não pode ser fonte de autoprivilégio.
+  //
+  // Não exigimos "só o campo role mudou" — o formulário sempre reenvia
+  // ddi/phone/department/isActive com o valor atual da tela (que pode não
+  // bater 1:1 com o que está salvo, ex.: DDI default vs coluna null), e isso
+  // negava a troca de papel por engano mesmo sem nenhuma mudança real. Só
+  // `password` fica de fora da exceção: resetar senha sem confirmar a atual
+  // continua exclusivo de DEV/ADMIN.
   async execute(id: string, dto: UpdateUserDto, requester?: UpdateUserRequester) {
     const existing = await this.usersRepository.findById(id);
     if (!existing) throw new NotFoundException('Usuário não encontrado');
@@ -38,21 +43,13 @@ export class UpdateUserUseCase {
 
     if (!canManage) {
       const isSelf = requester?.id === id;
-      const onlyRoleChanging =
-        dto.role !== undefined &&
-        dto.password === undefined &&
-        (dto.name === undefined || dto.name === existing.name) &&
-        (dto.email === undefined || dto.email === existing.email) &&
-        (dto.department === undefined || dto.department === existing.department) &&
-        (dto.phone === undefined || dto.phone === existing.phone) &&
-        (dto.ddi === undefined || dto.ddi === existing.ddi) &&
-        (dto.isActive === undefined || dto.isActive === (existing.status === 'ACTIVE'));
+      const isRoleChangeAttempt = dto.role !== undefined && dto.password === undefined;
 
       const spotUser =
-        isSelf && onlyRoleChanging ? await this.spotUserLookupService.lookup(existing.email) : null;
+        isSelf && isRoleChangeAttempt ? await this.spotUserLookupService.lookup(existing.email) : null;
       const isTei = spotUser?.department?.toUpperCase() === 'TEI';
 
-      if (!isSelf || !onlyRoleChanging || !isTei) {
+      if (!isSelf || !isRoleChangeAttempt || !isTei) {
         throw new ForbiddenException('Acesso negado: permissão insuficiente');
       }
     }
