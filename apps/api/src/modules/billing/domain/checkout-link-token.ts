@@ -12,10 +12,10 @@ import { createHmac, timingSafeEqual } from 'crypto';
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dias
 
 function getSecret(): string {
-  const secret = process.env.CHECKOUT_LINK_SECRET;
+  const secret = process.env.CHECKOUT_LINK_SECRET_SANDBOX;
   if (!secret) {
     throw new Error(
-      'CHECKOUT_LINK_SECRET não configurado — defina uma string aleatória de pelo menos 32 bytes.',
+      'CHECKOUT_LINK_SECRET_SANDBOX não configurado — defina uma string aleatória de pelo menos 32 bytes.',
     );
   }
   return secret;

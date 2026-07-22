@@ -15,18 +15,18 @@ describe('PaypalWebhooksAdapter', () => {
   const event = { event_type: 'PAYMENT.SALE.COMPLETED', resource: {} };
 
   beforeEach(() => {
-    process.env.PAYPAL_WEBHOOK_ID = 'webhook-1';
+    process.env.PAYPAL_WEBHOOK_ID_SANDBOX = 'webhook-1';
     http = { request: jest.fn() };
     adapter = new PaypalWebhooksAdapter(http as unknown as PaypalHttpClient);
   });
 
   afterEach(() => {
-    delete process.env.PAYPAL_WEBHOOK_ID;
+    delete process.env.PAYPAL_WEBHOOK_ID_SANDBOX;
   });
 
-  it('lança erro se PAYPAL_WEBHOOK_ID não estiver configurado', async () => {
-    delete process.env.PAYPAL_WEBHOOK_ID;
-    await expect(adapter.verifySignature(headers, event)).rejects.toThrow('PAYPAL_WEBHOOK_ID');
+  it('lança erro se PAYPAL_WEBHOOK_ID_SANDBOX não estiver configurado', async () => {
+    delete process.env.PAYPAL_WEBHOOK_ID_SANDBOX;
+    await expect(adapter.verifySignature(headers, event)).rejects.toThrow('PAYPAL_WEBHOOK_ID_SANDBOX');
   });
 
   it('retorna true quando o PayPal confirma a assinatura', async () => {

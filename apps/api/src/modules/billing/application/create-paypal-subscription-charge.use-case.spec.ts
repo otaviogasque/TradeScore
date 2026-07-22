@@ -31,8 +31,8 @@ describe('CreatePaypalSubscriptionChargeUseCase', () => {
   ];
 
   beforeEach(() => {
-    process.env.CHECKOUT_LINK_SECRET = 'a'.repeat(64);
-    process.env.CHECKOUT_PUBLIC_URL = 'https://payment.tradestars.com.br';
+    process.env.CHECKOUT_LINK_SECRET_SANDBOX = 'a'.repeat(64);
+    process.env.CHECKOUT_PUBLIC_URL_SANDBOX = 'https://payment.tradestars.com.br';
 
     negotiationsRepository = { findById: jest.fn().mockResolvedValue(negotiation) };
     chargesRepository = {

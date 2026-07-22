@@ -75,7 +75,7 @@ export class CreatePaypalSubscriptionChargeUseCase {
     });
 
     const { token } = generateCheckoutLinkToken(charges[0].id);
-    const baseUrl = process.env.CHECKOUT_PUBLIC_URL ?? 'http://localhost:3002';
+    const baseUrl = process.env.CHECKOUT_PUBLIC_URL_SANDBOX ?? 'http://localhost:3002';
 
     let result;
     try {

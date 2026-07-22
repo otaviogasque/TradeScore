@@ -16,7 +16,7 @@ export class GenerateCheckoutLinkUseCase {
     }
 
     const { token, expiresAt } = generateCheckoutLinkToken(chargeId);
-    const baseUrl = process.env.CHECKOUT_PUBLIC_URL ?? 'http://localhost:3002';
+    const baseUrl = process.env.CHECKOUT_PUBLIC_URL_SANDBOX ?? 'http://localhost:3002';
     const url = `${baseUrl}/charge/${chargeId}?token=${token}`;
 
     return { url, expiresAt };

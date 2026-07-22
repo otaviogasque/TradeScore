@@ -18,9 +18,9 @@ interface AsaasWebhookEvent {
 // "asaas-access-token" em toda chamada. Comparação em tempo constante pra não
 // vazar informação por timing.
 function isValidToken(received: string | undefined): boolean {
-  const expected = process.env.ASAAS_WEBHOOK_TOKEN;
+  const expected = process.env.ASAAS_WEBHOOK_TOKEN_SANDBOX;
   if (!expected) {
-    throw new Error('Asaas não configurada — defina ASAAS_WEBHOOK_TOKEN.');
+    throw new Error('Asaas não configurada — defina ASAAS_WEBHOOK_TOKEN_SANDBOX.');
   }
   if (!received) return false;
 

@@ -8,7 +8,7 @@ describe('GetPublicCheckoutUseCase', () => {
   let useCase: GetPublicCheckoutUseCase;
 
   beforeEach(() => {
-    process.env.CHECKOUT_LINK_SECRET = 'a'.repeat(64);
+    process.env.CHECKOUT_LINK_SECRET_SANDBOX = 'a'.repeat(64);
     chargesRepository = { findByIdWithCustomer: jest.fn() };
     useCase = new GetPublicCheckoutUseCase(chargesRepository as ChargesRepository);
   });

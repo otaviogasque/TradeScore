@@ -7,8 +7,8 @@ describe('GenerateCheckoutLinkUseCase', () => {
   let useCase: GenerateCheckoutLinkUseCase;
 
   beforeEach(() => {
-    process.env.CHECKOUT_LINK_SECRET = 'a'.repeat(64);
-    process.env.CHECKOUT_PUBLIC_URL = 'https://payment.tradestars.com.br';
+    process.env.CHECKOUT_LINK_SECRET_SANDBOX = 'a'.repeat(64);
+    process.env.CHECKOUT_PUBLIC_URL_SANDBOX = 'https://payment.tradestars.com.br';
     chargesRepository = { findById: jest.fn() };
     useCase = new GenerateCheckoutLinkUseCase(chargesRepository as ChargesRepository);
   });

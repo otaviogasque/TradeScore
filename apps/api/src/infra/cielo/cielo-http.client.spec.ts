@@ -6,18 +6,18 @@ describe('CieloHttpClient', () => {
   let fetchMock: jest.Mock;
 
   beforeEach(() => {
-    process.env.CIELO_MERCHANT_ID = 'test-merchant-id';
-    process.env.CIELO_MERCHANT_KEY = 'test-merchant-key';
-    process.env.CIELO_BASE_URL = 'https://apisandbox.cieloecommerce.cielo.com.br';
+    process.env.CIELO_MERCHANT_ID_SANDBOX = 'test-merchant-id';
+    process.env.CIELO_MERCHANT_KEY_SANDBOX = 'test-merchant-key';
+    process.env.CIELO_BASE_URL_SANDBOX = 'https://apisandbox.cieloecommerce.cielo.com.br';
     fetchMock = jest.fn();
     (global as any).fetch = fetchMock;
     client = new CieloHttpClient();
   });
 
   afterEach(() => {
-    delete process.env.CIELO_MERCHANT_ID;
-    delete process.env.CIELO_MERCHANT_KEY;
-    delete process.env.CIELO_BASE_URL;
+    delete process.env.CIELO_MERCHANT_ID_SANDBOX;
+    delete process.env.CIELO_MERCHANT_KEY_SANDBOX;
+    delete process.env.CIELO_BASE_URL_SANDBOX;
     jest.restoreAllMocks();
   });
 
@@ -30,7 +30,7 @@ describe('CieloHttpClient', () => {
   }
 
   it('lança erro se as credenciais/URL não estiverem configuradas', async () => {
-    delete process.env.CIELO_MERCHANT_ID;
+    delete process.env.CIELO_MERCHANT_ID_SANDBOX;
     await expect(client.request('POST', '/1/sales/', {})).rejects.toThrow(
       'Cielo não configurada',
     );

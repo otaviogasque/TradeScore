@@ -19,9 +19,9 @@ export class PaypalWebhooksAdapter {
   constructor(private readonly http: PaypalHttpClient) {}
 
   async verifySignature(headers: PaypalWebhookHeaders, event: unknown): Promise<boolean> {
-    const webhookId = process.env.PAYPAL_WEBHOOK_ID;
+    const webhookId = process.env.PAYPAL_WEBHOOK_ID_SANDBOX;
     if (!webhookId) {
-      throw new Error('PayPal não configurado — defina PAYPAL_WEBHOOK_ID.');
+      throw new Error('PayPal não configurado — defina PAYPAL_WEBHOOK_ID_SANDBOX.');
     }
 
     const response = await this.http.request<{ verification_status: string }>(

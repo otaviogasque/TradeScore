@@ -28,7 +28,7 @@ describe('SubmitPublicCieloCardPaymentUseCase', () => {
   };
 
   beforeEach(() => {
-    process.env.CHECKOUT_LINK_SECRET = 'a'.repeat(64);
+    process.env.CHECKOUT_LINK_SECRET_SANDBOX = 'a'.repeat(64);
     chargesRepository = {
       findByIdWithCustomer: jest.fn().mockResolvedValue(pendingCieloCharge),
       resolveWithGatewayResult: jest.fn().mockResolvedValue({
