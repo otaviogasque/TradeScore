@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { UpdateUserPermissionsUseCase } from './update-user-permissions.use-case';
 import { UsersRepository } from '../infra/users.repository';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 const mockRepo: Partial<UsersRepository> = {
   findById: jest.fn(),
@@ -12,7 +13,7 @@ describe('UpdateUserPermissionsUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new UpdateUserPermissionsUseCase(mockRepo as UsersRepository);
+    useCase = new UpdateUserPermissionsUseCase(mockRepo as UsersRepository, new TtlCacheService());
   });
 
   it('lança NotFoundException quando o usuário não existe', async () => {

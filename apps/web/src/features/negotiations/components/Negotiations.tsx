@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import { User, Negotiation, Customer } from '@/types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
-import { customersService } from '@/features/customers/services/customers.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
@@ -46,7 +45,6 @@ const STATUS_VALUE_TO_LABEL: Record<string, string> = {
 
 export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, onCreateNegotiation }: NegotiationsProps) {
     const [negotiations, setNegotiationsState] = useState<Negotiation[]>([]);
-    const [customers, setCustomersState] = useState<Customer[]>([]);
     // "discarded" mostra as negociações descartadas (soft-delete) — nunca junto com
     // as ativas, pra não confundir o que está em uso do que foi removido.
     const [viewMode, setViewMode] = useState<'active' | 'discarded'>('active');
@@ -59,9 +57,17 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
     }, [viewMode]);
 
     useEffect(() => { fetchNegotiations(); }, [fetchNegotiations]);
-    useEffect(() => {
-        customersService.list({ all: true }).then(data => setCustomersState(data)).catch(() => {});
-    }, []);
+
+    // Cliente vem embutido em cada negociação (ver negotiations.repository —
+    // include customer). Derivamos a lista de clientes daqui em vez de baixar a
+    // base inteira de clientes só pra resolver nome/email por linha.
+    const customers = useMemo(() => {
+        const byId = new Map<string, Customer>();
+        for (const neg of negotiations) {
+            if (neg.customer && !byId.has(neg.customer.id)) byId.set(neg.customer.id, neg.customer);
+        }
+        return Array.from(byId.values());
+    }, [negotiations]);
 
     const handleDelete = async (negotiation: Negotiation) => {
         if (!window.confirm('Descartar esta negociação? Ela sai da lista, mas pode ser restaurada depois em "Negociações Descartadas".')) return;

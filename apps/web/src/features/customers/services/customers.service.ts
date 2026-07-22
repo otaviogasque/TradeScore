@@ -1,7 +1,11 @@
 import { api } from '@/lib/api/client';
 
 export const customersService = {
-    list: async (params?: { status?: string; search?: string; page?: number; limit?: number; all?: boolean }): Promise<any[]> => {
+    // light: true evita o join com financeiro (financialTitles/installments) —
+    // só id/name/email/phone/cpfCnpj. Usar sempre que a tela só precisa
+    // exibir/buscar por nome, não do status de inadimplência/valor em aberto
+    // (esses dois exigem a versão pesada — ver ListCustomersUseCase).
+    list: async (params?: { status?: string; search?: string; page?: number; limit?: number; all?: boolean; light?: boolean }): Promise<any[]> => {
         const entries = Object.entries(params ?? {}).filter(([, v]) => v !== undefined) as [string, string | number][];
         const query = new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString();
         const res = await api.get(`/customers${query ? `?${query}` : ''}`);

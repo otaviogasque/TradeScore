@@ -35,8 +35,10 @@ export class ConfirmManualChargeUseCase {
       throw new ConflictException('Plano de negociação associado a esta cobrança não foi encontrado.');
     }
 
-    const validatedReceipts = await this.receiptsRepository.findAll(plan.negotiationId, 'validado');
-    if (validatedReceipts.length === 0) {
+    // findAll agora é paginado ({ data, total }); aqui só interessa se existe
+    // ao menos um comprovante validado — o total resolve isso sem baixar linhas.
+    const { total: validatedCount } = await this.receiptsRepository.findAll(plan.negotiationId, 'validado', 1, 1);
+    if (validatedCount === 0) {
       throw new ConflictException(
         'É necessário validar ao menos um comprovante desta negociação antes de confirmar o recebimento manual.',
       );

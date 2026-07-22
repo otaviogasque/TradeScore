@@ -19,6 +19,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string; icon: any }>
 
 export function Receipts({ currentUser }: ReceiptsProps) {
     const [receipts, setReceipts] = useState<any[]>([]);
+    const [total, setTotal] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage] = useState(25);
@@ -27,10 +28,14 @@ export function Receipts({ currentUser }: ReceiptsProps) {
     const fetchReceipts = async () => {
         setIsLoading(true);
         try {
-            const data = await receiptsService.list();
-            setReceipts(data);
+            // Paginação de servidor — antes baixava a tabela inteira e fatiava no
+            // navegador (ver receiptsService.listPaged).
+            const res = await receiptsService.listPaged({ page: currentPage, limit: itemsPerPage });
+            setReceipts(Array.isArray(res) ? res : (res?.data ?? []));
+            setTotal(Array.isArray(res) ? res.length : (res?.total ?? 0));
         } catch {
             setReceipts([]);
+            setTotal(0);
         } finally {
             setIsLoading(false);
         }
@@ -38,7 +43,8 @@ export function Receipts({ currentUser }: ReceiptsProps) {
 
     useEffect(() => {
         fetchReceipts();
-    }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentPage]);
 
     const handleUpdateStatus = async (id: string, status: string) => {
         setUpdatingId(id);
@@ -50,8 +56,8 @@ export function Receipts({ currentUser }: ReceiptsProps) {
         }
     };
 
-    const totalPages = Math.ceil(receipts.length / itemsPerPage);
-    const paginatedReceipts = receipts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    const totalPages = Math.ceil(total / itemsPerPage) || 1;
+    const paginatedReceipts = receipts;
 
     if (isLoading) {
         return (
@@ -66,10 +72,10 @@ export function Receipts({ currentUser }: ReceiptsProps) {
             <div className="flex items-center gap-3 mb-6">
                 <FileText className="w-6 h-6 text-blue-600" />
                 <h1 className="text-2xl font-bold text-gray-900">Comprovantes</h1>
-                <span className="text-sm text-gray-400">({receipts.length} total)</span>
+                <span className="text-sm text-gray-400">({total} total)</span>
             </div>
 
-            {receipts.length === 0 ? (
+            {total === 0 ? (
                 <div className="text-center py-16 text-gray-400">
                     <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
                     <p>Nenhum comprovante encontrado</p>
@@ -153,7 +159,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                     {totalPages > 1 && (
                         <div className="flex items-center justify-between mt-4">
                             <p className="text-sm text-gray-500">
-                                {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, receipts.length)} de {receipts.length}
+                                {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, total)} de {total}
                             </p>
                             <div className="flex gap-2">
                                 <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}>

@@ -17,6 +17,7 @@
 import 'reflect-metadata';
 import { PrismaClient } from '@prisma/client';
 import { SyncSpotUsersUseCase } from '../modules/users/application/sync-spot-users.use-case';
+import { TtlCacheService } from '../shared/cache/ttl-cache.service';
 
 async function main(): Promise<void> {
   if (!process.env.SOURCE_SUPABASE_URL || !process.env.SOURCE_SUPABASE_KEY) {
@@ -29,7 +30,9 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient();
   try {
     console.log('🔄  Iniciando sincronização de usuários...\n');
-    const useCase = new SyncSpotUsersUseCase(prisma as any);
+    // Cache descartável: script roda num processo próprio, sem servidor HTTP
+    // vivo pra invalidar — irrelevante aqui, só satisfaz o construtor.
+    const useCase = new SyncSpotUsersUseCase(prisma as any, new TtlCacheService());
     const result = await useCase.execute();
 
     console.log('─────────────────────────────────────');

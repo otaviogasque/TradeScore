@@ -87,6 +87,7 @@ export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 
  */
 export interface NegotiationChargePlanRecord {
     id: string;
+    negotiationId: string;
     method: ChargeMethod;
     totalValue: number;
     installments: number;

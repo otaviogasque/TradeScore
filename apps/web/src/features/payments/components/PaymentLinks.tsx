@@ -6,7 +6,6 @@ import { User, Customer, PaymentLink } from '@/types';
 import { Negotiation } from '@/features/negotiations/types/negotiation.types';
 import { Charge, NegotiationChargePlanRecord } from '../types/charge.types';
 import { auditService } from '@/features/audit/services/audit.service';
-import { paymentsService } from '@/features/payments/services/payments.service';
 import { billingService } from '@/features/payments/services/billing.service';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
@@ -101,28 +100,29 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
             return;
         }
 
-        const built = await Promise.all(
-            negotiations.map(async (negotiation): Promise<NegotiationSection> => {
-                const [linksResult, chargesResult, plansResult] = await Promise.allSettled([
-                    paymentsService.list({ negotiationId: negotiation.id }),
-                    billingService.listChargesForNegotiation(negotiation.id),
-                    billingService.listChargePlans(negotiation.id),
-                ]);
-                if (linksResult.status === 'rejected' || chargesResult.status === 'rejected' || plansResult.status === 'rejected') {
-                    toast.error(`Erro ao carregar cobranças da negociação #${negotiation.id.slice(0, 8)}.`);
-                    if (linksResult.status === 'rejected') console.error(`negociação ${negotiation.id} — paymentsService.list falhou:`, linksResult.reason);
-                    if (chargesResult.status === 'rejected') console.error(`negociação ${negotiation.id} — listChargesForNegotiation falhou:`, chargesResult.reason);
-                    if (plansResult.status === 'rejected') console.error(`negociação ${negotiation.id} — listChargePlans falhou:`, plansResult.reason);
-                }
-                return {
-                    negotiation,
-                    links: linksResult.status === 'fulfilled' ? linksResult.value : [],
-                    charges: chargesResult.status === 'fulfilled' ? chargesResult.value : [],
-                    chargePlans: plansResult.status === 'fulfilled' ? plansResult.value : [],
-                };
-            }),
-        );
-        setSections(built);
+        // Uma única requisição pra TODAS as negociações do cliente — antes disso
+        // era 1 chamada por negociação (+ 1 por Payment dentro dela), o que virava
+        // dezenas de requisições pra um cliente com muitas negociações (ver
+        // billingService.getCustomerPaymentsOverview).
+        let links: Awaited<ReturnType<typeof billingService.getCustomerPaymentsOverview>>['links'] = [];
+        let charges: Awaited<ReturnType<typeof billingService.getCustomerPaymentsOverview>>['charges'] = [];
+        let chargePlans: Awaited<ReturnType<typeof billingService.getCustomerPaymentsOverview>>['chargePlans'] = [];
+        try {
+            const overview = await billingService.getCustomerPaymentsOverview(customer.id);
+            links = overview.links;
+            charges = overview.charges;
+            chargePlans = overview.chargePlans;
+        } catch (err) {
+            toast.error('Erro ao carregar cobranças do cliente. Tente novamente.');
+            console.error('getCustomerPaymentsOverview falhou:', err);
+        }
+
+        setSections(negotiations.map((negotiation): NegotiationSection => ({
+            negotiation,
+            links: links.filter((l) => l.negotiationId === negotiation.id),
+            charges: charges.filter((c) => c.negotiationId === negotiation.id),
+            chargePlans: chargePlans.filter((p) => p.negotiationId === negotiation.id),
+        })));
     }, [customer.id]);
 
     useEffect(() => { fetchSections(); }, [fetchSections]);

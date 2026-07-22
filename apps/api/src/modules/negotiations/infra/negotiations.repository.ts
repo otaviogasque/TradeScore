@@ -19,6 +19,10 @@ export class NegotiationsRepository {
       include: {
         createdBy: { select: { id: true, name: true } },
         paymentPlan: { orderBy: { sequenceNumber: 'asc' } },
+        // Cliente embutido — a tela de Negociações usa nome/email/telefone/CPF
+        // pra exibir, buscar e exportar. Sem isso, o front baixava a base
+        // INTEIRA de clientes só pra resolver esses campos por linha.
+        customer: true,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -75,7 +79,9 @@ export class NegotiationsRepository {
     if (customerId) where.customerId = customerId;
     return this.prisma.negotiation.findMany({
       where,
-      include: { createdBy: { select: { id: true, name: true } } },
+      // Mesmo motivo do findAll — a tela de descartadas usa a mesma tabela e
+      // precisa do cliente embutido pra exibir/buscar sem baixar a base toda.
+      include: { createdBy: { select: { id: true, name: true } }, customer: true },
       orderBy: { deletedAt: 'desc' },
     });
   }

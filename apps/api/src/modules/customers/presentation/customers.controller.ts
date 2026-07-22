@@ -37,11 +37,12 @@ export class CustomersController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('all') all?: string,
+    @Query('light') light?: string,
   ) {
     const p = Math.max(1, parseInt(page ?? '1', 10) || 1);
     const l = Math.min(100, Math.max(1, parseInt(limit ?? '25', 10) || 25));
     const createdById = user.role === 'OPERATOR' ? user.id : undefined;
-    return this.listCustomersUseCase.execute(search, createdById, p, l, all === 'true');
+    return this.listCustomersUseCase.execute(search, createdById, p, l, all === 'true', light === 'true');
   }
 
   @Get(':id')

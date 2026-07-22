@@ -4,6 +4,8 @@ import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { resolveRole, resolveStatus } from '../../../scripts/resolve-role';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { JWT_USER_CACHE_PREFIX } from '../../auth/infra/jwt.strategy';
 
 interface SpotUser {
   id: string;
@@ -25,7 +27,10 @@ export interface SyncSpotUsersResult {
 export class SyncSpotUsersUseCase {
   private readonly logger = new Logger(SyncSpotUsersUseCase.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: TtlCacheService,
+  ) {}
 
   async execute(): Promise<SyncSpotUsersResult> {
     const sourceUrl = process.env.SOURCE_SUPABASE_URL;
@@ -96,6 +101,11 @@ export class SyncSpotUsersUseCase {
         }),
       ),
     );
+
+    // Sync em lote pode mudar papel/status de qualquer usuário existente de
+    // uma vez — mais simples e seguro invalidar o prefixo inteiro do que
+    // rastrear quais ids de fato mudaram.
+    this.cache.invalidate(JWT_USER_CACHE_PREFIX);
 
     const created = records.filter((r) => r.isNew).length;
     const updated = records.filter((r) => !r.isNew).length;

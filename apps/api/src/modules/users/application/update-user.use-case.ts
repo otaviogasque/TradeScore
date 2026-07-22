@@ -3,6 +3,8 @@ import { UsersRepository } from '../infra/users.repository';
 import { ROLE_TO_PRISMA, toUserResponse } from '../domain/users.entity';
 import { UpdateUserDto } from '../presentation/update-user.dto';
 import { SpotUserLookupService } from '../../auth/infra/spot-user-lookup.service';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { JWT_USER_CACHE_PREFIX } from '../../auth/infra/jwt.strategy';
 
 export interface UpdateUserRequester {
   id: string;
@@ -16,6 +18,7 @@ export class UpdateUserUseCase {
   constructor(
     private readonly usersRepository: UsersRepository,
     private readonly spotUserLookupService: SpotUserLookupService,
+    private readonly cache: TtlCacheService,
   ) {}
 
   // Editar qualquer usuário (papel, permissões ou dados) é exclusivo de
@@ -61,6 +64,9 @@ export class UpdateUserUseCase {
     if (dto.isActive !== undefined) data.status = dto.isActive ? 'ACTIVE' : 'INACTIVE';
 
     const updated = await this.usersRepository.update(id, data);
+    // Papel/status mudaram — o cache de 30s do JwtStrategy não pode continuar
+    // valendo pro request seguinte desse usuário.
+    this.cache.invalidate(`${JWT_USER_CACHE_PREFIX}${id}`);
     return toUserResponse(updated);
   }
 }

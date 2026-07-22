@@ -58,6 +58,19 @@ export class CustomersRepository {
     return { data, total };
   }
 
+  // Versão "leve" da base completa — pra telas que só precisam de nome/e-mail
+  // pra exibir/buscar (ex.: seletor de cliente numa negociação, nome numa
+  // lista de pagamentos), não do financeiro inteiro de cada cliente. Sem
+  // include de financialTitles/installments: é isso que evita o egress alto
+  // (cada linha aqui pesa uma fração do que pesa em findAllUnpaginated).
+  findAllLite(search?: string, createdById?: string) {
+    return this.prisma.customer.findMany({
+      where: this.buildWhere(search, createdById),
+      select: { id: true, name: true, email: true, phone: true, cpfCnpj: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   // Sem paginação, de propósito: usada pela tela de Gestão de Inadimplentes,
   // que faz busca/filtros avançados/paginação inteiramente client-side sobre
   // a base completa (os filtros dependem de status/openAmount derivados, que

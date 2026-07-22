@@ -26,7 +26,7 @@ describe('ConfirmManualChargeUseCase', () => {
       findById: jest.fn().mockResolvedValue({ id: 'plan-1', negotiationId: 'neg-1' }),
     };
     receiptsRepository = {
-      findAll: jest.fn().mockResolvedValue([{ id: 'receipt-1', status: 'VALIDATED' }]),
+      findAll: jest.fn().mockResolvedValue({ data: [{ id: 'receipt-1', status: 'VALIDATED' }], total: 1 }),
     };
 
     useCase = new ConfirmManualChargeUseCase(
@@ -55,7 +55,7 @@ describe('ConfirmManualChargeUseCase', () => {
   });
 
   it('lança ConflictException quando não há comprovante validado para a negociação', async () => {
-    (receiptsRepository.findAll as jest.Mock).mockResolvedValue([]);
+    (receiptsRepository.findAll as jest.Mock).mockResolvedValue({ data: [], total: 0 });
 
     await expect(useCase.execute('charge-1', 'user-1')).rejects.toThrow(ConflictException);
     expect(chargesRepository.confirmManual).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe('ConfirmManualChargeUseCase', () => {
     const result = await useCase.execute('charge-1', 'user-1');
 
     expect(negotiationChargePlansRepository.findById).toHaveBeenCalledWith('plan-1');
-    expect(receiptsRepository.findAll).toHaveBeenCalledWith('neg-1', 'validado');
+    expect(receiptsRepository.findAll).toHaveBeenCalledWith('neg-1', 'validado', 1, 1);
     expect(chargesRepository.confirmManual).toHaveBeenCalledWith('charge-1', 'user-1');
     expect(result.status).toBe('CONFIRMED');
   });

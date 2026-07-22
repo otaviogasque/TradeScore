@@ -118,6 +118,24 @@ export class PaymentsRepository {
     });
   }
 
+  // Mesmo include de findWithHistory (charges+attempts), mas pra TODOS os
+  // Payments de um cliente numa única consulta — usada por
+  // GetCustomerPaymentsOverviewUseCase pra substituir o padrão de 1 chamada
+  // por negociação + 1 chamada por Payment (N+1) que a tela de Links de
+  // Pagamento fazia. Sem `events`: quem consome isso só usa `.charges`.
+  findManyWithHistoryByCustomerId(customerId: string) {
+    return this.prisma.payment.findMany({
+      where: { customerId },
+      include: {
+        charges: {
+          include: { attempts: { orderBy: { attemptedAt: 'asc' } } },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   async findMany(where: Prisma.PaymentWhereInput, opts: { skip: number; take: number }) {
     const [data, total] = await Promise.all([
       this.prisma.payment.findMany({ where, skip: opts.skip, take: opts.take, orderBy: { createdAt: 'desc' } }),

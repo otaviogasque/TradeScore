@@ -10,12 +10,12 @@ export class ListReceiptsUseCase {
     private readonly s3: S3StorageProvider,
   ) {}
 
-  async execute(negotiationId?: string, status?: string) {
-    const receipts = await this.receiptsRepository.findAll(negotiationId, status);
+  async execute(negotiationId?: string, status?: string, page = 1, limit = 25) {
+    const { data: receipts, total } = await this.receiptsRepository.findAll(negotiationId, status, page, limit);
     const withResolvedUrls = await Promise.all(
       receipts.map(async (receipt) => ({ ...receipt, fileUrl: await this.resolveFileUrl(receipt.fileUrl) })),
     );
-    return withResolvedUrls.map(toReceiptResponse);
+    return { data: withResolvedUrls.map(toReceiptResponse), total, page, limit, totalPages: Math.ceil(total / limit) || 1 };
   }
 
   // fileUrl guarda o data URI completo (registros antigos, ou quando o S3 não

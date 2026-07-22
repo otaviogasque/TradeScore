@@ -31,6 +31,7 @@ const customer = (id: string) => ({
 const mockRepo: Partial<CustomersRepository> = {
   findAll: jest.fn(),
   findAllUnpaginated: jest.fn(),
+  findAllLite: jest.fn(),
 };
 
 const mockSettingsRepo: Partial<SettingsRepository> = {
@@ -91,5 +92,25 @@ describe('ListCustomersUseCase', () => {
     await useCase.execute('joao', 'usr-1', 1, 25, true);
 
     expect(mockRepo.findAllUnpaginated).toHaveBeenCalledTimes(1);
+  });
+
+  it('modo all+light usa a consulta leve (sem financeiro) em vez da pesada', async () => {
+    const liteRows = [{ id: 'c1', name: 'Cliente c1', email: null, phone: null, cpfCnpj: null }];
+    (mockRepo.findAllLite as jest.Mock).mockResolvedValue(liteRows);
+
+    const result = await useCase.execute(undefined, undefined, 1, 25, true, true);
+
+    expect(mockRepo.findAllLite).toHaveBeenCalledWith(undefined, undefined);
+    expect(mockRepo.findAllUnpaginated).not.toHaveBeenCalled();
+    expect(result).toEqual({ data: liteRows, total: 1, page: 1, limit: 1, totalPages: 1 });
+  });
+
+  it('modo all+light cacheia separado do all pesado', async () => {
+    (mockRepo.findAllLite as jest.Mock).mockResolvedValue([customer('c1')]);
+
+    await useCase.execute('joao', 'usr-1', 1, 25, true, true);
+    await useCase.execute('joao', 'usr-1', 1, 25, true, true);
+
+    expect(mockRepo.findAllLite).toHaveBeenCalledTimes(1);
   });
 });

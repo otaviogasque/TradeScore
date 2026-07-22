@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { User, ActivityLog } from '@/types';
-import { auditService } from '@/features/audit/services/audit.service';
+import { auditService, AuditStats } from '@/features/audit/services/audit.service';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
-import { ClipboardList, Search, X } from 'lucide-react';
+import { ClipboardList, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface AuditProps {
     currentUser: User;
@@ -67,46 +67,81 @@ function formatDateTime(date: string): string {
     }).format(new Date(date));
 }
 
+const ITEMS_PER_PAGE = 25;
+
 export function Audit({ currentUser }: AuditProps) {
     const [logs, setLogs] = useState<ActivityLog[]>([]);
+    const [total, setTotal] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
+    const [stats, setStats] = useState<AuditStats | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [page, setPage] = useState(1);
     const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [moduleFilter, setModuleFilter] = useState('all');
     const [actionFilter, setActionFilter] = useState('all');
 
+    // Stats (cards + opções dos dropdowns) — uma vez, sobre a base inteira,
+    // sem baixar a lista de logs.
     useEffect(() => {
-        auditService.list()
-            .then((data: ActivityLog[]) =>
-                setLogs(data.map(l => ({ ...l, module: normalizeModule(l.module) })))
-            )
-            .catch(() => setLogs([]))
-            .finally(() => setIsLoading(false));
+        auditService.stats().then(setStats).catch(() => {});
     }, []);
 
-    const modules = useMemo(() => {
-        const set = new Set(logs.map(l => l.module));
-        return Array.from(set).sort();
-    }, [logs]);
+    // Agrupa os módulos crus/legados do banco pelo seu valor normalizado — um
+    // módulo exibido (ex.: "negociações") pode cobrir vários valores no banco
+    // ("negociacoes", "negociações"), e o filtro precisa mandar todos eles.
+    const moduleGroups = useMemo(() => {
+        const map = new Map<string, string[]>();
+        for (const raw of stats?.modules ?? []) {
+            const norm = normalizeModule(raw);
+            const arr = map.get(norm) ?? [];
+            arr.push(raw);
+            map.set(norm, arr);
+        }
+        return map;
+    }, [stats]);
 
-    const actions = useMemo(() => {
-        const set = new Set(logs.map(l => l.action).filter(a => !ACTION_HIDDEN.has(a)));
-        return Array.from(set).sort();
-    }, [logs]);
+    const moduleOptions = useMemo(() => Array.from(moduleGroups.keys()).sort(), [moduleGroups]);
+    const actionOptions = useMemo(
+        () => (stats?.actions ?? []).filter(a => !ACTION_HIDDEN.has(a)).sort(),
+        [stats],
+    );
 
-    const filtered = useMemo(() => {
-        return logs.filter(log => {
-            if (moduleFilter !== 'all' && log.module !== moduleFilter) return false;
-            if (actionFilter !== 'all' && log.action !== actionFilter) return false;
-            if (search) {
-                const q = search.toLowerCase();
-                const matchUser = (log.userName ?? '').toLowerCase().includes(q);
-                const matchDetails = (log.details ?? '').toLowerCase().includes(q);
-                const matchAction = log.action.toLowerCase().includes(q);
-                if (!matchUser && !matchDetails && !matchAction) return false;
-            }
-            return true;
-        });
-    }, [logs, moduleFilter, actionFilter, search]);
+    // Debounce da busca — 300ms sem digitar antes de consultar o servidor.
+    useEffect(() => {
+        const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 300);
+        return () => clearTimeout(t);
+    }, [search]);
+
+    // Lista paginada/filtrada no servidor — antes baixava TODOS os logs e
+    // filtrava/paginava no navegador (a activity_logs cresce sem limite).
+    useEffect(() => {
+        setIsLoading(true);
+        const moduleParam =
+            moduleFilter !== 'all' ? (moduleGroups.get(moduleFilter) ?? [moduleFilter]).join(',') : undefined;
+        auditService.listPaged({
+            page,
+            limit: ITEMS_PER_PAGE,
+            search: debouncedSearch || undefined,
+            module: moduleParam,
+            action: actionFilter !== 'all' ? actionFilter : undefined,
+        })
+            .then((res: any) => {
+                const rows: ActivityLog[] = Array.isArray(res) ? res : (res?.data ?? []);
+                setLogs(rows.map(l => ({ ...l, module: normalizeModule(l.module) })));
+                setTotal(Array.isArray(res) ? rows.length : (res?.total ?? 0));
+                setTotalPages(Array.isArray(res) ? 1 : (res?.totalPages ?? 1));
+            })
+            .catch(() => { setLogs([]); setTotal(0); setTotalPages(1); })
+            .finally(() => setIsLoading(false));
+    // moduleGroups fora das deps de propósito: um módulo só é selecionável
+    // depois que stats (e portanto moduleGroups) já carregou, então a troca de
+    // moduleFilter já dispara o efeito com o moduleGroups correto no closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, debouncedSearch, moduleFilter, actionFilter]);
+
+    const handleModuleChange = (v: string) => { setModuleFilter(v); setPage(1); };
+    const handleActionChange = (v: string) => { setActionFilter(v); setPage(1); };
 
     const hasFilters = search || moduleFilter !== 'all' || actionFilter !== 'all';
 
@@ -114,9 +149,12 @@ export function Audit({ currentUser }: AuditProps) {
         setSearch('');
         setModuleFilter('all');
         setActionFilter('all');
+        setPage(1);
     };
 
-    if (isLoading) {
+    // Só o spinner de tela cheia no primeiro carregamento — trocar de
+    // filtro/página não deve apagar a tela inteira.
+    if (isLoading && logs.length === 0 && page === 1 && !hasFilters) {
         return (
             <div className="flex items-center justify-center h-64">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
@@ -136,21 +174,19 @@ export function Audit({ currentUser }: AuditProps) {
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <Card className="p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">{logs.length}</p>
+                    <p className="text-2xl font-bold text-gray-900">{stats?.totalCount ?? 0}</p>
                     <p className="text-xs text-gray-500 mt-1">Total de registros</p>
                 </Card>
                 <Card className="p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">{filtered.length}</p>
+                    <p className="text-2xl font-bold text-gray-900">{total}</p>
                     <p className="text-xs text-gray-500 mt-1">Exibindo</p>
                 </Card>
                 <Card className="p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">
-                        {new Set(logs.map(l => l.userId)).size}
-                    </p>
+                    <p className="text-2xl font-bold text-gray-900">{stats?.distinctUsers ?? 0}</p>
                     <p className="text-xs text-gray-500 mt-1">Usuários</p>
                 </Card>
                 <Card className="p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">{modules.length}</p>
+                    <p className="text-2xl font-bold text-gray-900">{moduleOptions.length}</p>
                     <p className="text-xs text-gray-500 mt-1">Módulos</p>
                 </Card>
             </div>
@@ -170,20 +206,20 @@ export function Audit({ currentUser }: AuditProps) {
                     <FloatingLabelSelect
                         label="Módulo"
                         value={moduleFilter}
-                        onChange={e => setModuleFilter(e.target.value)}
+                        onChange={e => handleModuleChange(e.target.value)}
                     >
                         <option value="all">Todos os módulos</option>
-                        {modules.map(m => (
+                        {moduleOptions.map(m => (
                             <option key={m} value={m}>{MODULE_LABELS[m] ?? m}</option>
                         ))}
                     </FloatingLabelSelect>
                     <FloatingLabelSelect
                         label="Ação"
                         value={actionFilter}
-                        onChange={e => setActionFilter(e.target.value)}
+                        onChange={e => handleActionChange(e.target.value)}
                     >
                         <option value="all">Todas as ações</option>
-                        {actions.map(a => (
+                        {actionOptions.map(a => (
                             <option key={a} value={a}>{ACTION_LABELS[a] ?? a}</option>
                         ))}
                     </FloatingLabelSelect>
@@ -195,7 +231,7 @@ export function Audit({ currentUser }: AuditProps) {
                 </div>
             </Card>
 
-            {filtered.length === 0 ? (
+            {logs.length === 0 ? (
                 <EmptyState
                     icon={ClipboardList}
                     title="Nenhum registro encontrado"
@@ -215,7 +251,7 @@ export function Audit({ currentUser }: AuditProps) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filtered.map(log => (
+                                {logs.map(log => (
                                     <tr key={log.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
                                         <td className="p-4 text-[13px] text-gray-500 whitespace-nowrap">
                                             {formatDateTime(log.createdAt)}
@@ -246,6 +282,23 @@ export function Audit({ currentUser }: AuditProps) {
                             </tbody>
                         </table>
                     </div>
+
+                    {totalPages > 1 && (
+                        <div className="flex items-center justify-between p-4 border-t border-gray-100">
+                            <p className="text-sm text-gray-500">
+                                {(page - 1) * ITEMS_PER_PAGE + 1}–{Math.min(page * ITEMS_PER_PAGE, total)} de {total}
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <Button variant="outline" size="sm" icon={ChevronLeft} onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
+                                    Anterior
+                                </Button>
+                                <span className="text-sm text-gray-600">Página {page} de {totalPages}</span>
+                                <Button variant="outline" size="sm" icon={ChevronRight} onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+                                    Próxima
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                 </Card>
             )}
         </div>

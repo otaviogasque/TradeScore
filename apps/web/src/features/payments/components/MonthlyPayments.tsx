@@ -38,7 +38,9 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     useEffect(() => {
         fetchLinks();
         negotiationsService.list().then(data => setAllNegotiations(data)).catch(() => {});
-        customersService.list({ all: true }).then(data => setAllCustomers(data)).catch(() => {});
+        // Só usa customer.name aqui embaixo — não precisa do financeiro
+        // completo de cada cliente (ver customersService.list({light:true})).
+        customersService.list({ all: true, light: true }).then(data => setAllCustomers(data)).catch(() => {});
     }, []);
 
     // Maps em vez de .find() dentro do loop — com a base de clientes carregada

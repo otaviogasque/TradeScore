@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UpdateUserUseCase } from './update-user.use-case';
 import { UsersRepository } from '../infra/users.repository';
 import { SpotUserLookupService } from '../../auth/infra/spot-user-lookup.service';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 const mockExisting = {
   id: 'usr-001',
@@ -37,7 +38,7 @@ describe('UpdateUserUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new UpdateUserUseCase(mockRepo as UsersRepository, mockSpotLookup as SpotUserLookupService);
+    useCase = new UpdateUserUseCase(mockRepo as UsersRepository, mockSpotLookup as SpotUserLookupService, new TtlCacheService());
     (mockRepo.findById as jest.Mock).mockResolvedValue(mockExisting);
     (mockSpotLookup.lookup as jest.Mock).mockResolvedValue(null);
   });

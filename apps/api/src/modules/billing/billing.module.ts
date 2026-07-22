@@ -27,6 +27,7 @@ import { GetChargeUseCase } from './application/get-charge.use-case';
 import { RegisterPaymentAttemptUseCase } from './application/register-payment-attempt.use-case';
 import { ListPaymentsUseCase } from './application/list-payments.use-case';
 import { GetPaymentHistoryUseCase } from './application/get-payment-history.use-case';
+import { GetCustomerPaymentsOverviewUseCase } from './application/get-customer-payments-overview.use-case';
 import { CreatePixChargeUseCase } from './application/create-pix-charge.use-case';
 import { CreateBoletoChargeUseCase } from './application/create-boleto-charge.use-case';
 import { CreateCardChargeUseCase } from './application/create-card-charge.use-case';
@@ -41,13 +42,14 @@ import { PAYMENT_GATEWAY_ADAPTER } from './domain/payment-gateway.adapter';
 import { NegotiationsModule } from '../negotiations/negotiations.module';
 import { CustomersModule } from '../customers/customers.module';
 import { ReceiptsModule } from '../receipts/receipts.module';
+import { PaymentsModule } from '../payments/payments.module';
 import { ConfirmManualChargeUseCase } from './application/confirm-manual-charge.use-case';
 import { CreateCieloRecurringChargeUseCase } from './application/create-cielo-recurring-charge.use-case';
 import { ProcessCieloRecurringChargesUseCase } from './application/process-cielo-recurring-charges.use-case';
 import { CieloRecurringChargeScheduler } from './infra/cielo-recurring-charge.scheduler';
 
 @Module({
-  imports: [NegotiationsModule, CustomersModule, ReceiptsModule],
+  imports: [NegotiationsModule, CustomersModule, ReceiptsModule, PaymentsModule],
   controllers: [
     ChargesController,
     PaymentsController,
@@ -79,6 +81,7 @@ import { CieloRecurringChargeScheduler } from './infra/cielo-recurring-charge.sc
     RegisterPaymentAttemptUseCase,
     ListPaymentsUseCase,
     GetPaymentHistoryUseCase,
+    GetCustomerPaymentsOverviewUseCase,
     CreatePixChargeUseCase,
     CreateBoletoChargeUseCase,
     CreateCardChargeUseCase,

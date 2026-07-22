@@ -6,11 +6,16 @@ import { RECEIPT_STATUS_TO_PRISMA } from '../domain/receipts.entity';
 export class ReceiptsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(negotiationId?: string, status?: string) {
+  async findAll(negotiationId?: string, status?: string, page = 1, limit = 25) {
     const where: any = { deletedAt: null };
     if (negotiationId) where.negotiationId = negotiationId;
     if (status) where.status = RECEIPT_STATUS_TO_PRISMA[status] ?? status;
-    return (this.prisma.receipt as any).findMany({ where, orderBy: { uploadedAt: 'desc' } });
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      (this.prisma.receipt as any).findMany({ where, orderBy: { uploadedAt: 'desc' }, skip, take: limit }),
+      (this.prisma.receipt as any).count({ where }),
+    ]);
+    return { data, total };
   }
 
   findById(id: string) {
