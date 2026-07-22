@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { UpdateUserUseCase } from './update-user.use-case';
 import { UsersRepository } from '../infra/users.repository';
+import { SpotUserLookupService } from '../../auth/infra/spot-user-lookup.service';
 
 const mockExisting = {
   id: 'usr-001',
@@ -21,13 +22,18 @@ const mockRepo: Partial<UsersRepository> = {
   update: jest.fn().mockResolvedValue(mockUpdated),
 };
 
+const mockSpotLookup: Partial<SpotUserLookupService> = {
+  lookup: jest.fn().mockResolvedValue(null),
+};
+
 describe('UpdateUserUseCase', () => {
   let useCase: UpdateUserUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new UpdateUserUseCase(mockRepo as UsersRepository);
+    useCase = new UpdateUserUseCase(mockRepo as UsersRepository, mockSpotLookup as SpotUserLookupService);
     (mockRepo.findById as jest.Mock).mockResolvedValue(mockExisting);
+    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue(null);
   });
 
   it('atualiza usuário e retorna resposta sem dados sensíveis', async () => {
@@ -82,13 +88,16 @@ describe('UpdateUserUseCase', () => {
     expect(call.passwordHash).toBeUndefined();
   });
 
-  it('lança ForbiddenException se quem não é DEV tentar atribuir o papel dev', async () => {
-    await expect(useCase.execute('usr-001', { role: 'dev' }, 'ADMIN')).rejects.toThrow(ForbiddenException);
+  it('lança ForbiddenException se quem não é DEV tentar atribuir o papel dev a outra pessoa', async () => {
+    await expect(
+      useCase.execute('usr-001', { role: 'dev' }, { id: 'usr-999', role: 'ADMIN' }),
+    ).rejects.toThrow(ForbiddenException);
     expect(mockRepo.update).not.toHaveBeenCalled();
+    expect(mockSpotLookup.lookup).not.toHaveBeenCalled();
   });
 
   it('permite um DEV atribuir o papel dev a outro usuário', async () => {
-    await useCase.execute('usr-001', { role: 'dev' }, 'DEV');
+    await useCase.execute('usr-001', { role: 'dev' }, { id: 'usr-999', role: 'DEV' });
 
     expect(mockRepo.update).toHaveBeenCalledWith(
       'usr-001',
@@ -96,8 +105,44 @@ describe('UpdateUserUseCase', () => {
     );
   });
 
-  it('nega por padrão (deny-by-default) se requesterRole não for informado', async () => {
+  it('nega por padrão (deny-by-default) se requester não for informado', async () => {
     await expect(useCase.execute('usr-001', { role: 'dev' })).rejects.toThrow(ForbiddenException);
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('permite auto-restauração pra dev quando o próprio TradeSpot confirma o setor TEI', async () => {
+    // Um DEV que trocou o próprio papel pra "gestor" (pra testar) perde a
+    // permissão local, mas o TradeSpot (fonte de verdade) ainda resolve essa
+    // pessoa pra DEV — então a auto-restauração é permitida.
+    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
+      name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI',
+    });
+
+    await useCase.execute('usr-001', { role: 'dev' }, { id: 'usr-001', role: 'MANAGER' });
+
+    expect(mockSpotLookup.lookup).toHaveBeenCalledWith('carlos@test.com');
+    expect(mockRepo.update).toHaveBeenCalledWith(
+      'usr-001',
+      expect.objectContaining({ role: 'DEV' }),
+    );
+  });
+
+  it('nega auto-restauração se o alvo é o próprio usuário mas o TradeSpot não confirma DEV', async () => {
+    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
+      name: 'Carlos', role: 'OPERATOR', status: 'ACTIVE', department: 'Vendas',
+    });
+
+    await expect(
+      useCase.execute('usr-001', { role: 'dev' }, { id: 'usr-001', role: 'MANAGER' }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('nunca reconsulta o TradeSpot (nem permite) quando o alvo não é a própria conta', async () => {
+    await expect(
+      useCase.execute('usr-001', { role: 'dev' }, { id: 'usr-002', role: 'MANAGER' }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(mockSpotLookup.lookup).not.toHaveBeenCalled();
     expect(mockRepo.update).not.toHaveBeenCalled();
   });
 });

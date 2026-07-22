@@ -29,7 +29,9 @@ import { AuditModule } from '../audit/audit.module';
   ],
   controllers: [AuthController],
   providers: [LoginUseCase, LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy, SamlConfigGuard, FirebaseAdminService, SpotUserLookupService],
-  // FirebaseAdminService exportado para que SessionCookieMiddleware (AppModule) possa injetá-lo
-  exports: [JwtModule, FirebaseAdminService],
+  // FirebaseAdminService exportado para que SessionCookieMiddleware (AppModule) possa injetá-lo.
+  // SpotUserLookupService exportado pro UsersModule reverificar a fonte de verdade (TradeSpot)
+  // quando um DEV tenta se auto-restaurar ao papel dev depois de ter trocado de papel pra teste.
+  exports: [JwtModule, FirebaseAdminService, SpotUserLookupService],
 })
 export class AuthModule {}

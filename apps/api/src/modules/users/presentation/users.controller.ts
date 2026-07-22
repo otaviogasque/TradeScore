@@ -53,9 +53,9 @@ export class UsersController {
   update(
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
-    @CurrentUser() requester: { role: string },
+    @CurrentUser() requester: { id: string; role: string },
   ) {
-    return this.updateUserUseCase.execute(id, dto, requester.role);
+    return this.updateUserUseCase.execute(id, dto, requester);
   }
 
   @Delete(':id')
