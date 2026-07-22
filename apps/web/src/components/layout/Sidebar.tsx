@@ -16,6 +16,7 @@ import {
     ClipboardList,
     TrendingUp,
     LogOut,
+    Settings,
 } from 'lucide-react';
 
 
@@ -58,6 +59,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
         { id: 'notifications', label: 'Notificações', icon: <Bell className="w-5 h-5 flex-shrink-0" />, module: 'notifications' },
         { id: 'users', label: 'Usuários', icon: <UserCog className="w-5 h-5 flex-shrink-0" />, module: 'users' },
         { id: 'audit', label: 'Auditoria', icon: <ClipboardList className="w-5 h-5 flex-shrink-0" />, module: 'audit' },
+        { id: 'settings', label: 'Configurações', icon: <Settings className="w-5 h-5 flex-shrink-0" />, module: 'settings' },
     ];
 
     const visibleMenuItems = menuItems.filter(item =>
