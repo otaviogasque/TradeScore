@@ -15,4 +15,9 @@ export const usersService = {
     create: (data: any) => api.post('/users', data),
 
     update: (id: string, data: any) => api.put(`/users/${id}`, data),
+
+    // Só DEV consegue chamar isso de verdade (backend rejeita qualquer outro
+    // papel com 403) — ver PermissionKey em user.types.ts pelas 6 chaves válidas.
+    updatePermissions: (id: string, permissions: Partial<Record<string, boolean>>) =>
+        api.put(`/users/${id}/permissions`, permissions),
 };

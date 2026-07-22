@@ -30,7 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Usuário inativo ou não encontrado');
     }
 
-    // Role sempre vem do banco — mudanças de permissão têm efeito imediato
-    return { id: user.id, email: user.email, role: user.role };
+    // Role e customPermissions sempre vêm do banco — mudanças de permissão têm efeito imediato
+    return { id: user.id, email: user.email, role: user.role, customPermissions: user.customPermissions };
   }
 }

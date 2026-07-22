@@ -56,6 +56,8 @@ export class UsersRepository {
     department?: string;
     phone?: string;
     ddi?: string;
+    status?: any;
+    customPermissions?: any;
   }) {
     return this.prisma.user.update({ where: { id }, data });
   }

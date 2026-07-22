@@ -78,4 +78,21 @@ describe('toUserResponse', () => {
   it('role desconhecido passa através sem alteração', () => {
     expect(toUserResponse({ ...base, role: 'SUPER_ADMIN' }).role).toBe('SUPER_ADMIN');
   });
+
+  it('inclui effectivePermissions com as 6 chaves resolvidas pro papel', () => {
+    const result = toUserResponse({ ...base, role: 'OPERATOR' });
+    expect(result.effectivePermissions).toEqual({
+      create_negotiation: true,
+      generate_links: false,
+      mark_adimplente: false,
+      delete_negotiation: false,
+      manage_users: false,
+      view_reports: false,
+    });
+  });
+
+  it('effectivePermissions reflete customPermissions quando presente', () => {
+    const result = toUserResponse({ ...base, role: 'OPERATOR', customPermissions: { manage_users: true } });
+    expect(result.effectivePermissions.manage_users).toBe(true);
+  });
 });

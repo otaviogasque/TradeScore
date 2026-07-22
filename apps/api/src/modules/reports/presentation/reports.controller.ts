@@ -1,12 +1,12 @@
 ﻿import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
-import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { GetReportSummaryUseCase } from '../application/get-report-summary.use-case';
 import { ListReportsUseCase } from '../application/list-reports.use-case';
 
 @UseGuards(JwtAuthGuard)
-@Roles('ADMIN', 'DEV', 'MANAGER')
+@RequirePermission('view_reports')
 @Controller('reports')
 export class ReportsController {
   constructor(

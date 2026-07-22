@@ -1,5 +1,6 @@
 ﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateNegotiationsUseCase } from '../application/create-negotiations.use-case';
 import { ListNegotiationsUseCase } from '../application/list-negotiations.use-case';
@@ -68,6 +69,7 @@ export class NegotiationsController {
   }
 
   @Post()
+  @RequirePermission('create_negotiation')
   create(@Body() dto: CreateNegotiationDto, @CurrentUser() user: { id: string; role: string }) {
     return this.createNegotiationsUseCase.execute(dto, user.id, user.role);
   }
@@ -85,7 +87,7 @@ export class NegotiationsController {
   }
 
   @Post(':id/manual-approval')
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('mark_adimplente')
   @HttpCode(HttpStatus.OK)
   manualApproval(@Param('id') id: string) {
     return this.manualApprovalNegotiationUseCase.execute(id);
@@ -98,7 +100,7 @@ export class NegotiationsController {
   }
 
   @Delete(':id')
-  @Roles('ADMIN', 'DEV')
+  @RequirePermission('delete_negotiation')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteNegotiationUseCase.execute(id);

@@ -109,7 +109,13 @@ export function Users({ currentUser }: UsersProps) {
         phone: '',
         isActive: true,
         requirePasswordChange: false,
+        permissions: {} as Record<string, boolean>,
     });
+    // Snapshot de quando o modal abriu — no submit, só a diferença contra isso
+    // vira exceção salva. Sem isso, qualquer edição (até só o nome) "congelaria"
+    // as 6 chaves como override, mesmo sem o DEV ter mexido nos checkboxes —
+    // e esse override ficaria preso mesmo se o papel do usuário mudasse depois.
+    const initialPermissionsRef = useRef<Record<string, boolean>>({});
     const [formErrors, setFormErrors] = useState<UserFormErrors>({});
 
     const handleCreate = () => {
@@ -126,6 +132,7 @@ export function Users({ currentUser }: UsersProps) {
             phone: '',
             isActive: true,
             requirePasswordChange: false,
+            permissions: {},
         });
         setFormErrors({});
         setShowModal(true);
@@ -144,7 +151,9 @@ export function Users({ currentUser }: UsersProps) {
             phone: user.phone || '',
             isActive: user.status !== 'INACTIVE',
             requirePasswordChange: false,
+            permissions: { ...(user.effectivePermissions ?? {}) },
         });
+        initialPermissionsRef.current = { ...(user.effectivePermissions ?? {}) };
         setFormErrors({});
         setShowModal(true);
     };
@@ -179,7 +188,7 @@ export function Users({ currentUser }: UsersProps) {
     const handleSubmit = async (e: React.SyntheticEvent) => {
         e.preventDefault();
 
-        const { isActive, requirePasswordChange, ...stringFields } = formData;
+        const { isActive, requirePasswordChange, permissions, ...stringFields } = formData;
         const errors = validateUserForm(stringFields as Record<string, string>, !!editingUser);
         if (Object.keys(errors).length > 0) {
             setFormErrors(errors);
@@ -201,6 +210,19 @@ export function Users({ currentUser }: UsersProps) {
                 if (formData.password) payload.password = formData.password;
 
                 await usersService.update(editingUser.id, payload);
+
+                // Só DEV edita permissão individual, e só manda o que realmente
+                // mudou em relação ao que a tela mostrava quando abriu — ver
+                // initialPermissionsRef.
+                if (currentUser.role === 'dev') {
+                    const changed = Object.fromEntries(
+                        Object.entries(permissions).filter(([key, value]) => initialPermissionsRef.current[key] !== value),
+                    );
+                    if (Object.keys(changed).length > 0) {
+                        await usersService.updatePermissions(editingUser.id, changed);
+                    }
+                }
+
                 auditService.create({
                     action: 'Editar',
                     module: 'usuários',
@@ -245,6 +267,10 @@ export function Users({ currentUser }: UsersProps) {
     const totalPages = Math.ceil(total / itemsPerPage) || 1;
     const startIndex = (currentPage - 1) * itemsPerPage;
     const currentItems = users.slice(startIndex, startIndex + itemsPerPage);
+
+    // Só DEV, e só editando um usuário já existente (um usuário novo ainda não
+    // tem id pra atrelar uma exceção individual — ver PUT /users/:id/permissions).
+    const canEditPermissions = currentUser.role === 'dev' && !!editingUser;
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
@@ -474,14 +500,32 @@ export function Users({ currentUser }: UsersProps) {
                                     <div className="flex items-center gap-2 mb-3">
                                         <Shield className="w-4 h-4 text-gray-500" />
                                         <span className="text-sm font-medium text-gray-700">Permissões do Perfil</span>
-                                        <span className="text-xs text-gray-400">(definidas pelo perfil selecionado)</span>
+                                        <span className="text-xs text-gray-400">
+                                            {canEditPermissions
+                                                ? '(exceção individual — sobrescreve o padrão do perfil)'
+                                                : '(definidas pelo perfil selecionado)'}
+                                        </span>
                                     </div>
                                     <div className="grid grid-cols-2 gap-2">
                                         {Object.entries(PERMISSION_LABELS).map(([key, label]) => {
-                                            const checked = (ROLE_PERMISSIONS[formData.role] ?? []).includes(key);
+                                            const checked = editingUser
+                                                ? (formData.permissions[key] ?? false)
+                                                : (ROLE_PERMISSIONS[formData.role] ?? []).includes(key);
                                             return (
-                                                <label key={key} className="flex items-center gap-2 text-sm text-gray-600 cursor-default">
-                                                    <input type="checkbox" checked={checked} readOnly className="rounded text-[#0066ff] cursor-default" />
+                                                <label
+                                                    key={key}
+                                                    className={`flex items-center gap-2 text-sm text-gray-600 ${canEditPermissions ? 'cursor-pointer' : 'cursor-default'}`}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={checked}
+                                                        readOnly={!canEditPermissions}
+                                                        onChange={canEditPermissions ? (e) => setFormData(p => ({
+                                                            ...p,
+                                                            permissions: { ...p.permissions, [key]: e.target.checked },
+                                                        })) : undefined}
+                                                        className={`rounded text-[#0066ff] ${canEditPermissions ? '' : 'cursor-default'}`}
+                                                    />
                                                     {label}
                                                 </label>
                                             );

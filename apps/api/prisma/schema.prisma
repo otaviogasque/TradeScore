@@ -155,6 +155,12 @@ model User {
   updatedAt        DateTime   @updatedAt
   deletedAt        DateTime?
 
+  // Exceções por usuário às 6 ações granulares definidas em
+  // apps/api/src/modules/users/domain/user-permissions.ts — só sobrescreve as
+  // chaves presentes; null/ausente cai no padrão do papel. Só DEV pode editar
+  // (ver PUT /users/:id/permissions).
+  customPermissions Json?
+
   negotiations      Negotiation[]
   activityLogs      ActivityLog[]
   notifications     Notification[]

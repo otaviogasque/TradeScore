@@ -6,7 +6,10 @@ import { UpdateUserUseCase } from '../application/update-user.use-case';
 import { DeleteUserUseCase } from '../application/delete-user.use-case';
 import { CreateUserDto } from './create-user.dto';
 import { UpdateUserDto } from './update-user.dto';
+import { UpdateUserPermissionsDto } from './update-user-permissions.dto';
+import { UpdateUserPermissionsUseCase } from '../application/update-user-permissions.use-case';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 
 @Controller('users')
 export class UsersController {
@@ -16,10 +19,11 @@ export class UsersController {
     private readonly getUserUseCase: GetUserUseCase,
     private readonly updateUserUseCase: UpdateUserUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
+    private readonly updateUserPermissionsUseCase: UpdateUserPermissionsUseCase,
   ) {}
 
   @Get()
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('manage_users')
   list(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -32,19 +36,19 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('manage_users')
   get(@Param('id') id: string) {
     return this.getUserUseCase.execute(id);
   }
 
   @Post()
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('manage_users')
   create(@Body() dto: CreateUserDto) {
     return this.createUsersUseCase.execute(dto);
   }
 
   @Put(':id')
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('manage_users')
   update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.updateUserUseCase.execute(id, dto);
   }
@@ -54,6 +58,16 @@ export class UsersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteUserUseCase.execute(id);
+  }
+
+  // Só DEV — exceção por usuário às 6 ações granulares (ver
+  // apps/api/src/modules/users/domain/user-permissions.ts). Admin/Gestor
+  // continuam vendo o efeito (effectivePermissions em toUserResponse), mas
+  // não editam.
+  @Put(':id/permissions')
+  @Roles('DEV')
+  updatePermissions(@Param('id') id: string, @Body() dto: UpdateUserPermissionsDto) {
+    return this.updateUserPermissionsUseCase.execute(id, dto);
   }
 }
 

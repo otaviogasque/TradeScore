@@ -6,6 +6,7 @@ import { GetUserUseCase } from './application/get-user.use-case';
 import { UpdateUserUseCase } from './application/update-user.use-case';
 import { DeleteUserUseCase } from './application/delete-user.use-case';
 import { SyncSpotUsersUseCase } from './application/sync-spot-users.use-case';
+import { UpdateUserPermissionsUseCase } from './application/update-user-permissions.use-case';
 import { UsersRepository } from './infra/users.repository';
 
 @Module({
@@ -17,6 +18,7 @@ import { UsersRepository } from './infra/users.repository';
     UpdateUserUseCase,
     DeleteUserUseCase,
     SyncSpotUsersUseCase,
+    UpdateUserPermissionsUseCase,
     UsersRepository,
   ],
   exports: [UsersRepository],

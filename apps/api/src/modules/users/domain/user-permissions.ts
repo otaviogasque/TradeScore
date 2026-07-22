@@ -1,0 +1,79 @@
+export type PermissionKey =
+  | 'create_negotiation'
+  | 'generate_links'
+  | 'mark_adimplente'
+  | 'delete_negotiation'
+  | 'manage_users'
+  | 'view_reports';
+
+export const PERMISSION_KEYS: PermissionKey[] = [
+  'create_negotiation',
+  'generate_links',
+  'mark_adimplente',
+  'delete_negotiation',
+  'manage_users',
+  'view_reports',
+];
+
+// Espelha o @Roles(...) que cada rota já tinha antes desta feature existir —
+// nunca alterar isso pra "abrir" ou "fechar" acesso de um papel inteiro; isso
+// muda o comportamento de todo mundo daquele papel de uma vez. Pra exceção
+// individual, usar customPermissions no usuário (ver hasUserPermission abaixo).
+export const DEFAULT_PERMISSIONS: Record<string, Record<PermissionKey, boolean>> = {
+  ADMIN: {
+    create_negotiation: true,
+    generate_links: true,
+    mark_adimplente: true,
+    delete_negotiation: true,
+    manage_users: true,
+    view_reports: true,
+  },
+  DEV: {
+    create_negotiation: true,
+    generate_links: true,
+    mark_adimplente: true,
+    delete_negotiation: true,
+    manage_users: true,
+    view_reports: true,
+  },
+  MANAGER: {
+    create_negotiation: true,
+    generate_links: true,
+    mark_adimplente: true,
+    // DELETE /negotiations/:id sempre foi @Roles('ADMIN','DEV') só — Gestor
+    // nunca teve isso de verdade, mesmo a tela antiga mostrando marcado.
+    delete_negotiation: false,
+    manage_users: true,
+    view_reports: true,
+  },
+  OPERATOR: {
+    create_negotiation: true,
+    generate_links: false,
+    mark_adimplente: false,
+    delete_negotiation: false,
+    manage_users: false,
+    // GET /reports/* sempre foi @Roles('ADMIN','DEV','MANAGER') só — Operador
+    // nunca teve isso de verdade, mesmo a tela antiga mostrando marcado.
+    view_reports: false,
+  },
+};
+
+interface PermissionSubject {
+  role: string;
+  customPermissions?: unknown;
+}
+
+// Chave presente em customPermissions (mesmo que false) sempre vence o padrão
+// do papel — é assim que uma exceção individual tanto restringe quanto libera
+// além do que o papel normalmente permite.
+export function hasUserPermission(user: PermissionSubject, key: PermissionKey): boolean {
+  const custom = user.customPermissions as Partial<Record<PermissionKey, boolean>> | null | undefined;
+  if (custom && typeof custom[key] === 'boolean') return custom[key] as boolean;
+  return DEFAULT_PERMISSIONS[user.role]?.[key] ?? false;
+}
+
+export function getEffectivePermissions(user: PermissionSubject): Record<PermissionKey, boolean> {
+  return Object.fromEntries(
+    PERMISSION_KEYS.map((key) => [key, hasUserPermission(user, key)]),
+  ) as Record<PermissionKey, boolean>;
+}
