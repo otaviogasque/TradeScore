@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
+// Em produção (Vercel) NODE_ENV é sempre "production", inclusive em preview —
+// não dá pra usar isDev pra diferenciar prod de dev/preview. API_ORIGIN permite
+// apontar o proxy /api pra API de dev (ex: configurada com credenciais sandbox)
+// sem tocar em nenhuma lógica de branch — só uma env var por ambiente na Vercel.
+const apiOrigin = process.env.API_ORIGIN || "https://trade-score-api.vercel.app";
 
 // Este app nunca deve ficar embutido em iframe de terceiros (frame-ancestors 'none' +
 // X-Frame-Options DENY). O pagamento com cartão é sempre um redirecionamento direto
@@ -23,7 +28,7 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "connect-src 'self' http://localhost:3001 https://trade-score-api.vercel.app",
+      `connect-src 'self' http://localhost:3001 ${apiOrigin}`,
       "frame-ancestors 'none'",
       "object-src 'none'",
       "base-uri 'self'",
@@ -48,7 +53,7 @@ const nextConfig: NextConfig = {
         source: "/api/:path*",
         destination: isDev
           ? "http://localhost:3001/api/:path*"
-          : "https://trade-score-api.vercel.app/api/:path*",
+          : `${apiOrigin}/api/:path*`,
       },
     ];
   },
