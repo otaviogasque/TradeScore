@@ -32,6 +32,7 @@ function sumRecoveredInMonth(negotiations: RecoveryRecord[], month: number, year
 }
 
 /**
+ * Luan vagabundo 
  * Agrega os KPIs/gráficos do dashboard direto no banco (contagem/soma sobre
  * TODA a base, não uma página) — antes o frontend buscava uma página de
  * clientes (capada em 100 pelo controller) e somava só aquilo, subestimando
@@ -44,7 +45,7 @@ export class GetDashboardStatsUseCase {
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly cache: TtlCacheService,
     private readonly settingsRepository: SettingsRepository,
-  ) {}
+  ) { }
 
   execute(createdById?: string) {
     return this.cache.getOrSet(`dashboard-stats:${createdById ?? 'all'}`, CACHE_TTL_MS, () => this.compute(createdById));
