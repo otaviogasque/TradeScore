@@ -16,11 +16,14 @@ interface UsersProps {
     currentUser: User;
 }
 
-const ROLE_PERMISSIONS: Record<string, string[]> = {
-    admin: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'manage_users', 'view_reports'],
-    dev: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'manage_users', 'view_reports'],
-    gestor: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'view_reports'],
-    operador: ['create_negotiation', 'generate_links', 'view_reports'],
+// Espelha EXATAMENTE apps/api/src/modules/users/domain/user-permissions.ts
+// (DEFAULT_PERMISSIONS) — nunca diverge daqui pra frente, porque agora é o que
+// o backend de fato aplica quando não existe exceção individual pro usuário.
+const DEFAULT_PERMISSIONS: Record<string, Record<string, boolean>> = {
+    admin: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
+    dev: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
+    gestor: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: false, manage_users: true, view_reports: true },
+    operador: { create_negotiation: true, generate_links: false, mark_adimplente: false, delete_negotiation: false, manage_users: false, view_reports: false },
 };
 
 const PERMISSION_LABELS: Record<string, string> = {
@@ -111,11 +114,12 @@ export function Users({ currentUser }: UsersProps) {
         requirePasswordChange: false,
         permissions: {} as Record<string, boolean>,
     });
-    // Snapshot de quando o modal abriu — no submit, só a diferença contra isso
-    // vira exceção salva. Sem isso, qualquer edição (até só o nome) "congelaria"
-    // as 6 chaves como override, mesmo sem o DEV ter mexido nos checkboxes —
-    // e esse override ficaria preso mesmo se o papel do usuário mudasse depois.
-    const initialPermissionsRef = useRef<Record<string, boolean>>({});
+    // Só as chaves que o DEV de fato clicou aqui viram exceção salva — nunca
+    // um diff contra o snapshot de abertura, porque trocar a Função já reseta
+    // formData.permissions inteiro pro padrão do novo papel (ver o onChange de
+    // "Função" abaixo), e isso sozinho não deve gerar override nenhum. Resetado
+    // ao abrir o modal e a cada troca de Função.
+    const [touchedPermissions, setTouchedPermissions] = useState<Set<string>>(new Set());
     const [formErrors, setFormErrors] = useState<UserFormErrors>({});
 
     const handleCreate = () => {
@@ -132,8 +136,9 @@ export function Users({ currentUser }: UsersProps) {
             phone: '',
             isActive: true,
             requirePasswordChange: false,
-            permissions: {},
+            permissions: { ...DEFAULT_PERMISSIONS['operador'] },
         });
+        setTouchedPermissions(new Set());
         setFormErrors({});
         setShowModal(true);
     };
@@ -153,7 +158,7 @@ export function Users({ currentUser }: UsersProps) {
             requirePasswordChange: false,
             permissions: { ...(user.effectivePermissions ?? {}) },
         });
-        initialPermissionsRef.current = { ...(user.effectivePermissions ?? {}) };
+        setTouchedPermissions(new Set());
         setFormErrors({});
         setShowModal(true);
     };
@@ -211,12 +216,11 @@ export function Users({ currentUser }: UsersProps) {
 
                 await usersService.update(editingUser.id, payload);
 
-                // Só DEV edita permissão individual, e só manda o que realmente
-                // mudou em relação ao que a tela mostrava quando abriu — ver
-                // initialPermissionsRef.
+                // Só DEV edita permissão individual, e só manda as chaves que o
+                // DEV de fato clicou — ver touchedPermissions.
                 if (currentUser.role === 'dev') {
                     const changed = Object.fromEntries(
-                        Object.entries(permissions).filter(([key, value]) => initialPermissionsRef.current[key] !== value),
+                        Object.entries(permissions).filter(([key]) => touchedPermissions.has(key)),
                     );
                     if (Object.keys(changed).length > 0) {
                         await usersService.updatePermissions(editingUser.id, changed);
@@ -459,7 +463,15 @@ export function Users({ currentUser }: UsersProps) {
                                     <FloatingLabelSelect
                                         label="Função"
                                         value={formData.role}
-                                        onChange={(e) => { setFormData({ ...formData, role: e.target.value as UserRole }); setFormErrors(p => ({ ...p, role: undefined })); }}
+                                        onChange={(e) => {
+                                            const role = e.target.value as UserRole;
+                                            // Troca de Função reseta os checkboxes pro padrão desse papel —
+                                            // uma exceção configurada pro papel antigo não faz sentido
+                                            // continuar aplicada depois de mudar o papel do usuário.
+                                            setFormData({ ...formData, role, permissions: { ...DEFAULT_PERMISSIONS[role] } });
+                                            setTouchedPermissions(new Set());
+                                            setFormErrors(p => ({ ...p, role: undefined }));
+                                        }}
                                         required
                                         error={formErrors.role}
                                     >
@@ -508,9 +520,10 @@ export function Users({ currentUser }: UsersProps) {
                                     </div>
                                     <div className="grid grid-cols-2 gap-2">
                                         {Object.entries(PERMISSION_LABELS).map(([key, label]) => {
-                                            const checked = editingUser
-                                                ? (formData.permissions[key] ?? false)
-                                                : (ROLE_PERMISSIONS[formData.role] ?? []).includes(key);
+                                            // formData.permissions começa (e é resetada a cada troca de
+                                            // Função) igual ao padrão do papel — só passa a divergir se o
+                                            // DEV mexer manualmente num checkbox específico.
+                                            const checked = formData.permissions[key] ?? DEFAULT_PERMISSIONS[formData.role]?.[key] ?? false;
                                             return (
                                                 <label
                                                     key={key}
@@ -520,10 +533,10 @@ export function Users({ currentUser }: UsersProps) {
                                                         type="checkbox"
                                                         checked={checked}
                                                         readOnly={!canEditPermissions}
-                                                        onChange={canEditPermissions ? (e) => setFormData(p => ({
-                                                            ...p,
-                                                            permissions: { ...p.permissions, [key]: e.target.checked },
-                                                        })) : undefined}
+                                                        onChange={canEditPermissions ? (e) => {
+                                                            setFormData(p => ({ ...p, permissions: { ...p.permissions, [key]: e.target.checked } }));
+                                                            setTouchedPermissions(prev => new Set(prev).add(key));
+                                                        } : undefined}
                                                         className={`rounded text-[#0066ff] ${canEditPermissions ? '' : 'cursor-default'}`}
                                                     />
                                                     {label}
