@@ -14,6 +14,12 @@ import { Button } from '@/components/ui/Button';
 
 interface UsersProps {
     currentUser: User;
+    // Chamado quando o DEV edita a PRÓPRIA conta (ex.: trocar de papel pra
+    // testar outro perfil e depois voltar a ser dev) — sem isso, currentUser
+    // (lido do localStorage uma única vez no carregamento da página) fica
+    // desatualizado e telas como esta continuam achando que o usuário ainda
+    // tem o papel antigo até um novo login.
+    onSelfUpdate?: (user: User) => void;
 }
 
 // Espelha EXATAMENTE apps/api/src/modules/users/domain/user-permissions.ts
@@ -63,7 +69,7 @@ const isVisible = (u: User) =>
     ALLOWED_DEPARTMENTS.some(d => (u.department ?? '').toLowerCase() === d) ||
     u.role === 'admin';
 
-export function Users({ currentUser }: UsersProps) {
+export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [users, setUsersState] = useState<User[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
@@ -214,7 +220,7 @@ export function Users({ currentUser }: UsersProps) {
                 };
                 if (formData.password) payload.password = formData.password;
 
-                await usersService.update(editingUser.id, payload);
+                const updatedUser = await usersService.update(editingUser.id, payload);
 
                 // Só DEV edita permissão individual, e só manda as chaves que o
                 // DEV de fato clicou — ver touchedPermissions.
@@ -225,6 +231,14 @@ export function Users({ currentUser }: UsersProps) {
                     if (Object.keys(changed).length > 0) {
                         await usersService.updatePermissions(editingUser.id, changed);
                     }
+                }
+
+                // Editando a própria conta (ex.: voltando de "gestor" pra "dev" após
+                // testar outro perfil) — sem isso currentUser.role fica preso ao valor
+                // lido no carregamento da página, e telas guardadas por papel (como as
+                // permissões abaixo) continuam se comportando como se nada tivesse mudado.
+                if (editingUser.id === currentUser.id) {
+                    onSelfUpdate?.(updatedUser);
                 }
 
                 auditService.create({
