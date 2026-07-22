@@ -22,7 +22,7 @@ const logger = WinstonModule.createLogger({
 // Credentials: true é obrigatório para que o browser envie cookies HTTP-Only cross-origin.
 // Em produção os domínios devem usar HTTPS (requisito de sameSite: 'none').
 function getAllowedOrigins(): string[] {
-  const fromEnv = process.env.FRONTEND_URL;
+  const fromEnv = process.env.FRONTEND_URL_SANDBOX;
   if (fromEnv) return fromEnv.split(',').map((o) => o.trim());
   // Fallback inclui URLs de produção conhecidas e localhost para desenvolvimento
   return [
