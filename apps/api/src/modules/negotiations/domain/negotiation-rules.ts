@@ -1,4 +1,5 @@
 import { NegotiationStatus, CLOSEABLE_STATUSES, ARCHIVABLE_STATUSES } from './negotiation-status';
+import { InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
 
 export function canCloseNegotiation(currentStatus: NegotiationStatus): boolean {
   return CLOSEABLE_STATUSES.includes(currentStatus);
@@ -45,4 +46,16 @@ export function validateInstallments(installments: number, proposedAmount: numbe
     errors.push('Valor mínimo por parcela é R$ 10,00');
   }
   return errors;
+}
+
+// Bloqueia geração de cobrança/link de pagamento enquanto o desconto acima do
+// teto (Setting max_discount_percent_without_approval) não foi aprovado por um
+// MANAGER/DEV/ADMIN — ver CreateNegotiationsUseCase (onde PENDING é setado) e
+// ApproveNegotiationDiscountUseCase (onde é resolvido).
+export function assertDiscountApproved(negotiation: { discountApprovalStatus?: string | null }): void {
+  if (negotiation.discountApprovalStatus === 'PENDING') {
+    throw new InvalidOperationException(
+      'Desconto acima do limite permitido aguardando aprovação de um gestor',
+    );
+  }
 }

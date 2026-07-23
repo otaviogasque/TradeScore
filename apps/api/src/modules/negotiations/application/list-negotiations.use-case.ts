@@ -6,8 +6,20 @@ import { toNegotiationResponse } from '../domain/negotiations.entity';
 export class ListNegotiationsUseCase {
   constructor(private readonly negotiationsRepository: NegotiationsRepository) {}
 
-  async execute(customerId?: string, status?: string, createdById?: string, includeArchived?: boolean) {
-    const negotiations = await this.negotiationsRepository.findAll(customerId, status, createdById, includeArchived);
+  async execute(
+    customerId?: string,
+    status?: string,
+    createdById?: string,
+    includeArchived?: boolean,
+    pendingDiscountApproval?: boolean,
+  ) {
+    const negotiations = await this.negotiationsRepository.findAll(
+      customerId,
+      status,
+      createdById,
+      includeArchived,
+      pendingDiscountApproval,
+    );
     return negotiations.map(toNegotiationResponse);
   }
 

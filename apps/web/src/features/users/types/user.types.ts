@@ -24,6 +24,9 @@ export interface User {
     // é a exceção bruta; effectivePermissions já vem com o padrão do papel aplicado).
     customPermissions?: Partial<Record<PermissionKey, boolean>>;
     effectivePermissions?: Record<PermissionKey, boolean>;
+    // null/ausente = usa o percentual padrão de comissão do sistema. Só
+    // DEV/ADMIN podem editar (ver checagem em UpdateUserUseCase no backend).
+    commissionRate?: number | null;
 }
 
 export interface UserFilters {

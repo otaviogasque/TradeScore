@@ -1,7 +1,7 @@
 ﻿import { api } from '@/lib/api/client';
 
 export const negotiationsService = {
-    list: (params?: { customerId?: string; status?: string }) => {
+    list: (params?: { customerId?: string; status?: string; pendingDiscountApproval?: boolean }) => {
         const query = new URLSearchParams(params as any).toString();
         return api.get(`/negotiations${query ? `?${query}` : ''}`);
     },
@@ -18,6 +18,9 @@ export const negotiationsService = {
     manualApprove: (id: string) => api.post(`/negotiations/${id}/manual-approval`, {}),
 
     archive: (id: string) => api.put(`/negotiations/${id}/archive`, {}),
+
+    reviewDiscountApproval: (id: string, decision: 'approved' | 'rejected') =>
+        api.put(`/negotiations/${id}/discount-approval`, { decision }),
 
     // Soft-delete (reversível — ver listDiscarded/restore abaixo).
     remove: (id: string) => api.delete(`/negotiations/${id}`),

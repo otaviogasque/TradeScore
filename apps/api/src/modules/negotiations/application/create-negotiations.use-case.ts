@@ -2,8 +2,13 @@ import { Injectable, ConflictException, NotFoundException } from '@nestjs/common
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
+import { NotificationsService } from '../../notifications/application/notifications.service';
 import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
+import { toSettingsMap } from '../../settings/domain/settings.entity';
+import { calculateDiscount } from '../domain/negotiation-rules';
+import { resolveMaxDiscountPercent } from '../domain/discount-approval-config';
 
 const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
 
@@ -13,6 +18,8 @@ export class CreateNegotiationsUseCase {
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly customersRepository: CustomersRepository,
     private readonly financialTitlesRepository: FinancialTitlesRepository,
+    private readonly settingsRepository: SettingsRepository,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async execute(dto: CreateNegotiationDto, createdById: string, userRole: string) {
@@ -57,6 +64,15 @@ export class CreateNegotiationsUseCase {
       throw new ConflictException(`Parcelas já cobertas por outra negociação ativa: ${alreadyCovered.join(', ')}`);
     }
 
+    // originalAmount recalculado aqui (mesma soma que createWithInstallments faz)
+    // porque a decisão de exigir aprovação não pode confiar no discountPercent
+    // que o cliente mandou — só no valor real das parcelas selecionadas.
+    const originalAmount = installments.reduce((sum, i) => sum + Number(i.amount), 0);
+    const { discountPercent } = calculateDiscount(originalAmount, dto.proposedAmount);
+    const settings = await this.settingsRepository.findAll();
+    const maxDiscountPercent = resolveMaxDiscountPercent(toSettingsMap(settings));
+    const needsApproval = discountPercent > maxDiscountPercent;
+
     const negotiation = await this.negotiationsRepository.createWithInstallments(
       {
         customerId: dto.customerId,
@@ -67,9 +83,20 @@ export class CreateNegotiationsUseCase {
         discountPercent: dto.discountPercent,
         plannedInstallments: dto.plannedInstallments ?? 1,
         notes: dto.notes,
+        discountApprovalStatus: needsApproval ? 'PENDING' : undefined,
       },
       installments.map((i) => ({ id: i.id, amount: i.amount, financialTitleId: i.financialTitleId })),
     );
+
+    if (needsApproval) {
+      this.notificationsService.notifyManagers(
+        'WARNING',
+        'Desconto acima do limite aguardando aprovação',
+        `${customer.name}: desconto de ${discountPercent.toFixed(2)}% acima do limite de ${maxDiscountPercent}%.`,
+        ['ADMIN', 'MANAGER', 'DEV'],
+      ).catch(() => {});
+    }
+
     return toNegotiationResponse(negotiation);
   }
 }

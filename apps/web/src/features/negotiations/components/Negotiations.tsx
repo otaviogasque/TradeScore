@@ -7,7 +7,7 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { auditService } from '@/features/audit/services/audit.service';
 import { canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
-import { Download, Plus, Archive, ArrowLeft } from 'lucide-react';
+import { Download, Plus, Archive, ArrowLeft, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { NegotiationFilters, AdvancedFilters } from './NegotiationFilters';
 import { NegotiationTable } from './NegotiationTable';
@@ -45,12 +45,16 @@ const STATUS_VALUE_TO_LABEL: Record<string, string> = {
 
 export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, onCreateNegotiation }: NegotiationsProps) {
     const [negotiations, setNegotiationsState] = useState<Negotiation[]>([]);
-    // "discarded" mostra as negociações descartadas (soft-delete) — nunca junto com
-    // as ativas, pra não confundir o que está em uso do que foi removido.
-    const [viewMode, setViewMode] = useState<'active' | 'discarded'>('active');
+    // "discarded" mostra as negociações descartadas (soft-delete); "pending-discount"
+    // mostra só as aguardando aprovação de desconto (MANAGER/DEV/ADMIN) — nunca duas
+    // ao mesmo tempo, pra não confundir o que está em uso do que foi removido/travado.
+    const [viewMode, setViewMode] = useState<'active' | 'discarded' | 'pending-discount'>('active');
 
     const fetchNegotiations = useCallback(() => {
-        const request = viewMode === 'discarded' ? negotiationsService.listDiscarded() : negotiationsService.list();
+        const request =
+            viewMode === 'discarded' ? negotiationsService.listDiscarded()
+            : viewMode === 'pending-discount' ? negotiationsService.list({ pendingDiscountApproval: true })
+            : negotiationsService.list();
         request.then((data: Negotiation[]) => setNegotiationsState(data)).catch(() => {
             toast.error(viewMode === 'discarded' ? 'Erro ao carregar negociações descartadas.' : 'Erro ao carregar negociações.');
         });
@@ -99,6 +103,22 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
             fetchNegotiations();
         } catch {
             toast.error('Erro ao restaurar negociação. Tente novamente.');
+        }
+    };
+
+    const handleReviewDiscount = async (negotiation: Negotiation, decision: 'approved' | 'rejected') => {
+        try {
+            await negotiationsService.reviewDiscountApproval(negotiation.id, decision);
+            toast.success(decision === 'approved' ? 'Desconto aprovado.' : 'Desconto rejeitado.');
+            auditService.create({
+                action: decision === 'approved' ? 'Aprovar Desconto' : 'Rejeitar Desconto',
+                module: 'negociações',
+                entityId: negotiation.id,
+                details: `Desconto da negociação #${negotiation.id.slice(0, 8)} ${decision === 'approved' ? 'aprovado' : 'rejeitado'}.`,
+            });
+            fetchNegotiations();
+        } catch {
+            toast.error('Erro ao revisar aprovação de desconto. Tente novamente.');
         }
     };
 
@@ -228,20 +248,36 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
     // descartar/restaurar só ADMIN/DEV — evita mostrar um botão que vai dar 403.
     const canViewDiscarded = ['admin', 'dev', 'gestor'].includes(currentUser.role);
     const canDeleteOrRestore = ['admin', 'dev'].includes(currentUser.role);
+    // Mesma checagem de @Roles('ADMIN','DEV','MANAGER') em PUT
+    // /negotiations/:id/discount-approval — evita mostrar a aba/botões pra quem
+    // vai receber 403 do backend.
+    const canReviewDiscount = ['admin', 'dev', 'gestor'].includes(currentUser.role);
 
     return (
         <div className="p-8 bg-gray-50 min-h-screen">
             <div className="flex items-center justify-between mb-6">
                 <div>
                     <h1 className="text-gray-900 text-[24px] font-semibold mb-2">
-                        {viewMode === 'discarded' ? 'Negociações Descartadas' : 'Gestão de Negociações'}
+                        {viewMode === 'discarded' ? 'Negociações Descartadas'
+                            : viewMode === 'pending-discount' ? 'Aguardando Aprovação de Desconto'
+                            : 'Gestão de Negociações'}
                     </h1>
                     <p className="text-gray-600">
                         {filteredNegotiations.length} negociação(ões) encontrada(s)
                     </p>
                 </div>
                 <div className="flex gap-3">
-                    {canViewDiscarded && (
+                    {canReviewDiscount && viewMode !== 'discarded' && (
+                        <Button
+                            variant="outline"
+                            size="md"
+                            icon={viewMode === 'pending-discount' ? ArrowLeft : AlertCircle}
+                            onClick={() => { setViewMode(viewMode === 'pending-discount' ? 'active' : 'pending-discount'); setCurrentPage(1); }}
+                        >
+                            {viewMode === 'pending-discount' ? 'Voltar para Ativas' : 'Aguardando Aprovação de Desconto'}
+                        </Button>
+                    )}
+                    {canViewDiscarded && viewMode !== 'pending-discount' && (
                         <Button
                             variant="outline"
                             size="md"
@@ -286,6 +322,8 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                 onViewPaymentLinks={viewMode === 'active' ? onViewPaymentLinks : undefined}
                 onDelete={viewMode === 'active' && canDeleteOrRestore ? handleDelete : undefined}
                 onRestore={viewMode === 'discarded' && canDeleteOrRestore ? handleRestore : undefined}
+                onApproveDiscount={canReviewDiscount ? (neg) => handleReviewDiscount(neg, 'approved') : undefined}
+                onRejectDiscount={canReviewDiscount ? (neg) => handleReviewDiscount(neg, 'rejected') : undefined}
             />
         </div>
     );

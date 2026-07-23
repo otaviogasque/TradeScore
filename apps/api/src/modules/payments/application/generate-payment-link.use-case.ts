@@ -1,14 +1,25 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PaymentsRepository } from '../infra/payments.repository';
+import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import { toPaymentResponse } from '../domain/payments.entity';
 import { calculateDefaultExpiration } from '../domain/payment-rules';
 import { GeneratePaymentLinkDto } from '../presentation/generate-payment-link.dto';
 
 @Injectable()
 export class GeneratePaymentLinkUseCase {
-  constructor(private readonly paymentsRepository: PaymentsRepository) {}
+  constructor(
+    private readonly paymentsRepository: PaymentsRepository,
+    private readonly negotiationsRepository: NegotiationsRepository,
+  ) {}
 
   async execute(dto: GeneratePaymentLinkDto, createdById: string) {
+    const negotiation = await this.negotiationsRepository.findById(dto.negotiationId);
+    if (!negotiation) {
+      throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
+    }
+    assertDiscountApproved(negotiation);
+
     const expiresAt = dto.expiresAt
       ? new Date(dto.expiresAt)
       : calculateDefaultExpiration(dto.expirationDays ?? 7);

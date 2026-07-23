@@ -41,6 +41,7 @@ export class UsersRepository {
     ddi?: string;
     status?: any;
     customPermissions?: any;
+    commissionRate?: number | null;
   }) {
     return this.prisma.user.update({ where: { id }, data });
   }
