@@ -151,6 +151,11 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
   const [titles, setTitles] = useState<FinancialTitle[]>([]);
   const [selectedInstallmentIds, setSelectedInstallmentIds] = useState<Set<string>>(new Set());
+  // Cotação ao vivo, base BRL: fxRates[cur] = quantas unidades de `cur` valem
+  // 1 BRL (BRL=1). null = ainda não carregou / indisponível. Usado só pra
+  // EXIBIR e pro valor enviado à cobrança PayPal — o valor gravado da
+  // negociação continua SEMPRE em R$ (ver toDisplay/toBRL abaixo).
+  const [fxRates, setFxRates] = useState<Partial<Record<PaypalCurrency, number>> | null>(null);
 
   useEffect(() => {
     paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
@@ -162,6 +167,20 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       }).catch(() => {});
     }
   }, [customer.id]);
+
+  // API pública gratuita, sem chave. Falha silenciosa: sem cotação, a troca de
+  // moeda estrangeira é bloqueada (ver o onChange do seletor) e tudo segue em R$.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('https://open.er-api.com/v6/latest/BRL')
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled || d?.result !== 'success' || !d.rates) return;
+        setFxRates({ BRL: 1, USD: d.rates.USD, EUR: d.rates.EUR, GBP: d.rates.GBP });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   // Só parcelas ainda em aberto podem ser negociadas — o backend rejeita qualquer
   // outro status (ver CreateNegotiationsUseCase).
@@ -208,6 +227,27 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
 
   const descontoAplicado = currentDebt - totalNegociado;
   const descontoPercentual = currentDebt > 0 ? (descontoAplicado / currentDebt) * 100 : 0;
+
+  // ── Conversão de moeda (só exibição + valor da cobrança PayPal) ──────────────
+  // O valor "âncora" guardado em cada sim (minEntrance/totalValue/...) é SEMPRE
+  // em R$. toDisplay converte R$→moeda pra mostrar; toBRL converte de volta
+  // quando o operador edita com uma moeda estrangeira selecionada. Sem cotação
+  // (fxRates null) ou em BRL, ambas são identidade — nada muda.
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const toDisplay = (brl: number, cur: PaypalCurrency) =>
+    cur === 'BRL' || !fxRates?.[cur] ? brl : round2(brl * (fxRates[cur] as number));
+  const toBRL = (shown: number, cur: PaypalCurrency) =>
+    cur === 'BRL' || !fxRates?.[cur] ? shown : round2(shown / (fxRates[cur] as number));
+  const formatMoney = (v: number, cur: PaypalCurrency = 'BRL') =>
+    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cur }).format(v ?? 0);
+
+  // O topo (Resumo da Dívida) só converte quando há UMA única moeda estrangeira
+  // em uso nas formas de pagamento — com moedas misturadas não dá pra exibir um
+  // valor único coerente, então mantém R$.
+  const summaryCurrency: PaypalCurrency = useMemo(() => {
+    const foreign = Array.from(new Set(paymentSimulations.map((s) => s.paypalCurrency).filter((c) => c !== 'BRL')));
+    return foreign.length === 1 ? foreign[0] : 'BRL';
+  }, [paymentSimulations]);
 
   const handleAddPaymentMethod = (paymentMethod: PaymentMethod) => {
     const newSimulation: PaymentSimulation = {
@@ -321,9 +361,13 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         // ainda assim viram uma Charge de verdade (gateway=MANUAL), que só é
         // confirmada depois via comprovante validado (ver PaymentLinks.tsx).
         const isManual = catalogPaymentMethod?.type !== 'automatico' || !GATEWAY_CAPABLE_METHODS.includes(method);
+        // Só cartão PayPal automático cobra em moeda estrangeira. O valor e a
+        // moeda enviados andam JUNTOS: ou é (valor convertido + moeda), ou é
+        // (valor em R$ + sem moeda) — nunca valor convertido cobrado como BRL.
+        const isPaypalCard = !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'PAYPAL';
         return {
           method,
-          totalValue: sim.totalValue,
+          totalValue: isPaypalCard ? toDisplay(sim.totalValue, sim.paypalCurrency) : sim.totalValue,
           installments: sim.installments,
           firstDueDate: sim.firstInstallmentDate,
           gateway: isManual
@@ -336,9 +380,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           // checkbox "Recorrente" na coluna Gateway (generatePendingCieloCharge vs.
           // generateCieloRecurringCharge no backend).
           recurring: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' ? sim.cieloRecurring : undefined,
-          // Só faz diferença para method=CREDIT_CARD + gateway=PAYPAL — ver seletor de
-          // moeda na coluna Gateway. Ausente/BRL preserva o comportamento atual.
-          currency: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'PAYPAL' ? sim.paypalCurrency : undefined,
+          // Ausente/BRL preserva o comportamento atual.
+          currency: isPaypalCard ? sim.paypalCurrency : undefined,
         };
       })
       .filter((item): item is NegotiationChargePlanItem => item !== null);
@@ -402,7 +445,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     summary += `🎯 Condições oferecidas:${nl}${nl}`;
 
     paymentSimulations.forEach((sim, index) => {
-      summary += `${index + 1} - 💳 ${sim.installments}x de ${formatCurrency(sim.installmentValue)} via ${sim.paymentMethodName}${nl}${nl}`;
+      const parcela = formatMoney(toDisplay(sim.installmentValue, sim.paypalCurrency), sim.paypalCurrency);
+      summary += `${index + 1} - 💳 ${sim.installments}x de ${parcela} via ${sim.paymentMethodName}${nl}${nl}`;
     });
 
     summary += `⏰ Condições válidas até ${formatDate(validityDate.toISOString())}.${nl}${nl}`;
@@ -488,18 +532,18 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         <div className="grid grid-cols-4 gap-6">
           <div>
             <p className="text-gray-500 text-sm mb-1">Valor Total da Dívida</p>
-            <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>
+            <p className="text-red-600 text-2xl">{formatMoney(toDisplay(currentDebt, summaryCurrency), summaryCurrency)}</p>
           </div>
           <div>
             <p className="text-gray-500 text-sm mb-1">Desconto Aplicado</p>
-            <p className="text-green-600 text-2xl">{formatCurrency(descontoAplicado)}</p>
+            <p className="text-green-600 text-2xl">{formatMoney(toDisplay(descontoAplicado, summaryCurrency), summaryCurrency)}</p>
             {descontoPercentual > 0 && (
               <p className="text-gray-600 text-sm">({descontoPercentual.toFixed(1)}%)</p>
             )}
           </div>
           <div>
             <p className="text-gray-500 text-sm mb-1">Valor para Pagamento</p>
-            <p className="text-blue-600 text-2xl">{formatCurrency(totalNegociado)}</p>
+            <p className="text-blue-600 text-2xl">{formatMoney(toDisplay(totalNegociado, summaryCurrency), summaryCurrency)}</p>
           </div>
           <div>
             <p className="text-gray-500 text-sm mb-1">Total de Parcelas</p>
@@ -573,9 +617,17 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                           {rowGateway === 'PAYPAL' && (
                             <select
                               value={sim.paypalCurrency}
-                              onChange={(e) => handleUpdateSimulation(sim.id, 'paypalCurrency', e.target.value)}
+                              onChange={(e) => {
+                                const cur = e.target.value as PaypalCurrency;
+                                // Sem cotação carregada não dá pra converter — mantém R$ e avisa.
+                                if (cur !== 'BRL' && !fxRates) {
+                                  toast.error('Cotação de câmbio indisponível no momento. Tente novamente em instantes.');
+                                  return;
+                                }
+                                handleUpdateSimulation(sim.id, 'paypalCurrency', cur);
+                              }}
                               className="text-xs border border-gray-300 rounded-md px-1 py-0.5 focus:outline-none focus:border-[#0066ff]"
-                              title='Moeda em que a cobrança é criada no PayPal. O "Valor Total" já deve ser digitado nessa moeda — não há conversão automática.'
+                              title="Moeda da cobrança no PayPal. Os valores são convertidos automaticamente pela cotação do dia; o valor gravado da negociação permanece em R$."
                             >
                               {PAYPAL_CURRENCY_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -598,12 +650,20 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <CurrencyFormattedInput value={sim.minEntrance} onChange={(value) => handleUpdateSimulation(sim.id, 'minEntrance', value)} className="w-24 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]" />
+                      {/* key inclui a moeda: ao trocar, o input remonta e re-exibe
+                          o valor convertido (o componente guarda estado interno). */}
+                      <CurrencyFormattedInput
+                        key={`${sim.id}-minEntrance-${sim.paypalCurrency}`}
+                        value={toDisplay(sim.minEntrance, sim.paypalCurrency)}
+                        onChange={(value) => handleUpdateSimulation(sim.id, 'minEntrance', toBRL(value, sim.paypalCurrency))}
+                        className="w-24 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]"
+                      />
                     </td>
                     <td className="px-4 py-3">
                       <CurrencyFormattedInput
-                        value={sim.totalValue}
-                        onChange={(value) => handleUpdateSimulation(sim.id, 'totalValue', value)}
+                        key={`${sim.id}-totalValue-${sim.paypalCurrency}`}
+                        value={toDisplay(sim.totalValue, sim.paypalCurrency)}
+                        onChange={(value) => handleUpdateSimulation(sim.id, 'totalValue', toBRL(value, sim.paypalCurrency))}
                         className={`w-28 px-2 py-1 border rounded-md focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.proposedAmount ? 'border-red-500' : 'border-gray-300'}`}
                       />
                       {simulationErrors[sim.id]?.proposedAmount && (
@@ -624,7 +684,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         <p className="text-xs text-red-500 mt-1">{simulationErrors[sim.id].installments}</p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-gray-900">{formatCurrency(sim.installmentValue)}</td>
+                    <td className="px-4 py-3 text-gray-900">{formatMoney(toDisplay(sim.installmentValue, sim.paypalCurrency), sim.paypalCurrency)}</td>
                     <td className="px-4 py-3">
                       <DatePicker
                         value={sim.firstInstallmentDate}
