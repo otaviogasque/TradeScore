@@ -4,8 +4,8 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  url       = env("DATABASE_URL_SANDBOX")
+  directUrl = env("DIRECT_URL_SANDBOX")
 }
 
 // ─── Enums ───────────────────────────────────────────────────────────────────
@@ -46,6 +46,12 @@ enum NegotiationStatus {
   AGREED
   CANCELLED
   COMPLETED
+}
+
+enum DiscountApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum PaymentLinkStatus {
@@ -161,7 +167,13 @@ model User {
   // (ver PUT /users/:id/permissions).
   customPermissions Json?
 
+  // Taxa de comissão individual — null cai no DEFAULT_COMMISSION_PERCENTAGE
+  // (ver NegotiationCompletionSideEffectsService). Só DEV/ADMIN podem editar
+  // (mesma checagem de UpdateUserUseCase.canManage).
+  commissionRate Decimal? @db.Decimal(5, 2)
+
   negotiations      Negotiation[]
+  discountApprovalsReviewed Negotiation[] @relation("DiscountApprovedBy")
   activityLogs      ActivityLog[]
   notifications     Notification[]
   customersCreated  Customer[]           @relation("CustomerCreatedBy")
@@ -363,8 +375,17 @@ model Negotiation {
   // o resultado real da negociação (concluída, cancelada, etc.).
   archivedAt          DateTime?
 
+  // Ausente/null = desconto dentro do limite (max_discount_percent_without_approval
+  // em Settings, ver CreateNegotiationsUseCase), não precisou de aprovação. PENDING
+  // bloqueia geração de cobrança/link de pagamento (ver assertDiscountApproved em
+  // negotiation-rules.ts) até um MANAGER/DEV/ADMIN aprovar ou rejeitar.
+  discountApprovalStatus DiscountApprovalStatus?
+  discountApprovedById   String?
+  discountApprovedAt     DateTime?
+
   customer            Customer                 @relation(fields: [customerId], references: [id])
   createdBy           User                     @relation(fields: [createdById], references: [id])
+  discountApprovedBy  User?                    @relation("DiscountApprovedBy", fields: [discountApprovedById], references: [id])
   coveredInstallments NegotiationInstallment[]
   paymentPlan         PaymentPlanInstallment[]
   paymentLinks        PaymentLink[]
@@ -376,6 +397,7 @@ model Negotiation {
 
   @@index([customerId])
   @@index([status])
+  @@index([discountApprovalStatus])
   @@map("negotiations")
 }
 
