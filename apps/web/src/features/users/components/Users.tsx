@@ -94,6 +94,9 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
         phone: '',
         isActive: true,
         permissions: {} as Record<string, boolean>,
+        // string vazia = sem override (usa o percentual padrão do sistema).
+        // Só DEV/ADMIN editam — ver canEditPermissions.
+        commissionRate: '',
     });
     // Só as chaves que o DEV de fato clicou aqui viram exceção salva — nunca
     // um diff contra o snapshot de abertura, porque trocar a Função já reseta
@@ -114,6 +117,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
             phone: user.phone || '',
             isActive: user.status !== 'INACTIVE',
             permissions: { ...(user.effectivePermissions ?? {}) },
+            commissionRate: user.commissionRate != null ? String(user.commissionRate) : '',
         });
         setTouchedPermissions(new Set());
         setFormErrors({});
@@ -124,7 +128,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
         e.preventDefault();
         if (!editingUser) return;
 
-        const { isActive, permissions, ...stringFields } = formData;
+        const { isActive, permissions, commissionRate, ...stringFields } = formData;
         const errors = validateUserForm(stringFields as Record<string, string>);
         if (Object.keys(errors).length > 0) {
             setFormErrors(errors);
@@ -142,6 +146,12 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                 phone: formData.phone || undefined,
                 isActive: formData.isActive,
             };
+
+            // Só DEV/ADMIN editam a taxa individual — outros perfis nem veem o
+            // campo (ver seção "Comissão" abaixo), então nunca mandam essa chave.
+            if (canEditPermissions) {
+                payload.commissionRate = commissionRate.trim() === '' ? null : Number(commissionRate);
+            }
 
             const updatedUser = await usersService.update(editingUser.id, payload);
 
@@ -454,6 +464,22 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                         })}
                                     </div>
                                 </div>
+
+                                {/* Commission rate section — só DEV/ADMIN, mesma checagem do backend */}
+                                {canEditPermissions && (
+                                    <div className="border border-gray-200 rounded-lg p-4">
+                                        <FloatingLabelInput
+                                            label="Taxa de comissão individual (%)"
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            step="0.01"
+                                            value={formData.commissionRate}
+                                            onChange={(e) => setFormData({ ...formData, commissionRate: e.target.value })}
+                                            placeholder="Vazio = usa o percentual padrão do sistema"
+                                        />
+                                    </div>
+                                )}
 
                                 {/* Status section */}
                                 <div className="border border-gray-200 rounded-lg p-4 space-y-3">

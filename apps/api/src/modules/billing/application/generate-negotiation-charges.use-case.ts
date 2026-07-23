@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { ChargeMethod, PaymentGateway, Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import { NegotiationChargePlansRepository } from '../infra/negotiation-charge-plans.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
@@ -60,6 +61,7 @@ export class GenerateNegotiationChargesUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${negotiationId} não encontrada`);
     }
+    assertDiscountApproved(negotiation);
 
     const results = [];
 

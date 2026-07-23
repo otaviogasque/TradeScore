@@ -9,9 +9,14 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
   ) {}
 
-  async notifyManagers(type: string, title: string, message: string): Promise<void> {
+  async notifyManagers(
+    type: string,
+    title: string,
+    message: string,
+    roles: string[] = ['ADMIN', 'MANAGER'],
+  ): Promise<void> {
     const managers = await (this.prisma.user as any).findMany({
-      where: { role: { in: ['ADMIN', 'MANAGER'] }, deletedAt: null },
+      where: { role: { in: roles }, deletedAt: null },
       select: { id: true },
     });
     await Promise.all(

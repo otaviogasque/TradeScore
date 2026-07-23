@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PaymentEventType } from '@prisma/client';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import { CreateChargeDto } from '../presentation/create-charge.dto';
 
 @Injectable()
@@ -16,6 +17,7 @@ export class CreateChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
     }
+    assertDiscountApproved(negotiation);
 
     const events: PaymentEventType[] = ['CHARGE_CREATED'];
     if (dto.method === 'PIX' && (dto.pixCopyPaste || dto.pixQrCode)) {

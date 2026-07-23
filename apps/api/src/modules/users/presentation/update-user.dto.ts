@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 import { FrontendRole } from '../domain/users.entity';
 
 // 'dev' é aceito aqui, mas só DEV pode de fato atribuí-lo — ver a checagem em
@@ -36,4 +36,13 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  // null = remove o override e volta a usar DEFAULT_COMMISSION_PERCENTAGE
+  // (ver NegotiationCompletionSideEffectsService). Só DEV/ADMIN podem setar —
+  // ver checagem em UpdateUserUseCase.execute().
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  commissionRate?: number | null;
 }

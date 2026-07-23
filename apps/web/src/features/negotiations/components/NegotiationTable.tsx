@@ -2,7 +2,7 @@
 
 import { Negotiation, Customer } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
-import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw } from 'lucide-react';
+import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw, Check, X as XIcon } from 'lucide-react';
 
 interface NegotiationTableProps {
     negotiations: Negotiation[];
@@ -18,6 +18,10 @@ interface NegotiationTableProps {
     // os dois ao mesmo tempo.
     onDelete?: (negotiation: Negotiation) => void;
     onRestore?: (negotiation: Negotiation) => void;
+    // Só passados pela aba "Aguardando aprovação de desconto" (MANAGER/DEV/ADMIN) —
+    // ver Negotiations.tsx. Os botões só aparecem quando discountApprovalStatus=PENDING.
+    onApproveDiscount?: (negotiation: Negotiation) => void;
+    onRejectDiscount?: (negotiation: Negotiation) => void;
 }
 
 function getStatusInfo(status: string) {
@@ -53,6 +57,8 @@ export function NegotiationTable({
     onViewPaymentLinks,
     onDelete,
     onRestore,
+    onApproveDiscount,
+    onRejectDiscount,
 }: NegotiationTableProps) {
     const totalPages = Math.ceil(negotiations.length / itemsPerPage);
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -113,6 +119,11 @@ export function NegotiationTable({
                                                 <span className={`inline-block px-3 py-1 rounded-full text-sm ${statusInfo.color}`}>
                                                     {statusInfo.label}
                                                 </span>
+                                                {negotiation.discountApprovalStatus === 'PENDING' && (
+                                                    <span className="block mt-1 px-2 py-0.5 rounded-full text-xs bg-orange-100 text-orange-800 w-fit">
+                                                        Desconto pendente
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="px-6 py-4 text-gray-900">{formatDate(negotiation.createdAt)}</td>
                                             <td className="px-6 py-4">
@@ -169,6 +180,24 @@ export function NegotiationTable({
                                                             title="Restaurar negociação"
                                                         >
                                                             <RotateCcw className="w-4 h-4" />
+                                                        </button>
+                                                    )}
+                                                    {negotiation.discountApprovalStatus === 'PENDING' && onApproveDiscount && (
+                                                        <button
+                                                            onClick={() => onApproveDiscount(negotiation)}
+                                                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg"
+                                                            title="Aprovar desconto"
+                                                        >
+                                                            <Check className="w-4 h-4" />
+                                                        </button>
+                                                    )}
+                                                    {negotiation.discountApprovalStatus === 'PENDING' && onRejectDiscount && (
+                                                        <button
+                                                            onClick={() => onRejectDiscount(negotiation)}
+                                                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                                                            title="Rejeitar desconto"
+                                                        >
+                                                            <XIcon className="w-4 h-4" />
                                                         </button>
                                                     )}
                                                 </div>

@@ -8,12 +8,19 @@ import { completeCoveredInstallmentsTx, revertCoveredInstallmentsTx } from '../d
 export class NegotiationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(customerId?: string, status?: string, createdById?: string, includeArchived = false) {
+  findAll(
+    customerId?: string,
+    status?: string,
+    createdById?: string,
+    includeArchived = false,
+    pendingDiscountApproval = false,
+  ) {
     const where: any = { deletedAt: null };
     if (!includeArchived) where.archivedAt = null;
     if (customerId) where.customerId = customerId;
     if (status) where.status = NEGOTIATION_STATUS_TO_PRISMA[status] ?? status;
     if (createdById) where.createdById = createdById;
+    if (pendingDiscountApproval) where.discountApprovalStatus = 'PENDING';
     return this.prisma.negotiation.findMany({
       where,
       include: {

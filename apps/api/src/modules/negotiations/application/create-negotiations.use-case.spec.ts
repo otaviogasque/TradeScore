@@ -3,6 +3,8 @@ import { CreateNegotiationsUseCase } from './create-negotiations.use-case';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
+import { NotificationsService } from '../../notifications/application/notifications.service';
 
 const mockCustomer = { id: 'cst-001', name: 'João Silva' };
 
@@ -43,6 +45,14 @@ const mockFinancialTitlesRepo: Partial<FinancialTitlesRepository> = {
   findInstallmentsByIds: jest.fn().mockResolvedValue(mockInstallments),
 };
 
+const mockSettingsRepo: Partial<SettingsRepository> = {
+  findAll: jest.fn().mockResolvedValue([]),
+};
+
+const mockNotificationsService: Partial<NotificationsService> = {
+  notifyManagers: jest.fn().mockResolvedValue(undefined),
+};
+
 describe('CreateNegotiationsUseCase', () => {
   let useCase: CreateNegotiationsUseCase;
 
@@ -58,10 +68,13 @@ describe('CreateNegotiationsUseCase', () => {
     (mockFinancialTitlesRepo.findInstallmentsByIds as jest.Mock).mockResolvedValue(mockInstallments);
     (mockRepo.findActiveNegotiationInstallmentIds as jest.Mock).mockResolvedValue([]);
     (mockRepo.findActiveByCustomer as jest.Mock).mockResolvedValue(null);
+    (mockSettingsRepo.findAll as jest.Mock).mockResolvedValue([]);
     useCase = new CreateNegotiationsUseCase(
       mockRepo as NegotiationsRepository,
       mockCustomersRepo as CustomersRepository,
       mockFinancialTitlesRepo as FinancialTitlesRepository,
+      mockSettingsRepo as SettingsRepository,
+      mockNotificationsService as NotificationsService,
     );
   });
 
@@ -146,5 +159,37 @@ describe('CreateNegotiationsUseCase', () => {
 
     await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN')).rejects.toThrow(ConflictException);
     expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+  });
+
+  describe('aprovação de desconto acima do limite', () => {
+    // originalAmount = 1000 + 500 = 1500; proposedAmount = 1200 => desconto de 20%.
+    it('marca discountApprovalStatus=PENDING e notifica gestores quando o desconto excede o teto padrão (15%)', async () => {
+      await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
+
+      expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ discountApprovalStatus: 'PENDING' }),
+        expect.anything(),
+      );
+      expect(mockNotificationsService.notifyManagers).toHaveBeenCalledWith(
+        'WARNING',
+        expect.any(String),
+        expect.any(String),
+        ['ADMIN', 'MANAGER', 'DEV'],
+      );
+    });
+
+    it('não marca aprovação nem notifica quando o desconto está dentro do teto configurado em Settings', async () => {
+      (mockSettingsRepo.findAll as jest.Mock).mockResolvedValue([
+        { key: 'max_discount_percent', value: '25' },
+      ]);
+
+      await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
+
+      expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ discountApprovalStatus: undefined }),
+        expect.anything(),
+      );
+      expect(mockNotificationsService.notifyManagers).not.toHaveBeenCalled();
+    });
   });
 });

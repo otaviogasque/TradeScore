@@ -62,6 +62,9 @@ export class UpdateUserUseCase {
     if (dto.phone !== undefined) data.phone = dto.phone;
     if (dto.ddi !== undefined) data.ddi = dto.ddi;
     if (dto.isActive !== undefined) data.status = dto.isActive ? 'ACTIVE' : 'INACTIVE';
+    // Mesma exceção de papel/permissões: taxa de comissão só é editável por
+    // quem gerencia usuários (DEV/ADMIN), nunca pela auto-restauração TEI.
+    if (dto.commissionRate !== undefined && canManage) data.commissionRate = dto.commissionRate;
 
     const updated = await this.usersRepository.update(id, data);
     // Papel/status mudaram — o cache de 30s do JwtStrategy não pode continuar
