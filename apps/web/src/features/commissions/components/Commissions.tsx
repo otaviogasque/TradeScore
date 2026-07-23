@@ -70,6 +70,16 @@ export function Commissions({ currentUser }: CommissionsProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDate, endDate, selectedUserId]);
 
+  // Só usuários do setor de Cobrança aparecem no filtro — comissão é sobre
+  // negociações, e quem negocia é a Cobrança. Compara sem acento/caixa
+  // ('Cobrança' e 'cobranca' contam igual).
+  const normalizeDept = (d?: string) =>
+    (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const collectionUsers = useMemo(
+    () => users.filter(u => normalizeDept(u.department) === 'cobranca'),
+    [users],
+  );
+
   const totals = useMemo(() => {
     return userCommissions.reduce(
       (acc, curr) => ({
@@ -242,7 +252,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
           {!isOperator && (
             <FloatingLabelSelect label="Usuário" value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
               <option value="all">Todos os usuários</option>
-              {users.map(user => (
+              {collectionUsers.map(user => (
                 <option key={user.id} value={user.id}>{user.name}</option>
               ))}
             </FloatingLabelSelect>
