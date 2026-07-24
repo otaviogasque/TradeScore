@@ -5,7 +5,7 @@ import { User } from '@/types';
 import { useDashboard } from '@/features/dashboard/hooks/useDashboard';
 import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download, Globe, Package, GraduationCap } from 'lucide-react';
+import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -244,25 +244,6 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
               </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      <div className="mt-6">
-        <h2 className="text-gray-900 mb-4 text-base md:text-lg">Novas Visões</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
-          {[
-            { key: 'country', title: 'Dívida por País', icon: Globe },
-            { key: 'product', title: 'Dívida por Produto', icon: Package },
-            { key: 'turma', title: 'Dívida por Turma', icon: GraduationCap },
-          ].map(({ key, title, icon: Icon }) => (
-            <div key={key} className="bg-white rounded-lg shadow border-2 border-dashed border-gray-200 p-4 md:p-6 flex flex-col items-center justify-center text-center min-h-[180px]">
-              <div className="p-3 bg-gray-100 rounded-lg mb-3">
-                <Icon className="w-6 h-6 text-gray-400" />
-              </div>
-              <h3 className="text-gray-700 text-sm md:text-base mb-1">{title}</h3>
-              <span className="text-gray-400 text-xs">Em breve</span>
-            </div>
-          ))}
         </div>
       </div>
     </div>
