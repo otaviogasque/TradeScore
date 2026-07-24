@@ -191,7 +191,7 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
 
     const handleExport = () => {
         if (!canExportFromModule(currentUser.role, 'negotiations')) {
-            alert('Você não tem permissão para exportar dados de negociações.');
+            toast.error('Você não tem permissão para exportar dados de negociações.');
             return;
         }
 

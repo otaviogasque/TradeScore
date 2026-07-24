@@ -321,8 +321,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const handleSaveDraft = async () => {
     if (isSaving) return;
     setHighlightSaveDraft(false);
-    if (selectedInstallmentIds.size === 0) { alert('Selecione pelo menos uma parcela em aberto para negociar.'); return; }
-    if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento.'); return; }
+    if (selectedInstallmentIds.size === 0) { toast.error('Selecione pelo menos uma parcela em aberto para negociar.'); return; }
+    if (paymentSimulations.length === 0) { toast.error('Adicione pelo menos uma forma de pagamento.'); return; }
 
     const newErrors: Record<string, NegotiationFormErrors> = {};
     for (const sim of paymentSimulations) {
@@ -455,7 +455,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     setPaymentSimulations(paymentSimulations.map(sim => {
       if (sim.id !== id) return sim;
       if (sim.discountPercent < 0 || sim.discountPercent > HARD_DISCOUNT_CAP) {
-        alert(`A porcentagem de desconto deve estar entre 0% e ${HARD_DISCOUNT_CAP}%.`);
+        toast.error(`A porcentagem de desconto deve estar entre 0% e ${HARD_DISCOUNT_CAP}%.`);
         return sim;
       }
       const originalValue = sim.originalValue > 0 ? sim.originalValue : sim.totalValue;
@@ -470,7 +470,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   const handleCopyNegotiationSummary = () => {
-    if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento primeiro.'); return; }
+    if (paymentSimulations.length === 0) { toast.error('Adicione pelo menos uma forma de pagamento primeiro.'); return; }
 
     const now = new Date();
     const hour = now.getHours();
@@ -495,7 +495,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     summary += `Att,${nl}${currentUser.name}`;
 
     navigator.clipboard.writeText(summary).then(() => {
-      alert('Resumo copiado!');
+      toast.success('Resumo copiado!');
     }).catch(() => {
       const textarea = document.createElement('textarea');
       textarea.value = summary;
@@ -503,7 +503,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       textarea.select();
       document.execCommand('copy');
       document.body.removeChild(textarea);
-      alert('Resumo copiado!');
+      toast.success('Resumo copiado!');
     });
   };
 

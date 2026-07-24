@@ -4,9 +4,14 @@ import { useState, useEffect } from 'react';
 import { Save, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { FinancialTitle } from '@/features/customers/types/customer.types';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { UpdateFinancialTitlePayload } from '@/features/customers/services/financial-titles.service';
+
+// Mesmo teto de sanidade do modal de criação (CustomerFinancialTitleModal) —
+// sem ele, editar o valor de uma parcela reabre a brecha de "valor infinito".
+const MAX_INSTALLMENT_AMOUNT = 100_000;
 
 interface CustomerFinancialTitleEditModalProps {
     isOpen: boolean;
@@ -27,6 +32,7 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
     const [editableInstallments, setEditableInstallments] = useState<EditableInstallment[]>([]);
     const [paidInstallments, setPaidInstallments] = useState<{ sequenceNumber: number; amount: number | null }[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [amountErrors, setAmountErrors] = useState<Record<string, string>>({});
 
     useEffect(() => {
         if (title) {
@@ -54,11 +60,24 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
 
     const updateInstallment = (id: string, field: 'dueDate' | 'amount', value: string) => {
         setEditableInstallments(prev => prev.map(i => (i.id === id ? { ...i, [field]: value } : i)));
+        if (field === 'amount') setAmountErrors(prev => { const n = { ...prev }; delete n[id]; return n; });
     };
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (isSubmitting) return;
+
+        const errors: Record<string, string> = {};
+        for (const installment of editableInstallments) {
+            const amount = parseFloat(installment.amount);
+            if (isNaN(amount) || amount <= 0) errors[installment.id] = 'Informe um valor válido';
+            else if (amount > MAX_INSTALLMENT_AMOUNT) errors[installment.id] = 'Valor máximo por parcela: R$ 100.000,00';
+        }
+        if (Object.keys(errors).length > 0) {
+            setAmountErrors(errors);
+            return;
+        }
+        setAmountErrors({});
         setIsSubmitting(true);
         const success = await onConfirm(title.id, {
             description: description || undefined,
@@ -95,8 +114,8 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
                             <p className="text-gray-500 text-xs mb-2 uppercase tracking-wide">Parcelas</p>
                             <div className="space-y-3">
                                 {editableInstallments.map(installment => (
-                                    <div key={installment.id} className="grid grid-cols-[2rem_1fr_1fr] gap-3 items-center">
-                                        <span className="text-gray-500 text-sm">{installment.sequenceNumber}ª</span>
+                                    <div key={installment.id} className="grid grid-cols-[2rem_1fr_1fr] gap-3 items-start">
+                                        <span className="text-gray-500 text-sm mt-3">{installment.sequenceNumber}ª</span>
                                         <FloatingLabelInput
                                             label="Vencimento"
                                             type="date"
@@ -104,14 +123,12 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
                                             onChange={(e) => updateInstallment(installment.id, 'dueDate', e.target.value)}
                                             required
                                         />
-                                        <FloatingLabelInput
+                                        <FloatingLabelCurrencyInput
                                             label="Valor"
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
                                             value={installment.amount}
-                                            onChange={(e) => updateInstallment(installment.id, 'amount', e.target.value)}
+                                            onChange={(value) => updateInstallment(installment.id, 'amount', value)}
                                             required
+                                            error={amountErrors[installment.id]}
                                         />
                                     </div>
                                 ))}

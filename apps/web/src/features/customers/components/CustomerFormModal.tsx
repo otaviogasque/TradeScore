@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 
 const COUNTRIES = [
     'Afeganistão', 'África do Sul', 'Albânia', 'Alemanha', 'Andorra', 'Angola', 'Antígua e Barbuda',
@@ -161,6 +162,10 @@ function initFormData(customer: Customer | null) {
 }
 
 const FALLBACK_FOUR = ['Portugal', 'Angola', 'Estados Unidos', 'Japão'];
+
+// Mesmo teto de sanidade usado em CustomerFinancialTitleModal — evita "valor
+// infinito" no cadastro da dívida inicial de inadimplência.
+const MAX_INITIAL_OPEN_AMOUNT = 100_000;
 
 function getTopCountries(customers: Customer[]): string[] {
     const freq: Record<string, number> = {};
@@ -318,6 +323,7 @@ export function CustomerFormModal({
             const dErrors: { date?: string; amount?: string } = {};
             if (!delinquencyDate) dErrors.date = 'Informe a data de início da inadimplência';
             if (!initialOpenAmount || isNaN(parsedAmount) || parsedAmount <= 0) dErrors.amount = 'Informe o valor em aberto';
+            else if (parsedAmount > MAX_INITIAL_OPEN_AMOUNT) dErrors.amount = 'Valor máximo: R$ 100.000,00';
             if (Object.keys(dErrors).length > 0) {
                 setDelinquencyErrors(dErrors);
                 return;
@@ -492,13 +498,10 @@ export function CustomerFormModal({
                                         required
                                         error={delinquencyErrors.date}
                                     />
-                                    <FloatingLabelInput
+                                    <FloatingLabelCurrencyInput
                                         label="Valor em Aberto"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
                                         value={initialOpenAmount}
-                                        onChange={(e) => { setInitialOpenAmount(e.target.value); setDelinquencyErrors(prev => ({ ...prev, amount: undefined })); }}
+                                        onChange={(value) => { setInitialOpenAmount(value); setDelinquencyErrors(prev => ({ ...prev, amount: undefined })); }}
                                         required
                                         error={delinquencyErrors.amount}
                                     />

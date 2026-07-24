@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { PaymentMethod, PaymentMethodType, PaymentMethodMethod, PaymentMethodGateway, PaymentMethodInstallmentDateRule } from '@/types';
 import { Download, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import {
@@ -113,7 +114,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (formData.method === 'cartao_credito' && !formData.gateway) {
-            alert('Selecione um gateway para o método Cartão de Crédito.');
+            toast.error('Selecione um gateway para o método Cartão de Crédito.');
             return;
         }
         setIsSubmitting(true);
@@ -132,7 +133,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                 installmentDateRule: formData.installmentDateRule || undefined,
             });
         } catch {
-            alert('Erro ao salvar forma de pagamento. Tente novamente.');
+            toast.error('Erro ao salvar forma de pagamento. Tente novamente.');
         } finally {
             setIsSubmitting(false);
         }
@@ -206,7 +207,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                 label="Valor Mínimo de Parcela"
                                 type="number"
                                 value={formData.minInstallmentValue}
-                                onChange={(e) => setFormData({ ...formData, minInstallmentValue: Math.max(0, parseFloat(e.target.value) || 0) })}
+                                onChange={(e) => setFormData({ ...formData, minInstallmentValue: Math.min(100_000, Math.max(0, parseFloat(e.target.value) || 0)) })}
                                 required
                             />
                         </div>

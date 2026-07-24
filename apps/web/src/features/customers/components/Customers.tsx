@@ -9,6 +9,7 @@ import { useCustomers } from '@/features/customers/hooks/useCustomers';
 import { canCreateInModule, canDeleteInModule, canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { Users, Plus, Download, Upload, DollarSign, AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
 import { CustomerFilters, AdvancedFilters } from '@/features/customers/components/CustomerFilters';
@@ -286,7 +287,7 @@ export function Customers({
             }
             await refreshCustomers();
         } catch {
-            alert('Erro ao remover o cliente. Tente novamente.');
+            toast.error('Erro ao remover o cliente. Tente novamente.');
         }
     };
 

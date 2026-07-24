@@ -6,6 +6,7 @@ import { paymentMethodsService } from '@/features/payments/services/payment-meth
 import { canCreateInModule, canDeleteInModule, canEditInModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { Plus, CheckCircle, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { PaymentMethodModal, PaymentMethodPayload } from './PaymentMethodModal';
 
@@ -68,7 +69,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
             const updated: PaymentMethod[] = await paymentMethodsService.list();
             setPaymentMethodsState(updated);
         } catch {
-            alert('Erro ao remover a forma de pagamento. Tente novamente.');
+            toast.error('Erro ao remover a forma de pagamento. Tente novamente.');
         }
     };
 

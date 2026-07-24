@@ -6,6 +6,7 @@ import { paymentsService } from '@/features/payments/services/payments.service';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { customersService } from '@/features/customers/services/customers.service';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { MonthlyPaymentsTable, PaymentData } from './MonthlyPaymentsTable';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
@@ -146,7 +147,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                     <Button
                         variant="outline"
                         icon={Download}
-                        onClick={() => alert('Exportar dados em desenvolvimento')}
+                        onClick={() => toast.info('Exportar dados em desenvolvimento')}
                         className="w-full md:w-auto"
                     >
                         Exportar

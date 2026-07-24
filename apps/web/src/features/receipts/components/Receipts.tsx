@@ -118,7 +118,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                                 {formatDate(receipt.uploadedAt)}
                                             </td>
                                             <td className="px-4 py-3">
-                                                <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${statusInfo.color}`}>
+                                                <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1 rounded-full text-xs font-medium ${statusInfo.color}`}>
                                                     <StatusIcon className="w-3 h-3" />
                                                     {statusInfo.label}
                                                 </span>

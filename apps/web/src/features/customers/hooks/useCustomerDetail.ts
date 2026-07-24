@@ -142,7 +142,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 details: `Nota adicionada para: ${customer.name}`,
             });
         } catch {
-            alert('Erro ao salvar nota. Tente novamente.');
+            toast.error('Erro ao salvar nota. Tente novamente.');
         }
     };
 
@@ -228,7 +228,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         } catch {
             // reverte a remoção otimista se o backend rejeitar (ex: status não-terminal)
             setNegotiations(prev => [...prev, negotiation]);
-            alert('Não foi possível arquivar a negociação. Tente novamente.');
+            toast.error('Não foi possível arquivar a negociação. Tente novamente.');
         }
     };
 
@@ -263,7 +263,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             });
             return true;
         } catch {
-            alert('Erro ao editar dívida. Tente novamente.');
+            toast.error('Erro ao editar dívida. Tente novamente.');
             return false;
         }
     };
@@ -280,7 +280,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 details: `Título financeiro #${id.slice(0, 8)} excluído para ${customer.name}.`,
             });
         } catch {
-            alert('Erro ao excluir dívida. Tente novamente.');
+            toast.error('Erro ao excluir dívida. Tente novamente.');
         }
     };
 
@@ -296,7 +296,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             });
             return true;
         } catch {
-            alert('Erro ao restaurar dívida. Tente novamente.');
+            toast.error('Erro ao restaurar dívida. Tente novamente.');
             return false;
         }
     };
@@ -326,7 +326,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             await customersService.deleteNote(customer.id, noteId);
             setApiNotes(prev => prev.filter(n => n.id !== noteId));
         } catch {
-            alert('Erro ao deletar nota. Tente novamente.');
+            toast.error('Erro ao deletar nota. Tente novamente.');
         }
     };
 

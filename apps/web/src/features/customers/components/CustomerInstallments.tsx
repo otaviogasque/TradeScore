@@ -23,7 +23,7 @@ function getStatusBadge(status: string) {
         PENDING: 'Pendente', PAID: 'Pago', OVERDUE: 'Atrasado', RENEGOTIATED: 'Renegociado', CANCELLED: 'Cancelado',
     };
     return (
-        <span className={`px-2 py-1 rounded-full text-xs ${colors[status] || 'bg-gray-100 text-gray-800'}`}>
+        <span className={`whitespace-nowrap px-2 py-1 rounded-full text-xs ${colors[status] || 'bg-gray-100 text-gray-800'}`}>
             {labels[status] || status}
         </span>
     );

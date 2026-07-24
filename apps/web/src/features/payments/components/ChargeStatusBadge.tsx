@@ -23,7 +23,7 @@ export function ChargeStatusBadge({ status }: { status: ChargeStatus }) {
     const badge = CHARGE_STATUS_BADGES[status];
     const Icon = badge.icon;
     return (
-        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs ${badge.className}`}>
+        <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1 rounded-full text-xs ${badge.className}`}>
             <Icon className="w-3 h-3" />
             {badge.label}
         </span>

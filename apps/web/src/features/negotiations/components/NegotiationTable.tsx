@@ -116,11 +116,11 @@ export function NegotiationTable({
                                     return (
                                         <tr key={negotiation.id} className="hover:bg-gray-50">
                                             <td className="px-6 py-4">
-                                                <span className={`inline-block px-3 py-1 rounded-full text-sm ${statusInfo.color}`}>
+                                                <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-sm ${statusInfo.color}`}>
                                                     {statusInfo.label}
                                                 </span>
                                                 {negotiation.discountApprovalStatus === 'PENDING' && (
-                                                    <span className="block mt-1 px-2 py-0.5 rounded-full text-xs bg-orange-100 text-orange-800 w-fit">
+                                                    <span className="block mt-1 whitespace-nowrap px-2 py-0.5 rounded-full text-xs bg-orange-100 text-orange-800 w-fit">
                                                         Desconto pendente
                                                     </span>
                                                 )}

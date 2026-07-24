@@ -129,11 +129,11 @@ export function CustomerNegotiations({
                                             <div>
                                                 <p className="text-gray-500 text-xs mb-1">Status Atual</p>
                                                 <div className="flex flex-col gap-1">
-                                                    <span className={`px-2 py-1 rounded-full text-xs inline-block w-fit ${getNegotiationStatusColor(negotiation.status)}`}>
+                                                    <span className={`whitespace-nowrap px-2 py-1 rounded-full text-xs inline-block w-fit ${getNegotiationStatusColor(negotiation.status)}`}>
                                                         {getNegotiationStatusLabel(negotiation.status)}
                                                     </span>
                                                     {negotiation.createdByName && (
-                                                        <span className="px-2 py-1 rounded-full text-xs inline-block w-fit bg-purple-100 text-purple-800">
+                                                        <span className="whitespace-nowrap px-2 py-1 rounded-full text-xs inline-block w-fit bg-purple-100 text-purple-800">
                                                             {negotiation.createdByName}
                                                         </span>
                                                     )}
@@ -200,7 +200,7 @@ export function CustomerNegotiations({
                                                                 <td className="px-4 py-2 text-gray-900">{formatDate(charge.dueDate)}</td>
                                                                 <td className="px-4 py-2 text-gray-900">{formatCurrency(charge.amount)}</td>
                                                                 <td className="px-4 py-2">
-                                                                    <span className={`px-2 py-0.5 rounded-full text-xs ${getChargeStatusColor(charge.status)}`}>
+                                                                    <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-xs ${getChargeStatusColor(charge.status)}`}>
                                                                         {getChargeStatusLabel(charge.status)}
                                                                     </span>
                                                                 </td>

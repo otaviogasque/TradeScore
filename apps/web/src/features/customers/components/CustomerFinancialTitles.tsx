@@ -106,7 +106,7 @@ export function CustomerFinancialTitles({
                                 <div>
                                     <p className="text-gray-900">{title.description || `Título #${title.id.slice(0, 8)}`}</p>
                                     <div className="flex items-center gap-2 mt-1">
-                                        <span className={`px-2 py-1 rounded-full text-xs ${STATUS_COLORS[title.status] ?? 'bg-gray-100 text-gray-800'}`}>
+                                        <span className={`whitespace-nowrap px-2 py-1 rounded-full text-xs ${STATUS_COLORS[title.status] ?? 'bg-gray-100 text-gray-800'}`}>
                                             {STATUS_LABELS[title.status] ?? title.status}
                                         </span>
                                         <span className="text-gray-500 text-xs">{title.totalInstallments}x</span>

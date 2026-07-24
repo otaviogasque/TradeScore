@@ -297,7 +297,7 @@ function NegotiationSectionCard({
         const badge = badges[status];
         const Icon = badge.icon;
         return (
-            <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs ${badge.className}`}>
+            <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1 rounded-full text-xs ${badge.className}`}>
                 <Icon className="w-3 h-3" />
                 {badge.label}
             </span>
@@ -316,7 +316,7 @@ function NegotiationSectionCard({
                 details: `Link copiado: ${link.nome}`,
             });
         } else {
-            alert('Erro ao copiar link. Por favor, selecione e copie manualmente.');
+            toast.error('Erro ao copiar link. Por favor, selecione e copie manualmente.');
         }
     };
 
@@ -354,7 +354,7 @@ function NegotiationSectionCard({
                 details: `Link compartilhado via WhatsApp: ${link.nome}`,
             });
         } else {
-            alert('Erro ao copiar mensagem. Por favor, tente novamente.');
+            toast.error('Erro ao copiar mensagem. Por favor, tente novamente.');
         }
     };
 

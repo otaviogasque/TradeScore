@@ -110,7 +110,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                         <h1 className="text-gray-900 text-[20px] md:text-[24px] font-semibold truncate">{customer.name}</h1>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 md:gap-3 justify-end">
-                        <span className={`px-3 py-1 rounded-full text-xs md:text-sm ${getStatusColor(customer.status)}`}>
+                        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-xs md:text-sm ${getStatusColor(customer.status)}`}>
                             Status: {getStatusLabel(customer.status)}
                         </span>
                         <Button variant="outline" icon={FileText} onClick={() => setShowNotesModal(true)} className="flex-1 sm:flex-initial">
