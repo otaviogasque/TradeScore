@@ -73,7 +73,7 @@ export function CustomerTable({
                             {customers.map(customer => (
                                 <tr key={customer.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
-                                        <span className={`px-3 py-1 rounded-full text-sm ${getStatusColor(customer.status)}`}>
+                                        <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-sm ${getStatusColor(customer.status)}`}>
                                             {getStatusLabel(customer.status)}
                                         </span>
                                     </td>
@@ -118,7 +118,7 @@ export function CustomerTable({
                         <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
                                 <h3 className="font-semibold text-gray-900 mb-1">{customer.name}</h3>
-                                <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(customer.status)}`}>
+                                <span className={`inline-block whitespace-nowrap px-2 py-1 rounded-full text-xs ${getStatusColor(customer.status)}`}>
                                     {getStatusLabel(customer.status)}
                                 </span>
                             </div>
