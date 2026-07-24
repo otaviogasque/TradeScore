@@ -30,7 +30,7 @@ interface CustomerDetailProps {
 export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: CustomerDetailProps) {
     const {
         negotiations, titles, lockInfo, localReceipts, stickyNotes,
-        installmentStats, minNegotiationValue, currentDebt,
+        installmentStats, minNegotiationValue, currentDebt, statsLoading,
         getDaysOverdue, handleSaveNotes, handleDeleteNote,
         confirmUploadReceipt, handleViewReceipt, handleManualApproval, handleArchiveNegotiation,
         handleCreateFinancialTitle, handleUpdateFinancialTitle, handleDeleteFinancialTitle, handleRestoreFinancialTitle,
@@ -144,16 +144,22 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-6">
                 <div className="bg-white rounded-lg shadow p-6">
                     <p className="text-gray-600 text-sm mb-2">Valor Original dos Títulos</p>
-                    <p className="text-gray-900 text-2xl">{formatCurrency(originalAmount)}</p>
+                    {statsLoading
+                        ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
+                        : <p className="text-gray-900 text-2xl">{formatCurrency(originalAmount)}</p>}
                 </div>
                 <div className="bg-white rounded-lg shadow p-6 border-l-4 border-red-500">
                     <p className="text-gray-600 text-sm mb-2">Dívida Atual</p>
-                    <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>
+                    {statsLoading
+                        ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
+                        : <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>}
                     <p className="text-gray-500 text-xs mt-1">Soma das parcelas em aberto</p>
                 </div>
                 <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
                     <p className="text-gray-600 text-sm mb-2">Negociação Disponível</p>
-                    <p className="text-green-600 text-2xl">{formatCurrency(minNegotiationValue)}</p>
+                    {statsLoading
+                        ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
+                        : <p className="text-green-600 text-2xl">{formatCurrency(minNegotiationValue)}</p>}
                     <p className="text-gray-500 text-xs mt-1">Menor valor disponível</p>
                 </div>
             </div>
@@ -223,7 +229,6 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
             <CustomerInstallments
                 installments={allInstallments}
                 installmentStats={installmentStats}
-                currentDebt={currentDebt}
             />
 
             <CustomerNegotiations

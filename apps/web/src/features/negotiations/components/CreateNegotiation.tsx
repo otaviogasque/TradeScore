@@ -83,6 +83,16 @@ const CATALOG_METHOD_TO_CHARGE_METHOD: Record<string, ChargeMethod | undefined> 
 // de pagamento esteja marcada como "automatico" no catálogo por engano.
 const GATEWAY_CAPABLE_METHODS: ChargeMethod[] = ['PIX', 'BOLETO', 'CREDIT_CARD'];
 
+// Teto ABSOLUTO que o operador consegue digitar no campo de desconto (limite de
+// sanidade). Não confundir com o limite de APROVAÇÃO AUTOMÁTICA (autoApprovalLimit):
+// até esse limite o desconto é aprovado na hora; acima dele a negociação exige
+// aprovação da Líder do Setor de Cobrança (o backend marca discountApprovalStatus =
+// PENDING e notifica os gestores — ver CreateNegotiationsUseCase).
+const HARD_DISCOUNT_CAP = 100;
+// Limite padrão de aprovação automática (%), alinhado ao default do backend
+// (resolveMaxDiscountPercent). Sobrescrito pela config global max_discount_percent.
+const DEFAULT_AUTO_APPROVAL_LIMIT = 15;
+
 const CurrencyFormattedInput = ({
   value,
   onChange,
@@ -140,12 +150,19 @@ const OPEN_INSTALLMENT_STATUSES: Installment['status'][] = ['PENDING', 'OVERDUE'
 
 export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
   const isAdmin = currentUser.role === 'admin';
-  const [maxDiscountPercent, setMaxDiscountPercent] = useState(isAdmin ? 100 : 10);
+  // Limite de aprovação AUTOMÁTICA do desconto. Admin não passa por aprovação.
+  const [autoApprovalLimit, setAutoApprovalLimit] = useState(isAdmin ? HARD_DISCOUNT_CAP : DEFAULT_AUTO_APPROVAL_LIMIT);
 
   const [paymentSimulations, setPaymentSimulations] = useState<PaymentSimulation[]>([]);
   const [simulationErrors, setSimulationErrors] = useState<Record<string, NegotiationFormErrors>>({});
   const [showAddPaymentMethodModal, setShowAddPaymentMethodModal] = useState(false);
   const [savedNegotiationId, setSavedNegotiationId] = useState<string | null>(null);
+  // Destaque temporário no botão "Salvar Rascunho" quando o usuário tenta gerar
+  // links sem ter salvo o rascunho antes (indicação da ação necessária).
+  const [highlightSaveDraft, setHighlightSaveDraft] = useState(false);
+  // Status de aprovação do desconto do rascunho salvo. PENDING bloqueia a geração
+  // de links no backend (assertDiscountApproved) — refletimos isso na UI.
+  const [discountApprovalStatus, setDiscountApprovalStatus] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isGeneratingLinks, setIsGeneratingLinks] = useState(false);
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
@@ -163,7 +180,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     if (!isAdmin) {
       settingsService.getAll().then((settings: Record<string, string>) => {
         const configured = parseFloat(settings['max_discount_percent']);
-        if (!isNaN(configured) && configured >= 0) setMaxDiscountPercent(configured);
+        if (!isNaN(configured) && configured >= 0) setAutoApprovalLimit(configured);
       }).catch(() => {});
     }
   }, [customer.id]);
@@ -303,6 +320,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
 
   const handleSaveDraft = async () => {
     if (isSaving) return;
+    setHighlightSaveDraft(false);
     if (selectedInstallmentIds.size === 0) { alert('Selecione pelo menos uma parcela em aberto para negociar.'); return; }
     if (paymentSimulations.length === 0) { alert('Adicione pelo menos uma forma de pagamento.'); return; }
 
@@ -338,6 +356,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       });
 
       setSavedNegotiationId(created.id);
+      setDiscountApprovalStatus(created.discountApprovalStatus ?? null);
       toast.success('Rascunho salvo com sucesso!');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erro ao salvar negociação. Tente novamente.';
@@ -348,8 +367,21 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   const handleGeneratePaymentLinks = async () => {
-    if (!savedNegotiationId) { toast.error('Por favor, salve a negociação como rascunho primeiro.'); return; }
+    if (!savedNegotiationId) {
+      // Destaca o "Salvar Rascunho" em vez de só desabilitar o botão em silêncio.
+      toast.error('Salve a negociação como rascunho primeiro.');
+      setHighlightSaveDraft(true);
+      setTimeout(() => setHighlightSaveDraft(false), 2500);
+      return;
+    }
     if (isGeneratingLinks) return;
+
+    // Desconto pendente de aprovação bloqueia a geração no backend
+    // (assertDiscountApproved) — avisa o motivo em vez de deixar falhar "no escuro".
+    if (discountApprovalStatus === 'PENDING') {
+      toast.error('Desconto acima do limite aguardando aprovação do líder de cobrança. Os links poderão ser gerados após a aprovação.');
+      return;
+    }
 
     const items = paymentSimulations
       .map((sim): NegotiationChargePlanItem | null => {
@@ -386,34 +418,44 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       })
       .filter((item): item is NegotiationChargePlanItem => item !== null);
 
+    // Nenhuma forma de pagamento válida gerou item de cobrança — avisa em vez de
+    // navegar para uma tela de cobranças vazia sem explicação.
+    if (items.length === 0) {
+      toast.error('Nenhuma forma de pagamento válida para gerar cobrança. Verifique as formas adicionadas.');
+      return;
+    }
+
     setIsGeneratingLinks(true);
     try {
-      if (items.length > 0) {
-        // O backend nunca lança um erro HTTP por item que falhou — captura
-        // internamente e devolve 200 com o motivo em cada resultado (results[].error).
-        // Sem ler isso aqui, a mensagem real do gateway se perdia: a tela só mostrava
-        // um erro genérico (ou nada), e não tinha nenhum log de exceção pra procurar.
-        const results: Array<{ plan: { method: string; status: string }; error?: string }> =
-          await billingService.generateNegotiationCharges(savedNegotiationId, items);
-        const failed = results.filter((r) => r.plan?.status === 'FAILED');
-        failed.forEach((r) => {
-          toast.error(`Falha ao gerar cobrança (${r.plan.method}): ${r.error ?? 'motivo não informado pelo gateway'}`);
-        });
-      }
-    } catch {
-      toast.error('Erro ao gerar cobranças. As formas de pagamento sem cobrança podem ser geradas depois na tela de gerenciamento.');
+      // O backend nunca lança um erro HTTP por item que falhou — captura
+      // internamente e devolve 200 com o motivo em cada resultado (results[].error).
+      // Sem ler isso aqui, a mensagem real do gateway se perdia: a tela só mostrava
+      // um erro genérico (ou nada), e não tinha nenhum log de exceção pra procurar.
+      const results: Array<{ plan: { method: string; status: string }; error?: string }> =
+        await billingService.generateNegotiationCharges(savedNegotiationId, items);
+      const failed = results.filter((r) => r.plan?.status === 'FAILED');
+      failed.forEach((r) => {
+        toast.error(`Falha ao gerar cobrança (${r.plan.method}): ${r.error ?? 'motivo não informado pelo gateway'}`);
+      });
+      if (failed.length === 0) toast.success('Links de pagamento gerados com sucesso!');
+      // Navega para a tela de cobranças mesmo com falhas parciais (o usuário vê o
+      // que foi gerado). Só não navega no erro "duro" tratado no catch abaixo.
+      if (onNavigateToLinks) onNavigateToLinks(savedNegotiationId);
+    } catch (err) {
+      // Erro que aborta toda a geração (ex.: desconto pendente de aprovação).
+      // Mostra a mensagem real (já traduzida pelo interceptor) e NÃO navega, pra
+      // não jogar o usuário numa tela de cobranças vazia sem explicação.
+      toast.error(err instanceof Error ? err.message : 'Erro ao gerar cobranças. Tente novamente.');
     } finally {
       setIsGeneratingLinks(false);
     }
-
-    if (onNavigateToLinks) onNavigateToLinks(savedNegotiationId);
   };
 
   const handleApplyDiscountToSimulation = (id: string) => {
     setPaymentSimulations(paymentSimulations.map(sim => {
       if (sim.id !== id) return sim;
-      if (sim.discountPercent < 0 || sim.discountPercent > maxDiscountPercent) {
-        alert(`A porcentagem de desconto deve estar entre 0% e ${maxDiscountPercent}%.`);
+      if (sim.discountPercent < 0 || sim.discountPercent > HARD_DISCOUNT_CAP) {
+        alert(`A porcentagem de desconto deve estar entre 0% e ${HARD_DISCOUNT_CAP}%.`);
         return sim;
       }
       const originalValue = sim.originalValue > 0 ? sim.originalValue : sim.totalValue;
@@ -700,10 +742,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         <input
                           type="number"
                           min={0}
-                          max={maxDiscountPercent}
+                          max={HARD_DISCOUNT_CAP}
                           step={1}
                           value={sim.discountPercent || ''}
-                          onChange={(e) => handleUpdateSimulation(sim.id, 'discountPercent', Math.min(parseFloat(e.target.value) || 0, maxDiscountPercent))}
+                          onChange={(e) => handleUpdateSimulation(sim.id, 'discountPercent', Math.min(parseFloat(e.target.value) || 0, HARD_DISCOUNT_CAP))}
                           className="w-16 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]"
                           placeholder="0"
                         />
@@ -711,6 +753,11 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                           <Calculator className="w-4 h-4" />
                         </button>
                       </div>
+                      {sim.discountPercent > autoApprovalLimit && (
+                        <p className="text-xs text-amber-600 mt-1 w-40">
+                          Acima de {autoApprovalLimit}% — exige aprovação da Líder do Setor de Cobrança
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <button onClick={() => handleRemoveSimulation(sim.id)} className="text-red-600 hover:text-red-700 transition-colors">
@@ -738,15 +785,28 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           </Button>
           <div className="flex gap-3">
             <Button variant="outline" icon={X} onClick={onBack}>Cancelar</Button>
-            <Button variant="outline" icon={Save} onClick={handleSaveDraft} disabled={isSaving || savedNegotiationId !== null || paymentSimulations.length === 0 || selectedInstallmentIds.size === 0}>
+            <Button
+              variant="outline"
+              icon={Save}
+              onClick={handleSaveDraft}
+              disabled={isSaving || savedNegotiationId !== null || paymentSimulations.length === 0 || selectedInstallmentIds.size === 0}
+              className={highlightSaveDraft ? 'ring-2 ring-[#0066ff] ring-offset-2 animate-pulse' : ''}
+            >
               {isSaving ? 'Salvando...' : savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
             </Button>
-            <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={!savedNegotiationId || isGeneratingLinks}>
+            <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={isGeneratingLinks}>
               {isGeneratingLinks ? 'Gerando cobranças...' : 'Gerar Links de Pagamento'}
             </Button>
           </div>
         </div>
-        {savedNegotiationId && <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>}
+        {savedNegotiationId
+          ? <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>
+          : paymentSimulations.length > 0 && <p className="text-gray-400 text-sm text-right mt-2">Salve o rascunho para habilitar a geração dos links de pagamento.</p>}
+        {savedNegotiationId && discountApprovalStatus === 'PENDING' && (
+          <div className="mt-3 rounded-md bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+            ⏳ Desconto acima do limite <strong>aguardando aprovação do líder de cobrança</strong>. A geração dos links de pagamento fica bloqueada até a aprovação.
+          </div>
+        )}
       </div>
 
       {savedNegotiationId && (

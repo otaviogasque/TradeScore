@@ -116,6 +116,7 @@ export function CustomerNegotiations({
                 >
                     {negotiations.map(negotiation => {
                         const receipt = localReceipts.find(r => r.negotiationId === negotiation.id);
+                        const hasReceipt = !!receipt;
                         const isConcluded = negotiation.status === 'concluido';
                         const canArchive = ARCHIVABLE_STATUSES.includes(negotiation.status);
                         const paymentPlan = negotiation.paymentPlan ?? [];
@@ -233,11 +234,18 @@ export function CustomerNegotiations({
                                             </span>
                                         ) : (
                                             <button
-                                                className="inline-flex items-center gap-2 px-4 py-2 text-green-600 hover:bg-green-50 rounded-md text-sm"
+                                                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm text-green-600 hover:bg-green-50 disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                                                 onClick={() => onManualApproval(negotiation.id)}
+                                                disabled={!hasReceipt}
+                                                title={hasReceipt ? undefined : 'Anexe o comprovante antes de aprovar manualmente'}
                                             >
                                                 <CheckCircle className="w-4 h-4" /> Aprovar Manualmente
                                             </button>
+                                        )}
+                                        {!isConcluded && !hasReceipt && (
+                                            <span className="text-gray-400 text-xs">
+                                                Anexe o comprovante para habilitar a aprovação manual
+                                            </span>
                                         )}
                                         {canArchive && (
                                             <button

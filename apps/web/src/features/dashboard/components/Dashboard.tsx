@@ -5,17 +5,17 @@ import { User } from '@/types';
 import { useDashboard } from '@/features/dashboard/hooks/useDashboard';
 import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Search, Plus, ArrowUp, ArrowDown, Filter, Download, Globe, Package, GraduationCap } from 'lucide-react';
+import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download, Globe, Package, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 interface DashboardProps {
   currentUser: User;
-  onNavigate: (page: string) => void;
   onCreateCustomer: () => void;
 }
 
-export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: DashboardProps) {
+export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   const isOperator = currentUser.role === 'operador';
   const [selectedManager, setSelectedManager] = useState<string>('all');
   const [allUsers, setAllUsers] = useState<any[]>([]);
@@ -98,30 +98,21 @@ export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: Dashboa
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {!isOperator && (
-              <>
-                <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4 text-gray-500" />
-                  <span className="text-gray-600 text-sm whitespace-nowrap">Filtrar por:</span>
-                </div>
-                <select
-                  value={selectedManager}
-                  onChange={(e) => setSelectedManager(e.target.value)}
-                  className="px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent transition-all hover:border-gray-400 min-w-[180px]"
-                >
-                  <option value="all">Todos os Gestores</option>
-                  {managers.map((manager: any) => (
-                    <option key={manager.id} value={manager.id}>{manager.name}</option>
-                  ))}
-                </select>
-              </>
+              <FloatingLabelSelect
+                label="Filtrar por Gestor"
+                value={selectedManager}
+                onChange={(e) => setSelectedManager(e.target.value)}
+                className="min-w-[200px]"
+              >
+                <option value="all">Todos os Gestores</option>
+                {managers.map((manager: any) => (
+                  <option key={manager.id} value={manager.id}>{manager.name}</option>
+                ))}
+              </FloatingLabelSelect>
             )}
             <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 md:flex-initial">
               <span className="hidden sm:inline">Exportar</span>
               <span className="sm:hidden">Exportar</span>
-            </Button>
-            <Button variant="outline" size="md" icon={Search} onClick={() => onNavigate('customers')} className="flex-1 md:flex-initial">
-              <span className="hidden sm:inline">Buscar Aluno</span>
-              <span className="sm:hidden">Buscar</span>
             </Button>
             <Button variant="primary" size="md" icon={Plus} onClick={onCreateCustomer} className="flex-1 md:flex-initial">
               <span className="hidden sm:inline">Nova Inadimplência</span>
@@ -129,12 +120,6 @@ export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: Dashboa
             </Button>
           </div>
         </div>
-
-        {selectedManager !== 'all' && (
-          <p className="text-sm text-gray-500 mt-1">
-            Exibindo dados de {managers.find((m: any) => m.id === selectedManager)?.name}
-          </p>
-        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-6">
@@ -236,22 +221,7 @@ export function Dashboard({ currentUser, onNavigate, onCreateCustomer }: Dashboa
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-        <div className="bg-white rounded-lg shadow p-4 md:p-6">
-          <h3 className="text-gray-700 mb-4 text-sm md:text-base">Alunos por Status</h3>
-          <div className="space-y-3">
-            {statusDistribution.map(status => (
-              <div key={status.name} className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: status.color }} />
-                  <span className="text-gray-600 text-sm">{status.name}</span>
-                </div>
-                <span className="text-gray-900 text-sm md:text-base">{status.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
+      <div className="grid grid-cols-1 gap-4 md:gap-6">
         <div className="bg-white rounded-lg shadow p-4 md:p-6">
           <h3 className="text-gray-700 mb-4 text-sm md:text-base">Desempenho Atual</h3>
           <div className="space-y-4">

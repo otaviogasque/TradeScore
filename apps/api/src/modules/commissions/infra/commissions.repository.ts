@@ -16,9 +16,17 @@ export class CommissionsRepository {
     return this.prisma.negotiation.findMany({
       where,
       include: {
-        createdBy: { select: { id: true, name: true } },
+        // commissionRate: usado para recalcular a comissão PENDENTE com a taxa
+        // atual do usuário (a comissão já paga usa o snapshot em Commission).
+        createdBy: { select: { id: true, name: true, commissionRate: true } },
       },
     });
+  }
+
+  // Comissões já registradas (snapshot no fechamento) das negociações informadas.
+  findCommissionsByNegotiationIds(negotiationIds: string[]) {
+    if (negotiationIds.length === 0) return Promise.resolve([]);
+    return this.prisma.commission.findMany({ where: { negotiationId: { in: negotiationIds } } });
   }
 
   findAllRules() {

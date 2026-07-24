@@ -7,12 +7,15 @@ export class GetCommissionsUseCase {
   constructor(private readonly repo: CommissionsRepository) {}
 
   async execute(startDate?: string, endDate?: string, userId?: string): Promise<UserCommissionSummary[]> {
-    const [negotiations, rules] = await Promise.all([
-      this.repo.findAllNegotiationsSettled(startDate, endDate, userId),
-      this.repo.findAllRules(),
-    ]);
+    const negotiations = await this.repo.findAllNegotiationsSettled(startDate, endDate, userId);
 
-    const ruleMap = new Map<string, number>(rules.map(r => [r.paymentMethod, Number(r.percentage)]));
+    // Comissão já registrada (snapshot no fechamento) por negociação — para as
+    // negociações já pagas, mantemos esse valor; as pendentes recalculam com a
+    // taxa ATUAL do usuário, então alterar o % em Usuários reflete aqui.
+    const storedCommissions = await this.repo.findCommissionsByNegotiationIds(negotiations.map((n: any) => n.id));
+    const commissionByNegotiation = new Map<string, { amount: number; rate: number }>(
+      storedCommissions.map((c: any) => [c.negotiationId, { amount: Number(c.amount), rate: Number(c.rate) }]),
+    );
 
     const byUser = new Map<string, { userName: string; negotiations: any[] }>();
     for (const neg of negotiations) {
@@ -28,15 +31,20 @@ export class GetCommissionsUseCase {
       let totalCommission = 0;
 
       for (const neg of negs) {
-        // Payment method agora vive em FinancialTitle, não em Customer — sem
-        // vínculo direto ainda entre Negotiation e o(s) título(s) cobertos
-        // (NegotiationInstallment), cai no rate padrão até essa cobertura ser
-        // implementada.
-        const paymentMethod = '';
-        const rate = ruleMap.get(paymentMethod) ?? DEFAULT_COMMISSION_PERCENTAGE;
         const recovered = Number(neg.amountRecovered ?? 0);
         totalRecovered += recovered;
-        totalCommission += (recovered * rate) / 100;
+
+        const stored = commissionByNegotiation.get(neg.id);
+        if (stored) {
+          // Já registrada/paga → mantém o valor do fechamento (snapshot).
+          totalCommission += stored.amount;
+        } else {
+          // Pendente → usa a taxa individual ATUAL do usuário (fallback no padrão).
+          const rate = neg.createdBy?.commissionRate != null
+            ? Number(neg.createdBy.commissionRate)
+            : DEFAULT_COMMISSION_PERCENTAGE;
+          totalCommission += (recovered * rate) / 100;
+        }
       }
 
       const effectiveRate =

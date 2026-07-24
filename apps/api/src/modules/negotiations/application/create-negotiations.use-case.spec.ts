@@ -50,8 +50,15 @@ const mockSettingsRepo: Partial<SettingsRepository> = {
 };
 
 const mockNotificationsService: Partial<NotificationsService> = {
+  // Por padrão finge que existe 1 líder de Cobrança notificado — o teste de
+  // fallback sobrescreve para 0.
+  notifySectorLeads: jest.fn().mockResolvedValue(1),
   notifyManagers: jest.fn().mockResolvedValue(undefined),
 };
+
+// A notificação é fire-and-forget (não é await no use case) — flush de microtasks
+// para o encadeamento .then(fallback) rodar antes das asserções.
+const flushMicrotasks = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('CreateNegotiationsUseCase', () => {
   let useCase: CreateNegotiationsUseCase;
@@ -163,18 +170,44 @@ describe('CreateNegotiationsUseCase', () => {
 
   describe('aprovação de desconto acima do limite', () => {
     // originalAmount = 1000 + 500 = 1500; proposedAmount = 1200 => desconto de 20%.
-    it('marca discountApprovalStatus=PENDING e notifica gestores quando o desconto excede o teto padrão (15%)', async () => {
+    it('marca discountApprovalStatus=PENDING e notifica o líder do setor de Cobrança quando o desconto excede o teto padrão (15%)', async () => {
       await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
+      await flushMicrotasks();
 
       expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
         expect.objectContaining({ discountApprovalStatus: 'PENDING' }),
         expect.anything(),
+      );
+      expect(mockNotificationsService.notifySectorLeads).toHaveBeenCalledWith(
+        'WARNING',
+        expect.any(String),
+        expect.any(String),
+        'Cobrança',
+        '/negotiations',
+      );
+      // Havendo líder de Cobrança, não cai no fallback de gestores.
+      expect(mockNotificationsService.notifyManagers).not.toHaveBeenCalled();
+    });
+
+    it('cai no fallback e notifica os gestores quando o setor de Cobrança não tem líder', async () => {
+      (mockNotificationsService.notifySectorLeads as jest.Mock).mockResolvedValueOnce(0);
+
+      await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
+      await flushMicrotasks();
+
+      expect(mockNotificationsService.notifySectorLeads).toHaveBeenCalledWith(
+        'WARNING',
+        expect.any(String),
+        expect.any(String),
+        'Cobrança',
+        '/negotiations',
       );
       expect(mockNotificationsService.notifyManagers).toHaveBeenCalledWith(
         'WARNING',
         expect.any(String),
         expect.any(String),
         ['ADMIN', 'MANAGER', 'DEV'],
+        '/negotiations',
       );
     });
 
@@ -184,11 +217,13 @@ describe('CreateNegotiationsUseCase', () => {
       ]);
 
       await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
+      await flushMicrotasks();
 
       expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
         expect.objectContaining({ discountApprovalStatus: undefined }),
         expect.anything(),
       );
+      expect(mockNotificationsService.notifySectorLeads).not.toHaveBeenCalled();
       expect(mockNotificationsService.notifyManagers).not.toHaveBeenCalled();
     });
   });

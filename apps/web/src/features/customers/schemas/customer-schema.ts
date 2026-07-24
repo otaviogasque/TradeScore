@@ -8,7 +8,8 @@ export function validateCustomerForm(data: Record<string, string>): CustomerForm
 
     if (!data.name?.trim()) errors.name = 'Nome é obrigatório';
 
-    if (data.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors.email = 'E-mail inválido';
+    if (!data.email?.trim()) errors.email = 'E-mail é obrigatório';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors.email = 'E-mail inválido';
 
     if (data.cpfCnpj?.trim()) {
         const digits = data.cpfCnpj.replace(/\D/g, '');

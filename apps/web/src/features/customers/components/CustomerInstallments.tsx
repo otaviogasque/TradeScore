@@ -9,7 +9,6 @@ import { InstallmentStats } from '@/features/customers/hooks/useCustomerDetail';
 interface CustomerInstallmentsProps {
     installments: Installment[];
     installmentStats: InstallmentStats;
-    currentDebt: number;
 }
 
 function getStatusBadge(status: string) {
@@ -30,10 +29,15 @@ function getStatusBadge(status: string) {
     );
 }
 
-export function CustomerInstallments({ installments, installmentStats, currentDebt }: CustomerInstallmentsProps) {
+export function CustomerInstallments({ installments, installmentStats }: CustomerInstallmentsProps) {
     const [showSection, setShowSection] = useState(false);
 
     if (!installments || installments.length === 0) return null;
+
+    // Total em Aberto = tudo que ainda não foi pago (pendente + vencido) menos o
+    // que já foi pago — derivado das mesmas linhas exibidas na tabela.
+    const totalEmAberto =
+        installmentStats.totalPending + installmentStats.totalOverdue - installmentStats.totalPaid;
 
     return (
         <div className="bg-white rounded-lg shadow mb-6">
@@ -80,7 +84,7 @@ export function CustomerInstallments({ installments, installmentStats, currentDe
                                 </tr>
                                 <tr className="bg-gray-50 font-semibold">
                                     <td colSpan={3} className="px-4 py-3 text-gray-900">Total em Aberto</td>
-                                    <td className="px-4 py-3 text-gray-900">{formatCurrency(currentDebt)}</td>
+                                    <td className="px-4 py-3 text-gray-900">{formatCurrency(totalEmAberto)}</td>
                                 </tr>
                             </tbody>
                         </table>

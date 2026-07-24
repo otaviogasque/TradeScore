@@ -22,9 +22,10 @@ import { CustomersModule } from '../customers/customers.module';
 import { FinancialTitlesModule } from '../financial-titles/financial-titles.module';
 import { UsersModule } from '../users/users.module';
 import { SettingsModule } from '../settings/settings.module';
+import { ReceiptsModule } from '../receipts/receipts.module';
 
 @Module({
-  imports: [NotificationsModule, CommissionsModule, CustomersModule, FinancialTitlesModule, UsersModule, SettingsModule],
+  imports: [NotificationsModule, CommissionsModule, CustomersModule, FinancialTitlesModule, UsersModule, SettingsModule, ReceiptsModule],
   controllers: [NegotiationsController],
   providers: [
     CreateNegotiationsUseCase,

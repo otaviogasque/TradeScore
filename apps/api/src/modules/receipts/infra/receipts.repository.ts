@@ -22,6 +22,10 @@ export class ReceiptsRepository {
     return this.prisma.receipt.findUnique({ where: { id } });
   }
 
+  countByNegotiation(negotiationId: string): Promise<number> {
+    return (this.prisma.receipt as any).count({ where: { negotiationId, deletedAt: null } });
+  }
+
   create(data: any) {
     return this.prisma.receipt.create({ data });
   }

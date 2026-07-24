@@ -33,6 +33,8 @@ describe('NegotiationCompletionSideEffectsService', () => {
       'SUCCESS',
       'Acordo fechado',
       expect.stringContaining('Fulano'),
+      ['ADMIN', 'MANAGER'],
+      '/negotiations',
     );
   });
 
@@ -43,6 +45,8 @@ describe('NegotiationCompletionSideEffectsService', () => {
       'SUCCESS',
       'Negociação concluída',
       expect.stringContaining('Fulano'),
+      ['ADMIN', 'MANAGER'],
+      '/negotiations',
     );
   });
 

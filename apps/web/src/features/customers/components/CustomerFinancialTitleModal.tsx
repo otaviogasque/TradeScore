@@ -3,8 +3,26 @@
 import { useState, useEffect } from 'react';
 import { Receipt, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelInput, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { CreateFinancialTitlePayload } from '@/features/customers/services/financial-titles.service';
+
+// Descrições padronizadas mais comuns — o campo aceita selecionar uma destas
+// ou digitar livremente (combobox).
+const DESCRIPTION_OPTIONS = [
+    'Mensalidade em aberto',
+    'Material didático',
+    'Taxa de matrícula',
+    'Rematrícula',
+    'Parcela de curso',
+    'Multa contratual',
+    'Certificação',
+];
+
+// Limites de sanidade (frontend) — evitam estourar o valor total da dívida e o
+// erro genérico do banco. 100.000 × 999 ≈ 99,9 mi, dentro do Decimal(12,2).
+const MAX_INSTALLMENT_AMOUNT = 100_000;
+const MAX_INSTALLMENTS = 999;
 
 interface CustomerFinancialTitleModalProps {
     isOpen: boolean;
@@ -39,14 +57,16 @@ export function CustomerFinancialTitleModal({ isOpen, onClose, onConfirm }: Cust
 
     if (!isOpen) return null;
 
-    const parsedAmount = parseFloat(installmentAmount.replace(',', '.'));
+    const parsedAmount = parseFloat(installmentAmount);
     const parsedInstallments = parseInt(totalInstallments, 10);
     const totalAmount = !isNaN(parsedAmount) && !isNaN(parsedInstallments) ? parsedAmount * parsedInstallments : 0;
 
     const validate = (): boolean => {
         const newErrors: Record<string, string> = {};
         if (isNaN(parsedAmount) || parsedAmount <= 0) newErrors.installmentAmount = 'Informe um valor válido';
+        else if (parsedAmount > MAX_INSTALLMENT_AMOUNT) newErrors.installmentAmount = 'Valor máximo por parcela: R$ 100.000,00';
         if (isNaN(parsedInstallments) || parsedInstallments < 1) newErrors.totalInstallments = 'Informe ao menos 1 parcela';
+        else if (parsedInstallments > MAX_INSTALLMENTS) newErrors.totalInstallments = 'Máximo de 999 parcelas';
         if (!firstDueDate) newErrors.firstDueDate = 'Informe a data de vencimento';
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
@@ -85,22 +105,18 @@ export function CustomerFinancialTitleModal({ isOpen, onClose, onConfirm }: Cust
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-4">
-                        <FloatingLabelInput
+                        <FloatingLabelCombobox
                             label="Descrição"
-                            type="text"
                             value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="Ex: Mensalidade em aberto"
+                            onChange={setDescription}
+                            options={DESCRIPTION_OPTIONS}
                         />
 
                         <div className="grid grid-cols-2 gap-4">
-                            <FloatingLabelInput
+                            <FloatingLabelCurrencyInput
                                 label="Valor da Parcela"
-                                type="number"
-                                step="0.01"
-                                min="0"
                                 value={installmentAmount}
-                                onChange={(e) => setInstallmentAmount(e.target.value)}
+                                onChange={(v) => { setInstallmentAmount(v); setErrors(prev => { const n = { ...prev }; delete n.installmentAmount; return n; }); }}
                                 required
                                 error={errors.installmentAmount}
                             />
@@ -108,9 +124,16 @@ export function CustomerFinancialTitleModal({ isOpen, onClose, onConfirm }: Cust
                                 label="Número de Parcelas"
                                 type="number"
                                 min="1"
+                                max={String(MAX_INSTALLMENTS)}
                                 step="1"
                                 value={totalInstallments}
-                                onChange={(e) => setTotalInstallments(e.target.value)}
+                                onChange={(e) => {
+                                    // Limita a 999 parcelas — sem isso o valor total da dívida
+                                    // podia crescer indefinidamente (ver report do QA).
+                                    const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                                    if (!digits) { setTotalInstallments(''); return; }
+                                    setTotalInstallments(String(Math.min(MAX_INSTALLMENTS, parseInt(digits, 10))));
+                                }}
                                 required
                                 error={errors.totalInstallments}
                             />

@@ -37,9 +37,9 @@ describe('resolveRole', () => {
     });
   });
 
-  // ─── MANAGER (Líder) ────────────────────────────────────────────────────────
+  // ─── MANAGER (Líder e Co-líder) ──────────────────────────────────────────────
 
-  describe('role Líder → MANAGER', () => {
+  describe('role Líder/Co-líder → MANAGER', () => {
     it('retorna MANAGER para role "Líder" exato', () => {
       expect(resolveRole('lider@tradestars.com.br', 'Vendas', 'Líder')).toBe(UserRole.MANAGER);
     });
@@ -48,17 +48,16 @@ describe('resolveRole', () => {
       expect(resolveRole('lider@tradestars.com.br', 'Vendas', '  Líder  ')).toBe(UserRole.MANAGER);
     });
 
-    it('não retorna MANAGER para Co-Líder', () => {
-      expect(resolveRole('x@tradestars.com.br', 'Vendas', 'Co-Líder')).toBe(UserRole.OPERATOR);
+    it('retorna MANAGER para role "Co-líder" (valor usado no TradeSpot)', () => {
+      expect(resolveRole('x@tradestars.com.br', 'Cobrança', 'Co-líder')).toBe(UserRole.MANAGER);
+      expect(resolveRole('x@tradestars.com.br', 'Cobrança', '  Co-líder  ')).toBe(UserRole.MANAGER);
     });
 
-    it('não retorna MANAGER para Co-líder (acento diferente)', () => {
-      expect(resolveRole('x@tradestars.com.br', 'Vendas', 'Co-líder')).toBe(UserRole.OPERATOR);
-    });
-
-    it('não retorna MANAGER para variações de capitalização de Líder', () => {
+    it('é case-sensitive — variações de capitalização caem em OPERATOR', () => {
       expect(resolveRole('x@tradestars.com.br', 'Vendas', 'líder')).toBe(UserRole.OPERATOR);
       expect(resolveRole('x@tradestars.com.br', 'Vendas', 'LÍDER')).toBe(UserRole.OPERATOR);
+      expect(resolveRole('x@tradestars.com.br', 'Vendas', 'Co-Líder')).toBe(UserRole.OPERATOR);
+      expect(resolveRole('x@tradestars.com.br', 'Vendas', 'co-líder')).toBe(UserRole.OPERATOR);
     });
   });
 

@@ -47,6 +47,7 @@ export class ReviewNegotiationDiscountApprovalUseCase {
           type: dto.decision === 'approved' ? 'SUCCESS' : 'WARNING',
           title: copy.title,
           message: `O desconto da negociação com ${(negotiation as any).customer?.name ?? 'cliente'} ${copy.verb}.`,
+          link: '/negotiations',
         })
         .catch(() => {});
     }

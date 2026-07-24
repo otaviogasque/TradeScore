@@ -28,7 +28,7 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
-      `connect-src 'self' http://localhost:3001 ${apiOrigin} https://*.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://viacep.com.br https://nominatim.openstreetmap.org https://api.zippopotam.us`,
+      `connect-src 'self' http://localhost:3001 ${apiOrigin} https://*.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://viacep.com.br https://nominatim.openstreetmap.org https://api.zippopotam.us https://open.er-api.com`,
       "frame-src https://*.firebaseapp.com https://accounts.google.com https://*.google.com",
       "frame-ancestors 'none'",
       "object-src 'none'",

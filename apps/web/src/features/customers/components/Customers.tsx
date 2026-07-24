@@ -40,6 +40,7 @@ const EMPTY_FILTERS: AdvancedFilters = {
     valorMax: '',
     dataInicio: '',
     dataFim: '',
+    somenteVencidos: false,
 };
 
 export function Customers({
@@ -135,9 +136,12 @@ export function Customers({
                 new Date(customer.oldestOverdueDueDate) >= new Date(advancedFilters.dataInicio);
             const matchesDataFim = !advancedFilters.dataFim || !customer.oldestOverdueDueDate ||
                 new Date(customer.oldestOverdueDueDate) <= new Date(advancedFilters.dataFim);
+            // Vencido = tem parcela em atraso (o backend só popula oldestOverdueDueDate
+            // quando há installment OVERDUE).
+            const matchesVencidos = !advancedFilters.somenteVencidos || !!customer.oldestOverdueDueDate;
 
             return matchesSearch && matchesStatus && matchesTag && matchesCountry &&
-                matchesPeriodo && matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim;
+                matchesPeriodo && matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos;
         });
     }, [customers, searchTerm, advancedFilters]);
 
@@ -156,7 +160,8 @@ export function Customers({
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
         !!advancedFilters.dataInicio ||
-        !!advancedFilters.dataFim;
+        !!advancedFilters.dataFim ||
+        advancedFilters.somenteVencidos;
 
     const handleClearFilters = () => {
         setSearchTerm('');
@@ -189,7 +194,9 @@ export function Customers({
     };
 
     const handleEditFromDetail = (customer: Customer) => {
-        setShowDetailView(false);
+        // Mantém a tela de detalhe montada — o modal de edição abre POR CIMA dela.
+        // Antes isso setava showDetailView=false, o que fazia a lista "Gestão de
+        // Inadimplentes" aparecer no fundo em vez do aluno sendo editado.
         setEditingCustomer(customer);
         setEditingFromDetail(true);
         setShowModal(true);
@@ -240,6 +247,7 @@ export function Customers({
     const handleModalClose = () => {
         setShowModal(false);
         setEditingCustomer(null);
+        setEditingFromDetail(false);
     };
 
     const handleBackToDetail = () => {
@@ -282,17 +290,34 @@ export function Customers({
         }
     };
 
+    // Modal de edição/criação — extraído para poder ser exibido tanto sobre a
+    // lista quanto sobre a tela de detalhe do aluno (edição a partir do detalhe).
+    const customerFormModal = showModal ? (
+        <CustomerFormModal
+            editingCustomer={editingCustomer}
+            sellers={sellers}
+            existingCustomers={customers}
+            editingFromDetail={editingFromDetail}
+            onClose={handleModalClose}
+            onSuccess={handleModalSuccess}
+            onBackToDetail={handleBackToDetail}
+        />
+    ) : null;
+
     // Sub-page renders
     if (showDetailView && selectedCustomer) {
         return (
-            <CustomerDetail
-                customer={selectedCustomer}
-                currentUser={currentUser}
-                onBack={handleBackFromDetail}
-                onEdit={handleEditFromDetail}
-                onCreateNegotiation={handleCreateNegotiation}
-                onShowPaymentLinks={handleShowPaymentLinks}
-            />
+            <>
+                <CustomerDetail
+                    customer={selectedCustomer}
+                    currentUser={currentUser}
+                    onBack={handleBackFromDetail}
+                    onEdit={handleEditFromDetail}
+                    onCreateNegotiation={handleCreateNegotiation}
+                    onShowPaymentLinks={handleShowPaymentLinks}
+                />
+                {customerFormModal}
+            </>
         );
     }
 
@@ -404,17 +429,7 @@ export function Customers({
                 onDelete={canDeleteInModule(currentUser.role, 'customers') ? handleDelete : undefined}
             />
 
-            {showModal && (
-                <CustomerFormModal
-                    editingCustomer={editingCustomer}
-                    sellers={sellers}
-                    existingCustomers={customers}
-                    editingFromDetail={editingFromDetail}
-                    onClose={handleModalClose}
-                    onSuccess={handleModalSuccess}
-                    onBackToDetail={handleBackToDetail}
-                />
-            )}
+            {customerFormModal}
 
             {showImportModal && (
                 <CustomerImportModal

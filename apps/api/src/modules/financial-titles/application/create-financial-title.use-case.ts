@@ -15,6 +15,10 @@ export class CreateFinancialTitleUseCase {
     const customer = await this.customersRepository.findById(dto.customerId);
     if (!customer) throw new NotFoundException('Cliente não encontrado');
 
+    // Parcela com vencimento no passado já nasce OVERDUE — sem isso o read model
+    // (deriveCustomerSummary) não marcaria o cliente como vencido, já que não há
+    // job que vire PENDING→OVERDUE por data em lançamentos manuais.
+    const now = new Date();
     const title = await this.financialTitlesRepository.create({
       customerId: dto.customerId,
       description: dto.description,
@@ -23,11 +27,15 @@ export class CreateFinancialTitleUseCase {
       paymentMethod: dto.paymentMethod,
       totalInstallments: dto.totalInstallments,
       totalAmount: dto.totalAmount,
-      installments: dto.installments.map((i) => ({
-        sequenceNumber: i.sequenceNumber,
-        dueDate: new Date(i.dueDate),
-        amount: i.amount,
-      })),
+      installments: dto.installments.map((i) => {
+        const dueDate = new Date(i.dueDate);
+        return {
+          sequenceNumber: i.sequenceNumber,
+          dueDate,
+          amount: i.amount,
+          status: (dueDate < now ? 'OVERDUE' : 'PENDING') as 'PENDING' | 'OVERDUE',
+        };
+      }),
     });
 
     return toFinancialTitleResponse(title);

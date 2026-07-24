@@ -45,16 +45,14 @@ const STATUS_VALUE_TO_LABEL: Record<string, string> = {
 
 export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, onCreateNegotiation }: NegotiationsProps) {
     const [negotiations, setNegotiationsState] = useState<Negotiation[]>([]);
-    // "discarded" mostra as negociações descartadas (soft-delete); "pending-discount"
-    // mostra só as aguardando aprovação de desconto (MANAGER/DEV/ADMIN) — nunca duas
-    // ao mesmo tempo, pra não confundir o que está em uso do que foi removido/travado.
-    const [viewMode, setViewMode] = useState<'active' | 'discarded' | 'pending-discount'>('active');
+    // "discarded" mostra as negociações descartadas (soft-delete). "Aguardando
+    // aprovação de desconto" NÃO é mais uma tela separada — virou um filtro
+    // clicável (onlyPendingDiscount) sobre a própria lista de ativas.
+    const [viewMode, setViewMode] = useState<'active' | 'discarded'>('active');
+    const [onlyPendingDiscount, setOnlyPendingDiscount] = useState(false);
 
     const fetchNegotiations = useCallback(() => {
-        const request =
-            viewMode === 'discarded' ? negotiationsService.listDiscarded()
-            : viewMode === 'pending-discount' ? negotiationsService.list({ pendingDiscountApproval: true })
-            : negotiationsService.list();
+        const request = viewMode === 'discarded' ? negotiationsService.listDiscarded() : negotiationsService.list();
         request.then((data: Negotiation[]) => setNegotiationsState(data)).catch(() => {
             toast.error(viewMode === 'discarded' ? 'Erro ao carregar negociações descartadas.' : 'Erro ao carregar negociações.');
         });
@@ -168,9 +166,16 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
             filtered = filtered.filter(neg => (neg.originalAmount ?? 0) <= max);
         }
 
+        // Filtro "Aguardando Aprovação de Desconto": mostra só as que o backend
+        // marcou como PENDING (desconto acima do limite configurado — 15%). É esse
+        // flag, não um % fixo no front, que define quem precisa de aprovação.
+        if (onlyPendingDiscount) {
+            filtered = filtered.filter(neg => neg.discountApprovalStatus === 'PENDING');
+        }
+
         filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         return filtered;
-    }, [negotiations, searchTerm, advancedFilters, customers]);
+    }, [negotiations, searchTerm, advancedFilters, customers, onlyPendingDiscount]);
 
     const handleSearchChange = (value: string) => {
         setSearchTerm(value);
@@ -258,31 +263,31 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
             <div className="flex items-center justify-between mb-6">
                 <div>
                     <h1 className="text-gray-900 text-[24px] font-semibold mb-2">
-                        {viewMode === 'discarded' ? 'Negociações Descartadas'
-                            : viewMode === 'pending-discount' ? 'Aguardando Aprovação de Desconto'
-                            : 'Gestão de Negociações'}
+                        {viewMode === 'discarded' ? 'Negociações Descartadas' : 'Gestão de Negociações'}
                     </h1>
                     <p className="text-gray-600">
                         {filteredNegotiations.length} negociação(ões) encontrada(s)
                     </p>
                 </div>
                 <div className="flex gap-3">
-                    {canReviewDiscount && viewMode !== 'discarded' && (
+                    {canReviewDiscount && viewMode === 'active' && (
+                        // Toggle Ativado/Desativado (cores invertidas quando ativo) —
+                        // filtra a lista, não navega para outra tela.
                         <Button
-                            variant="outline"
+                            variant={onlyPendingDiscount ? 'primary' : 'outline'}
                             size="md"
-                            icon={viewMode === 'pending-discount' ? ArrowLeft : AlertCircle}
-                            onClick={() => { setViewMode(viewMode === 'pending-discount' ? 'active' : 'pending-discount'); setCurrentPage(1); }}
+                            icon={AlertCircle}
+                            onClick={() => { setOnlyPendingDiscount(v => !v); setCurrentPage(1); }}
                         >
-                            {viewMode === 'pending-discount' ? 'Voltar para Ativas' : 'Aguardando Aprovação de Desconto'}
+                            Aguardando Aprovação de Desconto
                         </Button>
                     )}
-                    {canViewDiscarded && viewMode !== 'pending-discount' && (
+                    {canViewDiscarded && (
                         <Button
                             variant="outline"
                             size="md"
                             icon={viewMode === 'discarded' ? ArrowLeft : Archive}
-                            onClick={() => { setViewMode(viewMode === 'discarded' ? 'active' : 'discarded'); setCurrentPage(1); }}
+                            onClick={() => { setViewMode(viewMode === 'discarded' ? 'active' : 'discarded'); setOnlyPendingDiscount(false); setCurrentPage(1); }}
                         >
                             {viewMode === 'discarded' ? 'Voltar para Ativas' : 'Negociações Descartadas'}
                         </Button>

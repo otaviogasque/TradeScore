@@ -22,16 +22,32 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
   // Parse value to Date object
   const selectedDate = value ? new Date(value + 'T00:00:00') : null;
 
-  // Update calendar position when opened
+  // Update calendar position when opened (e ao rolar/redimensionar, para
+  // acompanhar o botão). Usa coordenadas de VIEWPORT + position:fixed no dropdown:
+  // com position:absolute posicionado no fim do documento, o calendário aumentava
+  // a altura da página e criava um espaço em branco no final (ver report do QA).
   useEffect(() => {
-    if (isOpen && buttonRef.current) {
+    if (!isOpen) return;
+    const CALENDAR_HEIGHT = 360; // estimativa (navegação + dias + botão "Hoje")
+    const updatePosition = () => {
+      if (!buttonRef.current) return;
       const rect = buttonRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      // Abre para cima quando não cabe embaixo e há mais espaço acima.
+      const openUp = spaceBelow < CALENDAR_HEIGHT && rect.top > spaceBelow;
       setCalendarPosition({
-        top: rect.bottom + window.scrollY + 4,
-        left: rect.left + window.scrollX,
-        width: rect.width
+        top: openUp ? Math.max(8, rect.top - CALENDAR_HEIGHT - 4) : rect.bottom + 4,
+        left: rect.left,
+        width: rect.width,
       });
-    }
+    };
+    updatePosition();
+    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', updatePosition);
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
   }, [isOpen]);
 
   // Close picker when clicking outside
@@ -149,7 +165,7 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
         <div 
           ref={calendarRef}
           style={{
-            position: 'absolute',
+            position: 'fixed',
             top: `${calendarPosition.top}px`,
             left: `${calendarPosition.left}px`,
             minWidth: '280px',

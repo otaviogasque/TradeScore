@@ -2,7 +2,6 @@
 
 import { User } from '@/types';
 import { canViewModule } from '@/lib/utils/permissions';
-import { NotificationsPopover } from '@/features/notifications/components/NotificationsPopover';
 import {
     Users,
     CreditCard,
@@ -12,7 +11,6 @@ import {
     LayoutDashboard,
     DollarSign,
     Calendar,
-    Bell,
     ClipboardList,
     TrendingUp,
     LogOut,
@@ -56,7 +54,6 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
         { id: 'payments', label: 'Pagamentos', icon: <Calendar className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'commissions', label: 'Comissões', icon: <TrendingUp className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'payment-methods', label: 'Formas de Pagamento', icon: <CreditCard className="w-5 h-5 flex-shrink-0" />, module: 'payment_methods' },
-        { id: 'notifications', label: 'Notificações', icon: <Bell className="w-5 h-5 flex-shrink-0" />, module: 'notifications' },
         { id: 'users', label: 'Usuários', icon: <UserCog className="w-5 h-5 flex-shrink-0" />, module: 'users' },
         { id: 'audit', label: 'Auditoria', icon: <ClipboardList className="w-5 h-5 flex-shrink-0" />, module: 'audit' },
         { id: 'settings', label: 'Configurações', icon: <Settings className="w-5 h-5 flex-shrink-0" />, module: 'settings' },
@@ -76,23 +73,19 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
             {/* Nav items */}
             <nav className="flex-1 overflow-y-auto scrollbar-hide pt-[16px] pr-[12px] pb-[12px] pl-[12px]">
                 {visibleMenuItems.map(item => (
-                    item.id === 'notifications' ? (
-                        <NotificationsPopover key={item.id} isCollapsed={isCollapsed} />
-                    ) : (
-                        <button
-                            key={item.id}
-                            onClick={() => onNavigate(item.id)}
-                            className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition ${isCollapsed ? 'justify-center' : ''
-                                } ${currentPage === item.id
-                                    ? 'bg-[#111111] text-white'
-                                    : 'text-slate-400 hover:bg-[#101828] hover:text-white'
-                                }`}
-                            title={isCollapsed ? item.label : ''}
-                        >
-                            {item.icon}
-                            {!isCollapsed && <span className="text-sm font-semibold whitespace-nowrap text-[13px]">{item.label}</span>}
-                        </button>
-                    )
+                    <button
+                        key={item.id}
+                        onClick={() => onNavigate(item.id)}
+                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition ${isCollapsed ? 'justify-center' : ''
+                            } ${currentPage === item.id
+                                ? 'bg-[#111111] text-white'
+                                : 'text-slate-400 hover:bg-[#101828] hover:text-white'
+                            }`}
+                        title={isCollapsed ? item.label : ''}
+                    >
+                        {item.icon}
+                        {!isCollapsed && <span className="text-sm font-semibold whitespace-nowrap text-[13px]">{item.label}</span>}
+                    </button>
                 ))}
             </nav>
 

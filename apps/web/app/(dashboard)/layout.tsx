@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthContext } from '@/features/auth/contexts/AuthContext';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { Menu } from 'lucide-react';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -65,9 +66,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 />
             </div>
 
-            <main className="flex-1 overflow-y-auto min-w-0">
-                {children}
-            </main>
+            <div className="flex flex-col flex-1 min-w-0">
+                {/* Barra superior global — sino de notificações fixo à direita,
+                    presente em todas as telas. pl-16 no mobile evita o hambúrguer. */}
+                <header className="flex items-center justify-end h-14 px-4 md:px-6 pl-16 lg:pl-6 border-b border-gray-200 bg-white flex-shrink-0">
+                    <NotificationBell />
+                </header>
+                <main className="flex-1 overflow-y-auto min-w-0">
+                    {children}
+                </main>
+            </div>
         </div>
     );
 }

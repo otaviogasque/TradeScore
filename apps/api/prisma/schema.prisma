@@ -156,6 +156,11 @@ model User {
   phone            String?
   ddi              String?
   department       String?
+  // Marca o LÍDER do setor (department) — no sync, só a role de origem "Líder"
+  // vira true; "Co-líder" também é gestor (MANAGER) mas isSectorLead=false. Usado
+  // para rotear pedidos de aprovação (ex: desconto acima do limite) ao líder do
+  // setor, já que o papel MANAGER sozinho não distingue líder de co-líder.
+  isSectorLead     Boolean    @default(false)
   refreshTokenHash String?
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
@@ -710,6 +715,8 @@ model Notification {
   type      String
   title     String
   message   String
+  // Rota interna de destino ao clicar (ex.: "/negotiations"). Null = sem navegação.
+  link      String?
   read      Boolean   @default(false)
   createdAt DateTime  @default(now())
   deletedAt DateTime?

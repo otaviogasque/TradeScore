@@ -13,6 +13,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "ts-node prisma/seed.ts",
     "sync:users": "ts-node -r tsconfig-paths/register src/scripts/sync-users.ts",
+    "sync:users:sector": "ts-node -r tsconfig-paths/register src/scripts/sync-users-sector.ts",
     "sync:financial-initial-load": "ts-node -r tsconfig-paths/register src/scripts/run-financial-sync-initial-load.ts"
   },
   "prisma": {

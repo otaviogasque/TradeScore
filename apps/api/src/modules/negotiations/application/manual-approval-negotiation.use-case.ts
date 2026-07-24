@@ -5,6 +5,7 @@ import { canManuallyApprove } from '../domain/negotiation-rules';
 import { NegotiationStatus } from '../domain/negotiation-status';
 import { toNegotiationResponse } from '../domain/negotiations.entity';
 import { NegotiationCompletionSideEffectsService } from './negotiation-completion-side-effects.service';
+import { ReceiptsRepository } from '../../receipts/infra/receipts.repository';
 
 // Substitui o antigo comportamento do front (PUT cru setando amountRecovered =
 // proposedAmount / remainingBalance = 0): agora a baixa de fato acontece no
@@ -16,6 +17,7 @@ export class ManualApprovalNegotiationUseCase {
   constructor(
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly completionSideEffects: NegotiationCompletionSideEffectsService,
+    private readonly receiptsRepository: ReceiptsRepository,
   ) {}
 
   async execute(id: string) {
@@ -26,6 +28,16 @@ export class ManualApprovalNegotiationUseCase {
     if (!canManuallyApprove(currentStatus)) {
       throw new InvalidOperationException(
         `Negociação com status '${negotiation.status}' não pode ser aprovada manualmente`,
+      );
+    }
+
+    // Comprovante é obrigatório para aprovação manual — sem ele não há como
+    // comprovar o recebimento que justifica dar baixa na negociação. Validado
+    // aqui (não só na UI) para a regra não poder ser burlada via API direta.
+    const receiptCount = await this.receiptsRepository.countByNegotiation(id);
+    if (receiptCount === 0) {
+      throw new InvalidOperationException(
+        'É necessário anexar um comprovante antes de aprovar manualmente a negociação',
       );
     }
 

@@ -33,6 +33,8 @@ export class UpdatePaymentUseCase {
         'SUCCESS',
         'Pagamento confirmado',
         `Pagamento${valor ? ' de ' + valor : ''} confirmado.`,
+        ['ADMIN', 'MANAGER'],
+        '/payments',
       ).catch(() => {});
     }
 

@@ -4,6 +4,8 @@ import { useState, useRef } from 'react';
 import { Customer } from '@/features/customers/types/customer.types';
 import { User } from '@/features/users/types/user.types';
 import { customersService } from '@/features/customers/services/customers.service';
+import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
+import { formatCurrency } from '@/lib/utils/formatters';
 import { auditService } from '@/features/audit/services/audit.service';
 import { validateCustomerForm, CustomerFormErrors } from '@/features/customers/schemas/customer-schema';
 import { toast } from 'sonner';
@@ -187,6 +189,13 @@ export function CustomerFormModal({
     const [formData, setFormData] = useState(initFormData(editingCustomer));
     const [formErrors, setFormErrors] = useState<CustomerFormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // Só na criação: um aluno só é inadimplente se tiver ao menos uma parcela
+    // vencida, então capturamos a data de início da inadimplência + o valor em
+    // aberto e criamos um título com uma parcela vencida nessa data.
+    const isCreating = !editingCustomer;
+    const [delinquencyDate, setDelinquencyDate] = useState('');
+    const [initialOpenAmount, setInitialOpenAmount] = useState('');
+    const [delinquencyErrors, setDelinquencyErrors] = useState<{ date?: string; amount?: string }>({});
     const [cepLoading, setCepLoading] = useState(false);
     const [cepError, setCepError] = useState('');
     const [cepNote, setCepNote] = useState('');
@@ -302,7 +311,20 @@ export function CustomerFormModal({
             setFormErrors(errors);
             return;
         }
+
+        // Dados da inadimplência são obrigatórios na criação (não na edição).
+        const parsedAmount = parseFloat(initialOpenAmount);
+        if (isCreating) {
+            const dErrors: { date?: string; amount?: string } = {};
+            if (!delinquencyDate) dErrors.date = 'Informe a data de início da inadimplência';
+            if (!initialOpenAmount || isNaN(parsedAmount) || parsedAmount <= 0) dErrors.amount = 'Informe o valor em aberto';
+            if (Object.keys(dErrors).length > 0) {
+                setDelinquencyErrors(dErrors);
+                return;
+            }
+        }
         setFormErrors({});
+        setDelinquencyErrors({});
         setIsSubmitting(true);
 
         const payload = {
@@ -336,11 +358,25 @@ export function CustomerFormModal({
                 toast.success(`Inadimplente ${formData.name} atualizado com sucesso`);
             } else {
                 const newCustomer = await customersService.create(payload);
+                // Cria a dívida inicial: um título com uma parcela vencida na data
+                // de início da inadimplência — é o que faz o cliente aparecer como
+                // inadimplente (openAmount/parcela vencida no read model).
+                try {
+                    await financialTitlesService.create({
+                        customerId: newCustomer.id,
+                        description: 'Inadimplência inicial',
+                        totalInstallments: 1,
+                        totalAmount: parsedAmount,
+                        installments: [{ sequenceNumber: 1, dueDate: delinquencyDate, amount: parsedAmount }],
+                    });
+                } catch {
+                    toast.error('Inadimplente criado, mas não foi possível registrar a dívida inicial. Adicione depois em "Nova Dívida".');
+                }
                 auditService.create({
                     action: 'Criar',
                     module: 'devedores',
                     entityId: newCustomer.id,
-                    details: `Criado novo inadimplente: ${newCustomer.name}`,
+                    details: `Criado novo inadimplente: ${newCustomer.name} (início ${delinquencyDate}, ${formatCurrency(parsedAmount)})`,
                 });
                 toast.success(`Inadimplente ${newCustomer.name} criado com sucesso`);
             }
@@ -394,6 +430,7 @@ export function CustomerFormModal({
                                     type="email"
                                     value={formData.email}
                                     onChange={(e) => setField('email', e.target.value)}
+                                    required
                                     error={formErrors.email}
                                 />
                             </div>
@@ -440,6 +477,37 @@ export function CustomerFormModal({
                                 />
                             </div>
                         </div>
+
+                        {/* Seção Inadimplência — só na criação (um aluno só é
+                            inadimplente se tiver ao menos uma parcela vencida). */}
+                        {isCreating && (
+                            <div>
+                                <h3 className="text-gray-700 mb-4">Dados da Inadimplência</h3>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <FloatingLabelInput
+                                        label="Data de Início da Inadimplência"
+                                        type="date"
+                                        value={delinquencyDate}
+                                        onChange={(e) => { setDelinquencyDate(e.target.value); setDelinquencyErrors(prev => ({ ...prev, date: undefined })); }}
+                                        required
+                                        error={delinquencyErrors.date}
+                                    />
+                                    <FloatingLabelInput
+                                        label="Valor em Aberto"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        value={initialOpenAmount}
+                                        onChange={(e) => { setInitialOpenAmount(e.target.value); setDelinquencyErrors(prev => ({ ...prev, amount: undefined })); }}
+                                        required
+                                        error={delinquencyErrors.amount}
+                                    />
+                                </div>
+                                <p className="text-xs text-gray-400 mt-2">
+                                    Cria uma dívida inicial com uma parcela vencida nessa data. Você pode detalhar/parcelar depois em &quot;Nova Dívida&quot;.
+                                </p>
+                            </div>
+                        )}
 
                         {/* Seção 2: Endereço */}
                         <div>

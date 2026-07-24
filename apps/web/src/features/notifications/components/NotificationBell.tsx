@@ -1,0 +1,127 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Bell, CheckCheck, Check } from 'lucide-react';
+import { useNotifications } from '@/features/notifications/hooks/useNotifications';
+import { formatDate } from '@/lib/utils/formatters';
+
+// Sino de notificações fixo no topo (canto direito), presente em todas as telas
+// via DashboardLayout. Substitui o antigo item no menu lateral, que parecia levar
+// a uma tela mas só abria um popup.
+export function NotificationBell() {
+    const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+    const router = useRouter();
+    const [isOpen, setIsOpen] = useState(false);
+    const [tab, setTab] = useState<'unread' | 'read'>('unread');
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+                setIsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const readCount = notifications.length - unreadCount;
+    const shown = notifications.filter(n => (tab === 'unread' ? !n.read : n.read));
+
+    const handleNotificationClick = (notification: { id: string; read: boolean; link?: string | null }) => {
+        // Clicar marca como lida e navega para a página de origem (quando houver).
+        if (!notification.read) markAsRead(notification.id);
+        if (notification.link) {
+            setIsOpen(false);
+            router.push(notification.link);
+        }
+    };
+
+    return (
+        <div ref={containerRef} className="relative">
+            <button
+                onClick={() => setIsOpen(o => !o)}
+                className="relative p-2 rounded-full text-gray-600 hover:bg-gray-100 transition-colors"
+                title="Notificações"
+            >
+                <Bell className="w-5 h-5" />
+                {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                )}
+            </button>
+
+            {isOpen && (
+                <div className="absolute right-0 mt-2 w-96 max-h-[70vh] flex flex-col bg-white rounded-lg shadow-xl border border-gray-200 z-50">
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+                        <h3 className="text-gray-900 text-[15px] font-semibold">Notificações</h3>
+                        {unreadCount > 0 && (
+                            <button
+                                onClick={markAllAsRead}
+                                className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium"
+                            >
+                                <CheckCheck className="w-3.5 h-3.5" />
+                                Marcar todas como lidas
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Abas Não lidas / Lidas */}
+                    <div className="flex border-b border-gray-200">
+                        {([['unread', 'Não lidas', unreadCount], ['read', 'Lidas', readCount]] as const).map(([key, label, count]) => (
+                            <button
+                                key={key}
+                                onClick={() => setTab(key)}
+                                className={`flex-1 py-2 text-sm font-medium transition-colors border-b-2 ${
+                                    tab === key
+                                        ? 'border-[#0066ff] text-[#0066ff]'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                                }`}
+                            >
+                                {label} ({count})
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="overflow-y-auto">
+                        {shown.length === 0 ? (
+                            <div className="text-center py-12 text-gray-400">
+                                <Bell className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                                <p className="text-sm">{tab === 'unread' ? 'Nenhuma notificação não lida' : 'Nenhuma notificação lida'}</p>
+                            </div>
+                        ) : (
+                            <div className="divide-y divide-gray-100">
+                                {shown.map(notification => (
+                                    <button
+                                        key={notification.id}
+                                        type="button"
+                                        onClick={() => handleNotificationClick(notification)}
+                                        className={`w-full text-left flex items-start gap-3 px-4 py-3 transition-colors hover:bg-gray-50 ${notification.read ? '' : 'bg-blue-50'}`}
+                                    >
+                                        <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${notification.read ? 'bg-gray-300' : 'bg-blue-500'}`} />
+                                        <div className="flex-1 min-w-0">
+                                            {notification.title && (
+                                                <p className={`text-sm ${notification.read ? 'text-gray-700' : 'text-gray-900 font-semibold'}`}>{notification.title}</p>
+                                            )}
+                                            <p className={`text-sm ${notification.read ? 'text-gray-600' : 'text-gray-800'}`}>
+                                                {notification.message}
+                                            </p>
+                                            <p className="text-xs text-gray-400 mt-1">{formatDate(notification.createdAt)}</p>
+                                        </div>
+                                        {!notification.read && (
+                                            <span className="text-blue-500 flex-shrink-0" title="Marcar como lida">
+                                                <Check className="w-4 h-4" />
+                                            </span>
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}

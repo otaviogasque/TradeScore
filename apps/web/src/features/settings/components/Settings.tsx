@@ -11,12 +11,16 @@ interface SettingsProps {
     currentUser: User;
 }
 
-const PREDEFINED_KEYS = [
+const PREDEFINED_KEYS: { key: string; label: string; help?: string }[] = [
     { key: 'company_name', label: 'Nome da Empresa' },
     { key: 'company_cnpj', label: 'CNPJ' },
     { key: 'company_email', label: 'Email de Contato' },
     { key: 'company_phone', label: 'Telefone' },
-    { key: 'max_discount_percent', label: 'Desconto Máximo (%)' },
+    {
+        key: 'max_discount_percent',
+        label: 'Desconto Máximo Aprovado Automaticamente (%)',
+        help: 'Descontos até este percentual são aprovados automaticamente. Acima dele, a negociação exige aprovação do líder do setor de Cobrança antes de gerar cobrança. Não é o teto do desconto (que pode chegar a 100%), e sim o limite da aprovação automática.',
+    },
     { key: 'default_payment_days', label: 'Prazo Padrão de Pagamento (dias)' },
 ];
 
@@ -83,13 +87,15 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
 
             <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-5 mb-6">
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Dados da Empresa</h2>
-                {PREDEFINED_KEYS.map(({ key, label }) => (
-                    <FloatingLabelInput
-                        key={key}
-                        label={label}
-                        value={getValue(key)}
-                        onChange={e => handleChange(key, e.target.value)}
-                    />
+                {PREDEFINED_KEYS.map(({ key, label, help }) => (
+                    <div key={key}>
+                        <FloatingLabelInput
+                            label={label}
+                            value={getValue(key)}
+                            onChange={e => handleChange(key, e.target.value)}
+                        />
+                        {help && <p className="text-xs text-gray-500 mt-1.5">{help}</p>}
+                    </div>
                 ))}
             </div>
 

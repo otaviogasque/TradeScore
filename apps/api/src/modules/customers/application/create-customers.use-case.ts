@@ -52,6 +52,8 @@ export class CreateCustomersUseCase {
       'INFO',
       'Novo cliente cadastrado',
       `${response.name} foi adicionado à base de clientes.`,
+      ['ADMIN', 'MANAGER'],
+      '/customers',
     ).catch(() => {});
     return response;
   }

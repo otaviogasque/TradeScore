@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { toast } from 'sonner';
 import { Customer, FinancialTitle } from '@/features/customers/types/customer.types';
 import { User, Negotiation } from '@/types';
 import { usersService } from '@/features/users/services/users.service';
@@ -38,19 +39,59 @@ interface LocalReceipt {
 export function useCustomerDetail(customer: Customer, currentUser: User, onBack: () => void) {
     const [negotiations, setNegotiations] = useState<Negotiation[]>([]);
     const [titles, setTitles] = useState<FinancialTitle[]>([]);
-    const [localReceipts, setLocalReceipts] = useState<LocalReceipt[]>([]);
+    // Comprovantes enviados nesta sessão (ainda podem não ter voltado do backend)…
+    const [sessionReceipts, setSessionReceipts] = useState<LocalReceipt[]>([]);
+    // …e os já persistidos, carregados do backend ao abrir a tela.
+    const [apiReceipts, setApiReceipts] = useState<any[]>([]);
     const [users, setUsersState] = useState<User[]>([]);
     const [apiNotes, setApiNotes] = useState<ApiNote[]>([]);
     const [lockInfo, setLockInfo] = useState<{ lockedById: string | null; lockedByName: string | null }>({ lockedById: null, lockedByName: null });
     const [approvingIds, setApprovingIds] = useState<Set<string>>(new Set());
+    // Flags de carregamento: sem elas os cards de resumo renderizavam com valores
+    // provisórios (títulos vazios / fallback de negociação) e "corrigiam" sozinhos
+    // ~0.5s depois, quando as chamadas assíncronas retornavam.
+    const [titlesLoaded, setTitlesLoaded] = useState(false);
+    const [negotiationsLoaded, setNegotiationsLoaded] = useState(false);
 
     useEffect(() => {
-        negotiationsService.list({ customerId: customer.id }).then((data: Negotiation[]) => setNegotiations(data)).catch(() => {});
+        setTitlesLoaded(false);
+        setNegotiationsLoaded(false);
+        setApiReceipts([]);
+        setSessionReceipts([]);
+        negotiationsService.list({ customerId: customer.id })
+            .then((data: Negotiation[]) => {
+                setNegotiations(data);
+                // Carrega os comprovantes já persistidos de cada negociação — sem
+                // isso a UI mostrava "Upload" mesmo com comprovante salvo e o
+                // botão de aprovação manual ficava indevidamente bloqueado.
+                Promise.all(
+                    data.map(n => receiptsService.list({ negotiationId: n.id }).catch(() => [])),
+                ).then(lists => setApiReceipts(lists.flat()));
+            })
+            .catch(() => {})
+            .finally(() => setNegotiationsLoaded(true));
         negotiationsService.checkLock(customer.id).then(data => setLockInfo(data)).catch(() => {});
         usersService.listAll().then(data => setUsersState(data)).catch(() => {});
         customersService.listNotes(customer.id).then((data: ApiNote[]) => setApiNotes(data)).catch(() => {});
-        financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {});
+        financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {}).finally(() => setTitlesLoaded(true));
     }, [customer.id]);
+
+    // Comprovantes exibidos = persistidos (backend) + enviados nesta sessão que
+    // ainda não apareceram na listagem do backend (dedupe por id).
+    const localReceipts = useMemo<LocalReceipt[]>(() => {
+        const fromApi: LocalReceipt[] = apiReceipts.map((r: any) => ({
+            id: r.id,
+            negotiationId: r.negotiationId,
+            fileName: r.fileName,
+            fileType: r.mimeType ?? '',
+            fileData: r.fileUrl,
+            uploadedBy: users.find(u => u.id === r.uploadedById)?.name ?? 'Usuário',
+            uploadedAt: r.uploadedAt,
+        }));
+        const apiIds = new Set(fromApi.map(r => r.id));
+        const sessionOnly = sessionReceipts.filter(r => !apiIds.has(r.id));
+        return [...fromApi, ...sessionOnly];
+    }, [apiReceipts, sessionReceipts, users]);
 
     const getDaysOverdue = (dueDate: string | null): number => {
         if (!dueDate) return 0;
@@ -125,7 +166,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             if (apiReceipt?.id) localReceipt.id = apiReceipt.id;
         } catch { /* mantém o id local se a API falhar */ }
 
-        setLocalReceipts(prev => [...prev, localReceipt]);
+        setSessionReceipts(prev => [...prev, localReceipt]);
 
         auditService.create({
             action: 'Upload de Comprovante',
@@ -202,8 +243,10 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 details: `Novo título financeiro criado para ${customer.name} (${payload.totalInstallments}x, total ${payload.totalAmount ?? '-'}).`,
             });
             return true;
-        } catch {
-            alert('Erro ao criar dívida. Tente novamente.');
+        } catch (err) {
+            // Toast (padrão do sistema) com a mensagem real já traduzida pelo
+            // interceptor — antes era um alert genérico que não explicava a causa.
+            toast.error(err instanceof Error ? err.message : 'Erro ao criar dívida. Tente novamente.');
             return false;
         }
     };
@@ -296,6 +339,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         installmentStats,
         minNegotiationValue,
         currentDebt,
+        statsLoading: !titlesLoaded || !negotiationsLoaded,
         approvingIds,
         getDaysOverdue,
         handleSaveNotes,

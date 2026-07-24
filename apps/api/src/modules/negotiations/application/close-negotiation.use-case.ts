@@ -36,6 +36,8 @@ export class CloseNegotiationUseCase {
       'WARNING',
       'Negociação encerrada',
       `Negociação com ${(negotiation as any).customer?.name ?? 'cliente'} foi encerrada${reason ? ': ' + reason : ''}.`,
+      ['ADMIN', 'MANAGER'],
+      '/negotiations',
     ).catch(() => {});
     return response;
   }

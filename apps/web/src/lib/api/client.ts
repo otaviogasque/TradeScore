@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { getFriendlyApiError } from '@/lib/utils/api-errors';
 
 const API_URL = typeof window !== 'undefined' ? '/api' : (process.env.NEXT_PUBLIC_API_URL || 'https://trade-score-api.vercel.app/api');
 
@@ -59,9 +60,11 @@ axiosInstance.interceptors.response.use(
             return axiosInstance(originalRequest);
         }
 
+        // Traduz o erro da API (class-validator vem em inglês) para pt-BR antes
+        // de propagar — assim qualquer toast/mensagem já chega em português.
         const message = error.response?.data
-            ? (typeof error.response.data === 'string' ? error.response.data : JSON.stringify(error.response.data))
-            : error.message;
+            ? getFriendlyApiError(error.response.data)
+            : getFriendlyApiError(error.message);
 
         return Promise.reject(new Error(message));
     },

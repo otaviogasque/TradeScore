@@ -44,10 +44,13 @@ const PERMISSION_LABELS: Record<string, string> = {
     view_reports: 'Visualizar Relatórios',
 };
 
-const ALLOWED_DEPARTMENTS = ['tei', 'cobrança', 'cobranca'];
+// A tela mostra SOMENTE os setores relevantes ao sistema de cobrança
+// (comparados sem acento/caixa) — nada de papel técnico/gestão fora desses setores.
+const normalizeDept = (d?: string) =>
+    (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const ALLOWED_DEPARTMENTS = ['administrativo', 'ceo', 'cobranca', 'financeiro'];
 const isVisible = (u: User) =>
-    ALLOWED_DEPARTMENTS.some(d => (u.department ?? '').toLowerCase() === d) ||
-    u.role === 'admin';
+    ALLOWED_DEPARTMENTS.includes(normalizeDept(u.department));
 
 export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [users, setUsersState] = useState<User[]>([]);

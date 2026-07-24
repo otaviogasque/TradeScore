@@ -54,6 +54,8 @@ export interface AdvancedFilters {
     valorMax: string;
     dataInicio: string;
     dataFim: string;
+    // Somente clientes com parcela vencida (oldestOverdueDueDate != null).
+    somenteVencidos: boolean;
 }
 
 interface CustomerFiltersProps {
@@ -199,6 +201,17 @@ export function CustomerFilters({
                                 </Button>
                             </div>
                         </div>
+
+                        {/* Row 3: toggles */}
+                        <label className="flex items-center gap-2 cursor-pointer w-fit">
+                            <input
+                                type="checkbox"
+                                checked={advancedFilters.somenteVencidos}
+                                onChange={(e) => setFilter('somenteVencidos', e.target.checked)}
+                                className="w-4 h-4 accent-[#0066ff] cursor-pointer"
+                            />
+                            <span className="text-sm text-gray-700">Somente vencidos (com parcela em atraso)</span>
+                        </label>
                     </div>
                 </div>
             )}

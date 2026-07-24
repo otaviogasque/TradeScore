@@ -13,13 +13,19 @@ import { Card } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
-import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { Modal, ModalFooter } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 
 interface CommissionsProps {
   currentUser: User;
 }
+
+// Comissão é paga por mês fechado — o filtro é por Mês + Ano (não por dia).
+const MONTHS = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+];
+const FIRST_YEAR = 2026;
 
 export function Commissions({ currentUser }: CommissionsProps) {
   const isOperator = currentUser.role === 'operador';
@@ -31,7 +37,35 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  // Filtro por período = Mês + Ano. startDate/endDate (enviados à API) são
+  // derivados desses dois campos. '' = "Todos".
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [selectedYear, setSelectedYear] = useState<string>('');
   const [selectedUserId, setSelectedUserId] = useState<string>('all');
+
+  const yearOptions = useMemo(() => {
+    const current = new Date().getFullYear();
+    const years: number[] = [];
+    for (let y = FIRST_YEAR; y <= Math.max(current, FIRST_YEAR); y++) years.push(y);
+    return years;
+  }, []);
+
+  // Deriva o intervalo de datas do mês/ano escolhidos: mês+ano = mês fechado;
+  // só ano = ano inteiro; sem ano = sem filtro de período.
+  useEffect(() => {
+    if (!selectedYear) { setStartDate(''); setEndDate(''); return; }
+    const y = parseInt(selectedYear, 10);
+    if (selectedMonth === '') {
+      setStartDate(`${y}-01-01`);
+      setEndDate(`${y}-12-31`);
+      return;
+    }
+    const m = parseInt(selectedMonth, 10);
+    const lastDay = new Date(y, m + 1, 0).getDate();
+    const mm = String(m + 1).padStart(2, '0');
+    setStartDate(`${y}-${mm}-01`);
+    setEndDate(`${y}-${mm}-${String(lastDay).padStart(2, '0')}`);
+  }, [selectedMonth, selectedYear]);
 
   // Modal de regra
   const [showRuleModal, setShowRuleModal] = useState(false);
@@ -149,12 +183,12 @@ export function Commissions({ currentUser }: CommissionsProps) {
   };
 
   const clearFilters = () => {
-    setStartDate('');
-    setEndDate('');
+    setSelectedMonth('');
+    setSelectedYear('');
     setSelectedUserId('all');
   };
 
-  const hasActiveFilters = startDate || endDate || selectedUserId !== 'all';
+  const hasActiveFilters = !!selectedMonth || !!selectedYear || selectedUserId !== 'all';
 
   return (
     <div className="p-4 md:p-6 max-w-[1400px] mx-auto">
@@ -241,14 +275,19 @@ export function Commissions({ currentUser }: CommissionsProps) {
           <h3 className="text-[16px] font-semibold text-[#202427]">Filtros</h3>
           {hasActiveFilters && <Button variant="ghost" size="sm" onClick={clearFilters}>Limpar Filtros</Button>}
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <DateRangePicker
-            label="Período"
-            startDate={startDate}
-            endDate={endDate}
-            onStartDateChange={setStartDate}
-            onEndDateChange={setEndDate}
-          />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <FloatingLabelSelect label="Mês" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
+            <option value="">Todos os meses</option>
+            {MONTHS.map((name, idx) => (
+              <option key={name} value={String(idx)}>{name}</option>
+            ))}
+          </FloatingLabelSelect>
+          <FloatingLabelSelect label="Ano" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+            <option value="">Todos os anos</option>
+            {yearOptions.map(year => (
+              <option key={year} value={String(year)}>{year}</option>
+            ))}
+          </FloatingLabelSelect>
           {!isOperator && (
             <FloatingLabelSelect label="Usuário" value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
               <option value="all">Todos os usuários</option>

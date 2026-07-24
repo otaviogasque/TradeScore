@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
-import { resolveRole, resolveStatus } from '../../../scripts/resolve-role';
+import { resolveRole, resolveStatus, resolveIsSectorLead } from '../../../scripts/resolve-role';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 import { JWT_USER_CACHE_PREFIX } from '../../auth/infra/jwt.strategy';
 
@@ -32,7 +32,10 @@ export class SyncSpotUsersUseCase {
     private readonly cache: TtlCacheService,
   ) {}
 
-  async execute(): Promise<SyncSpotUsersResult> {
+  // sectorFilter (opcional): quando informado, importa apenas usuários cujo setor
+  // casa (ilike, parcial) — usado pelo script escopado sync:users:sector. Sem ele
+  // o comportamento é o de sempre: sincroniza todos os usuários do Spot.
+  async execute(sectorFilter?: string): Promise<SyncSpotUsersResult> {
     const sourceUrl = process.env.SOURCE_SUPABASE_URL;
     const sourceKey = process.env.SOURCE_SUPABASE_KEY;
     if (!sourceUrl || !sourceKey) {
@@ -40,10 +43,11 @@ export class SyncSpotUsersUseCase {
     }
 
     const supabase = createClient(sourceUrl, sourceKey);
-    const { data: sourceUsers, error } = await supabase
-      .from('user')
-      .select('*')
-      .order('created_at', { ascending: true });
+    let query = supabase.from('user').select('*').order('created_at', { ascending: true });
+    if (sectorFilter?.trim()) {
+      query = query.ilike('sector', `%${sectorFilter.trim()}%`);
+    }
+    const { data: sourceUsers, error } = await query;
 
     if (error) throw new Error(`Falha ao buscar usuários do Spot: ${error.message}`);
     if (!sourceUsers?.length) return { created: 0, updated: 0, skipped: 0 };
@@ -70,6 +74,7 @@ export class SyncSpotUsersUseCase {
         role: resolveRole(email, raw.sector, raw.role),
         status: resolveStatus(email),
         department: raw.sector ?? null,
+        isSectorLead: resolveIsSectorLead(raw.role),
         isNew: !existingSet.has(email),
         passwordHash: undefined as string | undefined,
       };
@@ -89,13 +94,14 @@ export class SyncSpotUsersUseCase {
       records.map((r) =>
         this.prisma.user.upsert({
           where: { email: r.email },
-          update: { name: r.name, role: r.role, status: r.status, department: r.department },
+          update: { name: r.name, role: r.role, status: r.status, department: r.department, isSectorLead: r.isSectorLead },
           create: {
             email: r.email,
             name: r.name,
             role: r.role,
             status: r.status,
             department: r.department,
+            isSectorLead: r.isSectorLead,
             passwordHash: r.passwordHash!,
           },
         }),

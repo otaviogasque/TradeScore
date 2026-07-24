@@ -30,6 +30,8 @@ export class NegotiationCompletionSideEffectsService {
       'SUCCESS',
       copy.title,
       `Negociação com ${negotiation.customer?.name ?? 'cliente'} ${copy.verb}.`,
+      ['ADMIN', 'MANAGER'],
+      '/negotiations',
     ).catch(() => {});
 
     const userId = negotiation.createdById;
