@@ -194,6 +194,10 @@ export function CustomerFormModal({
     const [formData, setFormData] = useState(initFormData(editingCustomer));
     const [formErrors, setFormErrors] = useState<CustomerFormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // Não existe inadimplência futura — a parcela só é "vencida" se a data já
+    // passou (ver CreateFinancialTitleUseCase, que decide OVERDUE/PENDING pela
+    // data). Trava o calendário no dia de hoje e reforça no submit.
+    const todayISO = new Date().toISOString().slice(0, 10);
     // Só na criação: um aluno só é inadimplente se tiver ao menos uma parcela
     // vencida, então capturamos a data de início da inadimplência + o valor em
     // aberto e criamos um título com uma parcela vencida nessa data.
@@ -322,6 +326,9 @@ export function CustomerFormModal({
         if (isCreating) {
             const dErrors: { date?: string; amount?: string } = {};
             if (!delinquencyDate) dErrors.date = 'Informe a data de início da inadimplência';
+            // `max` no input só trava o calendário — reforça aqui pro caso de
+            // digitação manual da data (não existe inadimplência futura).
+            else if (delinquencyDate > todayISO) dErrors.date = 'A data não pode ser no futuro';
             if (!initialOpenAmount || isNaN(parsedAmount) || parsedAmount <= 0) dErrors.amount = 'Informe o valor em aberto';
             else if (parsedAmount > MAX_INITIAL_OPEN_AMOUNT) dErrors.amount = 'Valor máximo: R$ 100.000,00';
             if (Object.keys(dErrors).length > 0) {
@@ -494,6 +501,7 @@ export function CustomerFormModal({
                                         label="Data de Início da Inadimplência"
                                         type="date"
                                         value={delinquencyDate}
+                                        max={todayISO}
                                         onChange={(e) => { setDelinquencyDate(e.target.value); setDelinquencyErrors(prev => ({ ...prev, date: undefined })); }}
                                         required
                                         error={delinquencyErrors.date}
