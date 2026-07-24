@@ -28,7 +28,15 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
     usersService.listAll().then(data => setAllUsers(data)).catch(() => {});
   }, [isOperator]);
 
-  const managers = allUsers.filter((u: any) => u.role === 'admin' || u.role === 'gestor');
+  // Mesmo critério usado no restante do sistema pra identificar o setor de
+  // Cobrança (ver Users.tsx > ALLOWED_DEPARTMENTS / NotificationsService.notifySectorLeads)
+  // — sem isso o filtro listava QUALQUER admin/gestor da empresa, mesmo de
+  // setores sem nenhuma relação com negociação/cobrança (RH, TI, etc.).
+  const normalizeDept = (d?: string) =>
+    (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const managers = allUsers.filter(
+    (u: any) => (u.role === 'admin' || u.role === 'gestor') && normalizeDept(u.department) === 'cobranca',
+  );
 
   const { kpis, chartData, statusDistribution } = useDashboard({
     managerId: selectedManager === 'all' ? undefined : selectedManager,
