@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Bell, CheckCheck, Check } from 'lucide-react';
 import { useNotifications } from '@/features/notifications/hooks/useNotifications';
@@ -15,10 +16,36 @@ export function NotificationBell() {
     const [isOpen, setIsOpen] = useState(false);
     const [tab, setTab] = useState<'unread' | 'read'>('unread');
     const containerRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    // Posição do painel (viewport). O painel é renderizado via PORTAL no body com
+    // position:fixed — assim ele nunca fica preso a um stacking context nem é
+    // sobreposto pelos gráficos (recharts) do Dashboard, que causavam o painel
+    // "sumir"/ficar transparente quando ele ficava dentro do fluxo da página.
+    const [panelPos, setPanelPos] = useState<{ top: number; right: number } | null>(null);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const updatePosition = () => {
+            if (!buttonRef.current) return;
+            const rect = buttonRef.current.getBoundingClientRect();
+            setPanelPos({ top: rect.bottom + 8, right: Math.max(8, window.innerWidth - rect.right) });
+        };
+        updatePosition();
+        window.addEventListener('scroll', updatePosition, true);
+        window.addEventListener('resize', updatePosition);
+        return () => {
+            window.removeEventListener('scroll', updatePosition, true);
+            window.removeEventListener('resize', updatePosition);
+        };
+    }, [isOpen]);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+            const target = event.target as Node;
+            const outsideButton = containerRef.current && !containerRef.current.contains(target);
+            const outsidePanel = panelRef.current && !panelRef.current.contains(target);
+            if (outsideButton && (outsidePanel || !panelRef.current)) {
                 setIsOpen(false);
             }
         };
@@ -41,6 +68,7 @@ export function NotificationBell() {
     return (
         <div ref={containerRef} className="relative">
             <button
+                ref={buttonRef}
                 onClick={() => setIsOpen(o => !o)}
                 className="relative p-2 rounded-full text-gray-600 hover:bg-gray-100 transition-colors"
                 title="Notificações"
@@ -53,8 +81,11 @@ export function NotificationBell() {
                 )}
             </button>
 
-            {isOpen && (
-                <div className="absolute right-0 mt-2 w-96 max-h-[70vh] flex flex-col bg-white rounded-lg shadow-xl border border-gray-200 z-50">
+            {isOpen && panelPos && createPortal(
+                <div
+                    ref={panelRef}
+                    style={{ position: 'fixed', top: panelPos.top, right: panelPos.right, zIndex: 9999 }}
+                    className="w-96 max-h-[70vh] flex flex-col bg-white rounded-lg shadow-xl border border-gray-200">
                     <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
                         <h3 className="text-gray-900 text-[15px] font-semibold">Notificações</h3>
                         {unreadCount > 0 && (
@@ -120,7 +151,8 @@ export function NotificationBell() {
                             </div>
                         )}
                     </div>
-                </div>
+                </div>,
+                document.body,
             )}
         </div>
     );
