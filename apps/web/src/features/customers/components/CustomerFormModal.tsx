@@ -511,6 +511,7 @@ export function CustomerFormModal({
                                         value={initialOpenAmount}
                                         onChange={(value) => { setInitialOpenAmount(value); setDelinquencyErrors(prev => ({ ...prev, amount: undefined })); }}
                                         required
+                                        max={MAX_INITIAL_OPEN_AMOUNT}
                                         error={delinquencyErrors.amount}
                                     />
                                 </div>

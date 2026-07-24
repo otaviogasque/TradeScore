@@ -128,6 +128,7 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
                                             value={installment.amount}
                                             onChange={(value) => updateInstallment(installment.id, 'amount', value)}
                                             required
+                                            max={MAX_INSTALLMENT_AMOUNT}
                                             error={amountErrors[installment.id]}
                                         />
                                     </div>

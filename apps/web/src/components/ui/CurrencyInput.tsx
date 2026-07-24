@@ -10,6 +10,8 @@ interface FloatingLabelCurrencyInputProps {
   disabled?: boolean;
   className?: string;
   error?: string;
+  /** Teto opcional (ex.: 100000) — dígitos que fariam o valor ultrapassá-lo são bloqueados ao digitar. */
+  max?: number;
 }
 
 export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProps> = ({
@@ -20,6 +22,7 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
   disabled = false,
   className = '',
   error,
+  max,
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -81,20 +84,26 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
     
     // Limita decimais a 2
     decPart = decPart.slice(0, 2);
-    
+
+    // Envia para o onChange sem formatação (apenas número com ponto decimal)
+    const normalized = intPart + (decPart ? '.' + decPart : '');
+
+    // Teto opcional — bloqueia o dígito que faria o valor ultrapassar o máximo,
+    // em vez de aceitar e só reclamar depois no submit.
+    if (max != null && parseFloat(normalized) > max) {
+      return;
+    }
+
     // Formata com pontos de milhar
     const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    
+
     // Monta o valor formatado
     let formatted = `R$ ${formattedInt}`;
     if (parts.length > 1) {
       formatted += `,${decPart}`;
     }
-    
+
     setInputValue(formatted);
-    
-    // Envia para o onChange sem formatação (apenas número com ponto decimal)
-    const normalized = intPart + (decPart ? '.' + decPart : '');
     onChange(normalized);
   };
 

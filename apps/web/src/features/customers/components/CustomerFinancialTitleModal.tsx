@@ -118,6 +118,7 @@ export function CustomerFinancialTitleModal({ isOpen, onClose, onConfirm }: Cust
                                 value={installmentAmount}
                                 onChange={(v) => { setInstallmentAmount(v); setErrors(prev => { const n = { ...prev }; delete n.installmentAmount; return n; }); }}
                                 required
+                                max={MAX_INSTALLMENT_AMOUNT}
                                 error={errors.installmentAmount}
                             />
                             <FloatingLabelInput
