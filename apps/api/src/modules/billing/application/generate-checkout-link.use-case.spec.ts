@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { GenerateCheckoutLinkUseCase } from './generate-checkout-link.use-case';
 import { ChargesRepository } from '../infra/charges.repository';
 
@@ -29,5 +29,15 @@ describe('GenerateCheckoutLinkUseCase', () => {
     );
     expect(result.expiresAt).toBeInstanceOf(Date);
     expect(result.expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('lança ConflictException para cobrança Cielo recorrente MANUAL (nunca tem link público)', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'charge-1',
+      gateway: 'CIELO',
+      metadata: { cycleIndex: 1, totalCycles: 3, manual: true },
+    });
+
+    await expect(useCase.execute('charge-1')).rejects.toThrow(ConflictException);
   });
 });

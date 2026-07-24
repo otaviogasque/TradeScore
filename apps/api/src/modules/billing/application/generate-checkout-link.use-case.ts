@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ChargesRepository } from '../infra/charges.repository';
 import { generateCheckoutLinkToken } from '../domain/checkout-link-token';
 
@@ -13,6 +13,13 @@ export class GenerateCheckoutLinkUseCase {
     const charge = await this.chargesRepository.findById(chargeId);
     if (!charge) {
       throw new NotFoundException(`Cobrança com ID ${chargeId} não encontrada`);
+    }
+
+    // Cielo recorrente MANUAL nunca é resolvida por link público (ver
+    // SubmitPublicCieloCardPaymentUseCase) — gerar um link aqui criaria uma forma de
+    // burlar a confirmação por comprovante.
+    if ((charge.metadata as { manual?: boolean } | null)?.manual === true) {
+      throw new ConflictException('Esta cobrança é recorrente manual — não tem link público.');
     }
 
     const { token, expiresAt } = generateCheckoutLinkToken(chargeId);
