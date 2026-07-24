@@ -14,8 +14,16 @@ export class NotificationsRepository {
     });
   }
 
-  markAsRead(id: string) {
-    return this.prisma.notification.update({ where: { id }, data: { read: true } });
+  // Escopado por userId — sem isso, qualquer usuário autenticado conseguia
+  // marcar como lida (e a resposta vazava o conteúdo de) notificação de
+  // QUALQUER outro usuário, só sabendo/enumerando o id (IDOR). updateMany com
+  // where incluindo userId garante atomicamente que só atualiza se for dona.
+  async markAsRead(id: string, userId: string): Promise<boolean> {
+    const { count } = await this.prisma.notification.updateMany({
+      where: { id, userId },
+      data: { read: true },
+    });
+    return count > 0;
   }
 
   markAllAsRead(userId: string) {

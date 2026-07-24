@@ -42,4 +42,23 @@ describe('GetPaymentHistoryUseCase', () => {
     expect(result.charges[0].metadata).toEqual({ totalCycles: 3, cycleIndex: 1 });
     expect(result.charges[1].metadata).toEqual({ description: 'boleto' });
   });
+
+  it('redige campos sensíveis no payload dos events antes de devolver', async () => {
+    const payment = {
+      id: 'payment-1',
+      charges: [],
+      events: [
+        { id: 'evt-1', type: 'GATEWAY_WEBHOOK', payload: { CreditCard: { CardNumber: '4551870000000183', SecurityCode: '123' } } },
+        { id: 'evt-2', type: 'GATEWAY_WEBHOOK', payload: null },
+      ],
+    };
+    (paymentsRepository.findWithHistory as jest.Mock).mockResolvedValue(payment);
+
+    const result = await useCase.execute('payment-1');
+
+    expect(result.events[0].payload).toEqual({
+      CreditCard: { CardNumber: '[REDACTED]', SecurityCode: '[REDACTED]' },
+    });
+    expect(result.events[1].payload).toBeNull();
+  });
 });

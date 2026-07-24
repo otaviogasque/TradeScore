@@ -45,6 +45,13 @@ export class CreatePaypalSubscriptionChargeUseCase {
       .update(`${input.negotiationId}:PAYPAL_SUBSCRIPTION:${input.totalValue}:${input.installments}:${input.firstDueDate}`)
       .digest('hex');
 
+    // O hash já era enviado ao PayPal como externalReference, mas nunca era
+    // gravado/checado como idempotencyKey local — um duplo clique em "Gerar
+    // Links de Pagamento" criava uma segunda assinatura real, cobrando o
+    // cliente duas vezes por mês. Reaproveita o mesmo hash como idempotencyKey.
+    const existingCharges = await this.chargesRepository.findAllActiveByBatchKey(externalReference);
+    if (existingCharges.length > 0) return { charges: existingCharges };
+
     // Usa getUTC*/Date.UTC, não getMonth/setMonth (baseados no fuso LOCAL do
     // processo) — misturar os dois faria a data de vencimento variar um dia pra
     // mais ou pra menos dependendo do fuso do servidor, um bug real e sutil.
@@ -62,6 +69,9 @@ export class CreatePaypalSubscriptionChargeUseCase {
         gateway: 'PAYPAL' as const,
         metadata: { cycleIndex: i + 1, totalCycles: input.installments } as Prisma.InputJsonValue,
         negotiationChargePlanId: input.negotiationChargePlanId,
+        // Único por Charge (índice do ciclo) — permite unique de verdade no
+        // banco (ver migração) sem colidir entre os N ciclos do mesmo lote.
+        idempotencyKey: `${externalReference}:${i}`,
       };
     });
 

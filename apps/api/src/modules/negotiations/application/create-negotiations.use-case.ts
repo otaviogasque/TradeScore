@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
@@ -7,7 +7,7 @@ import { NotificationsService } from '../../notifications/application/notificati
 import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
-import { calculateDiscount } from '../domain/negotiation-rules';
+import { calculateDiscount, validateInstallments, validateProposedAmount } from '../domain/negotiation-rules';
 import { resolveMaxDiscountPercent } from '../domain/discount-approval-config';
 
 const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
@@ -72,6 +72,18 @@ export class CreateNegotiationsUseCase {
     // porque a decisão de exigir aprovação não pode confiar no discountPercent
     // que o cliente mandou — só no valor real das parcelas selecionadas.
     const originalAmount = installments.reduce((sum, i) => sum + Number(i.amount), 0);
+
+    // Mesmas regras que a UI já aplica (NegotiationForm) — replicadas aqui porque
+    // a API pode ser chamada diretamente, sem passar pela validação do front.
+    const plannedInstallments = dto.plannedInstallments ?? 1;
+    const validationErrors = [
+      ...validateProposedAmount(originalAmount, dto.proposedAmount),
+      ...validateInstallments(plannedInstallments, dto.proposedAmount),
+    ];
+    if (validationErrors.length > 0) {
+      throw new BadRequestException(validationErrors.join('; '));
+    }
+
     const { discountPercent } = calculateDiscount(originalAmount, dto.proposedAmount);
     const settings = await this.settingsRepository.findAll();
     const maxDiscountPercent = resolveMaxDiscountPercent(toSettingsMap(settings));
@@ -85,7 +97,7 @@ export class CreateNegotiationsUseCase {
         proposedAmount: dto.proposedAmount,
         discountAmount: dto.discountAmount,
         discountPercent: dto.discountPercent,
-        plannedInstallments: dto.plannedInstallments ?? 1,
+        plannedInstallments,
         notes: dto.notes,
         discountApprovalStatus: needsApproval ? 'PENDING' : undefined,
       },

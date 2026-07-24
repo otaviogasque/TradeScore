@@ -2,10 +2,12 @@ import { NotFoundException } from '@nestjs/common';
 import { CreateCieloRecurringChargeUseCase } from './create-cielo-recurring-charge.use-case';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
+import { ChargesRepository } from '../infra/charges.repository';
 
 describe('CreateCieloRecurringChargeUseCase', () => {
   let negotiationsRepository: Partial<NegotiationsRepository>;
   let paymentsRepository: Partial<PaymentsRepository>;
+  let chargesRepository: Partial<ChargesRepository>;
   let useCase: CreateCieloRecurringChargeUseCase;
 
   const negotiation = { id: 'neg-1', customerId: 'cust-1' };
@@ -27,9 +29,13 @@ describe('CreateCieloRecurringChargeUseCase', () => {
     paymentsRepository = {
       createWithCharges: jest.fn().mockResolvedValue({ payment: { id: 'payment-1' }, charges: createdCharges }),
     };
+    // Por padrão finge que não existe lote anterior — o teste de idempotência
+    // sobrescreve para simular um lote já criado.
+    chargesRepository = { findAllActiveByBatchKey: jest.fn().mockResolvedValue([]) };
     useCase = new CreateCieloRecurringChargeUseCase(
       negotiationsRepository as NegotiationsRepository,
       paymentsRepository as PaymentsRepository,
+      chargesRepository as ChargesRepository,
     );
   });
 
@@ -73,6 +79,27 @@ describe('CreateCieloRecurringChargeUseCase', () => {
 
   it('devolve as charges criadas', async () => {
     const result = await useCase.execute(input);
+    expect(result.charges).toEqual(createdCharges);
+  });
+
+  it('grava uma idempotencyKey ÚNICA por charge (mesmo prefixo de lote, sufixo por índice de ciclo)', async () => {
+    await useCase.execute(input);
+
+    const call = (paymentsRepository.createWithCharges as jest.Mock).mock.calls[0][0];
+    const keys = call.charges.map((c: any) => c.idempotencyKey);
+    // Únicas entre si — permite unique de verdade no banco (ver migração).
+    expect(new Set(keys).size).toBe(keys.length);
+    // Mesmo prefixo (batchKey) — é isso que agrupa o lote na busca por idempotência.
+    const prefixes = new Set(keys.map((k: string) => k.split(':')[0]));
+    expect(prefixes.size).toBe(1);
+  });
+
+  it('não cria um segundo lote (idempotência) quando já existem charges ativas com a mesma chave — evita cobrar o cliente duas vezes', async () => {
+    (chargesRepository.findAllActiveByBatchKey as jest.Mock).mockResolvedValue(createdCharges);
+
+    const result = await useCase.execute(input);
+
+    expect(paymentsRepository.createWithCharges).not.toHaveBeenCalled();
     expect(result.charges).toEqual(createdCharges);
   });
 });

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { UserCommission, CommissionRule, CommissionFilters } from '../types';
 import { commissionsService } from '../services/commissions.service';
 
@@ -23,6 +24,7 @@ export function useCommissions(filters?: CommissionFilters) {
         } catch {
             setUserCommissions([]);
             setRules([]);
+            toast.error('Erro ao carregar comissões. Tente novamente.');
         } finally {
             setIsLoading(false);
         }

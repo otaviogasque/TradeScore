@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { NEGOTIATION_STATUS_TO_PRISMA } from '../domain/negotiations.entity';
-import { completeCoveredInstallmentsTx, revertCoveredInstallmentsTx } from '../domain/negotiation-installments';
+import { completeCoveredInstallmentsTx, revertCoveredInstallmentsTx, recoverInstallmentsTx } from '../domain/negotiation-installments';
+import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
+
+const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
 
 @Injectable()
 export class NegotiationsRepository {
@@ -93,8 +96,15 @@ export class NegotiationsRepository {
     });
   }
 
-  softDelete(id: string) {
-    return this.prisma.negotiation.update({ where: { id }, data: { deletedAt: new Date() } });
+  // Reverte as parcelas cobertas (RENEGOTIATED -> PENDING/OVERDUE) ao excluir —
+  // sem isso a dívida ficava presa fora do "Total em Aberto" do cliente pra
+  // sempre, sem nunca ter sido paga nem cancelada de fato.
+  softDeleteAndRevertInstallments(id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const negotiation = await tx.negotiation.update({ where: { id }, data: { deletedAt: new Date() } });
+      await revertCoveredInstallmentsTx(tx, id);
+      return negotiation;
+    });
   }
 
   archive(id: string) {
@@ -105,8 +115,14 @@ export class NegotiationsRepository {
     });
   }
 
-  restore(id: string) {
-    return this.prisma.negotiation.update({ where: { id }, data: { deletedAt: null } });
+  // Inverso de softDeleteAndRevertInstallments — recobre (RENEGOTIATED) as
+  // parcelas que ainda estiverem em aberto (ver recoverInstallmentsTx).
+  restoreAndRecoverInstallments(id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const negotiation = await tx.negotiation.update({ where: { id }, data: { deletedAt: null } });
+      await recoverInstallmentsTx(tx, id);
+      return negotiation;
+    });
   }
 
   create(data: any) {
@@ -125,7 +141,24 @@ export class NegotiationsRepository {
     installments: { id: string; amount: Prisma.Decimal | number; financialTitleId: string }[],
   ) {
     const originalAmount = installments.reduce((sum, i) => sum + Number(i.amount), 0);
+    const installmentIds = installments.map((i) => i.id);
     return this.prisma.$transaction(async (tx) => {
+      // Trava as linhas das parcelas (ORDER BY id evita deadlock entre
+      // transações concorrentes que travam o mesmo conjunto em ordens
+      // diferentes) e SÓ DEPOIS revalida o status — fecha a corrida em que duas
+      // negociações concorrentes passavam pela checagem "ainda aberta" (feita
+      // fora de qualquer transação/lock no use case) antes de qualquer uma
+      // commitar, cobrindo a mesma parcela duas vezes.
+      const locked = await tx.$queryRaw<{ id: string; status: string }[]>`
+        SELECT id, status FROM installments WHERE id = ANY(${installmentIds}) ORDER BY id FOR UPDATE
+      `;
+      const notOpen = locked.filter((i) => !OPEN_INSTALLMENT_STATUSES.includes(i.status));
+      if (notOpen.length > 0) {
+        throw new ResourceConflictException(
+          `Parcelas já cobertas por outra negociação ou quitadas: ${notOpen.map((i) => i.id).join(', ')}`,
+        );
+      }
+
       const negotiation = await tx.negotiation.create({
         data: { ...data, originalAmount },
         include: { createdBy: { select: { id: true, name: true } } },
@@ -136,7 +169,7 @@ export class NegotiationsRepository {
       });
 
       await tx.installment.updateMany({
-        where: { id: { in: installments.map((i) => i.id) } },
+        where: { id: { in: installmentIds } },
         data: { status: 'RENEGOTIATED' },
       });
 
@@ -170,6 +203,22 @@ export class NegotiationsRepository {
       await revertCoveredInstallmentsTx(tx, id);
       return negotiation;
     });
+  }
+
+  // Payment method(s) dos títulos cobertos pelas parcelas desta negociação —
+  // usado pra decidir a taxa de comissão por forma de pagamento (ver
+  // NegotiationCompletionSideEffectsService). Uma negociação pode cobrir
+  // parcelas de mais de um FinancialTitle; o chamador decide o que fazer
+  // quando o array tem mais de 1 valor distinto (regra ambígua).
+  async findPaymentMethods(negotiationId: string): Promise<string[]> {
+    const links = await this.prisma.negotiationInstallment.findMany({
+      where: { negotiationId },
+      select: { installment: { select: { financialTitle: { select: { paymentMethod: true } } } } },
+    });
+    const methods = links
+      .map((link) => link.installment.financialTitle.paymentMethod)
+      .filter((method): method is string => !!method);
+    return [...new Set(methods)];
   }
 
   // Quais das parcelas informadas já estão cobertas por outra negociação ainda
@@ -216,6 +265,35 @@ export class NegotiationsRepository {
     });
 
     return { negotiation: updated, justCompleted };
+  }
+
+  // Inverso de registerRecoveryTx — usado quando um pagamento CONFIRMED é
+  // estornado pelo gateway (ver ChargesRepository.applyStatusFromGatewayTx,
+  // status=REFUNDED). Reabre a negociação (volta pra IN_PROGRESS) se ela tinha
+  // sido completada por esse pagamento e reverter o valor faz o saldo devedor
+  // voltar a ser positivo — sem isso, o estorno ficava só no Payment/Charge e a
+  // negociação continuava "concluída"/contando o valor como recuperado pra sempre.
+  async reverseRecoveryTx(
+    tx: Prisma.TransactionClient,
+    negotiationId: string,
+    amount: number,
+  ): Promise<{ negotiation: any }> {
+    const negotiation = await tx.negotiation.findUniqueOrThrow({ where: { id: negotiationId } });
+    const amountRecovered = Math.max(0, Number(negotiation.amountRecovered ?? 0) - amount);
+    const remainingBalance = Math.max(0, Number(negotiation.proposedAmount) - amountRecovered);
+    const reopens = negotiation.status === 'COMPLETED' && remainingBalance > 0;
+
+    const updated = await tx.negotiation.update({
+      where: { id: negotiationId },
+      data: {
+        amountRecovered,
+        remainingBalance,
+        ...(reopens ? { status: 'IN_PROGRESS' } : {}),
+      },
+      include: { customer: { select: { name: true } } },
+    });
+
+    return { negotiation: updated };
   }
 
   // Usado pela aprovação manual — abre sua própria transação (diferente do fluxo de

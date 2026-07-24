@@ -16,9 +16,9 @@ describe('ManualApprovalNegotiationUseCase', () => {
       registerRecoveryAndComplete: jest.fn(),
     };
     completionSideEffects = { handle: jest.fn().mockResolvedValue(undefined) };
-    // Por padrão finge que já existe comprovante — os testes que validam a
-    // ausência sobrescrevem para 0.
-    receiptsRepository = { countByNegotiation: jest.fn().mockResolvedValue(1) };
+    // Por padrão finge que já existe comprovante VALIDADO — os testes que
+    // validam a ausência sobrescrevem para 0.
+    receiptsRepository = { countValidatedByNegotiation: jest.fn().mockResolvedValue(1) };
     useCase = new ManualApprovalNegotiationUseCase(
       negotiationsRepository as NegotiationsRepository,
       completionSideEffects as NegotiationCompletionSideEffectsService,
@@ -45,14 +45,42 @@ describe('ManualApprovalNegotiationUseCase', () => {
     await expect(useCase.execute('neg-1')).rejects.toThrow(InvalidOperationException);
   });
 
-  it('lança InvalidOperationException quando não há comprovante anexado', async () => {
+  it('lança InvalidOperationException quando não há comprovante validado anexado', async () => {
     (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
       id: 'neg-1',
       status: 'IN_PROGRESS',
       proposedAmount: 1000,
       remainingBalance: 1000,
     });
-    (receiptsRepository.countByNegotiation as jest.Mock).mockResolvedValue(0);
+    (receiptsRepository.countValidatedByNegotiation as jest.Mock).mockResolvedValue(0);
+
+    await expect(useCase.execute('neg-1')).rejects.toThrow(InvalidOperationException);
+    expect(negotiationsRepository.registerRecoveryAndComplete).not.toHaveBeenCalled();
+  });
+
+  it('lança InvalidOperationException quando existe comprovante mas ele está REJECTED/PENDING (não VALIDATED)', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'neg-1',
+      status: 'IN_PROGRESS',
+      proposedAmount: 1000,
+      remainingBalance: 1000,
+    });
+    // countValidatedByNegotiation já filtra por status=VALIDATED no repositório —
+    // um comprovante rejeitado ou ainda pendente de revisão resulta em 0 aqui.
+    (receiptsRepository.countValidatedByNegotiation as jest.Mock).mockResolvedValue(0);
+
+    await expect(useCase.execute('neg-1')).rejects.toThrow(InvalidOperationException);
+    expect(negotiationsRepository.registerRecoveryAndComplete).not.toHaveBeenCalled();
+  });
+
+  it('lança InvalidOperationException quando o desconto acima do limite ainda está pendente de aprovação', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      id: 'neg-1',
+      status: 'IN_PROGRESS',
+      proposedAmount: 1000,
+      remainingBalance: 1000,
+      discountApprovalStatus: 'PENDING',
+    });
 
     await expect(useCase.execute('neg-1')).rejects.toThrow(InvalidOperationException);
     expect(negotiationsRepository.registerRecoveryAndComplete).not.toHaveBeenCalled();

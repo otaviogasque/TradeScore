@@ -8,6 +8,9 @@ export class DeleteNegotiationUseCase {
   async execute(id: string): Promise<void> {
     const existing = await this.negotiationsRepository.findById(id);
     if (!existing) throw new NotFoundException('Negociação não encontrada');
-    await this.negotiationsRepository.softDelete(id);
+    // Reverte as parcelas cobertas (RENEGOTIATED -> PENDING/OVERDUE) — sem isso
+    // a dívida ficava presa fora do "Total em Aberto" do cliente pra sempre,
+    // sem nunca ter sido paga nem cancelada de fato (ver auditoria de segurança).
+    await this.negotiationsRepository.softDeleteAndRevertInstallments(id);
   }
 }

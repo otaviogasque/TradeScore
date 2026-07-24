@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { ResourceNotFoundException, InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
-import { canManuallyApprove } from '../domain/negotiation-rules';
+import { canManuallyApprove, assertDiscountApproved } from '../domain/negotiation-rules';
 import { NegotiationStatus } from '../domain/negotiation-status';
 import { toNegotiationResponse } from '../domain/negotiations.entity';
 import { NegotiationCompletionSideEffectsService } from './negotiation-completion-side-effects.service';
@@ -31,13 +31,19 @@ export class ManualApprovalNegotiationUseCase {
       );
     }
 
-    // Comprovante é obrigatório para aprovação manual — sem ele não há como
-    // comprovar o recebimento que justifica dar baixa na negociação. Validado
-    // aqui (não só na UI) para a regra não poder ser burlada via API direta.
-    const receiptCount = await this.receiptsRepository.countByNegotiation(id);
-    if (receiptCount === 0) {
+    // Desconto acima do limite ainda pendente de aprovação bloqueia a aprovação
+    // manual — sem isso, a aprovação manual era um atalho que dava baixa numa
+    // negociação sem o desconto jamais ter sido de fato aprovado.
+    assertDiscountApproved(negotiation as any);
+
+    // Comprovante VALIDADO (revisado por ADMIN/DEV/MANAGER) é obrigatório para
+    // aprovação manual — um comprovante apenas anexado (PENDING) ou já
+    // REJECTED não comprova recebimento nenhum. Validado aqui (não só na UI)
+    // para a regra não poder ser burlada via API direta.
+    const validatedReceiptCount = await this.receiptsRepository.countValidatedByNegotiation(id);
+    if (validatedReceiptCount === 0) {
       throw new InvalidOperationException(
-        'É necessário anexar um comprovante antes de aprovar manualmente a negociação',
+        'É necessário um comprovante validado antes de aprovar manualmente a negociação',
       );
     }
 

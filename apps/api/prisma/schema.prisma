@@ -512,9 +512,15 @@ model Charge {
   boletoUrl        String?
   checkoutUrl      String?
   metadata         Json?
-  // Chave da tentativa lógica (negotiationId+method+amount+dueDate). Não é única:
-  // várias Charges podem compartilhar a mesma chave ao longo do tempo (uma nova
-  // tentativa é permitida quando a anterior com essa chave está CANCELLED/EXPIRED/FAILED).
+  // Chave da tentativa lógica (negotiationId+method+amount+dueDate). Não é única
+  // no schema do Prisma (não há suporte a índice único PARCIAL aqui), mas o banco
+  // tem um índice único parcial de verdade (ver migração
+  // 20260724000002_add_partial_unique_idempotency_key): só entre Charges com
+  // status ATIVO (fora de CANCELLED/EXPIRED/FAILED). Isso fecha a corrida onde
+  // duas requisições concorrentes passavam pela checagem de aplicação
+  // (findActiveByIdempotencyKey/findAllActiveByBatchKey) antes de qualquer uma
+  // commitar — e ainda permite reusar a mesma chave numa nova tentativa depois
+  // que a anterior falhou/expirou/foi cancelada (retry legítimo).
   idempotencyKey   String?
   // Preenchido apenas quando a charge nasceu de um item configurado na
   // negociação (NegotiationChargePlan) — charges criadas fora desse fluxo

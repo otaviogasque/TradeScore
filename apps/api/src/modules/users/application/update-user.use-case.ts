@@ -45,9 +45,9 @@ export class UpdateUserUseCase {
       const isSelf = requester?.id === id;
       const isRoleChangeAttempt = dto.role !== undefined;
 
-      const spotUser =
+      const spotResult =
         isSelf && isRoleChangeAttempt ? await this.spotUserLookupService.lookup(existing.email) : null;
-      const isTei = spotUser?.department?.toUpperCase() === 'TEI';
+      const isTei = spotResult?.found === true && spotResult.user.department?.toUpperCase() === 'TEI';
 
       if (!isSelf || !isRoleChangeAttempt || !isTei) {
         throw new ForbiddenException('Acesso negado: permissão insuficiente');
@@ -55,16 +55,23 @@ export class UpdateUserUseCase {
     }
 
     const data: any = {};
-    if (dto.name) data.name = dto.name;
-    if (dto.email) data.email = dto.email;
+    // Na exceção TEI (canManage=false), SÓ o papel pode ser alterado — mesmo que
+    // o formulário reenvie os demais campos (department/ddi/phone/isActive/email)
+    // com o valor atual da tela. Sem essa restrição, um TEI desativado por um
+    // admin conseguia colar `isActive: true` no mesmo request da troca de papel
+    // e reverter a própria desativação sozinho.
+    if (canManage) {
+      if (dto.name) data.name = dto.name;
+      if (dto.email) data.email = dto.email;
+      if (dto.department !== undefined) data.department = dto.department;
+      if (dto.phone !== undefined) data.phone = dto.phone;
+      if (dto.ddi !== undefined) data.ddi = dto.ddi;
+      if (dto.isActive !== undefined) data.status = dto.isActive ? 'ACTIVE' : 'INACTIVE';
+      // Mesma exceção de papel/permissões: taxa de comissão só é editável por
+      // quem gerencia usuários (DEV/ADMIN), nunca pela auto-restauração TEI.
+      if (dto.commissionRate !== undefined) data.commissionRate = dto.commissionRate;
+    }
     if (dto.role) data.role = ROLE_TO_PRISMA[dto.role];
-    if (dto.department !== undefined) data.department = dto.department;
-    if (dto.phone !== undefined) data.phone = dto.phone;
-    if (dto.ddi !== undefined) data.ddi = dto.ddi;
-    if (dto.isActive !== undefined) data.status = dto.isActive ? 'ACTIVE' : 'INACTIVE';
-    // Mesma exceção de papel/permissões: taxa de comissão só é editável por
-    // quem gerencia usuários (DEV/ADMIN), nunca pela auto-restauração TEI.
-    if (dto.commissionRate !== undefined && canManage) data.commissionRate = dto.commissionRate;
 
     const updated = await this.usersRepository.update(id, data);
     // Papel/status mudaram — o cache de 30s do JwtStrategy não pode continuar

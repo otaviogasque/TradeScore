@@ -74,8 +74,9 @@ export class NegotiationsController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.getNegotiationUseCase.execute(id);
+  get(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.getNegotiationUseCase.execute(id, createdById);
   }
 
   @Post()
@@ -133,17 +134,19 @@ export class NegotiationsController {
   }
 
   @Get(':id/notes')
-  listNotes(@Param('id') id: string) {
-    return this.listNotesUseCase.execute(id);
+  listNotes(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listNotesUseCase.execute(id, createdById);
   }
 
   @Post(':id/notes')
   createNote(
     @Param('id') id: string,
     @Body() dto: CreateNegotiationNoteDto,
-    @CurrentUser() user: { id: string },
+    @CurrentUser() user: { id: string; role: string },
   ) {
-    return this.createNoteUseCase.execute(id, user.id, dto.content);
+    const scopeToCreatedById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.createNoteUseCase.execute(id, user.id, dto.content, scopeToCreatedById);
   }
 
   @Delete(':id/notes/:noteId')

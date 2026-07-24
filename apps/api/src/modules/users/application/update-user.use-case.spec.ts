@@ -27,7 +27,7 @@ const mockRepo: Partial<UsersRepository> = {
 };
 
 const mockSpotLookup: Partial<SpotUserLookupService> = {
-  lookup: jest.fn().mockResolvedValue(null),
+  lookup: jest.fn().mockResolvedValue({ found: false, reason: 'not_found' }),
 };
 
 const DEV_REQUESTER = { id: 'usr-999', role: 'DEV' };
@@ -40,7 +40,7 @@ describe('UpdateUserUseCase', () => {
     jest.clearAllMocks();
     useCase = new UpdateUserUseCase(mockRepo as UsersRepository, mockSpotLookup as SpotUserLookupService, new TtlCacheService());
     (mockRepo.findById as jest.Mock).mockResolvedValue(mockExisting);
-    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue(null);
+    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({ found: false, reason: 'not_found' });
   });
 
   it('DEV atualiza usuário e retorna resposta sem dados sensíveis', async () => {
@@ -105,7 +105,8 @@ describe('UpdateUserUseCase', () => {
     // Setor TEI é a fonte de verdade — mesmo com cargo local "MANAGER" (ex.:
     // testando outro perfil), a pessoa pode sempre voltar a trocar o papel.
     (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
-      name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI',
+      found: true,
+      user: { name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI' },
     });
 
     await useCase.execute('usr-001', { role: 'dev' }, { id: 'usr-001', role: 'MANAGER' });
@@ -117,11 +118,13 @@ describe('UpdateUserUseCase', () => {
     );
   });
 
-  it('permite o TEI trocar o papel mesmo reenviando outros campos junto (form sempre manda tudo)', async () => {
+  it('na exceção TEI, ignora os demais campos reenviados junto (form sempre manda tudo) — só o papel é aplicado', async () => {
     // O formulário sempre reenvia department/ddi/phone/isActive com o valor
-    // atual da tela — não pode reprovar a troca de papel só por isso.
+    // atual da tela — não pode reprovar a troca de papel só por isso, mas
+    // também não pode deixar nenhum desses campos ir para o update.
     (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
-      name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI',
+      found: true,
+      user: { name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI' },
     });
 
     await useCase.execute(
@@ -130,13 +133,41 @@ describe('UpdateUserUseCase', () => {
       { id: 'usr-001', role: 'MANAGER' },
     );
 
-    expect(mockRepo.update).toHaveBeenCalledWith('usr-001', expect.objectContaining({ role: 'DEV' }));
+    expect(mockRepo.update).toHaveBeenCalledWith('usr-001', { role: 'DEV' });
+  });
+
+  it('BLOQUEIA um TEI desativado de reativar a própria conta colando isActive:true junto da troca de papel (fecha o bypass)', async () => {
+    (mockRepo.findById as jest.Mock).mockResolvedValue({ ...mockExisting, status: 'INACTIVE' });
+    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
+      found: true,
+      user: { name: 'Carlos', role: 'DEV', status: 'ACTIVE', department: 'TEI' },
+    });
+
+    await useCase.execute(
+      'usr-001',
+      { role: 'dev', isActive: true },
+      { id: 'usr-001', role: 'MANAGER' },
+    );
+
+    const dataSent = (mockRepo.update as jest.Mock).mock.calls[0][1];
+    expect(dataSent.status).toBeUndefined();
+    expect(dataSent).toEqual({ role: 'DEV' });
   });
 
   it('nega troca de papel se o TradeSpot não confirma o setor TEI', async () => {
     (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({
-      name: 'Carlos', role: 'OPERATOR', status: 'ACTIVE', department: 'Vendas',
+      found: true,
+      user: { name: 'Carlos', role: 'OPERATOR', status: 'ACTIVE', department: 'Vendas' },
     });
+
+    await expect(
+      useCase.execute('usr-001', { role: 'dev' }, { id: 'usr-001', role: 'MANAGER' }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('nega troca de papel se o Spot está indisponível (unavailable não confirma TEI)', async () => {
+    (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({ found: false, reason: 'unavailable' });
 
     await expect(
       useCase.execute('usr-001', { role: 'dev' }, { id: 'usr-001', role: 'MANAGER' }),

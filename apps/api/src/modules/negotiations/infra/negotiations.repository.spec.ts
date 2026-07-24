@@ -1,5 +1,6 @@
 import { NegotiationsRepository } from './negotiations.repository';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
+import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
 
 describe('NegotiationsRepository', () => {
   let tx: {
@@ -7,6 +8,7 @@ describe('NegotiationsRepository', () => {
     negotiationInstallment: { createMany: jest.Mock; findMany: jest.Mock };
     installment: { updateMany: jest.Mock; findMany: jest.Mock; update: jest.Mock };
     financialTitle: { updateMany: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
+    $queryRaw: jest.Mock;
   };
   let prisma: { $transaction: jest.Mock; negotiationInstallment: any };
   let repository: NegotiationsRepository;
@@ -17,6 +19,12 @@ describe('NegotiationsRepository', () => {
       negotiationInstallment: { createMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
       installment: { updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
       financialTitle: { updateMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+      // Por padrão finge que as parcelas travadas ainda estão abertas — os
+      // testes que validam a corrida/conflito sobrescrevem o retorno.
+      $queryRaw: jest.fn().mockResolvedValue([
+        { id: 'inst-1', status: 'PENDING' },
+        { id: 'inst-2', status: 'PENDING' },
+      ]),
     };
     prisma = {
       $transaction: jest.fn((callback) => callback(tx)),
@@ -121,6 +129,64 @@ describe('NegotiationsRepository', () => {
     });
   });
 
+  describe('reverseRecoveryTx', () => {
+    it('decrementa amountRecovered e recalcula remainingBalance', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: 600,
+        remainingBalance: 400,
+        status: 'IN_PROGRESS',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1', amountRecovered: 500, remainingBalance: 500 });
+
+      const result = await repository.reverseRecoveryTx(tx as any, 'neg-1', 100);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith({
+        where: { id: 'neg-1' },
+        data: { amountRecovered: 500, remainingBalance: 500 },
+        include: { customer: { select: { name: true } } },
+      });
+      expect(result.negotiation.amountRecovered).toBe(500);
+    });
+
+    it('reabre (IN_PROGRESS) uma negociação COMPLETED quando o estorno faz o saldo devedor voltar a ser positivo', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: 1000,
+        remainingBalance: 0,
+        status: 'COMPLETED',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1', status: 'IN_PROGRESS' });
+
+      await repository.reverseRecoveryTx(tx as any, 'neg-1', 300);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith({
+        where: { id: 'neg-1' },
+        data: { amountRecovered: 700, remainingBalance: 300, status: 'IN_PROGRESS' },
+        include: { customer: { select: { name: true } } },
+      });
+    });
+
+    it('não deixa amountRecovered negativo quando o estorno excede o valor recuperado', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: 100,
+        remainingBalance: 900,
+        status: 'IN_PROGRESS',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1' });
+
+      await repository.reverseRecoveryTx(tx as any, 'neg-1', 300);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ amountRecovered: 0 }) }),
+      );
+    });
+  });
+
   describe('findActiveNegotiationInstallmentIds', () => {
     it('retorna vazio sem consultar o banco quando a lista de ids é vazia', async () => {
       const result = await repository.findActiveNegotiationInstallmentIds([]);
@@ -176,6 +242,28 @@ describe('NegotiationsRepository', () => {
         data: { status: 'IN_NEGOTIATION' },
       });
       expect(result).toEqual({ id: 'neg-1', originalAmount: 1500 });
+    });
+
+    it('lança ResourceConflictException e não cria nada quando alguma parcela travada não está mais aberta', async () => {
+      // Simula a corrida: entre a checagem do use case e a transação, outra
+      // negociação concorrente já cobriu a parcela (RENEGOTIATED).
+      tx.$queryRaw.mockResolvedValue([
+        { id: 'inst-1', status: 'RENEGOTIATED' },
+        { id: 'inst-2', status: 'PENDING' },
+      ]);
+
+      await expect(
+        repository.createWithInstallments(
+          { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200 },
+          [
+            { id: 'inst-1', amount: 1000, financialTitleId: 'title-1' },
+            { id: 'inst-2', amount: 500, financialTitleId: 'title-1' },
+          ],
+        ),
+      ).rejects.toThrow(ResourceConflictException);
+
+      expect(tx.negotiation.create).not.toHaveBeenCalled();
+      expect(tx.negotiationInstallment.createMany).not.toHaveBeenCalled();
     });
   });
 });

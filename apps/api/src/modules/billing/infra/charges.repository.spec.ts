@@ -3,19 +3,26 @@ import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 describe('ChargesRepository', () => {
   let tx: {
-    charge: { update: jest.Mock; count: jest.Mock; findUnique: jest.Mock };
+    charge: { update: jest.Mock; count: jest.Mock; findUnique: jest.Mock; findUniqueOrThrow: jest.Mock };
     payment: { update: jest.Mock; findUniqueOrThrow: jest.Mock };
     paymentEvent: { create: jest.Mock; createMany: jest.Mock };
     paymentAttempt: { count: jest.Mock; create: jest.Mock };
   };
   let prisma: { $transaction: jest.Mock; charge: any };
-  let negotiationsRepository: { registerRecoveryTx: jest.Mock };
-  let negotiationCompletionSideEffects: { handle: jest.Mock };
+  let negotiationsRepository: { registerRecoveryTx: jest.Mock; reverseRecoveryTx: jest.Mock };
+  let negotiationCompletionSideEffects: { handle: jest.Mock; reverseForRefund: jest.Mock };
   let repository: ChargesRepository;
 
   beforeEach(() => {
     tx = {
-      charge: { update: jest.fn(), count: jest.fn().mockResolvedValue(0), findUnique: jest.fn() },
+      charge: {
+        update: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
+        findUnique: jest.fn(),
+        // Status ANTERIOR da charge (antes do update) — por padrão PENDING; os
+        // testes de estorno sobrescrevem para CONFIRMED.
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'charge-1', status: 'PENDING' }),
+      },
       payment: {
         update: jest.fn(),
         findUniqueOrThrow: jest.fn().mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 100 }),
@@ -30,8 +37,12 @@ describe('ChargesRepository', () => {
     };
     negotiationsRepository = {
       registerRecoveryTx: jest.fn().mockResolvedValue({ negotiation: { id: 'negotiation-1' }, justCompleted: false }),
+      reverseRecoveryTx: jest.fn().mockResolvedValue({ negotiation: { id: 'negotiation-1', amountRecovered: 0 } }),
     };
-    negotiationCompletionSideEffects = { handle: jest.fn().mockResolvedValue(undefined) };
+    negotiationCompletionSideEffects = {
+      handle: jest.fn().mockResolvedValue(undefined),
+      reverseForRefund: jest.fn().mockResolvedValue(undefined),
+    };
     repository = new ChargesRepository(
       prisma as unknown as PrismaService,
       negotiationsRepository as any,
@@ -386,6 +397,41 @@ describe('ChargesRepository', () => {
           { paymentId: 'payment-1', chargeId: 'charge-1', type: 'PAYMENT_ATTEMPT_FAILED', payload: { raw: true } },
         ],
       });
+    });
+  });
+
+  describe('estorno (REFUNDED) reverte amountRecovered e comissão', () => {
+    it('reverte a negociação e a comissão quando uma Charge que ESTAVA CONFIRMED é estornada', async () => {
+      tx.charge.findUniqueOrThrow.mockResolvedValue({ id: 'charge-1', status: 'CONFIRMED' });
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'REFUNDED' });
+      tx.charge.count.mockResolvedValue(0);
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 100 });
+      negotiationsRepository.reverseRecoveryTx.mockResolvedValue({
+        negotiation: { id: 'negotiation-1', amountRecovered: 400 },
+      });
+
+      await repository.applyStatusFromGateway('charge-1', 'REFUNDED', { raw: true });
+
+      expect(negotiationsRepository.reverseRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 100);
+      expect(negotiationCompletionSideEffects.reverseForRefund).toHaveBeenCalledWith('negotiation-1', 400);
+      expect(tx.payment.update).toHaveBeenCalledWith({ where: { id: 'payment-1' }, data: { status: 'REFUNDED' } });
+      expect(tx.paymentEvent.createMany).toHaveBeenCalledWith({
+        data: [
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'WEBHOOK_RECEIVED', payload: { raw: true } },
+          { paymentId: 'payment-1', chargeId: 'charge-1', type: 'PAYMENT_REFUNDED', payload: { raw: true } },
+        ],
+      });
+    });
+
+    it('NÃO reverte nada quando a Charge estornada nunca tinha sido CONFIRMED (nada a reverter)', async () => {
+      tx.charge.findUniqueOrThrow.mockResolvedValue({ id: 'charge-1', status: 'PENDING' });
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'REFUNDED' });
+      tx.charge.count.mockResolvedValue(0);
+
+      await repository.applyStatusFromGateway('charge-1', 'REFUNDED', { raw: true });
+
+      expect(negotiationsRepository.reverseRecoveryTx).not.toHaveBeenCalled();
+      expect(negotiationCompletionSideEffects.reverseForRefund).not.toHaveBeenCalled();
     });
   });
 

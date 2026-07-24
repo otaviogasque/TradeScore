@@ -119,6 +119,20 @@ export class GenerateNegotiationChargesUseCase {
     item: NegotiationChargePlanItemInput,
     planId: string,
   ) {
+    // Sem idempotencyKey, um duplo clique em "Gerar Links de Pagamento" criava
+    // Payment/Charges MANUAL duplicados a cada chamada (diferente de PIX/Boleto/
+    // Cartão, que já checavam antes de criar) — mesmo padrão usado em
+    // CreatePixChargeUseCase, adaptado pro lote de N parcelas.
+    const batchKey = createHash('sha256')
+      .update(`${negotiation.id}:MANUAL:${item.method}:${item.totalValue}:${item.installments}:${item.firstDueDate}`)
+      .digest('hex');
+
+    const existingCharges = await this.chargesRepository.findAllActiveByBatchKey(batchKey);
+    if (existingCharges.length > 0) {
+      const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
+      return { plan: generated, charges: existingCharges };
+    }
+
     const installmentAmount = Math.round((item.totalValue / item.installments) * 100) / 100;
     const firstDueDate = new Date(item.firstDueDate);
     const chargesInput = Array.from({ length: item.installments }, (_, i) => {
@@ -133,6 +147,9 @@ export class GenerateNegotiationChargesUseCase {
         dueDate,
         gateway: 'MANUAL' as const,
         negotiationChargePlanId: planId,
+        // Único por Charge (índice do ciclo) — permite unique de verdade no
+        // banco (ver migração) sem colidir entre as N parcelas do mesmo lote.
+        idempotencyKey: `${batchKey}:${i}`,
       };
     });
 

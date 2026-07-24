@@ -12,9 +12,12 @@ export class GetCustomerUseCase {
     private readonly settingsRepository: SettingsRepository,
   ) {}
 
-  async execute(id: string) {
+  // createdById: quando informado (OPERATOR), restringe a visibilidade à mesma
+  // regra do findAll — evita IDOR (acessar via UUID direto um cliente que só
+  // outro operador está negociando).
+  async execute(id: string, createdById?: string) {
     const [customer, settings] = await Promise.all([
-      this.customersRepository.findById(id),
+      this.customersRepository.findByIdScoped(id, createdById),
       this.settingsRepository.findAll(),
     ]);
     if (!customer) throw new NotFoundException('Cliente não encontrado');

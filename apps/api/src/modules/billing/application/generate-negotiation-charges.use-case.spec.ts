@@ -41,7 +41,12 @@ describe('GenerateNegotiationChargesUseCase', () => {
       create: jest.fn().mockImplementation((data) => Promise.resolve({ id: 'plan-1', ...data, status: 'PENDING' })),
       updateStatus: jest.fn().mockImplementation((id, status) => Promise.resolve({ id, status })),
     };
-    chargesRepository = { linkToPlan: jest.fn().mockResolvedValue(undefined) };
+    chargesRepository = {
+      linkToPlan: jest.fn().mockResolvedValue(undefined),
+      // Por padrão finge que não existe cobrança manual anterior — o teste de
+      // idempotência sobrescreve para simular um lote já criado.
+      findAllActiveByBatchKey: jest.fn().mockResolvedValue([]),
+    };
     paymentsRepository = { createWithCharges: jest.fn() };
     createPixChargeUseCase = { execute: jest.fn().mockResolvedValue({ id: 'charge-pix' }) };
     createBoletoChargeUseCase = { execute: jest.fn().mockResolvedValue({ id: 'charge-boleto' }) };
@@ -173,7 +178,14 @@ describe('GenerateNegotiationChargesUseCase', () => {
       totalAmount: 500,
       gateway: 'MANUAL',
       charges: [
-        { method: 'BANK_TRANSFER', amount: 500, dueDate: new Date(Date.UTC(2026, 7, 1)), gateway: 'MANUAL', negotiationChargePlanId: 'plan-1' },
+        {
+          method: 'BANK_TRANSFER',
+          amount: 500,
+          dueDate: new Date(Date.UTC(2026, 7, 1)),
+          gateway: 'MANUAL',
+          negotiationChargePlanId: 'plan-1',
+          idempotencyKey: expect.any(String),
+        },
       ],
     });
     expect(createPixChargeUseCase.execute).not.toHaveBeenCalled();
@@ -206,6 +218,18 @@ describe('GenerateNegotiationChargesUseCase', () => {
         ],
       }),
     );
+  });
+
+  it('gateway=MANUAL não cria um segundo lote (idempotência) quando já existem charges ativas com a mesma chave', async () => {
+    const existing = [{ id: 'charge-manual-existente', gateway: 'MANUAL', status: 'PENDING' }];
+    (chargesRepository.findAllActiveByBatchKey as jest.Mock).mockResolvedValue(existing);
+
+    const result = await useCase.execute('neg-1', [
+      { method: 'BANK_TRANSFER', totalValue: 500, installments: 1, firstDueDate: '2026-08-01', gateway: 'MANUAL' },
+    ]);
+
+    expect(paymentsRepository.createWithCharges).not.toHaveBeenCalled();
+    expect(result[0].charges).toEqual(existing);
   });
 
   it('cartão com gateway=CIELO cria uma cobrança PENDENTE (sem dado de cartão) e vincula ao plano', async () => {

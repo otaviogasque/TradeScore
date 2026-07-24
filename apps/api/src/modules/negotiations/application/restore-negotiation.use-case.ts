@@ -12,7 +12,9 @@ export class RestoreNegotiationUseCase {
     const existing = await this.negotiationsRepository.findByIdIncludingDeleted(id);
     if (!existing) throw new NotFoundException('Negociação não encontrada');
 
-    const restored = await this.negotiationsRepository.restore(id);
+    // Recobre (RENEGOTIATED) as parcelas ainda em aberto — inverso da reversão
+    // aplicada ao excluir (ver softDeleteAndRevertInstallments).
+    const restored = await this.negotiationsRepository.restoreAndRecoverInstallments(id);
     return toNegotiationResponse(restored);
   }
 }

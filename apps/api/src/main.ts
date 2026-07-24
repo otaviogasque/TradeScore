@@ -43,7 +43,7 @@ function getAllowedOrigins(): string[] {
 // travar a aplicação inteira por causa de uma integração de webhook seria pior que
 // o problema original (quebraria ambientes de dev sem essas chaves configuradas).
 function warnAboutMissingWebhookSecrets(): void {
-  const required = ['ASAAS_WEBHOOK_TOKEN', 'PAYPAL_WEBHOOK_ID'];
+  const required = ['ASAAS_WEBHOOK_TOKEN_SANDBOX', 'PAYPAL_WEBHOOK_ID'];
   const missing = required.filter((key) => !process.env[key]);
   if (missing.length > 0) {
     logger.warn(

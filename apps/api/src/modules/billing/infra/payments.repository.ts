@@ -40,6 +40,7 @@ interface CreatePaymentWithChargesInput {
     checkoutUrl?: string;
     metadata?: Prisma.InputJsonValue;
     negotiationChargePlanId: string;
+    idempotencyKey?: string;
   }>;
 }
 

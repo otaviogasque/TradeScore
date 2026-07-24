@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
+import { ChargesRepository } from '../infra/charges.repository';
 
 interface CreateCieloRecurringChargeInput {
   negotiationId: string;
@@ -25,6 +27,7 @@ export class CreateCieloRecurringChargeUseCase {
   constructor(
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly paymentsRepository: PaymentsRepository,
+    private readonly chargesRepository: ChargesRepository,
   ) {}
 
   async execute(input: CreateCieloRecurringChargeInput) {
@@ -32,6 +35,15 @@ export class CreateCieloRecurringChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${input.negotiationId} não encontrada`);
     }
+
+    // Sem isso, um duplo clique em "Gerar Links de Pagamento" criava uma segunda
+    // assinatura inteira (N novas Charges reais) — o cliente podia acabar sendo
+    // cobrado duas vezes por ciclo mensal.
+    const batchKey = createHash('sha256')
+      .update(`${input.negotiationId}:CIELO_RECURRING:${input.totalValue}:${input.installments}:${input.firstDueDate}`)
+      .digest('hex');
+    const existingCharges = await this.chargesRepository.findAllActiveByBatchKey(batchKey);
+    if (existingCharges.length > 0) return { charges: existingCharges };
 
     const installmentAmount = Math.round((input.totalValue / input.installments) * 100) / 100;
 
@@ -52,6 +64,9 @@ export class CreateCieloRecurringChargeUseCase {
         gateway: 'CIELO' as const,
         metadata: { cycleIndex: i + 1, totalCycles: input.installments } as Prisma.InputJsonValue,
         negotiationChargePlanId: input.negotiationChargePlanId,
+        // Único por Charge (índice do ciclo) — permite unique de verdade no
+        // banco (ver migração) sem colidir entre os N ciclos do mesmo lote.
+        idempotencyKey: `${batchKey}:${i}`,
       };
     });
 

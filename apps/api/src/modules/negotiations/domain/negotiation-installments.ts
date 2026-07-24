@@ -54,6 +54,31 @@ export async function revertCoveredInstallmentsTx(
   await syncFinancialTitleStatuses(tx, [...new Set(installments.map((i) => i.financialTitleId))]);
 }
 
+// Ao restaurar uma negociação descartada (soft-delete), as parcelas que ela
+// cobria voltam a ficar RENEGOTIATED — inverso de revertCoveredInstallmentsTx.
+// Só recobre as que ainda estão em aberto (PENDING/OVERDUE); as que já foram
+// pagas ou passaram a ser cobertas por outra negociação enquanto esta estava
+// descartada não são tocadas.
+export async function recoverInstallmentsTx(
+  tx: Prisma.TransactionClient,
+  negotiationId: string,
+): Promise<void> {
+  const links = await tx.negotiationInstallment.findMany({ where: { negotiationId } });
+  if (links.length === 0) return;
+
+  const installmentIds = links.map((link) => link.installmentId);
+  const installments = await tx.installment.findMany({
+    where: { id: { in: installmentIds }, deletedAt: null },
+  });
+
+  for (const installment of installments) {
+    if (installment.status !== 'PENDING' && installment.status !== 'OVERDUE') continue;
+    await tx.installment.update({ where: { id: installment.id }, data: { status: 'RENEGOTIATED' } });
+  }
+
+  await syncFinancialTitleStatuses(tx, [...new Set(installments.map((i) => i.financialTitleId))]);
+}
+
 async function syncFinancialTitleStatuses(
   tx: Prisma.TransactionClient,
   financialTitleIds: string[],

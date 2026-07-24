@@ -22,8 +22,10 @@ export class ReceiptsRepository {
     return this.prisma.receipt.findUnique({ where: { id } });
   }
 
-  countByNegotiation(negotiationId: string): Promise<number> {
-    return (this.prisma.receipt as any).count({ where: { negotiationId, deletedAt: null } });
+  // Só conta comprovantes VALIDATED (revisados por ADMIN/DEV/MANAGER) — um
+  // comprovante PENDING (ainda não revisado) ou REJECTED não comprova nada.
+  countValidatedByNegotiation(negotiationId: string): Promise<number> {
+    return (this.prisma.receipt as any).count({ where: { negotiationId, status: 'VALIDATED', deletedAt: null } });
   }
 
   create(data: any) {

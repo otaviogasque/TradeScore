@@ -9,7 +9,7 @@ describe('RestoreNegotiationUseCase', () => {
   beforeEach(() => {
     negotiationsRepository = {
       findByIdIncludingDeleted: jest.fn(),
-      restore: jest.fn(),
+      restoreAndRecoverInstallments: jest.fn(),
     };
     useCase = new RestoreNegotiationUseCase(negotiationsRepository as NegotiationsRepository);
   });
@@ -18,15 +18,15 @@ describe('RestoreNegotiationUseCase', () => {
     (negotiationsRepository.findByIdIncludingDeleted as jest.Mock).mockResolvedValue(null);
 
     await expect(useCase.execute('neg-1')).rejects.toThrow(NotFoundException);
-    expect(negotiationsRepository.restore).not.toHaveBeenCalled();
+    expect(negotiationsRepository.restoreAndRecoverInstallments).not.toHaveBeenCalled();
   });
 
-  it('restaura a negociação (zera deletedAt)', async () => {
+  it('restaura a negociação (zera deletedAt) e recobre as parcelas', async () => {
     (negotiationsRepository.findByIdIncludingDeleted as jest.Mock).mockResolvedValue({
       id: 'neg-1',
       deletedAt: new Date(),
     });
-    (negotiationsRepository.restore as jest.Mock).mockResolvedValue({
+    (negotiationsRepository.restoreAndRecoverInstallments as jest.Mock).mockResolvedValue({
       id: 'neg-1',
       status: 'PENDING',
       deletedAt: null,
@@ -34,7 +34,7 @@ describe('RestoreNegotiationUseCase', () => {
 
     const result = await useCase.execute('neg-1');
 
-    expect(negotiationsRepository.restore).toHaveBeenCalledWith('neg-1');
+    expect(negotiationsRepository.restoreAndRecoverInstallments).toHaveBeenCalledWith('neg-1');
     expect(result.deletedAt).toBeNull();
   });
 });

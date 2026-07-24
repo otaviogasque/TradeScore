@@ -1,4 +1,4 @@
-import { NotFoundException, ConflictException } from '@nestjs/common';
+import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { CreateNegotiationsUseCase } from './create-negotiations.use-case';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
@@ -166,6 +166,37 @@ describe('CreateNegotiationsUseCase', () => {
 
     await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN')).rejects.toThrow(ConflictException);
     expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+  });
+
+  describe('validação de valor proposto e parcelas', () => {
+    it('lança BadRequestException quando proposedAmount excede 110% do originalAmount', async () => {
+      // originalAmount = 1500; 110% = 1650.
+      await expect(
+        useCase.execute({ ...baseDto, proposedAmount: 1700 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
+
+    it('lança BadRequestException quando proposedAmount é zero ou negativo', async () => {
+      await expect(
+        useCase.execute({ ...baseDto, proposedAmount: 0 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
+
+    it('lança BadRequestException quando plannedInstallments excede 60', async () => {
+      await expect(
+        useCase.execute({ ...baseDto, plannedInstallments: 61 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
+
+    it('lança BadRequestException quando o valor por parcela fica abaixo de R$ 10,00', async () => {
+      await expect(
+        useCase.execute({ ...baseDto, proposedAmount: 100, plannedInstallments: 20 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
   });
 
   describe('aprovação de desconto acima do limite', () => {

@@ -29,6 +29,10 @@ export class CommissionsRepository {
     return this.prisma.commission.findMany({ where: { negotiationId: { in: negotiationIds } } });
   }
 
+  findByNegotiationId(negotiationId: string) {
+    return this.prisma.commission.findUnique({ where: { negotiationId } });
+  }
+
   findAllRules() {
     return this.prisma.commissionRule.findMany({ orderBy: { paymentMethod: 'asc' } });
   }

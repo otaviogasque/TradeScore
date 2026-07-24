@@ -127,6 +127,24 @@ export class CustomersRepository {
     });
   }
 
+  // Mesma regra de visibilidade do buildWhere usado em findAll — um OPERATOR só
+  // enxerga o cliente se: cadastrou, já negocia com ele, ou o cliente está livre
+  // (sem negociação ativa de ninguém). Evita que um OPERATOR acesse via UUID
+  // direto o detalhe de um cliente que só outro operador está negociando.
+  findByIdScoped(id: string, createdById?: string) {
+    if (!createdById) return this.findById(id);
+    const { AND } = this.buildWhere(undefined, createdById);
+    return this.prisma.customer.findFirst({
+      where: { AND: [{ id }, ...AND] },
+      include: {
+        financialTitles: {
+          where: { deletedAt: null },
+          include: { installments: { where: { deletedAt: null } } },
+        },
+      },
+    });
+  }
+
   create(data: any) {
     return this.prisma.customer.create({ data });
   }

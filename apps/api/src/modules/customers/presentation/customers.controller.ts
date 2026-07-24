@@ -46,8 +46,9 @@ export class CustomersController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.getCustomerUseCase.execute(id);
+  get(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.getCustomerUseCase.execute(id, createdById);
   }
 
   @Post()
@@ -80,17 +81,19 @@ export class CustomersController {
   }
 
   @Get(':id/notes')
-  listNotes(@Param('id') id: string) {
-    return this.listCustomerNotesUseCase.execute(id);
+  listNotes(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listCustomerNotesUseCase.execute(id, createdById);
   }
 
   @Post(':id/notes')
   createNote(
     @Param('id') id: string,
     @Body() dto: CreateCustomerNoteDto,
-    @CurrentUser() user: { id: string },
+    @CurrentUser() user: { id: string; role: string },
   ) {
-    return this.createCustomerNoteUseCase.execute(id, user.id, dto);
+    const scopeToCreatedById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.createCustomerNoteUseCase.execute(id, user.id, dto, scopeToCreatedById);
   }
 
   @Delete(':id/notes/:noteId')

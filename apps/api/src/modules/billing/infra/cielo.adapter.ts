@@ -118,7 +118,10 @@ export class CieloAdapter {
     return {
       externalChargeId: response.payment.paymentId,
       status: mapCieloStatusToChargeStatus(response.payment.status),
-      raw: response as unknown as Prisma.InputJsonValue,
+      // Sanitiza antes de persistir: a Cielo já mascara o PAN por padrão na resposta,
+      // mas isso não é uma garantia contratual — não custa nada remover como defesa
+      // extra antes de gravar o payload inteiro no banco.
+      raw: sanitizeForLog(response) as Prisma.InputJsonValue,
       cardToken: response.payment.creditCard?.cardToken,
     };
   }

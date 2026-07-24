@@ -164,7 +164,12 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 fileName: file.name,
             });
             if (apiReceipt?.id) localReceipt.id = apiReceipt.id;
-        } catch { /* mantém o id local se a API falhar */ }
+        } catch {
+            // Mantém o id local pra não sumir da UI nesta sessão, mas sem avisar o
+            // usuário o comprovante nunca chega no backend (nenhum registro criado,
+            // validação manual do comprovante fica permanentemente impossível).
+            toast.error('Erro ao enviar comprovante. Tente novamente.');
+        }
 
         setSessionReceipts(prev => [...prev, localReceipt]);
 
