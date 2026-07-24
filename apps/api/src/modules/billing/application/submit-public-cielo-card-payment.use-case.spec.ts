@@ -191,4 +191,15 @@ describe('SubmitPublicCieloCardPaymentUseCase', () => {
 
     expect(result).toEqual({ id: 'charge-1', method: 'CREDIT_CARD', status: 'CONFIRMED', amount: 500 });
   });
+
+  it('rejeita cobrança Cielo recorrente MANUAL — nunca resolvida por link público', async () => {
+    const { token } = generateCheckoutLinkToken('charge-1');
+    (chargesRepository.findByIdWithCustomer as jest.Mock).mockResolvedValue({
+      ...pendingCieloCharge,
+      metadata: { cycleIndex: 1, totalCycles: 3, manual: true },
+    });
+
+    await expect(useCase.execute('charge-1', token, card)).rejects.toThrow(ConflictException);
+    expect(cielo.createCardCharge).not.toHaveBeenCalled();
+  });
 });

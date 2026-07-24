@@ -33,6 +33,14 @@ interface NegotiationChargePlanItemInput {
   // cobranças reais, uma por ciclo mensal, cobradas automaticamente via token —
   // ver CreateCieloRecurringChargeUseCase). Ignorado por qualquer outra combinação.
   recurring?: boolean;
+  // Só relevante quando method=CREDIT_CARD + gateway=CIELO + recurring=true — decide
+  // entre recorrente automático (ausente/false — cartão tokenizado no 1º ciclo,
+  // cobrado sozinho pelo scheduler) e recorrente manual (true — mesmas N cobranças
+  // mensais, mas sem link/tokenização; cada ciclo exige comprovante validado e
+  // confirmação manual do operador, como o gateway=MANUAL — ver
+  // generateCieloRecurringCharge/ConfirmManualChargeUseCase). Ignorado nas demais
+  // combinações.
+  manual?: boolean;
   // Só relevante quando method=CREDIT_CARD + gateway=PAYPAL — ausente preserva o
   // comportamento atual (BRL). Ignorado por qualquer outra combinação.
   currency?: PaypalCurrency;
@@ -185,6 +193,8 @@ export class GenerateNegotiationChargesUseCase {
   // CreateCieloRecurringChargeUseCase). Diferente de generatePendingCieloCharge
   // (parcelado, uma única Charge): aqui não faz linkToPlan porque as N Charges já
   // nascem vinculadas ao plano na criação, mesmo padrão do PayPal Subscriptions.
+  // item.manual decide automático (token + scheduler) vs. manual (comprovante +
+  // confirmação do operador, gateway continua CIELO).
   private async generateCieloRecurringCharge(
     negotiation: { id: string; customerId: string },
     item: NegotiationChargePlanItemInput,
@@ -196,6 +206,7 @@ export class GenerateNegotiationChargesUseCase {
       installments: item.installments,
       firstDueDate: item.firstDueDate,
       negotiationChargePlanId: planId,
+      manual: item.manual,
     });
 
     const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');

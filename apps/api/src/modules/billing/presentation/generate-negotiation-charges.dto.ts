@@ -48,6 +48,16 @@ export class NegotiationChargePlanItemDto {
   @IsBoolean()
   recurring?: boolean;
 
+  // Só relevante quando method=CREDIT_CARD + gateway=CIELO + recurring=true — decide
+  // entre recorrente automático (ausente/false — cartão tokenizado no 1º ciclo,
+  // cobrado sozinho pelo scheduler) e recorrente manual (true — mesmas N cobranças
+  // mensais, mas sem link/tokenização; cada ciclo exige comprovante validado e
+  // confirmação manual do operador, como o gateway=MANUAL — ver
+  // ConfirmManualChargeUseCase). Ignorado nas demais combinações.
+  @IsOptional()
+  @IsBoolean()
+  manual?: boolean;
+
   // Só relevante quando method=CREDIT_CARD + gateway=PAYPAL — ausente/omitido
   // preserva o comportamento atual (BRL). Ignorado por qualquer outra combinação.
   @IsOptional()
