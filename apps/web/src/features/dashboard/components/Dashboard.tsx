@@ -30,13 +30,11 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
 
   // Mesmo critério usado no restante do sistema pra identificar o setor de
   // Cobrança (ver Users.tsx > ALLOWED_DEPARTMENTS / NotificationsService.notifySectorLeads)
-  // — sem isso o filtro listava QUALQUER admin/gestor da empresa, mesmo de
-  // setores sem nenhuma relação com negociação/cobrança (RH, TI, etc.).
+  // — todo mundo do setor entra aqui (não só admin/gestor), já que o backend
+  // (DashboardController) só usa managerId como createdById, sem exigir papel.
   const normalizeDept = (d?: string) =>
     (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  const managers = allUsers.filter(
-    (u: any) => (u.role === 'admin' || u.role === 'gestor') && normalizeDept(u.department) === 'cobranca',
-  );
+  const managers = allUsers.filter((u: any) => normalizeDept(u.department) === 'cobranca');
 
   const { kpis, chartData, statusDistribution } = useDashboard({
     managerId: selectedManager === 'all' ? undefined : selectedManager,
@@ -44,7 +42,7 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
 
   const handleExportMetrics = () => {
     const managerName = selectedManager === 'all'
-      ? 'Todos os Gestores'
+      ? 'Todos os Usuários'
       : managers.find((m: any) => m.id === selectedManager)?.name || 'Desconhecido';
 
     const currentDate = new Date().toLocaleDateString('pt-BR');
@@ -52,7 +50,7 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
     const csvContent = [
       ['=== RELATÓRIO DE MÉTRICAS - TRADESTARS ==='],
       [`Data de Exportação: ${currentDate}`],
-      [`Gestor: ${managerName}`],
+      [`Usuário: ${managerName}`],
       [`Exportado por: ${currentUser.name}`],
       [''],
       ['=== INDICADORES PRINCIPAIS ==='],
@@ -107,12 +105,12 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
           <div className="flex flex-wrap items-center gap-3">
             {!isOperator && (
               <FloatingLabelSelect
-                label="Filtrar por Gestor"
+                label="Filtrar por Usuário"
                 value={selectedManager}
                 onChange={(e) => setSelectedManager(e.target.value)}
                 className="min-w-[200px]"
               >
-                <option value="all">Todos os Gestores</option>
+                <option value="all">Todos os Usuários</option>
                 {managers.map((manager: any) => (
                   <option key={manager.id} value={manager.id}>{manager.name}</option>
                 ))}
