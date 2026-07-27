@@ -200,7 +200,7 @@ export function Audit({ currentUser }: AuditProps) {
                             placeholder="Buscar por usuário, ação ou detalhes..."
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-lg text-[14px] text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-300 rounded-lg bg-white text-[14px] text-gray-700 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
                         />
                     </div>
                     <FloatingLabelSelect
@@ -243,11 +243,11 @@ export function Audit({ currentUser }: AuditProps) {
                         <table className="w-full">
                             <thead>
                                 <tr className="border-b border-gray-200">
-                                    <th className="text-left p-4 text-[12px] font-bold text-[#202427] uppercase whitespace-nowrap">Data / Hora</th>
-                                    <th className="text-left p-4 text-[12px] font-bold text-[#202427] uppercase">Usuário</th>
-                                    <th className="text-left p-4 text-[12px] font-bold text-[#202427] uppercase">Ação</th>
-                                    <th className="text-left p-4 text-[12px] font-bold text-[#202427] uppercase">Módulo</th>
-                                    <th className="text-left p-4 text-[12px] font-bold text-[#202427] uppercase">Detalhes</th>
+                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Data / Hora</th>
+                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Usuário</th>
+                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ação</th>
+                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Módulo</th>
+                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Detalhes</th>
                                 </tr>
                             </thead>
                             <tbody>

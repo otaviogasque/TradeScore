@@ -133,7 +133,7 @@ export function CustomerNegotiations({
                                                         {getNegotiationStatusLabel(negotiation.status)}
                                                     </span>
                                                     {negotiation.createdByName && (
-                                                        <span className="whitespace-nowrap px-2 py-1 rounded-full text-xs inline-block w-fit bg-purple-100 text-purple-800">
+                                                        <span className="whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal inline-block w-fit bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]">
                                                             {negotiation.createdByName}
                                                         </span>
                                                     )}
@@ -185,12 +185,12 @@ export function CustomerNegotiations({
                                         ) : (
                                             <div className="border border-gray-200 rounded-md overflow-hidden">
                                                 <table className="w-full text-sm">
-                                                    <thead className="bg-gray-50">
+                                                    <thead className="bg-white border-b border-gray-200">
                                                         <tr>
-                                                            <th className="px-4 py-2 text-left text-gray-500 text-xs uppercase">Parcela</th>
-                                                            <th className="px-4 py-2 text-left text-gray-500 text-xs uppercase">Vencimento</th>
-                                                            <th className="px-4 py-2 text-left text-gray-500 text-xs uppercase">Valor</th>
-                                                            <th className="px-4 py-2 text-left text-gray-500 text-xs uppercase">Status</th>
+                                                            <th className="px-4 py-2 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Parcela</th>
+                                                            <th className="px-4 py-2 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencimento</th>
+                                                            <th className="px-4 py-2 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
+                                                            <th className="px-4 py-2 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-gray-100">

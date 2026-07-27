@@ -14,10 +14,12 @@ interface PaymentMethodsProps {
     currentUser: User;
 }
 
+// Mesmo pill outline das tags de status, mas só com cores da paleta do design
+// system (ver "01 — Cores"): ASAAS=azul, CIELO=laranja, PAYPAL=roxo.
 const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
-    ASAAS: 'bg-sky-100 text-sky-700',
-    CIELO: 'bg-orange-100 text-orange-700',
-    PAYPAL: 'bg-indigo-100 text-indigo-700',
+    ASAAS: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
+    CIELO: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
+    PAYPAL: 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]',
 };
 
 const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
@@ -93,7 +95,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
             </div>
 
             {loadError && (
-                <div className="mb-4 px-4 py-3 rounded-md bg-red-50 text-red-700 text-sm">
+                <div className="mb-4 px-4 py-3 rounded-lg bg-[#ff0000]/10 border border-[#ff0000] text-[#ff0000] text-sm">
                     Não foi possível carregar as formas de pagamento. Recarregue a página e tente novamente.
                 </div>
             )}
@@ -109,7 +111,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                         <select
                             value={itemsPerPage}
                             onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                            className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                            className="px-3 py-1.5 border-2 border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >
                             <option value={10}>10</option>
                             <option value={25}>25</option>
@@ -122,7 +124,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                                 disabled={currentPage === 1}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
@@ -141,7 +143,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     <button
                                         key={pageNum}
                                         onClick={() => setCurrentPage(pageNum)}
-                                        className={`px-4 py-2 border rounded-md ${
+                                        className={`px-4 py-2 border-2 rounded-lg ${
                                             currentPage === pageNum
                                                 ? 'bg-[#0066ff] text-white border-[#0066ff]'
                                                 : 'border-gray-300 hover:bg-gray-50 text-gray-700'
@@ -154,7 +156,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
                                 disabled={currentPage === totalPages}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronRight className="w-5 h-5" />
                             </button>
@@ -196,7 +198,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     <td className="px-6 py-4">
                                         {method.method === 'cartao_credito' ? (
                                             method.gateway && GATEWAY_BADGE_STYLES[method.gateway] ? (
-                                                <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[method.gateway]}`}>
+                                                <span className={`px-3 py-1 rounded-full text-sm font-normal ${GATEWAY_BADGE_STYLES[method.gateway]}`}>
                                                     {GATEWAY_LABELS[method.gateway]}
                                                 </span>
                                             ) : (

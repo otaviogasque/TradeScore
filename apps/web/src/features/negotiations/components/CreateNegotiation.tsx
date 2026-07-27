@@ -62,10 +62,11 @@ const PAYPAL_CURRENCY_OPTIONS: { value: PaypalCurrency; label: string }[] = [
 // Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
 // catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
 // "Formas de Pagamento", não é mais escolhido aqui na negociação.
+// Mesmo pill outline das tags de status, só com cores da paleta do design system.
 const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
-  ASAAS: 'bg-sky-100 text-sky-700',
-  CIELO: 'bg-orange-100 text-orange-700',
-  PAYPAL: 'bg-indigo-100 text-indigo-700',
+  ASAAS: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
+  CIELO: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
+  PAYPAL: 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]',
 };
 
 const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
@@ -546,7 +547,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         {openInstallments.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b border-gray-200">
+              <thead className="bg-white border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3 text-left">
                     <input
@@ -555,10 +556,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       onChange={toggleAllInstallments}
                     />
                   </th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Nº Parcela</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Vencimento</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Status</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nº Parcela</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencimento</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -625,18 +626,18 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         {paymentSimulations.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b border-gray-200">
+              <thead className="bg-white border-b border-gray-200">
                 <tr>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Forma de Pagamento</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Gateway</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">À vista</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Mín. Entrada (R$)</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor Total (R$)</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Parcelas</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Valor Parcela (R$)</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Primeira Parcela</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs">Desconto (%)</th>
-                  <th className="px-4 py-3 text-left text-gray-700 text-xs"></th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Forma de Pagamento</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Gateway</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">À vista</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Mín. Entrada (R$)</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Total (R$)</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Parcelas</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Parcela (R$)</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Primeira Parcela</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Desconto (%)</th>
+                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -660,7 +661,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         <div className="flex flex-col gap-1">
                           {/* Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
                               configurado em "Formas de Pagamento") — aqui é só leitura. */}
-                          <span className={`px-2 py-1 rounded-md text-xs font-medium w-fit ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
+                          <span className={`px-3 py-1 rounded-full text-sm font-normal w-fit ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
                             {GATEWAY_LABELS[rowGateway]}
                           </span>
                           {rowGateway === 'CIELO' && (
@@ -838,7 +839,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           ? <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>
           : paymentSimulations.length > 0 && <p className="text-gray-400 text-sm text-right mt-2">Salve o rascunho para habilitar a geração dos links de pagamento.</p>}
         {savedNegotiationId && discountApprovalStatus === 'PENDING' && (
-          <div className="mt-3 rounded-md bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+          <div className="mt-3 rounded-lg bg-[#ff9100]/10 border border-[#ff9100] px-4 py-3 text-sm text-[#ff9100]">
             ⏳ Desconto acima do limite <strong>aguardando aprovação do líder de cobrança</strong>. A geração dos links de pagamento fica bloqueada até a aprovação.
           </div>
         )}

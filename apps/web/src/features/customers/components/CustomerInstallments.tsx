@@ -53,12 +53,12 @@ export function CustomerInstallments({ installments, installmentStats }: Custome
                 <div className="px-6 pb-6">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
-                            <thead className="bg-gray-50 border-b border-gray-200">
+                            <thead className="bg-white border-b border-gray-200">
                                 <tr>
-                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Status</th>
-                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Data Vencimento</th>
-                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Nº Parcela</th>
-                                    <th className="px-4 py-3 text-left text-gray-700 text-xs uppercase">Valor</th>
+                                    <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                                    <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Data Vencimento</th>
+                                    <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nº Parcela</th>
+                                    <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200">

@@ -241,9 +241,9 @@ export function Commissions({ currentUser }: CommissionsProps) {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-gray-200">
-                    <th className="text-left p-3 text-[12px] font-bold text-[#202427] uppercase">Método de Pagamento</th>
-                    <th className="text-right p-3 text-[12px] font-bold text-[#202427] uppercase">Percentual (%)</th>
-                    <th className="text-center p-3 text-[12px] font-bold text-[#202427] uppercase">Ações</th>
+                    <th className="text-left p-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Método de Pagamento</th>
+                    <th className="text-right p-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Percentual (%)</th>
+                    <th className="text-center p-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -312,11 +312,11 @@ export function Commissions({ currentUser }: CommissionsProps) {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-200">
-                  <th className="text-left p-4 text-[12px] font-bold text-[#202427] uppercase">Usuário</th>
-                  <th className="text-right p-4 text-[12px] font-bold text-[#202427] uppercase">Negociações</th>
-                  <th className="text-right p-4 text-[12px] font-bold text-[#202427] uppercase">Valor Recuperado</th>
-                  <th className="text-right p-4 text-[12px] font-bold text-[#202427] uppercase">Taxa Efetiva</th>
-                  <th className="text-right p-4 text-[12px] font-bold text-[#202427] uppercase">Comissão</th>
+                  <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Usuário</th>
+                  <th className="text-right p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Negociações</th>
+                  <th className="text-right p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Recuperado</th>
+                  <th className="text-right p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Taxa Efetiva</th>
+                  <th className="text-right p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Comissão</th>
                 </tr>
               </thead>
               <tbody>
@@ -379,8 +379,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
             }}
           />
           {rulePercentage > 0 && (
-            <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
-              <p className="text-[14px] text-blue-900">
+            <div className="bg-[#2979ff]/10 border border-[#2979ff] rounded-lg p-3">
+              <p className="text-[14px] text-[#2979ff]">
                 <strong>Exemplo:</strong> Valor recuperado de {formatCurrency(10000)} via {rulePaymentMethod || '…'} gera comissão de{' '}
                 {formatCurrency(10000 * rulePercentage / 100)} ({rulePercentage}%).
               </p>

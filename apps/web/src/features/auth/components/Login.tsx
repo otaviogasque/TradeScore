@@ -48,7 +48,7 @@ export function Login({ onLogin }: LoginProps) {
     };
 
     return (
-        <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+        <div className="min-h-screen bg-[#f5f5f5] flex items-center justify-center p-4">
             <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
                 <div className="flex flex-col items-center mb-10">
                     <Logo textColor="#1a1a1a" size="medium" className="mb-4" />
@@ -56,9 +56,9 @@ export function Login({ onLogin }: LoginProps) {
                 </div>
 
                 {error && (
-                    <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-2 mb-6">
-                        <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
-                        <p className="text-red-700">{error}</p>
+                    <div className="bg-[#ff0000]/10 border border-[#ff0000] rounded-lg p-4 flex items-center gap-2 mb-6">
+                        <AlertCircle className="w-5 h-5 text-[#ff0000] shrink-0" />
+                        <p className="text-[#ff0000]">{error}</p>
                     </div>
                 )}
 
@@ -66,7 +66,7 @@ export function Login({ onLogin }: LoginProps) {
                     type="button"
                     disabled={isLoading}
                     onClick={handleGoogleLogin}
-                    className="w-full border border-gray-300 text-gray-700 py-3 rounded-md hover:bg-gray-50 transition flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full border-2 border-gray-300 text-gray-700 py-3 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                     {isLoading ? (
                         <svg className="animate-spin h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

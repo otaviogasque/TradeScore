@@ -84,13 +84,13 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                 <>
                     <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
                         <table className="w-full text-sm">
-                            <thead className="bg-gray-50 border-b border-gray-200">
+                            <thead className="bg-white border-b border-gray-200">
                                 <tr>
-                                    <th className="text-left px-4 py-3 font-medium text-gray-600">Arquivo</th>
-                                    <th className="text-left px-4 py-3 font-medium text-gray-600">Negociação</th>
-                                    <th className="text-left px-4 py-3 font-medium text-gray-600">Data</th>
-                                    <th className="text-left px-4 py-3 font-medium text-gray-600">Status</th>
-                                    <th className="text-right px-4 py-3 font-medium text-gray-600">Ações</th>
+                                    <th className="text-left px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Arquivo</th>
+                                    <th className="text-left px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Negociação</th>
+                                    <th className="text-left px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Data</th>
+                                    <th className="text-left px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                                    <th className="text-right px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">

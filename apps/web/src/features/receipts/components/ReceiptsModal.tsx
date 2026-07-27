@@ -130,10 +130,10 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-100">
-                                    <th className="text-left pb-2 font-medium text-gray-600">Arquivo</th>
-                                    <th className="text-left pb-2 font-medium text-gray-600">Data</th>
-                                    <th className="text-left pb-2 font-medium text-gray-600">Status</th>
-                                    {canManage && <th className="text-right pb-2 font-medium text-gray-600">Ações</th>}
+                                    <th className="text-left pb-2 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Arquivo</th>
+                                    <th className="text-left pb-2 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Data</th>
+                                    <th className="text-left pb-2 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                                    {canManage && <th className="text-right pb-2 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-50">

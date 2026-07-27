@@ -221,7 +221,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                     placeholder="Buscar por nome, e-mail ou time..."
                     value={search}
                     onChange={(e) => handleSearchChange(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                    className="w-full pl-9 pr-4 py-2 border-2 border-gray-300 rounded-lg bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
                 />
             </div>
 
@@ -240,7 +240,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                 setItemsPerPage(Number(e.target.value));
                                 setCurrentPage(1);
                             }}
-                            className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                            className="px-3 py-1.5 border-2 border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >
                             <option value={10}>10</option>
                             <option value={25}>25</option>
@@ -254,7 +254,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                                 disabled={currentPage === 1}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
@@ -275,7 +275,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                     <button
                                         key={pageNum}
                                         onClick={() => setCurrentPage(pageNum)}
-                                        className={`px-4 py-2 border rounded-md ${currentPage === pageNum
+                                        className={`px-4 py-2 border-2 rounded-lg ${currentPage === pageNum
                                                 ? 'bg-[#0066ff] text-white border-[#0066ff]'
                                                 : 'border-gray-300 hover:bg-gray-50 text-gray-700'
                                             }`}
@@ -288,7 +288,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
                                 disabled={currentPage === totalPages}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronRight className="w-5 h-5" />
                             </button>

@@ -207,18 +207,18 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
                     <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Total de Links</p>
                     <p className="text-gray-900 text-2xl">{stats.total}</p>
                 </div>
-                <div className="bg-green-50 rounded-lg border-2 border-gray-300 p-4">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
                     <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Pagos</p>
-                    <p className="text-green-600 text-2xl">{stats.paid}</p>
-                    <p className="text-green-700 text-xs">{formatCurrency(stats.paidValue)}</p>
+                    <p className="text-[#00e676] text-2xl">{stats.paid}</p>
+                    <p className="text-[#00e676] text-xs">{formatCurrency(stats.paidValue)}</p>
                 </div>
-                <div className="bg-yellow-50 rounded-lg border-2 border-gray-300 p-4">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
                     <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Pendentes</p>
-                    <p className="text-yellow-600 text-2xl">{stats.pending}</p>
+                    <p className="text-[#ff9100] text-2xl">{stats.pending}</p>
                 </div>
-                <div className="bg-red-50 rounded-lg border-2 border-gray-300 p-4">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
                     <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Expirados</p>
-                    <p className="text-red-600 text-2xl">{stats.expired}</p>
+                    <p className="text-[#ff0000] text-2xl">{stats.expired}</p>
                 </div>
             </div>
 
@@ -451,14 +451,14 @@ function NegotiationSectionCard({
             {links.length > 0 && (
                 <div className="overflow-x-auto border-b">
                     <table className="w-full text-sm">
-                        <thead className="bg-gray-50 border-b border-gray-200">
+                        <thead className="bg-white border-b border-gray-200">
                             <tr>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Status</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Nome</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Valor Total</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Vencimento</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Link</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase">Ações</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nome</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Total</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencimento</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Link</th>
+                                <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
@@ -502,16 +502,16 @@ function NegotiationSectionCard({
             {/* Tabela de Charges (billing) — novo */}
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                    <thead className="bg-gray-50 border-b border-gray-200">
+                    <thead className="bg-white border-b border-gray-200">
                         <tr>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Status</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Método</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Gateway</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Valor</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Vencimento</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Recorrência</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase">Link/Checkout</th>
-                            <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase">Ações</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Método</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Gateway</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencimento</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Recorrência</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Link/Checkout</th>
+                            <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
@@ -560,7 +560,7 @@ function NegotiationSectionCard({
                                     <td className="px-6 py-4">
                                         {charge.metadata?.totalCycles ? (
                                             <span
-                                                className="px-2 py-1 rounded-md text-xs font-medium bg-purple-100 text-purple-700"
+                                                className="px-3 py-1 rounded-full text-sm font-normal bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]"
                                                 title={
                                                     charge.gateway === 'CIELO' && charge.metadata?.manual
                                                         ? 'Cobrança recorrente via Cielo (manual) — cada ciclo é cobrado pelo operador fora do sistema e confirmado aqui via comprovante validado.'

@@ -108,12 +108,14 @@ export const getRoleLabel = (role: string): string => {
     return labels[role] || role;
 };
 
+// Mesmo estilo de pill das tags de status (fundo 10%, borda + texto na cor),
+// mas usando só cores da paleta do design system — ver "04 — Tags de Status".
 export const getRoleBadgeColor = (role: string): string => {
     const colors: Record<string, string> = {
-        operador: 'bg-blue-100 text-blue-700',
-        gestor: 'bg-purple-100 text-purple-700',
-        admin: 'bg-red-100 text-red-700',
-        dev: 'bg-emerald-100 text-emerald-700',
+        operador: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
+        gestor: 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]',
+        admin: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
+        dev: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
     };
-    return colors[role] || 'bg-gray-100 text-gray-700';
+    return colors[role] || 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]';
 };
