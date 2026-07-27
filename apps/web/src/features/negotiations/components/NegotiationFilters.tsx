@@ -21,7 +21,6 @@ interface NegotiationFiltersProps {
     onToggleAdvancedFilters: () => void;
     advancedFilters: AdvancedFilters;
     onAdvancedFiltersChange: (filters: AdvancedFilters) => void;
-    onApplyFilters: () => void;
     onClearFilters: () => void;
 }
 
@@ -34,7 +33,6 @@ export function NegotiationFilters({
     onToggleAdvancedFilters,
     advancedFilters,
     onAdvancedFiltersChange,
-    onApplyFilters,
     onClearFilters,
 }: NegotiationFiltersProps) {
     const hasActiveFilters =
@@ -112,9 +110,10 @@ export function NegotiationFilters({
                             />
                         </div>
                     </div>
+                    {/* Sem botão "Aplicar Filtros": a filtragem é reativa a cada
+                        mudança de estado (ver o useMemo de filteredNegotiations). */}
                     <div className="flex justify-end gap-3 mt-6">
                         <Button variant="ghost" onClick={onClearFilters}>Limpar Filtros Avançados</Button>
-                        <Button variant="primary" onClick={onApplyFilters}>Aplicar Filtros</Button>
                     </div>
                 </div>
             )}

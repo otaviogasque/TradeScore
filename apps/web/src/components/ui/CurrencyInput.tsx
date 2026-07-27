@@ -150,7 +150,7 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
         required={required}
         placeholder={isFocused ? 'R$ 0,00' : ''}
         className={`
-          w-full h-12 px-4 border-2 rounded-md
+          w-full h-12 px-4 border-2 rounded-lg
           focus:outline-none
           transition-all duration-200
           text-gray-900

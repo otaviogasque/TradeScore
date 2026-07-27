@@ -182,7 +182,12 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
         setCurrentPage(1);
     };
 
-    const handleApplyFilters = () => setCurrentPage(1);
+    // Volta pra primeira página sempre que o filtro muda — antes isso dependia
+    // do clique em "Aplicar Filtros" (removido: a filtragem já é reativa).
+    const handleAdvancedFiltersChange = (filters: AdvancedFilters) => {
+        setAdvancedFilters(filters);
+        setCurrentPage(1);
+    };
 
     const handleClearFilters = () => {
         setAdvancedFilters(EMPTY_FILTERS);
@@ -311,8 +316,7 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                 showAdvancedFilters={showAdvancedFilters}
                 onToggleAdvancedFilters={() => setShowAdvancedFilters(!showAdvancedFilters)}
                 advancedFilters={advancedFilters}
-                onAdvancedFiltersChange={setAdvancedFilters}
-                onApplyFilters={handleApplyFilters}
+                onAdvancedFiltersChange={handleAdvancedFiltersChange}
                 onClearFilters={handleClearFilters}
             />
 

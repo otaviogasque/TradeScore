@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { User } from '@/types';
 import { useDashboard } from '@/features/dashboard/hooks/useDashboard';
 import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download, Search, X } from 'lucide-react';
+import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 interface DashboardProps {
@@ -18,19 +19,6 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   const isOperator = currentUser.role === 'operador';
   const [selectedManager, setSelectedManager] = useState<string>('all');
   const [allUsers, setAllUsers] = useState<any[]>([]);
-  const [managerSearchTerm, setManagerSearchTerm] = useState('');
-  const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
-  const managerSearchRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (managerSearchRef.current && !managerSearchRef.current.contains(e.target as Node)) {
-        setIsManagerDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   useEffect(() => {
     // Operador é sempre escopado à própria carteira no backend (ver
@@ -47,23 +35,6 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   const normalizeDept = (d?: string) =>
     (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const managers = allUsers.filter((u: any) => normalizeDept(u.department) === 'cobranca');
-
-  const filteredManagers = useMemo(() => {
-    const term = managerSearchTerm.trim().toLowerCase();
-    if (!term) return managers;
-    return managers.filter((m: any) => m.name.toLowerCase().includes(term));
-  }, [managers, managerSearchTerm]);
-
-  const handleSelectManager = (manager: any) => {
-    setSelectedManager(manager.id);
-    setManagerSearchTerm(manager.name);
-    setIsManagerDropdownOpen(false);
-  };
-
-  const handleClearManagerSearch = () => {
-    setSelectedManager('all');
-    setManagerSearchTerm('');
-  };
 
   const { kpis, chartData, statusDistribution } = useDashboard({
     managerId: selectedManager === 'all' ? undefined : selectedManager,
@@ -133,67 +104,30 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
           </div>
         </div>
 
-        {/* Linha de busca: filtra as métricas por usuário do setor de Cobrança
-            digitando o nome (substitui o antigo select "Filtrar por Usuário"). */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          {!isOperator && (
-            <div className="relative flex-1" ref={managerSearchRef}>
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-              <input
-                type="text"
-                value={managerSearchTerm}
-                onChange={(e) => {
-                  setManagerSearchTerm(e.target.value);
-                  setIsManagerDropdownOpen(true);
-                  if (e.target.value.trim() === '') setSelectedManager('all');
-                }}
-                onFocus={() => setIsManagerDropdownOpen(true)}
-                placeholder="Buscar usuário do setor de Cobrança..."
-                className="w-full h-12 pl-12 pr-10 border-2 border-gray-300 rounded-md bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
-              />
-              {(managerSearchTerm || selectedManager !== 'all') && (
-                <button
-                  type="button"
-                  onClick={handleClearManagerSearch}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100 transition-colors"
-                  title="Limpar"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-
-              {isManagerDropdownOpen && (
-                <div className="absolute z-50 w-full bg-white border border-gray-200 rounded-md shadow-lg mt-1 max-h-60 overflow-y-auto">
-                  <button
-                    type="button"
-                    onMouseDown={(e) => { e.preventDefault(); handleClearManagerSearch(); setIsManagerDropdownOpen(false); }}
-                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-blue-50 hover:text-[#0066ff] ${selectedManager === 'all' ? 'bg-blue-50 text-[#0066ff] font-medium' : 'text-gray-900'}`}
-                  >
-                    Todos os usuários
-                  </button>
-                  {filteredManagers.map((manager: any) => (
-                    <button
-                      key={manager.id}
-                      type="button"
-                      onMouseDown={(e) => { e.preventDefault(); handleSelectManager(manager); }}
-                      className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-blue-50 hover:text-[#0066ff] ${manager.id === selectedManager ? 'bg-blue-50 text-[#0066ff] font-medium' : 'text-gray-900'}`}
-                    >
-                      {manager.name}
-                    </button>
-                  ))}
-                  {filteredManagers.length === 0 && (
-                    <p className="px-4 py-3 text-sm text-gray-500">Nenhum usuário encontrado</p>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+        {/* Filtro por usuário do setor de Cobrança — select com floating label,
+            padrão de filtro do design system (mesmo componente usado no
+            TradeActive/TradeSpot), na mesma linha das ações. */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          {!isOperator ? (
+            <FloatingLabelSelect
+              label="Filtrar por Usuário"
+              value={selectedManager}
+              onChange={(e) => setSelectedManager(e.target.value)}
+              className="w-full sm:w-auto sm:min-w-[260px]"
+            >
+              <option value="all">Todos os Usuários</option>
+              {managers.map((manager: any) => (
+                <option key={manager.id} value={manager.id}>{manager.name}</option>
+              ))}
+            </FloatingLabelSelect>
+          ) : <div />}
+          {/* h-12 nos dois botões: mesma altura do select, pra linha ficar alinhada. */}
           <div className="flex items-center gap-3">
-            <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 sm:flex-initial !border-2 !border-gray-300">
+            <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 sm:flex-initial h-12">
               <span className="hidden sm:inline">Exportar</span>
               <span className="sm:hidden">Exportar</span>
             </Button>
-            <Button variant="primary" size="md" icon={Plus} onClick={onCreateCustomer} className="flex-1 sm:flex-initial">
+            <Button variant="primary" size="md" icon={Plus} onClick={onCreateCustomer} className="flex-1 sm:flex-initial h-12">
               <span className="hidden sm:inline">Nova Inadimplência</span>
               <span className="sm:hidden">Nova</span>
             </Button>
