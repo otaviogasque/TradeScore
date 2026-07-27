@@ -10,7 +10,7 @@ export const buttonVariants = cva(
         variants: {
             variant: {
                 default: 'bg-[#0066ff] text-white hover:bg-[#0052cc] shadow-sm',
-                outline: 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
+                outline: 'border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
                 destructive: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
                 ghost: 'text-gray-700 hover:bg-gray-100',
                 link: 'text-[#0066ff] hover:underline',
@@ -52,7 +52,7 @@ export function Button({
   const variantClasses = {
     primary: 'bg-[#0066ff] text-white hover:bg-[#0052cc] shadow-sm hover:shadow focus:ring-[#0066ff]/50 active:scale-[0.98]',
     secondary: 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200 active:scale-[0.98]',
-    outline: 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 active:scale-[0.98]',
+    outline: 'border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 active:scale-[0.98]',
     danger: 'bg-red-600 text-white hover:bg-red-700 shadow-sm hover:shadow focus:ring-red-500/50 active:scale-[0.98]',
     ghost: 'text-gray-700 hover:bg-gray-100 hover:text-gray-900 active:scale-[0.98]',
     success: 'bg-green-600 text-white hover:bg-green-700 shadow-sm hover:shadow focus:ring-green-500/50 active:scale-[0.98]',

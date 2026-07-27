@@ -85,7 +85,7 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                 <h1 className="text-[28px] md:text-[36px] font-bold text-black">Configurações</h1>
             </div>
 
-            <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-5 mb-6">
+            <div className="bg-white rounded-lg border-2 border-gray-300 p-6 space-y-5 mb-6">
                 <h2 className="text-[#808080] text-[10px] font-normal uppercase tracking-wide">Dados da Empresa</h2>
                 {PREDEFINED_KEYS.map(({ key, label, help }) => (
                     <div key={key}>
@@ -99,7 +99,7 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                 ))}
             </div>
 
-            <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-5 mb-6">
+            <div className="bg-white rounded-lg border-2 border-gray-300 p-6 space-y-5 mb-6">
                 <h2 className="text-[#808080] text-[10px] font-normal uppercase tracking-wide">Multa e Juros por Atraso</h2>
                 <p className="text-sm text-gray-500 -mt-3">
                     Aplicados ao valor em aberto de parcelas vencidas (juros pro-rata por dia de atraso). Deixe em branco para não aplicar acréscimo.

@@ -82,7 +82,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                 </div>
             ) : (
                 <>
-                    <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                    <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
                         <table className="w-full text-sm">
                             <thead className="bg-gray-50 border-b border-gray-200">
                                 <tr>
