@@ -167,14 +167,14 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
         : null;
 
     return (
-        <div className="p-8 bg-gray-50 min-h-screen">
+        <div className="p-8 bg-[#f5f5f5] min-h-screen">
             {/* Header */}
             <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
                     <button onClick={onBack} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Voltar">
                         <ArrowLeft className="w-5 h-5" />
                     </button>
-                    <h1 className="text-gray-900 text-[24px] font-semibold">
+                    <h1 className="text-black text-[24px] md:text-[36px] font-bold">
                         {focusedNegotiationId ? 'Gestão de Cobranças da Negociação' : 'Geração e Gerenciamento de Links de Pagamento'}
                     </h1>
                 </div>
@@ -196,27 +196,27 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
 
             {/* Summary Cards (baseados nos PaymentLinks legados, mesma métrica de hoje) */}
             <div className="grid grid-cols-4 gap-4 mb-6">
-                <div className="bg-white rounded-lg shadow p-4">
-                    <p className="text-gray-600 text-sm mb-1">Total de Links</p>
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
+                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Total de Links</p>
                     <p className="text-gray-900 text-2xl">{stats.total}</p>
                 </div>
-                <div className="bg-green-50 rounded-lg shadow p-4">
-                    <p className="text-gray-600 text-sm mb-1">Pagos</p>
+                <div className="bg-green-50 rounded-lg border-2 border-gray-300 p-4">
+                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Pagos</p>
                     <p className="text-green-600 text-2xl">{stats.paid}</p>
                     <p className="text-green-700 text-xs">{formatCurrency(stats.paidValue)}</p>
                 </div>
-                <div className="bg-yellow-50 rounded-lg shadow p-4">
-                    <p className="text-gray-600 text-sm mb-1">Pendentes</p>
+                <div className="bg-yellow-50 rounded-lg border-2 border-gray-300 p-4">
+                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Pendentes</p>
                     <p className="text-yellow-600 text-2xl">{stats.pending}</p>
                 </div>
-                <div className="bg-red-50 rounded-lg shadow p-4">
-                    <p className="text-gray-600 text-sm mb-1">Expirados</p>
+                <div className="bg-red-50 rounded-lg border-2 border-gray-300 p-4">
+                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Expirados</p>
                     <p className="text-red-600 text-2xl">{stats.expired}</p>
                 </div>
             </div>
 
             {visibleSections.length === 0 && (
-                <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-8 text-center text-gray-500">
                     Nenhuma negociação encontrada para este cliente.
                 </div>
             )}
@@ -234,7 +234,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
             </div>
 
             {focusedNegotiation === null && focusedNegotiationId && (
-                <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500 mt-6">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-8 text-center text-gray-500 mt-6">
                     Negociação não encontrada.
                 </div>
             )}
@@ -289,15 +289,15 @@ function NegotiationSectionCard({
 
     const getLegacyStatusBadge = (status: PaymentLink['status']) => {
         const badges = {
-            pendente: { icon: Clock, className: 'bg-yellow-100 text-yellow-800', label: 'Pendente' },
-            pago: { icon: CheckCircle, className: 'bg-green-100 text-green-800', label: 'Pago' },
-            expirado: { icon: XCircle, className: 'bg-red-100 text-red-800', label: 'Expirado' },
-            cancelado: { icon: XCircle, className: 'bg-gray-100 text-gray-700', label: 'Cancelado' },
+            pendente: { icon: Clock, className: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]', label: 'Pendente' },
+            pago: { icon: CheckCircle, className: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]', label: 'Pago' },
+            expirado: { icon: XCircle, className: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]', label: 'Expirado' },
+            cancelado: { icon: XCircle, className: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]', label: 'Cancelado' },
         };
         const badge = badges[status];
         const Icon = badge.icon;
         return (
-            <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1 rounded-full text-xs ${badge.className}`}>
+            <span className={`inline-flex items-center gap-1 whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${badge.className}`}>
                 <Icon className="w-3 h-3" />
                 {badge.label}
             </span>
@@ -432,7 +432,7 @@ function NegotiationSectionCard({
     };
 
     return (
-        <div className="bg-white rounded-lg shadow">
+        <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
             <div className="p-6 border-b">
                 <h2 className="text-gray-900">Negociação #{negotiation.id.slice(0, 8)}</h2>
                 <p className="text-gray-600 text-sm mt-1">
@@ -517,7 +517,7 @@ function NegotiationSectionCard({
                             {invisiblePlans.map((plan) => (
                                 <tr key={plan.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
-                                        <span className={`px-2 py-1 rounded text-xs ${plan.status === 'FAILED' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>
+                                        <span className={`px-3 py-1 rounded-full text-sm font-normal ${plan.status === 'FAILED' ? 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]' : 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
                                             {plan.status === 'FAILED' ? 'Falhou' : 'Manual'}
                                         </span>
                                     </td>

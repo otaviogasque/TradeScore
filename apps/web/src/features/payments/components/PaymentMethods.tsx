@@ -79,10 +79,10 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const totalPages = Math.ceil(paymentMethods.length / itemsPerPage);
 
     return (
-        <div className="p-8 bg-gray-50 min-h-screen">
+        <div className="p-8 bg-[#f5f5f5] min-h-screen">
             <div className="flex items-center justify-between mb-6">
                 <div>
-                    <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Formas de Pagamento</h1>
+                    <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Formas de Pagamento</h1>
                     <p className="text-gray-600">Geração de links e métodos de pagamento</p>
                 </div>
                 {canCreateInModule(currentUser.role, 'payment_methods') && (
@@ -163,25 +163,25 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                 </div>
             </div>
 
-            <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead className="bg-white border-b border-gray-200">
                             <tr>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Habilitado</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Nome</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Tipo</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Gateway</th>
-                                <th className="px-6 py-3 text-right text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Habilitado</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Nome</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Tipo</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Gateway</th>
+                                <th className="px-6 py-3 text-right text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
                             {currentItems.map(method => (
                                 <tr key={method.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
-                                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm ${method.enabled ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-normal ${method.enabled ? 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]' : 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
                                             {method.enabled ? (
                                                 <><CheckCircle className="w-3.5 h-3.5" />Sim</>
                                             ) : (
@@ -200,7 +200,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                                     {GATEWAY_LABELS[method.gateway]}
                                                 </span>
                                             ) : (
-                                                <span className="px-2 py-1 rounded-md text-xs font-medium bg-red-100 text-red-700">
+                                                <span className="px-3 py-1 rounded-full text-sm font-normal bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]">
                                                     Gateway não configurado
                                                 </span>
                                             )

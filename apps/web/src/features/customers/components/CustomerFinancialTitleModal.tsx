@@ -3,21 +3,9 @@
 import { useState, useEffect } from 'react';
 import { Receipt, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelInput, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { CreateFinancialTitlePayload } from '@/features/customers/services/financial-titles.service';
-
-// Descrições padronizadas mais comuns — o campo aceita selecionar uma destas
-// ou digitar livremente (combobox).
-const DESCRIPTION_OPTIONS = [
-    'Mensalidade em aberto',
-    'Material didático',
-    'Taxa de matrícula',
-    'Rematrícula',
-    'Parcela de curso',
-    'Multa contratual',
-    'Certificação',
-];
 
 // Limites de sanidade (frontend) — evitam estourar o valor total da dívida e o
 // erro genérico do banco. 100.000 × 999 ≈ 99,9 mi, dentro do Decimal(12,2).
@@ -104,12 +92,11 @@ export function CustomerFinancialTitleModal({ isOpen, onClose, onConfirm }: Cust
                         </button>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <FloatingLabelCombobox
+                    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                        <FloatingLabelInput
                             label="Descrição"
                             value={description}
-                            onChange={setDescription}
-                            options={DESCRIPTION_OPTIONS}
+                            onChange={(e) => setDescription(e.target.value)}
                         />
 
                         <div className="grid grid-cols-2 gap-4">

@@ -137,11 +137,11 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     };
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-gray-50 min-h-screen">
+        <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
             <div className="mb-4 md:mb-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Pagamentos do Mês</h1>
+                        <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Pagamentos do Mês</h1>
                         <p className="text-gray-600 text-sm md:text-base">Visualize todos os pagamentos programados para o mês selecionado</p>
                     </div>
                     <Button
@@ -156,7 +156,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
             </div>
 
             {/* Month Selector */}
-            <div className="bg-white rounded-lg shadow p-4 md:p-6 mb-6">
+            <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6 mb-6">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1 md:gap-2 flex-1 justify-center overflow-hidden">
                         <button
@@ -207,19 +207,19 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
 
             {/* Summary Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-4 md:mb-6">
-                <div className="bg-white rounded-lg shadow p-4 md:p-6">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6">
                     <p className="text-gray-500 text-xs md:text-sm mb-1">Total de Pagamentos</p>
                     <p className="text-gray-900 text-xl md:text-2xl">{summary.total}</p>
                 </div>
-                <div className="bg-white rounded-lg shadow p-4 md:p-6">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6">
                     <p className="text-gray-500 text-xs md:text-sm mb-1">Pagos</p>
                     <p className="text-green-600 text-xl md:text-2xl">{summary.paid}</p>
                 </div>
-                <div className="bg-white rounded-lg shadow p-4 md:p-6">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6">
                     <p className="text-gray-500 text-xs md:text-sm mb-1">Pendentes</p>
                     <p className="text-yellow-600 text-xl md:text-2xl">{summary.pending}</p>
                 </div>
-                <div className="bg-white rounded-lg shadow p-4 md:p-6">
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6">
                     <p className="text-gray-500 text-xs md:text-sm mb-1">Valor Total</p>
                     <p className="text-blue-600 text-xl md:text-2xl">{formatCurrencyBR(summary.totalValue)}</p>
                     <p className="text-green-600 text-xs mt-1">Recebido: {formatCurrencyBR(summary.paidValue)}</p>

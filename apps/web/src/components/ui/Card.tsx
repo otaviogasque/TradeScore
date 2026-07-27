@@ -20,9 +20,8 @@ export function Card({ children, className = '', padding = 'md', hoverable = fal
   return (
     <div 
       className={`
-        bg-white rounded-lg shadow-sm border border-gray-100
+        bg-white rounded-lg border-2 border-gray-300
         ${paddingClasses[padding]}
-        ${hoverable ? 'hover:shadow-md transition-shadow duration-200' : ''}
         ${className}
       `.trim().replace(/\s+/g, ' ')}
     >

@@ -167,7 +167,7 @@ export function Audit({ currentUser }: AuditProps) {
             <div className="flex items-center gap-3 mb-6">
                 <ClipboardList className="w-6 h-6 text-blue-600" />
                 <div>
-                    <h1 className="text-[22px] font-bold text-[#202427]">Auditoria</h1>
+                    <h1 className="text-[28px] md:text-[36px] font-bold text-black">Auditoria</h1>
                     <p className="text-[14px] text-[#71717a]">Histórico de todas as ações realizadas no sistema</p>
                 </div>
             </div>

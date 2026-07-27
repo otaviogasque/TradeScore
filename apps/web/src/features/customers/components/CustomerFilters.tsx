@@ -84,7 +84,7 @@ export function CustomerFilters({
     };
 
     return (
-        <div className="bg-white rounded-lg shadow mb-6">
+        <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
             {/* Search Bar */}
             <div className="p-4 md:p-6">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -163,8 +163,10 @@ export function CustomerFilters({
                             />
                         </div>
 
-                        {/* Row 2: Período de Inadimplência, Faixa de Valor, Aplicar */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {/* Row 2: Período de Inadimplência, Faixa de Valor — filtragem é
+                            automática a cada mudança de estado, sem botão "Aplicar" (ver
+                            onAdvancedFiltersChange no componente pai). */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FloatingLabelSelect
                                 label="Período de Inadimplência"
                                 value={advancedFilters.periodoInadimplencia}
@@ -188,17 +190,6 @@ export function CustomerFilters({
                                     value={advancedFilters.valorMax}
                                     onChange={(value) => setFilter('valorMax', value)}
                                 />
-                            </div>
-
-                            <div className="flex items-end">
-                                <Button
-                                    variant="primary"
-                                    icon={Filter}
-                                    onClick={() => {/* parent re-filters on state change */}}
-                                    className="w-full h-12"
-                                >
-                                    Aplicar Filtros
-                                </Button>
                             </div>
                         </div>
 

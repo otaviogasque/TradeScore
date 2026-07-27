@@ -424,7 +424,10 @@ export function CustomerFormModal({
                         {editingCustomer ? 'Editar Inadimplente' : 'Criar Inadimplente'}
                     </h2>
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    {/* noValidate: a validação já é feita a dedo (validateCustomerForm/formErrors)
+                        com mensagens em pt-BR — sem isso o navegador mostra seu próprio balão
+                        de erro nativo (em inglês/genérico) antes do nosso, pro campo Email. */}
+                    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
 
                         {/* Seção 1: Dados Pessoais */}
                         <div>

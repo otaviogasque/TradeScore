@@ -102,7 +102,7 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
                         </button>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                         <FloatingLabelInput
                             label="Descrição"
                             type="text"
@@ -111,7 +111,7 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
                         />
 
                         <div>
-                            <p className="text-gray-500 text-xs mb-2 uppercase tracking-wide">Parcelas</p>
+                            <p className="text-[#808080] text-[10px] font-normal mb-2 uppercase tracking-wide">Parcelas</p>
                             <div className="space-y-3">
                                 {editableInstallments.map(installment => (
                                     <div key={installment.id} className="grid grid-cols-[2rem_1fr_1fr] gap-3 items-start">
@@ -141,7 +141,7 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
 
                         {paidInstallments.length > 0 && (
                             <div>
-                                <p className="text-gray-500 text-xs mb-2 uppercase tracking-wide">Parcelas já pagas (não editáveis)</p>
+                                <p className="text-[#808080] text-[10px] font-normal mb-2 uppercase tracking-wide">Parcelas já pagas (não editáveis)</p>
                                 <div className="space-y-1">
                                     {paidInstallments.map(installment => (
                                         <p key={installment.sequenceNumber} className="text-gray-400 text-sm">

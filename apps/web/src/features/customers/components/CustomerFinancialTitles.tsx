@@ -16,12 +16,12 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-    OPEN: 'bg-red-100 text-red-800',
-    IN_NEGOTIATION: 'bg-yellow-100 text-yellow-800',
-    PARTIALLY_PAID: 'bg-blue-100 text-blue-800',
-    PAID: 'bg-green-100 text-green-800',
-    WRITTEN_OFF: 'bg-gray-100 text-gray-800',
-    CANCELLED: 'bg-gray-100 text-gray-800',
+    OPEN: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
+    IN_NEGOTIATION: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
+    PARTIALLY_PAID: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
+    PAID: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
+    WRITTEN_OFF: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
+    CANCELLED: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
 };
 
 interface CustomerFinancialTitlesProps {
@@ -75,7 +75,7 @@ export function CustomerFinancialTitles({
     const visibleTitles = showDiscarded ? discardedTitles : titles;
 
     return (
-        <div className="bg-white rounded-lg shadow mb-6">
+        <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
             <div className="p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition-colors">
                 <button
                     onClick={() => setShowSection(!showSection)}
@@ -106,7 +106,7 @@ export function CustomerFinancialTitles({
                                 <div>
                                     <p className="text-gray-900">{title.description || `Título #${title.id.slice(0, 8)}`}</p>
                                     <div className="flex items-center gap-2 mt-1">
-                                        <span className={`whitespace-nowrap px-2 py-1 rounded-full text-xs ${STATUS_COLORS[title.status] ?? 'bg-gray-100 text-gray-800'}`}>
+                                        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${STATUS_COLORS[title.status] ?? 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
                                             {STATUS_LABELS[title.status] ?? title.status}
                                         </span>
                                         <span className="text-gray-500 text-xs">{title.totalInstallments}x</span>

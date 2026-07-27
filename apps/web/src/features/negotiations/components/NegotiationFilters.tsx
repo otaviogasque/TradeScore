@@ -46,7 +46,7 @@ export function NegotiationFilters({
         !!advancedFilters.dataFim;
 
     return (
-        <div className="bg-white rounded-lg shadow mb-6">
+        <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
             <div className="p-6">
                 <div className="flex items-center gap-3">
                     <div className="flex-1">

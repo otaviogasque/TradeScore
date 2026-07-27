@@ -53,27 +53,27 @@ export function CustomerTable({
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden lg:block bg-white rounded-lg shadow overflow-hidden mb-6">
+            <div className="hidden lg:block bg-white rounded-lg border-2 border-gray-300 overflow-hidden mb-6">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead className="bg-white border-b border-gray-200">
                             <tr>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Status Atual</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Nome do Aluno</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Email</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Telefone</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor Atualizado</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Vencido Há</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Última Atualização</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Criado por</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Ações</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status Atual</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nome do Aluno</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Email</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Telefone</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Atualizado</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencido Há</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Última Atualização</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Criado por</th>
+                                <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
                             {customers.map(customer => (
                                 <tr key={customer.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
-                                        <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-sm ${getStatusColor(customer.status)}`}>
+                                        <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${getStatusColor(customer.status)}`}>
                                             {getStatusLabel(customer.status)}
                                         </span>
                                     </td>
@@ -114,11 +114,11 @@ export function CustomerTable({
             {/* Mobile Cards */}
             <div className="lg:hidden space-y-4 mb-6">
                 {customers.map(customer => (
-                    <div key={customer.id} className="bg-white rounded-lg shadow p-4">
+                    <div key={customer.id} className="bg-white rounded-lg border-2 border-gray-300 p-4">
                         <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
                                 <h3 className="font-semibold text-gray-900 mb-1">{customer.name}</h3>
-                                <span className={`inline-block whitespace-nowrap px-2 py-1 rounded-full text-xs ${getStatusColor(customer.status)}`}>
+                                <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${getStatusColor(customer.status)}`}>
                                     {getStatusLabel(customer.status)}
                                 </span>
                             </div>

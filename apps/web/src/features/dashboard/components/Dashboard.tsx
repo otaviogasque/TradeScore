@@ -1,13 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from '@/types';
 import { useDashboard } from '@/features/dashboard/hooks/useDashboard';
 import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download } from 'lucide-react';
+import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 interface DashboardProps {
@@ -19,6 +18,19 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   const isOperator = currentUser.role === 'operador';
   const [selectedManager, setSelectedManager] = useState<string>('all');
   const [allUsers, setAllUsers] = useState<any[]>([]);
+  const [managerSearchTerm, setManagerSearchTerm] = useState('');
+  const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
+  const managerSearchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (managerSearchRef.current && !managerSearchRef.current.contains(e.target as Node)) {
+        setIsManagerDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     // Operador é sempre escopado à própria carteira no backend (ver
@@ -35,6 +47,23 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   const normalizeDept = (d?: string) =>
     (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const managers = allUsers.filter((u: any) => normalizeDept(u.department) === 'cobranca');
+
+  const filteredManagers = useMemo(() => {
+    const term = managerSearchTerm.trim().toLowerCase();
+    if (!term) return managers;
+    return managers.filter((m: any) => m.name.toLowerCase().includes(term));
+  }, [managers, managerSearchTerm]);
+
+  const handleSelectManager = (manager: any) => {
+    setSelectedManager(manager.id);
+    setManagerSearchTerm(manager.name);
+    setIsManagerDropdownOpen(false);
+  };
+
+  const handleClearManagerSearch = () => {
+    setSelectedManager('all');
+    setManagerSearchTerm('');
+  };
 
   const { kpis, chartData, statusDistribution } = useDashboard({
     managerId: selectedManager === 'all' ? undefined : selectedManager,
@@ -95,32 +124,76 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   };
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 bg-gray-50 min-h-screen">
+    <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
       <div className="mb-6 md:mb-8">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
           <div>
-            <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Dashboard</h1>
+            <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Dashboard</h1>
             <p className="text-gray-600 text-sm md:text-base">Visão Geral da Carteira de Inadimplentes</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {!isOperator && (
-              <FloatingLabelSelect
-                label="Filtrar por Usuário"
-                value={selectedManager}
-                onChange={(e) => setSelectedManager(e.target.value)}
-                className="min-w-[200px]"
-              >
-                <option value="all">Todos os Usuários</option>
-                {managers.map((manager: any) => (
-                  <option key={manager.id} value={manager.id}>{manager.name}</option>
-                ))}
-              </FloatingLabelSelect>
-            )}
-            <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 md:flex-initial">
+        </div>
+
+        {/* Linha de busca: filtra as métricas por usuário do setor de Cobrança
+            digitando o nome (substitui o antigo select "Filtrar por Usuário"). */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          {!isOperator && (
+            <div className="relative flex-1" ref={managerSearchRef}>
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+              <input
+                type="text"
+                value={managerSearchTerm}
+                onChange={(e) => {
+                  setManagerSearchTerm(e.target.value);
+                  setIsManagerDropdownOpen(true);
+                  if (e.target.value.trim() === '') setSelectedManager('all');
+                }}
+                onFocus={() => setIsManagerDropdownOpen(true)}
+                placeholder="Buscar usuário do setor de Cobrança..."
+                className="w-full h-12 pl-12 pr-10 border-2 border-gray-300 rounded-md bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
+              />
+              {(managerSearchTerm || selectedManager !== 'all') && (
+                <button
+                  type="button"
+                  onClick={handleClearManagerSearch}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100 transition-colors"
+                  title="Limpar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+
+              {isManagerDropdownOpen && (
+                <div className="absolute z-50 w-full bg-white border border-gray-200 rounded-md shadow-lg mt-1 max-h-60 overflow-y-auto">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => { e.preventDefault(); handleClearManagerSearch(); setIsManagerDropdownOpen(false); }}
+                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-blue-50 hover:text-[#0066ff] ${selectedManager === 'all' ? 'bg-blue-50 text-[#0066ff] font-medium' : 'text-gray-900'}`}
+                  >
+                    Todos os usuários
+                  </button>
+                  {filteredManagers.map((manager: any) => (
+                    <button
+                      key={manager.id}
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); handleSelectManager(manager); }}
+                      className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-blue-50 hover:text-[#0066ff] ${manager.id === selectedManager ? 'bg-blue-50 text-[#0066ff] font-medium' : 'text-gray-900'}`}
+                    >
+                      {manager.name}
+                    </button>
+                  ))}
+                  {filteredManagers.length === 0 && (
+                    <p className="px-4 py-3 text-sm text-gray-500">Nenhum usuário encontrado</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-3">
+            <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 sm:flex-initial !border-2 !border-gray-300">
               <span className="hidden sm:inline">Exportar</span>
               <span className="sm:hidden">Exportar</span>
             </Button>
-            <Button variant="primary" size="md" icon={Plus} onClick={onCreateCustomer} className="flex-1 md:flex-initial">
+            <Button variant="primary" size="md" icon={Plus} onClick={onCreateCustomer} className="flex-1 sm:flex-initial">
               <span className="hidden sm:inline">Nova Inadimplência</span>
               <span className="sm:hidden">Nova</span>
             </Button>
@@ -129,39 +202,39 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-6">
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-orange-500">
+        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
           <div className="flex items-center justify-between mb-2">
             <div className="p-3 bg-orange-100 rounded-lg"><Users className="w-6 h-6 text-orange-600" /></div>
           </div>
-          <p className="text-gray-600 text-sm mb-1">Total de Inadimplentes</p>
-          <p className="text-gray-900 text-[24px]">{kpis.totalCustomers}</p>
+          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Total de Inadimplentes</p>
+          <p className="text-gray-900 text-xl">{kpis.totalCustomers}</p>
           <p className="text-gray-500 text-xs mt-2">Alunos ativos e em negociação</p>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-red-500">
+        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
           <div className="flex items-center justify-between mb-2">
             <div className="p-3 bg-red-100 rounded-lg"><DollarSign className="w-6 h-6 text-red-600" /></div>
           </div>
-          <p className="text-gray-600 text-sm mb-1">Valor Total em Atraso</p>
-          <p className="text-red-600 text-[24px]">{formatCurrency(kpis.totalOpenAmount)}</p>
+          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor Total em Atraso</p>
+          <p className="text-red-600 text-xl">{formatCurrency(kpis.totalOpenAmount)}</p>
           <p className="text-gray-500 text-xs mt-2">Incluindo juros e multas</p>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
+        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
           <div className="flex items-center justify-between mb-2">
             <div className="p-3 bg-blue-100 rounded-lg"><TrendingUp className="w-6 h-6 text-blue-600" /></div>
           </div>
-          <p className="text-gray-600 text-sm mb-1">Negociações Ativas</p>
-          <p className="text-gray-900 text-[24px]">{kpis.activeNegotiations}</p>
+          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Negociações Ativas</p>
+          <p className="text-gray-900 text-xl">{kpis.activeNegotiations}</p>
           <p className="text-gray-500 text-xs mt-2">Em negociação ou acordadas</p>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
+        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
           <div className="flex items-center justify-between mb-2">
             <div className="p-3 bg-green-100 rounded-lg"><Wallet className="w-6 h-6 text-green-600" /></div>
           </div>
-          <p className="text-gray-600 text-sm mb-1">Recuperado no Mês</p>
-          <p className="text-green-600 text-[24px]">{formatCurrency(kpis.recoveredThisMonth)}</p>
+          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Recuperado no Mês</p>
+          <p className="text-green-600 text-xl">{formatCurrency(kpis.recoveredThisMonth)}</p>
           <div className="flex items-center gap-1 mt-2">
             {kpis.recoveryGrowth >= 0 ? (
               <><ArrowUp className="w-4 h-4 text-green-600" /><span className="text-green-600 text-xs">+{kpis.recoveryGrowth.toFixed(1)}%</span></>
@@ -172,18 +245,18 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
           </div>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-purple-500">
+        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
           <div className="flex items-center justify-between mb-2">
             <div className="p-3 bg-purple-100 rounded-lg"><PiggyBank className="w-6 h-6 text-purple-600" /></div>
           </div>
-          <p className="text-gray-600 text-sm mb-1">Saldo Pendente</p>
-          <p className="text-gray-900 text-[24px]">{formatCurrency(kpis.totalOpenAmount - kpis.recoveredThisMonth)}</p>
+          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Saldo Pendente</p>
+          <p className="text-gray-900 text-xl">{formatCurrency(kpis.totalOpenAmount - kpis.recoveredThisMonth)}</p>
           <p className="text-gray-500 text-xs mt-2">Dívida total menos recuperado</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6">
-        <div className="bg-white rounded-lg shadow p-4 md:p-6 select-none">
+        <div className="bg-white rounded-lg p-4 md:p-6 select-none border-2 border-gray-300">
           <h2 className="text-gray-900 mb-4 text-base md:text-lg">Evolução da Inadimplência</h2>
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={chartData}>
@@ -203,7 +276,7 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
           </ResponsiveContainer>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-4 md:p-6 select-none">
+        <div className="bg-white rounded-lg p-4 md:p-6 select-none border-2 border-gray-300">
           <h2 className="text-gray-900 mb-4 text-base md:text-lg">Distribuição por Status</h2>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={statusDistribution}>
@@ -228,7 +301,7 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:gap-6">
-        <div className="bg-white rounded-lg shadow p-4 md:p-6">
+        <div className="bg-white rounded-lg p-4 md:p-6 border-2 border-gray-300">
           <h3 className="text-gray-700 mb-4 text-sm md:text-base">Desempenho Atual</h3>
           <div className="space-y-4">
             <div>

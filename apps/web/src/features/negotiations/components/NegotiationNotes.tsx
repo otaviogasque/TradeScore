@@ -70,7 +70,7 @@ export function NegotiationNotes({ negotiationId, currentUserId, isAdmin }: Nego
   };
 
   return (
-    <div className="bg-white rounded-lg shadow p-6 mt-6">
+    <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mt-6">
       <div className="flex items-center gap-2 mb-4">
         <MessageSquare className="w-5 h-5 text-[#0066ff]" />
         <h2 className="text-gray-900 text-[18px] font-semibold">Anotações</h2>

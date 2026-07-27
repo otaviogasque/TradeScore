@@ -82,11 +82,11 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
         <div className="p-6 max-w-2xl mx-auto">
             <div className="flex items-center gap-3 mb-6">
                 <SettingsIcon className="w-6 h-6 text-blue-600" />
-                <h1 className="text-2xl font-bold text-gray-900">Configurações</h1>
+                <h1 className="text-[28px] md:text-[36px] font-bold text-black">Configurações</h1>
             </div>
 
             <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-5 mb-6">
-                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Dados da Empresa</h2>
+                <h2 className="text-[#808080] text-[10px] font-normal uppercase tracking-wide">Dados da Empresa</h2>
                 {PREDEFINED_KEYS.map(({ key, label, help }) => (
                     <div key={key}>
                         <FloatingLabelInput
@@ -100,7 +100,7 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
             </div>
 
             <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-5 mb-6">
-                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Multa e Juros por Atraso</h2>
+                <h2 className="text-[#808080] text-[10px] font-normal uppercase tracking-wide">Multa e Juros por Atraso</h2>
                 <p className="text-sm text-gray-500 -mt-3">
                     Aplicados ao valor em aberto de parcelas vencidas (juros pro-rata por dia de atraso). Deixe em branco para não aplicar acréscimo.
                 </p>

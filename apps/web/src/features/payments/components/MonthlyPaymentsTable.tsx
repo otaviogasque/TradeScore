@@ -131,20 +131,20 @@ export function MonthlyPaymentsTable({
                 </div>
             </div>
 
-            <div className="bg-white rounded-lg shadow">
+            <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full">
                         <thead className="bg-white border-b border-gray-200">
                             <tr>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Data de Vencimento</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Aluno</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Atendente</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Negociação</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Link</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Comprovante</th>
-                                {canManage && <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Confirmar</th>}
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Data de Vencimento</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Aluno</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Atendente</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
+                                <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Negociação</th>
+                                <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Link</th>
+                                <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Comprovante</th>
+                                {canManage && <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Confirmar</th>}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">

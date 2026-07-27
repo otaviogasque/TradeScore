@@ -48,28 +48,30 @@ export const formatPercentage = (value: number): string => {
 // PaymentLink e Receipt — cada domínio usa só um subconjunto destas chaves,
 // então valores em comum (ex.: "pendente", "cancelado") têm o mesmo
 // significado/rótulo em todos os domínios que os usam.
+// Paleta fixa do design system (ver token set "04 — Tags de Status") — texto
+// preto sobre todas as cores, exceto vermelho (Status/Red), que exige branco.
 export const getStatusColor = (status: string): string => {
     const colors: Record<string, string> = {
         // Customer (derivado de FinancialTitle/Installment)
-        ativo: 'bg-red-100 text-red-700',
-        em_negociacao: 'bg-yellow-100 text-yellow-700',
-        quitado: 'bg-green-100 text-green-700',
-        inativo: 'bg-gray-100 text-gray-700',
+        ativo: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
+        em_negociacao: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
+        quitado: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
+        inativo: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
         // Negotiation
-        em_andamento: 'bg-yellow-100 text-yellow-700',
-        acordado: 'bg-blue-100 text-blue-700',
-        concluido: 'bg-green-100 text-green-700',
+        em_andamento: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
+        acordado: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
+        concluido: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
         // PaymentLink
-        pago: 'bg-green-100 text-green-700',
-        expirado: 'bg-gray-100 text-gray-700',
-        cancelado: 'bg-red-100 text-red-700',
+        pago: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
+        expirado: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
+        cancelado: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
         // Receipt
-        validado: 'bg-green-100 text-green-700',
-        rejeitado: 'bg-red-100 text-red-700',
+        validado: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
+        rejeitado: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
         // Compartilhado (Negotiation/PaymentLink/Receipt)
-        pendente: 'bg-blue-100 text-blue-700',
+        pendente: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
     };
-    return colors[status] || 'bg-gray-100 text-gray-700';
+    return colors[status] || 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]';
 };
 
 export const getStatusLabel = (status: string): string => {

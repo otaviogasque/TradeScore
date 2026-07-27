@@ -70,7 +70,7 @@ export function NotificationBell() {
             <button
                 ref={buttonRef}
                 onClick={() => setIsOpen(o => !o)}
-                className="relative p-2 rounded-full text-gray-600 hover:bg-gray-100 transition-colors"
+                className="relative p-2 rounded-full bg-white shadow text-gray-600 hover:bg-gray-100 transition-colors"
                 title="Notificações"
             >
                 <Bell className="w-5 h-5" />

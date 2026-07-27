@@ -16,9 +16,9 @@ interface ReceiptsModalProps {
 }
 
 const STATUS_INFO: Record<string, { label: string; color: string; icon: any }> = {
-    pendente:  { label: 'Pendente',  color: 'bg-yellow-100 text-yellow-800', icon: Clock },
-    validado:  { label: 'Validado',  color: 'bg-green-100 text-green-800',  icon: CheckCircle },
-    rejeitado: { label: 'Rejeitado', color: 'bg-red-100 text-red-800',      icon: XCircle },
+    pendente:  { label: 'Pendente',  color: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]', icon: Clock },
+    validado:  { label: 'Validado',  color: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]', icon: CheckCircle },
+    rejeitado: { label: 'Rejeitado', color: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]', icon: XCircle },
 };
 
 export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose }: ReceiptsModalProps) {
@@ -156,7 +156,7 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                                                 {formatDate(receipt.uploadedAt)}
                                             </td>
                                             <td className="py-3 pr-4">
-                                                <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${info.color}`}>
+                                                <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-normal ${info.color}`}>
                                                     <StatusIcon className="w-3 h-3" />
                                                     {info.label}
                                                 </span>

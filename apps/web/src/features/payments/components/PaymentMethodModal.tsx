@@ -147,7 +147,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                         {editingMethod ? 'Editar forma de pagamento' : 'Criar forma de pagamento'}
                     </h2>
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                         <div className="grid grid-cols-2 gap-4">
                             <FloatingLabelSelect
                                 label="Tipo"
@@ -253,7 +253,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                         </FloatingLabelSelect>
 
                         <div className="pt-2 border-t">
-                            <p className="text-gray-500 text-xs uppercase tracking-wide mb-3">Dados Sistema Financeiro</p>
+                            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-3">Dados Sistema Financeiro</p>
                         </div>
 
                         <FloatingLabelSelect
@@ -301,7 +301,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                         </FloatingLabelSelect>
 
                         <div className="pt-2 border-t">
-                            <p className="text-gray-500 text-xs uppercase tracking-wide mb-3">Dados Bancários</p>
+                            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-3">Dados Bancários</p>
                         </div>
 
                         <FloatingLabelInput

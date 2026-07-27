@@ -34,7 +34,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (isLoading || !currentUser) return null;
 
     return (
-        <div className="flex h-screen bg-gray-50 overflow-hidden">
+        <div className="flex h-screen bg-[#f5f5f5] overflow-hidden">
             {/* Mobile backdrop */}
             {isMobileSidebarOpen && (
                 <div
@@ -66,12 +66,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 />
             </div>
 
+            {/* Sem topbar — sino de notificações flutua sobre o conteúdo, fixo no
+                canto superior direito, presente em todas as telas. */}
+            <div className="fixed top-4 right-4 z-50">
+                <NotificationBell />
+            </div>
+
             <div className="flex flex-col flex-1 min-w-0">
-                {/* Barra superior global — sino de notificações fixo à direita,
-                    presente em todas as telas. pl-16 no mobile evita o hambúrguer. */}
-                <header className="flex items-center justify-end h-14 px-4 md:px-6 pl-16 lg:pl-6 border-b border-gray-200 bg-white flex-shrink-0">
-                    <NotificationBell />
-                </header>
                 <main className="flex-1 overflow-y-auto min-w-0">
                     {children}
                 </main>

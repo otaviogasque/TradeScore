@@ -26,13 +26,13 @@ interface NegotiationTableProps {
 
 function getStatusInfo(status: string) {
     const statusMap: Record<string, { label: string; color: string }> = {
-        pendente: { label: 'Pendente', color: 'bg-yellow-100 text-yellow-800' },
-        em_andamento: { label: 'Em Andamento', color: 'bg-blue-100 text-blue-800' },
-        acordado: { label: 'Acordado', color: 'bg-purple-100 text-purple-800' },
-        cancelado: { label: 'Cancelado', color: 'bg-red-100 text-red-800' },
-        concluido: { label: 'Concluído', color: 'bg-green-100 text-green-800' },
+        pendente: { label: 'Pendente', color: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]' },
+        em_andamento: { label: 'Em Andamento', color: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]' },
+        acordado: { label: 'Acordado', color: 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]' },
+        cancelado: { label: 'Cancelado', color: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]' },
+        concluido: { label: 'Concluído', color: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]' },
     };
-    return statusMap[status] || { label: status, color: 'bg-gray-100 text-gray-800' };
+    return statusMap[status] || { label: status, color: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]' };
 }
 
 function calculateValues(negotiation: Negotiation) {
@@ -86,19 +86,19 @@ export function NegotiationTable({
                 </div>
             </div>
 
-            <div className="bg-white rounded-lg shadow overflow-hidden mb-6">
+            <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden mb-6">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead className="bg-white border-b border-gray-200">
                             <tr>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Data</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Cliente</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor da Negociação</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Recuperado</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Restante</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider min-w-[120px]">Progresso</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Ações</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Data</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Cliente</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor da Negociação</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Recuperado</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Restante</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider min-w-[120px]">Progresso</th>
+                                <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
@@ -116,11 +116,11 @@ export function NegotiationTable({
                                     return (
                                         <tr key={negotiation.id} className="hover:bg-gray-50">
                                             <td className="px-6 py-4">
-                                                <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-sm ${statusInfo.color}`}>
+                                                <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${statusInfo.color}`}>
                                                     {statusInfo.label}
                                                 </span>
                                                 {negotiation.discountApprovalStatus === 'PENDING' && (
-                                                    <span className="block mt-1 whitespace-nowrap px-2 py-0.5 rounded-full text-xs bg-orange-100 text-orange-800 w-fit">
+                                                    <span className="block mt-1 whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100] w-fit">
                                                         Desconto pendente
                                                     </span>
                                                 )}

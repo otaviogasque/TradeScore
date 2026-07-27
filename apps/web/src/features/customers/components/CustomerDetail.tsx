@@ -99,7 +99,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
     };
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-gray-50 min-h-screen">
+        <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
             {/* Header */}
             <div className="mb-6">
                 <div className="flex items-center justify-between gap-4 mb-6">
@@ -107,10 +107,10 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                         <button onClick={onBack} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Voltar">
                             <ArrowLeft className="w-5 h-5" />
                         </button>
-                        <h1 className="text-gray-900 text-[20px] md:text-[24px] font-semibold truncate">{customer.name}</h1>
+                        <h1 className="text-black text-[22px] md:text-[36px] font-bold truncate">{customer.name}</h1>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 md:gap-3 justify-end">
-                        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-xs md:text-sm ${getStatusColor(customer.status)}`}>
+                        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${getStatusColor(customer.status)}`}>
                             Status: {getStatusLabel(customer.status)}
                         </span>
                         <Button variant="outline" icon={FileText} onClick={() => setShowNotesModal(true)} className="flex-1 sm:flex-initial">
@@ -142,21 +142,21 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-6">
-                <div className="bg-white rounded-lg shadow p-6">
-                    <p className="text-gray-600 text-sm mb-2">Valor Original dos Títulos</p>
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-6">
+                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-2">Valor Original dos Títulos</p>
                     {statsLoading
                         ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
                         : <p className="text-gray-900 text-2xl">{formatCurrency(originalAmount)}</p>}
                 </div>
-                <div className="bg-white rounded-lg shadow p-6 border-l-4 border-red-500">
-                    <p className="text-gray-600 text-sm mb-2">Dívida Atual</p>
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-6">
+                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-2">Dívida Atual</p>
                     {statsLoading
                         ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
                         : <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>}
                     <p className="text-gray-500 text-xs mt-1">Soma das parcelas em aberto</p>
                 </div>
-                <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
-                    <p className="text-gray-600 text-sm mb-2">Negociação Disponível</p>
+                <div className="bg-white rounded-lg border-2 border-gray-300 p-6">
+                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-2">Negociação Disponível</p>
                     {statsLoading
                         ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
                         : <p className="text-green-600 text-2xl">{formatCurrency(minNegotiationValue)}</p>}
@@ -165,7 +165,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
             </div>
 
             {/* Dados Pessoais */}
-            <div className="bg-white rounded-lg shadow p-4 md:p-6 mb-6">
+            <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6 mb-6">
                 <h2 className="text-gray-900 mb-4 text-[18px] md:text-[20px] font-semibold">Dados Pessoais</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                     <div><p className="text-gray-500 text-sm">Nome Completo</p><p className="text-gray-900">{customer.name}</p></div>
@@ -182,7 +182,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
             </div>
 
             {/* Resumo de Títulos */}
-            <div className="bg-white rounded-lg shadow mb-6">
+            <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
                 <div className="w-full p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition-colors">
                     <button
                         onClick={() => setShowDebtSection(!showDebtSection)}

@@ -119,7 +119,7 @@ export function SearchCustomerModal({ isOpen, onClose, onSelectCustomer }: Searc
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-3 mb-2">
                                                     <h3 className="text-gray-900">{customer.name}</h3>
-                                                    <span className="inline-block px-2 py-1 rounded-full text-xs capitalize bg-red-100 text-red-800">
+                                                    <span className="inline-block px-3 py-1 rounded-full text-sm font-normal capitalize bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]">
                                                         Inadimplente
                                                     </span>
                                                 </div>

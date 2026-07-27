@@ -259,10 +259,10 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
     const canReviewDiscount = ['admin', 'dev', 'gestor'].includes(currentUser.role);
 
     return (
-        <div className="p-8 bg-gray-50 min-h-screen">
+        <div className="p-8 bg-[#f5f5f5] min-h-screen">
             <div className="flex items-center justify-between mb-6">
                 <div>
-                    <h1 className="text-gray-900 text-[24px] font-semibold mb-2">
+                    <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">
                         {viewMode === 'discarded' ? 'Negociações Descartadas' : 'Gestão de Negociações'}
                     </h1>
                     <p className="text-gray-600">

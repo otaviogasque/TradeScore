@@ -45,10 +45,10 @@ function getNegotiationStatusLabel(status: string) {
 }
 
 function getNegotiationStatusColor(status: string) {
-    if (status === 'concluido') return 'bg-green-100 text-green-800';
-    if (status === 'acordado') return 'bg-blue-100 text-blue-800';
-    if (status === 'em_andamento') return 'bg-yellow-100 text-yellow-800';
-    return 'bg-red-100 text-red-800';
+    if (status === 'concluido') return 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]';
+    if (status === 'acordado') return 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]';
+    if (status === 'em_andamento') return 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]';
+    return 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]';
 }
 
 function getChargeStatusLabel(status: string) {
@@ -61,9 +61,9 @@ function getChargeStatusLabel(status: string) {
 }
 
 function getChargeStatusColor(status: string) {
-    if (status === 'PAID') return 'bg-green-100 text-green-800';
-    if (status === 'OVERDUE') return 'bg-red-100 text-red-800';
-    return 'bg-gray-100 text-gray-800';
+    if (status === 'PAID') return 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]';
+    if (status === 'OVERDUE') return 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]';
+    return 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]';
 }
 
 export function CustomerNegotiations({
@@ -82,7 +82,7 @@ export function CustomerNegotiations({
     const [openNegotiationId, setOpenNegotiationId] = useState<string | undefined>(undefined);
 
     return (
-        <div className="bg-white rounded-lg shadow">
+        <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
             <div className="p-6 border-b flex items-center justify-between">
                 <h2 className="text-gray-900">Negociações</h2>
                 {negotiations.length > 0 && (
@@ -127,9 +127,9 @@ export function CustomerNegotiations({
                                     <AccordionTrigger className="flex-1 px-6 py-4 hover:no-underline">
                                         <div className="flex-1 grid grid-cols-6 gap-4 text-left w-full">
                                             <div>
-                                                <p className="text-gray-500 text-xs mb-1">Status Atual</p>
+                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Status Atual</p>
                                                 <div className="flex flex-col gap-1">
-                                                    <span className={`whitespace-nowrap px-2 py-1 rounded-full text-xs inline-block w-fit ${getNegotiationStatusColor(negotiation.status)}`}>
+                                                    <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal inline-block w-fit ${getNegotiationStatusColor(negotiation.status)}`}>
                                                         {getNegotiationStatusLabel(negotiation.status)}
                                                     </span>
                                                     {negotiation.createdByName && (
@@ -140,11 +140,11 @@ export function CustomerNegotiations({
                                                 </div>
                                             </div>
                                             <div>
-                                                <p className="text-gray-500 text-xs mb-1">Data da Negociação</p>
+                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Data da Negociação</p>
                                                 <p className="text-gray-900">{formatDate(negotiation.createdAt)}</p>
                                             </div>
                                             <div>
-                                                <p className="text-gray-500 text-xs mb-1">Desconto</p>
+                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Desconto</p>
                                                 <p className="text-gray-900">
                                                     {negotiation.discountPercent
                                                         ? `${negotiation.discountPercent.toFixed(1)}%`
@@ -154,15 +154,15 @@ export function CustomerNegotiations({
                                                 </p>
                                             </div>
                                             <div>
-                                                <p className="text-gray-500 text-xs mb-1">Valor Original da Dívida</p>
+                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor Original da Dívida</p>
                                                 <p className="text-gray-900">{formatCurrency(negotiation.originalAmount)}</p>
                                             </div>
                                             <div>
-                                                <p className="text-gray-500 text-xs mb-1">Valor Já Recuperado</p>
+                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor Já Recuperado</p>
                                                 <p className="text-green-600">{formatCurrency(negotiation.amountRecovered || 0)}</p>
                                             </div>
                                             <div>
-                                                <p className="text-gray-500 text-xs mb-1">Saldo Remanescente</p>
+                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Saldo Remanescente</p>
                                                 <p className="text-red-600">{formatCurrency(negotiation.remainingBalance ?? negotiation.proposedAmount)}</p>
                                             </div>
                                         </div>
@@ -179,7 +179,7 @@ export function CustomerNegotiations({
                                 <AccordionContent className="px-6">
                                     {/* Cobranças: Aluno -> Negociação -> Cobranças (parcelas/boletos gerados) */}
                                     <div className="mb-4">
-                                        <p className="text-gray-500 text-xs mb-2 uppercase tracking-wide">Cobranças</p>
+                                        <p className="text-[#808080] text-[10px] font-normal mb-2 uppercase tracking-wide">Cobranças</p>
                                         {paymentPlan.length === 0 ? (
                                             <p className="text-gray-400 text-sm">Nenhuma cobrança gerada para esta negociação.</p>
                                         ) : (
@@ -200,7 +200,7 @@ export function CustomerNegotiations({
                                                                 <td className="px-4 py-2 text-gray-900">{formatDate(charge.dueDate)}</td>
                                                                 <td className="px-4 py-2 text-gray-900">{formatCurrency(charge.amount)}</td>
                                                                 <td className="px-4 py-2">
-                                                                    <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-xs ${getChargeStatusColor(charge.status)}`}>
+                                                                    <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${getChargeStatusColor(charge.status)}`}>
                                                                         {getChargeStatusLabel(charge.status)}
                                                                     </span>
                                                                 </td>

@@ -206,10 +206,10 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const canEditPermissions = currentUser.role === 'dev' || currentUser.role === 'admin';
 
     return (
-        <div className="p-8 bg-gray-50 min-h-screen">
+        <div className="p-8 bg-[#f5f5f5] min-h-screen">
             {/* Header */}
             <div className="mb-6">
-                <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Usuários</h1>
+                <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Usuários</h1>
                 <p className="text-gray-600">Gestão de equipe e permissões</p>
             </div>
 
@@ -298,17 +298,17 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
             </div>
 
             {/* Users Table */}
-            <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
                 <table className="w-full text-sm">
                     <thead className="bg-white border-b border-gray-200">
                         <tr>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Nome</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">E-mail</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Time</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Função</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Status</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Criado em</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Ações</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nome</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">E-mail</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Time</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Função</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Criado em</th>
+                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
@@ -319,7 +319,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                 <td className="px-6 py-4 text-gray-900">{user.department || '-'}</td>
                                 <td className="px-6 py-4 text-gray-900">{getRoleLabel(user.role)}</td>
                                 <td className="px-6 py-4">
-                                    <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium ${user.status === 'INACTIVE' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                                    <span className={`inline-flex items-center whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${user.status === 'INACTIVE' ? 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]' : 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]'}`}>
                                         {user.status === 'INACTIVE' ? 'Inativo' : 'Ativo'}
                                     </span>
                                 </td>
@@ -352,7 +352,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                         <div className="p-8">
                             <h2 className="text-gray-900 mb-6">Editar Usuário</h2>
 
-                            <form onSubmit={handleSubmit} className="space-y-6">
+                            <form onSubmit={handleSubmit} className="space-y-6" noValidate>
                                 <div className="grid grid-cols-2 gap-4">
                                     <FloatingLabelInput
                                         label="Nome"

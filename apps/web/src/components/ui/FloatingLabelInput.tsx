@@ -88,6 +88,10 @@ interface FloatingLabelSelectProps {
     className?: string;
     alwaysFloat?: boolean;
     error?: string;
+    // Filtro compacto (padrão TradeActive/TradeSpot: "Status", "Setor" etc.) —
+    // caixa estreita que se ajusta ao conteúdo em vez de esticar w-full, e um
+    // pouco mais baixa. Usar só em barras de filtro, não em formulários.
+    compact?: boolean;
 }
 
 export const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
@@ -100,13 +104,14 @@ export const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
     className = '',
     alwaysFloat = false,
     error,
+    compact = false,
 }) => {
     const [isFocused, setIsFocused] = useState(false);
     const hasValue = value !== '' && value !== null && value !== undefined;
-    const isLabelFloating = isFocused || hasValue;
+    const isLabelFloating = alwaysFloat || isFocused || hasValue;
 
     return (
-        <div className={`relative ${className}`}>
+        <div className={`relative ${compact ? 'inline-block' : ''} ${className}`}>
             <select
                 value={value}
                 onChange={onChange}
@@ -115,12 +120,13 @@ export const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
                 disabled={disabled}
                 required={required}
                 className={`
-          w-full h-12 px-4 pr-10 border-2 rounded-md
+          border-2 rounded-md
           focus:outline-none
           transition-all duration-200
           appearance-none
           text-gray-900
-          ${isLabelFloating ? 'pt-4 text-sm' : 'pt-0 text-base text-transparent'}
+          ${compact ? 'h-10 pl-3 pr-8 text-sm w-auto' : 'h-12 px-4 pr-10 text-base w-full'}
+          ${isLabelFloating ? '' : 'text-transparent'}
           ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white cursor-pointer'}
           ${error ? 'border-red-500' : (isFocused ? 'border-[#0066ff]' : 'border-gray-300')}
         `}
@@ -128,19 +134,22 @@ export const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
                 {children}
             </select>
 
+            {/* Label sempre "pousa" em cima da borda (padrão TradeActive/TradeSpot —
+                legenda fixa recortando a borda), nunca solta dentro da caixa por
+                cima do valor selecionado como fazia antes. */}
             <label className={`
-                absolute left-4 pointer-events-none transition-all duration-200
+                absolute left-3 px-1 bg-white pointer-events-none transition-all duration-200
                 ${isLabelFloating
-                    ? 'top-1.5 text-xs text-gray-400'
-                    : 'top-1/2 -translate-y-1/2 text-base text-gray-600'
+                    ? '-top-2.5 text-xs'
+                    : `top-1/2 -translate-y-1/2 left-4 px-0 ${compact ? 'text-sm' : 'text-base'}`
                 }
-                ${isFocused ? 'text-[#0066ff]' : ''}
+                ${error ? 'text-red-500' : (isFocused ? 'text-[#0066ff]' : 'text-gray-500')}
             `}>
                 {label}{required && <span className="text-red-500 ml-0.5">*</span>}
             </label>
 
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className={`absolute ${compact ? 'right-2' : 'right-3'} top-1/2 -translate-y-1/2 pointer-events-none`}>
+                <svg className={compact ? 'w-3.5 h-3.5 text-gray-600' : 'w-4 h-4 text-gray-600'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
             </div>
@@ -316,7 +325,7 @@ export const FloatingLabelCombobox: React.FC<FloatingLabelComboboxProps> = ({
                 <div className="absolute z-50 w-full bg-white border border-gray-200 rounded-md shadow-lg mt-1 max-h-52 overflow-y-auto scrollbar-hide">
                     {!isSearching && priorityOptions.length > 0 && (
                         <>
-                            <p className="px-4 pt-2 pb-1 text-xs text-gray-400 uppercase tracking-wide">Sugeridos</p>
+                            <p className="px-4 pt-2 pb-1 text-[10px] text-[#808080] font-normal uppercase tracking-wide">Sugeridos</p>
                             {filteredPriority.map(option => (
                                 <button
                                     key={`priority-${option}`}
@@ -328,7 +337,7 @@ export const FloatingLabelCombobox: React.FC<FloatingLabelComboboxProps> = ({
                                 </button>
                             ))}
                             <div className="border-t border-gray-100 mt-1 mb-1" />
-                            <p className="px-4 pt-1 pb-1 text-xs text-gray-400 uppercase tracking-wide">Todos</p>
+                            <p className="px-4 pt-1 pb-1 text-[10px] text-[#808080] font-normal uppercase tracking-wide">Todos</p>
                         </>
                     )}
                     {(isSearching ? filtered : filteredRest).map(option => (

@@ -350,12 +350,12 @@ export function Customers({
     }
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-gray-50 min-h-screen">
+        <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
             {/* Header */}
             <div className="mb-6 md:mb-8">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Gestão de Inadimplentes</h1>
+                        <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Gestão de Inadimplentes</h1>
                         <p className="text-gray-600 text-sm md:text-base">Listagem e busca de alunos inadimplentes</p>
                     </div>
                     <div className="flex gap-3">

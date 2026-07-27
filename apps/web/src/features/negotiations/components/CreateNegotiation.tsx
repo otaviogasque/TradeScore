@@ -508,20 +508,20 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   return (
-    <div className="p-8 bg-gray-50 min-h-screen">
+    <div className="p-8 bg-[#f5f5f5] min-h-screen">
       <div className="mb-6">
         <div className="flex items-center gap-3 mb-4">
           <button onClick={onBack} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-gray-900 text-[24px] font-semibold">Criar Negociação</h1>
+            <h1 className="text-black text-[28px] md:text-[36px] font-bold">Criar Negociação</h1>
             <p className="text-gray-600 text-lg mt-1">Cliente: <span className="font-semibold text-gray-900">{customer.name}</span></p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
+      <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
         <h2 className="text-gray-900 mb-4">Parcelas a Negociar</h2>
         {openInstallments.length > 0 ? (
           <div className="overflow-x-auto">
@@ -554,7 +554,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                     <td className="px-4 py-3 text-gray-900">{installment.sequenceNumber}</td>
                     <td className="px-4 py-3 text-gray-900">{formatDate(installment.dueDate)}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-1 rounded text-xs ${installment.status === 'OVERDUE' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
+                      <span className={`px-3 py-1 rounded-full text-sm font-normal ${installment.status === 'OVERDUE' ? 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]' : 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]'}`}>
                         {installment.status === 'OVERDUE' ? 'Vencida' : 'Pendente'}
                       </span>
                     </td>
@@ -569,32 +569,32 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         )}
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
+      <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
         <h2 className="text-gray-900 mb-4">Resumo da Dívida Atual</h2>
         <div className="grid grid-cols-4 gap-6">
           <div>
-            <p className="text-gray-500 text-sm mb-1">Valor Total da Dívida</p>
+            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor Total da Dívida</p>
             <p className="text-red-600 text-2xl">{formatMoney(toDisplay(currentDebt, summaryCurrency), summaryCurrency)}</p>
           </div>
           <div>
-            <p className="text-gray-500 text-sm mb-1">Desconto Aplicado</p>
+            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Desconto Aplicado</p>
             <p className="text-green-600 text-2xl">{formatMoney(toDisplay(descontoAplicado, summaryCurrency), summaryCurrency)}</p>
             {descontoPercentual > 0 && (
               <p className="text-gray-600 text-sm">({descontoPercentual.toFixed(1)}%)</p>
             )}
           </div>
           <div>
-            <p className="text-gray-500 text-sm mb-1">Valor para Pagamento</p>
+            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor para Pagamento</p>
             <p className="text-blue-600 text-2xl">{formatMoney(toDisplay(totalNegociado, summaryCurrency), summaryCurrency)}</p>
           </div>
           <div>
-            <p className="text-gray-500 text-sm mb-1">Total de Parcelas</p>
+            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Total de Parcelas</p>
             <p className="text-gray-900 text-2xl">{paymentSimulations.reduce((sum, sim) => sum + sim.installments, 0)}</p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
+      <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-gray-900">Formas de Pagamento</h2>
           <Button variant="primary" icon={Plus} onClick={() => setShowAddPaymentMethodModal(true)} disabled={availablePaymentMethods.length === 0}>
@@ -687,7 +687,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-1 rounded text-xs ${sim.isInstant ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
+                      <span className={`px-3 py-1 rounded-full text-sm font-normal ${sim.isInstant ? 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]' : 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
                         {sim.isInstant ? 'SIM' : 'NÃO'}
                       </span>
                     </td>
@@ -778,7 +778,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         )}
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6">
+      <div className="bg-white rounded-lg border-2 border-gray-300 p-6">
         <div className="flex justify-between items-center">
           <Button variant="outline" icon={Copy} onClick={handleCopyNegotiationSummary} disabled={paymentSimulations.length === 0}>
             Copiar Resumo
