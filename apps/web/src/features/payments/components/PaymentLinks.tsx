@@ -47,6 +47,13 @@ function methodLabel(method: string): string {
     return METHOD_LABELS[method] ?? method;
 }
 
+// Cielo recorrente MANUAL (metadata.manual=true, ver CreateCieloRecurringChargeUseCase)
+// segue a mesma regra de confirmação de gateway=MANUAL (comprovante + confirmação do
+// operador), mas preserva gateway=CIELO — não pode decidir só pelo campo gateway.
+function isManualConfirmable(charge: Charge): boolean {
+    return charge.gateway === 'MANUAL' || Boolean(charge.metadata?.manual);
+}
+
 const NEGOTIATION_STATUS_LABELS: Record<string, string> = {
     pendente: 'Pendente',
     em_andamento: 'Em andamento',
@@ -555,7 +562,9 @@ function NegotiationSectionCard({
                                             <span
                                                 className="px-2 py-1 rounded-md text-xs font-medium bg-purple-100 text-purple-700"
                                                 title={
-                                                    charge.gateway === 'CIELO'
+                                                    charge.gateway === 'CIELO' && charge.metadata?.manual
+                                                        ? 'Cobrança recorrente via Cielo (manual) — cada ciclo é cobrado pelo operador fora do sistema e confirmado aqui via comprovante validado.'
+                                                        : charge.gateway === 'CIELO'
                                                         ? 'Cobrança recorrente via Cielo — cobrada automaticamente pelo cartão tokenizado no 1º ciclo.'
                                                         : 'Assinatura PayPal — cobrada automaticamente todo mês.'
                                                 }
@@ -567,7 +576,7 @@ function NegotiationSectionCard({
                                         )}
                                     </td>
                                     <td className="px-6 py-4">
-                                        {charge.gateway === 'MANUAL' ? (
+                                        {isManualConfirmable(charge) ? (
                                             <span className="text-amber-600 text-xs" title="Cobrança manual, sem link — a confirmação depende de um comprovante validado (ver Ações)">
                                                 {charge.status === 'CONFIRMED' ? 'Confirmado manualmente' : 'Aguardando comprovante'}
                                             </span>
@@ -638,7 +647,7 @@ function NegotiationSectionCard({
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-center gap-2">
-                                            {charge.gateway === 'MANUAL' ? (
+                                            {isManualConfirmable(charge) ? (
                                                 <>
                                                     <button
                                                         onClick={() => setReceiptsModalOpen(true)}

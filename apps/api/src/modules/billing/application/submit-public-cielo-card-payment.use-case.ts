@@ -35,6 +35,14 @@ export class SubmitPublicCieloCardPaymentUseCase {
       throw new ConflictException('Esta cobrança não está disponível para pagamento com cartão (Cielo).');
     }
 
+    // Cielo recorrente MANUAL (ver CreateCieloRecurringChargeUseCase): o cartão é
+    // cobrado pelo operador fora do sistema, nunca pelo cliente final preenchendo
+    // este link — sem isso, um link público vazado tokenizaria/cobraria online uma
+    // cobrança que deveria só ser confirmada depois via comprovante validado.
+    if ((charge.metadata as { manual?: boolean } | null)?.manual === true) {
+      throw new ConflictException('Esta cobrança é recorrente manual — não é resolvida por link público.');
+    }
+
     const externalReference =
       charge.idempotencyKey ??
       createHash('sha256').update(`${chargeId}:CIELO_CREDIT_CARD`).digest('hex');

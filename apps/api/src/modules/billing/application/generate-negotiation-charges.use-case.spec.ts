@@ -269,6 +269,25 @@ describe('GenerateNegotiationChargesUseCase', () => {
     ]);
   });
 
+  it('cartão com gateway=CIELO, recurring=true e manual=true repassa manual pro use-case (recorrente manual)', async () => {
+    const result = await useCase.execute('neg-1', [
+      { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'CIELO', recurring: true, manual: true },
+    ]);
+
+    expect(createCieloRecurringChargeUseCase.execute).toHaveBeenCalledWith({
+      negotiationId: 'neg-1',
+      totalValue: 600,
+      installments: 2,
+      firstDueDate: '2026-08-01',
+      negotiationChargePlanId: 'plan-1',
+      manual: true,
+    });
+    expect(result[0].charges).toEqual([
+      { id: 'charge-cielo-rec-1', status: 'PENDING', gateway: 'CIELO' },
+      { id: 'charge-cielo-rec-2', status: 'PENDING', gateway: 'CIELO' },
+    ]);
+  });
+
   it('cartão com gateway=CIELO sem recurring (ou recurring=false) continua indo pro parcelado normal', async () => {
     const result = await useCase.execute('neg-1', [
       { method: 'CREDIT_CARD', totalValue: 700, installments: 3, firstDueDate: '2026-08-01', gateway: 'CIELO', recurring: false },

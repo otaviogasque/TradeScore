@@ -41,6 +41,13 @@ interface PaymentSimulation {
   originalValue: number;
   /** Só faz diferença para cartão via Cielo — ver GATEWAY_CAPABLE_METHODS/rowGateway. */
   cieloRecurring: boolean;
+  /**
+   * Só faz diferença quando cieloRecurring=true. false = recorrente automático
+   * (cartão tokenizado, cobrado sozinho). true = recorrente manual — mesmo
+   * cronograma mensal, mas cada ciclo é confirmado via comprovante, igual à forma
+   * "Manual" (ver ConfirmManualChargeUseCase).
+   */
+  cieloManual: boolean;
   /** Só faz diferença para cartão via PayPal — ver rowGateway. */
   paypalCurrency: PaypalCurrency;
 }
@@ -281,6 +288,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       discountPercent: 0,
       originalValue: 0,
       cieloRecurring: false,
+      cieloManual: false,
       paypalCurrency: 'BRL',
     };
     setPaymentSimulations([...paymentSimulations, newSimulation]);
@@ -302,6 +310,12 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     setPaymentSimulations(paymentSimulations.map(sim => {
       if (sim.id !== id) return sim;
       const updated = { ...sim, [field]: value };
+      // Desmarcar "Recorrente" some com o checkbox "Manual" — sem isso ficaria um
+      // cieloManual=true "fantasma" guardado, sem UI pra desmarcar, se o operador
+      // desmarcar recorrência depois de já ter marcado manual.
+      if (field === 'cieloRecurring' && value === false) {
+        updated.cieloManual = false;
+      }
       if (field === 'totalValue' || field === 'installments') {
         const total = field === 'totalValue' ? (value as number) : sim.totalValue;
         const installments = field === 'installments' ? (value as number) : sim.installments;
@@ -412,6 +426,12 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           // checkbox "Recorrente" na coluna Gateway (generatePendingCieloCharge vs.
           // generateCieloRecurringCharge no backend).
           recurring: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' ? sim.cieloRecurring : undefined,
+          // Só faz diferença quando recurring=true acima — ver checkbox "Manual
+          // (comprovante)", só visível com "Recorrente" marcado.
+          manual:
+            !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' && sim.cieloRecurring
+              ? sim.cieloManual
+              : undefined,
           // Ausente/BRL preserva o comportamento atual.
           currency: isPaypalCard ? sim.paypalCurrency : undefined,
         };
@@ -644,17 +664,32 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                             {GATEWAY_LABELS[rowGateway]}
                           </span>
                           {rowGateway === 'CIELO' && (
-                            <label
-                              className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer"
-                              title='Parcelado (padrão): uma única transação, a Cielo/bandeira divide em N vezes. Recorrente: N cobranças reais, uma por ciclo mensal, cobradas automaticamente pelo cartão tokenizado no 1º ciclo.'
-                            >
-                              <input
-                                type="checkbox"
-                                checked={sim.cieloRecurring}
-                                onChange={(e) => handleUpdateSimulation(sim.id, 'cieloRecurring', e.target.checked)}
-                              />
-                              Recorrente
-                            </label>
+                            <>
+                              <label
+                                className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer"
+                                title='Parcelado (padrão): uma única transação, a Cielo/bandeira divide em N vezes. Recorrente: N cobranças reais, uma por ciclo mensal, cobradas automaticamente pelo cartão tokenizado no 1º ciclo.'
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={sim.cieloRecurring}
+                                  onChange={(e) => handleUpdateSimulation(sim.id, 'cieloRecurring', e.target.checked)}
+                                />
+                                Recorrente
+                              </label>
+                              {sim.cieloRecurring && (
+                                <label
+                                  className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer pl-4"
+                                  title='Recorrente automático (padrão): cartão tokenizado no 1º ciclo, cobrado sozinho todo mês pelo scheduler. Recorrente manual: mesmo cronograma mensal, mas sem link/tokenização — o cartão é cobrado pelo operador fora do sistema (ex.: maquininha própria) e cada ciclo é confirmado aqui via comprovante validado.'
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={sim.cieloManual}
+                                    onChange={(e) => handleUpdateSimulation(sim.id, 'cieloManual', e.target.checked)}
+                                  />
+                                  Manual (comprovante)
+                                </label>
+                              )}
+                            </>
                           )}
                           {rowGateway === 'PAYPAL' && (
                             <select

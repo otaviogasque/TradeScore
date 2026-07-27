@@ -1,4 +1,4 @@
-import { ChargeStatus, PaymentAttemptStatus } from '@prisma/client';
+import { ChargeStatus, PaymentAttemptStatus, PaymentGateway } from '@prisma/client';
 
 const NON_CANCELLABLE_CHARGE_STATUSES: ChargeStatus[] = ['CONFIRMED', 'CANCELLED', 'REFUNDED'];
 const TERMINAL_CHARGE_STATUSES: ChargeStatus[] = ['CONFIRMED', 'CANCELLED', 'FAILED', 'REFUNDED', 'EXPIRED'];
@@ -28,6 +28,18 @@ export function chargeStatusForAttempt(status: PaymentAttemptStatus): ChargeStat
     case 'REJECTED':
       return 'PENDING';
   }
+}
+
+// gateway=MANUAL sempre depende de comprovante validado (ConfirmManualChargeUseCase).
+// Cielo recorrente MANUAL (ver CreateCieloRecurringChargeUseCase) é a mesma ideia,
+// só que preservando gateway=CIELO — precisa do mesmo comprovante+confirmação, nunca
+// do cartão tokenizado/scheduler (que só existe no recorrente automático).
+export function isManuallyConfirmableCharge(charge: { gateway: PaymentGateway; metadata: unknown }): boolean {
+  if (charge.gateway === 'MANUAL') return true;
+  if (charge.gateway !== 'CIELO') return false;
+  return Boolean(
+    charge.metadata && typeof charge.metadata === 'object' && (charge.metadata as { manual?: boolean }).manual === true,
+  );
 }
 
 // Charge.metadata guarda o cardToken tokenizado pela Cielo pra recobrar os ciclos

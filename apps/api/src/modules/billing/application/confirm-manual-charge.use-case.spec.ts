@@ -42,10 +42,33 @@ describe('ConfirmManualChargeUseCase', () => {
     await expect(useCase.execute('charge-1', 'user-1')).rejects.toThrow(NotFoundException);
   });
 
-  it('lança ConflictException quando a cobrança não é gateway=MANUAL', async () => {
+  it('lança ConflictException quando a cobrança não é gateway=MANUAL nem CIELO recorrente manual', async () => {
     (chargesRepository.findById as jest.Mock).mockResolvedValue({ ...pendingManualCharge, gateway: 'ASAAS' });
 
     await expect(useCase.execute('charge-1', 'user-1')).rejects.toThrow(ConflictException);
+  });
+
+  it('lança ConflictException quando é CIELO recorrente automático (sem metadata.manual)', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      ...pendingManualCharge,
+      gateway: 'CIELO',
+      metadata: { cycleIndex: 1, totalCycles: 3 },
+    });
+
+    await expect(useCase.execute('charge-1', 'user-1')).rejects.toThrow(ConflictException);
+  });
+
+  it('confirma uma cobrança CIELO recorrente MANUAL (metadata.manual=true) com comprovante validado', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({
+      ...pendingManualCharge,
+      gateway: 'CIELO',
+      metadata: { cycleIndex: 1, totalCycles: 3, manual: true },
+    });
+
+    const result = await useCase.execute('charge-1', 'user-1');
+
+    expect(chargesRepository.confirmManual).toHaveBeenCalledWith('charge-1', 'user-1');
+    expect(result.status).toBe('CONFIRMED');
   });
 
   it('lança ConflictException quando a cobrança já não está mais PENDING', async () => {

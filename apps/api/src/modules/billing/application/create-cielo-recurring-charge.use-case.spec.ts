@@ -102,4 +102,40 @@ describe('CreateCieloRecurringChargeUseCase', () => {
     expect(paymentsRepository.createWithCharges).not.toHaveBeenCalled();
     expect(result.charges).toEqual(createdCharges);
   });
+
+  it('manual=true marca metadata.manual=true em cada charge, preservando gateway CIELO', async () => {
+    await useCase.execute({ ...input, manual: true });
+
+    const call = (paymentsRepository.createWithCharges as jest.Mock).mock.calls[0][0];
+    expect(call.gateway).toBe('CIELO');
+    call.charges.forEach((c: any) => {
+      expect(c.gateway).toBe('CIELO');
+      expect((c.metadata as any).manual).toBe(true);
+    });
+    expect(call.charges[0].metadata).toEqual({ cycleIndex: 1, totalCycles: 3, manual: true });
+  });
+
+  it('manual ausente/false não inclui a chave manual na metadata', async () => {
+    await useCase.execute(input);
+
+    const call = (paymentsRepository.createWithCharges as jest.Mock).mock.calls[0][0];
+    call.charges.forEach((c: any) => {
+      expect((c.metadata as any).manual).toBeUndefined();
+    });
+  });
+
+  it('manual=true usa um batchKey diferente do automático (não colide idempotência entre os dois modos)', async () => {
+    await useCase.execute({ ...input, manual: true });
+    const manualKeys = (paymentsRepository.createWithCharges as jest.Mock).mock.calls[0][0].charges.map(
+      (c: any) => c.idempotencyKey,
+    );
+
+    (paymentsRepository.createWithCharges as jest.Mock).mockClear();
+    await useCase.execute(input);
+    const autoKeys = (paymentsRepository.createWithCharges as jest.Mock).mock.calls[0][0].charges.map(
+      (c: any) => c.idempotencyKey,
+    );
+
+    expect(new Set([...manualKeys, ...autoKeys]).size).toBe(manualKeys.length + autoKeys.length);
+  });
 });
