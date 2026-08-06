@@ -22,3 +22,6 @@ nest.log
 
 # prisma engine binaries
 *.node
+
+# documentação gerada localmente — não versionar
+DOCUMENTACAO.md

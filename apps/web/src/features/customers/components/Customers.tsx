@@ -126,11 +126,6 @@ export function Customers({
             const matchesTag = advancedFilters.tags.length === 0 || (customer.tag && advancedFilters.tags.includes(customer.tag));
             const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
 
-            let matchesPeriodo = true;
-            if (advancedFilters.periodoInadimplencia) {
-                matchesPeriodo = getDaysOverdue(customer.oldestOverdueDueDate) >= parseInt(advancedFilters.periodoInadimplencia);
-            }
-
             const matchesValorMin = !advancedFilters.valorMin || customer.openAmount >= parseFloat(advancedFilters.valorMin);
             const matchesValorMax = !advancedFilters.valorMax || customer.openAmount <= parseFloat(advancedFilters.valorMax);
             const matchesDataInicio = !advancedFilters.dataInicio || !customer.oldestOverdueDueDate ||
@@ -142,15 +137,31 @@ export function Customers({
             const matchesVencidos = !advancedFilters.somenteVencidos || !!customer.oldestOverdueDueDate;
 
             return matchesSearch && matchesStatus && matchesTag && matchesCountry &&
-                matchesPeriodo && matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos;
+                matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos;
         });
     }, [customers, searchTerm, advancedFilters]);
 
-    const totalPages = Math.ceil(filteredCustomers.length / itemsPerPage);
+    // "Período de Inadimplência" ordena pela data de vencimento mais antiga em
+    // aberto (oldestOverdueDueDate); clientes sem parcela vencida vão para o final.
+    const sortedCustomers = useMemo(() => {
+        const direction = advancedFilters.periodoInadimplencia;
+        if (direction !== 'recente' && direction !== 'antigo') return filteredCustomers;
+
+        return [...filteredCustomers].sort((a, b) => {
+            const dateA = a.oldestOverdueDueDate ? new Date(a.oldestOverdueDueDate).getTime() : null;
+            const dateB = b.oldestOverdueDueDate ? new Date(b.oldestOverdueDueDate).getTime() : null;
+            if (dateA === null && dateB === null) return 0;
+            if (dateA === null) return 1;
+            if (dateB === null) return -1;
+            return direction === 'recente' ? dateB - dateA : dateA - dateB;
+        });
+    }, [filteredCustomers, advancedFilters.periodoInadimplencia]);
+
+    const totalPages = Math.ceil(sortedCustomers.length / itemsPerPage);
     const paginatedCustomers = useMemo(() => {
         const start = (currentPage - 1) * itemsPerPage;
-        return filteredCustomers.slice(start, start + itemsPerPage);
-    }, [filteredCustomers, currentPage, itemsPerPage]);
+        return sortedCustomers.slice(start, start + itemsPerPage);
+    }, [sortedCustomers, currentPage, itemsPerPage]);
 
     const hasActiveFilters =
         !!searchTerm ||

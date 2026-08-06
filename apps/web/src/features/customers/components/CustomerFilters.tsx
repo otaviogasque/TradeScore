@@ -172,11 +172,9 @@ export function CustomerFilters({
                                 value={advancedFilters.periodoInadimplencia}
                                 onChange={(e) => setFilter('periodoInadimplencia', e.target.value)}
                             >
-                                <option value="">Todos</option>
-                                <option value="30">1 mês</option>
-                                <option value="90">3 meses</option>
-                                <option value="180">6 meses</option>
-                                <option value="365">1 ano</option>
+                                <option value="">Padrão</option>
+                                <option value="recente">Mais recente ao mais antigo</option>
+                                <option value="antigo">Mais antigo ao mais recente</option>
                             </FloatingLabelSelect>
 
                             <div className="grid grid-cols-2 gap-2">
