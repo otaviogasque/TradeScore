@@ -26,6 +26,8 @@ export const auditService = {
         search?: string;
         module?: string;
         action?: string;
+        startDate?: string;
+        endDate?: string;
     }) => {
         const clean = Object.fromEntries(
             Object.entries(params).filter(([, v]) => v !== undefined && v !== ''),

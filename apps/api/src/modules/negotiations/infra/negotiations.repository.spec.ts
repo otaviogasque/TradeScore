@@ -225,7 +225,10 @@ describe('NegotiationsRepository', () => {
 
       expect(tx.negotiation.create).toHaveBeenCalledWith({
         data: { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200, originalAmount: 1500 },
-        include: { createdBy: { select: { id: true, name: true } } },
+        include: {
+          createdBy: { select: { id: true, name: true } },
+          campaign: { select: { id: true, name: true } },
+        },
       });
       expect(tx.negotiationInstallment.createMany).toHaveBeenCalledWith({
         data: [

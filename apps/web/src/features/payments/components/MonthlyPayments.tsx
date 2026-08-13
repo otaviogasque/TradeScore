@@ -8,6 +8,7 @@ import { customersService } from '@/features/customers/services/customers.servic
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
+import { MultiSelect } from '@/components/ui/MultiSelect';
 import { MonthlyPaymentsTable, PaymentData } from './MonthlyPaymentsTable';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 
@@ -25,6 +26,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     const [itemsPerPage, setItemsPerPage] = useState(25);
     const [receiptModal, setReceiptModal] = useState<{ negotiationId: string; debtorName: string } | null>(null);
     const [confirmingId, setConfirmingId] = useState<string | null>(null);
+    const [paymentMethodFilter, setPaymentMethodFilter] = useState<string[]>([]);
 
     const [allLinks, setAllLinks] = useState<PaymentLink[]>([]);
     const [allNegotiations, setAllNegotiations] = useState<Negotiation[]>([]);
@@ -50,6 +52,15 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     const negotiationsById = useMemo(() => new Map(allNegotiations.map(n => [n.id, n])), [allNegotiations]);
     const customersById = useMemo(() => new Map(allCustomers.map(c => [c.id, c])), [allCustomers]);
 
+    // Opções do filtro vêm dos valores realmente usados nos links (campo livre
+    // PaymentLink.paymentMethod), não da lista configurada em PaymentMethods —
+    // evita oferecer formas de pagamento que nunca apareceram em nenhum link.
+    const paymentMethodOptions = useMemo(() => {
+        const values = new Set<string>();
+        allLinks.forEach(link => { if (link.paymentMethod) values.add(link.paymentMethod); });
+        return Array.from(values).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    }, [allLinks]);
+
     const monthlyPayments = useMemo(() => {
         const payments: PaymentData[] = [];
 
@@ -60,6 +71,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
             if (!dueDate) return;
             const paymentDate = new Date(dueDate);
             if (paymentDate.getMonth() !== selectedMonth || paymentDate.getFullYear() !== selectedYear) return;
+            if (paymentMethodFilter.length > 0 && !paymentMethodFilter.includes(link.paymentMethod ?? '')) return;
 
             const negotiation = negotiationsById.get(link.negotiationId);
             const customer = negotiation ? customersById.get(negotiation.customerId) : undefined;
@@ -75,11 +87,12 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                 linkId: link.id,
                 hasReceipt: false,
                 customerId: negotiation?.customerId || '',
+                paymentMethod: link.paymentMethod ?? null,
             });
         });
 
         return payments.sort((a, b) => new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime());
-    }, [allLinks, negotiationsById, customersById, selectedMonth, selectedYear]);
+    }, [allLinks, negotiationsById, customersById, selectedMonth, selectedYear, paymentMethodFilter]);
 
     const summary = useMemo(() => ({
         total: monthlyPayments.length,
@@ -202,6 +215,19 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                             <ChevronRight className="w-4 h-4 md:w-5 md:h-5 text-gray-600" />
                         </button>
                     </div>
+                </div>
+            </div>
+
+            {/* Filtro por forma de pagamento */}
+            <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6 mb-6">
+                <div className="max-w-sm">
+                    <MultiSelect
+                        label="Forma de Pagamento"
+                        options={paymentMethodOptions}
+                        selectedValues={paymentMethodFilter}
+                        onChange={(values) => { setPaymentMethodFilter(values); setCurrentPage(1); }}
+                        placeholder="Todas as formas de pagamento"
+                    />
                 </div>
             </div>
 

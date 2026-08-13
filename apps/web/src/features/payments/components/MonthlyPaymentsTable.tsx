@@ -15,6 +15,7 @@ export interface PaymentData {
     linkId: string;
     hasReceipt: boolean;
     customerId: string;
+    paymentMethod: string | null;
 }
 
 interface MonthlyPaymentsTableProps {
@@ -141,6 +142,7 @@ export function MonthlyPaymentsTable({
                                 <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Aluno</th>
                                 <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Atendente</th>
                                 <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
+                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Forma de Pagamento</th>
                                 <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Negociação</th>
                                 <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Link</th>
                                 <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Comprovante</th>
@@ -150,7 +152,7 @@ export function MonthlyPaymentsTable({
                         <tbody className="divide-y divide-gray-200">
                             {currentPayments.length === 0 ? (
                                 <tr>
-                                    <td colSpan={canManage ? 9 : 8} className="px-6 py-12 text-center text-gray-500">
+                                    <td colSpan={canManage ? 10 : 9} className="px-6 py-12 text-center text-gray-500">
                                         <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                                         <p>Nenhum pagamento encontrado para {emptyStateLabel}</p>
                                         <p className="text-sm mt-2">Selecione outro mês ou crie novos links de pagamento</p>
@@ -168,6 +170,7 @@ export function MonthlyPaymentsTable({
                                             <td className="px-6 py-4 text-gray-900">{payment.customerName}</td>
                                             <td className="px-6 py-4 text-gray-600">{payment.attendantName}</td>
                                             <td className="px-6 py-4 text-gray-900 font-semibold">{formatCurrency(payment.value)}</td>
+                                            <td className="px-6 py-4 text-gray-600">{payment.paymentMethod || '—'}</td>
                                             <td className="px-6 py-4 text-center">
                                                 <button
                                                     onClick={() => onViewNegotiation(payment.customerId)}

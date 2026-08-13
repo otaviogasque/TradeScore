@@ -18,6 +18,9 @@ import { DatePicker } from '@/components/ui/DatePicker';
 import { AddPaymentMethodModal } from './AddPaymentMethodModal';
 import { NegotiationNotes } from './NegotiationNotes';
 import { settingsService } from '@/features/settings/services/settings.service';
+import { campaignsService } from '@/features/campaigns/services/campaigns.service';
+import { Campaign } from '@/features/campaigns/types/campaign.types';
+import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 
 interface CreateNegotiationProps {
   customer: Customer;
@@ -181,10 +184,16 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   // EXIBIR e pro valor enviado à cobrança PayPal — o valor gravado da
   // negociação continua SEMPRE em R$ (ver toDisplay/toBRL abaixo).
   const [fxRates, setFxRates] = useState<Partial<Record<PaypalCurrency, number>> | null>(null);
+  // Campanha com condição especial de desconto (opcional) — quando selecionada,
+  // seu maxDiscountPercent substitui o teto padrão na decisão de aprovação
+  // automática, tanto aqui na UI (aviso abaixo) quanto no backend de fato.
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [selectedCampaignId, setSelectedCampaignId] = useState('');
 
   useEffect(() => {
     paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
     financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {});
+    campaignsService.list(true).then(setCampaigns).catch(() => {});
     if (!isAdmin) {
       settingsService.getAll().then((settings: Record<string, string>) => {
         const configured = parseFloat(settings['max_discount_percent']);
@@ -192,6 +201,14 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       }).catch(() => {});
     }
   }, [customer.id]);
+
+  // O teto da campanha vale para QUALQUER papel (o backend não faz exceção pra
+  // ADMIN quando há campanha selecionada) — sobrescreve o valor calculado acima.
+  useEffect(() => {
+    if (!selectedCampaignId) return;
+    const campaign = campaigns.find((c) => c.id === selectedCampaignId);
+    if (campaign) setAutoApprovalLimit(campaign.maxDiscountPercent);
+  }, [selectedCampaignId, campaigns]);
 
   // API pública gratuita, sem chave. Falha silenciosa: sem cotação, a troca de
   // moeda estrangeira é bloqueada (ver o onChange do seletor) e tudo segue em R$.
@@ -361,6 +378,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         discountAmount: descontoAplicado,
         status: 'pendente',
         plannedInstallments: paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0),
+        campaignId: selectedCampaignId || undefined,
       });
 
       auditService.create({
@@ -614,6 +632,24 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           </div>
         </div>
       </div>
+
+      {campaigns.length > 0 && (
+        <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
+          <h2 className="text-gray-900 mb-4">Campanha (opcional)</h2>
+          <div className="max-w-sm">
+            <FloatingLabelSelect
+              label="Campanha com condição especial"
+              value={selectedCampaignId}
+              onChange={(e) => setSelectedCampaignId(e.target.value)}
+            >
+              <option value="">Nenhuma — usar teto padrão do sistema</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} (até {c.maxDiscountPercent}% sem aprovação)</option>
+              ))}
+            </FloatingLabelSelect>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
         <div className="flex items-center justify-between mb-4">

@@ -388,9 +388,15 @@ model Negotiation {
   discountApprovedById   String?
   discountApprovedAt     DateTime?
 
+  // Campanha selecionada na criação, se houver — quando presente e válida
+  // (dentro do período, ativa), seu maxDiscountPercent substitui o teto global
+  // de Settings na decisão de aprovação automática (ver CreateNegotiationsUseCase).
+  campaignId String?
+
   customer            Customer                 @relation(fields: [customerId], references: [id])
   createdBy           User                     @relation(fields: [createdById], references: [id])
   discountApprovedBy  User?                    @relation("DiscountApprovedBy", fields: [discountApprovedById], references: [id])
+  campaign            Campaign?                @relation(fields: [campaignId], references: [id])
   coveredInstallments NegotiationInstallment[]
   paymentPlan         PaymentPlanInstallment[]
   paymentLinks        PaymentLink[]
@@ -403,7 +409,30 @@ model Negotiation {
   @@index([customerId])
   @@index([status])
   @@index([discountApprovalStatus])
+  @@index([campaignId])
   @@map("negotiations")
+}
+
+// Condições especiais de renegociação por período — hoje só controla o teto de
+// desconto sem aprovação (maxDiscountPercent), que substitui
+// Settings.max_discount_percent para negociações criadas com essa campanha
+// selecionada, dentro de [startDate, endDate] e com isActive=true.
+model Campaign {
+  id                 String    @id @default(uuid())
+  name               String
+  description        String?
+  startDate          DateTime
+  endDate            DateTime
+  maxDiscountPercent Decimal   @db.Decimal(5, 2)
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+
+  negotiations Negotiation[]
+
+  @@index([startDate, endDate])
+  @@map("campaigns")
 }
 
 // Quais parcelas originais (Installment) uma negociação está renegociando.

@@ -23,9 +23,10 @@ import { FinancialTitlesModule } from '../financial-titles/financial-titles.modu
 import { UsersModule } from '../users/users.module';
 import { SettingsModule } from '../settings/settings.module';
 import { ReceiptsModule } from '../receipts/receipts.module';
+import { CampaignsModule } from '../campaigns/campaigns.module';
 
 @Module({
-  imports: [NotificationsModule, CommissionsModule, CustomersModule, FinancialTitlesModule, UsersModule, SettingsModule, ReceiptsModule],
+  imports: [NotificationsModule, CommissionsModule, CustomersModule, FinancialTitlesModule, UsersModule, SettingsModule, ReceiptsModule, CampaignsModule],
   controllers: [NegotiationsController],
   providers: [
     CreateNegotiationsUseCase,

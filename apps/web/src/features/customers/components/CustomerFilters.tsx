@@ -49,6 +49,7 @@ export interface AdvancedFilters {
     status: string[];
     tags: string[];
     countries: string[];
+    products: string[];
     periodoInadimplencia: string;
     valorMin: string;
     valorMax: string;
@@ -67,6 +68,7 @@ interface CustomerFiltersProps {
     onToggleAdvancedFilters: () => void;
     onClearFilters: () => void;
     hasActiveFilters: boolean;
+    productOptions: string[];
 }
 
 export function CustomerFilters({
@@ -78,6 +80,7 @@ export function CustomerFilters({
     onToggleAdvancedFilters,
     onClearFilters,
     hasActiveFilters,
+    productOptions,
 }: CustomerFiltersProps) {
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
@@ -128,8 +131,8 @@ export function CustomerFilters({
                     <h3 className="text-gray-900 mb-4">Filtros Avançados</h3>
 
                     <div className="space-y-4">
-                        {/* Row 1: Status, País, Etiqueta */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {/* Row 1: Status, País, Etiqueta, Produto */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <MultiSelect
                                 label="Status"
                                 options={STATUS_OPTIONS.map(s => s.label)}
@@ -160,6 +163,14 @@ export function CustomerFilters({
                                 selectedValues={advancedFilters.tags}
                                 onChange={(values) => setFilter('tags', values)}
                                 placeholder="Todas as etiquetas"
+                            />
+                            <MultiSelect
+                                label="Produto"
+                                options={productOptions}
+                                selectedValues={advancedFilters.products}
+                                onChange={(values) => setFilter('products', values)}
+                                placeholder="Todos os produtos"
+                                searchable
                             />
                         </div>
 

@@ -21,6 +21,7 @@ interface NegotiationsProps {
 
 const EMPTY_FILTERS: AdvancedFilters = {
     status: [],
+    paymentMethods: [],
     dataInicio: '',
     dataFim: '',
     valorMin: '',
@@ -69,6 +70,12 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
             if (neg.customer && !byId.has(neg.customer.id)) byId.set(neg.customer.id, neg.customer);
         }
         return Array.from(byId.values());
+    }, [negotiations]);
+
+    const paymentMethodOptions = useMemo(() => {
+        const values = new Set<string>();
+        negotiations.forEach(neg => neg.paymentMethods?.forEach(m => values.add(m)));
+        return Array.from(values).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     }, [negotiations]);
 
     const handleDelete = async (negotiation: Negotiation) => {
@@ -146,6 +153,12 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
         if (advancedFilters.status.length > 0) {
             const statusValues = advancedFilters.status.map(l => STATUS_LABEL_TO_VALUE[l] || l);
             filtered = filtered.filter(neg => statusValues.includes(neg.status));
+        }
+
+        if (advancedFilters.paymentMethods.length > 0) {
+            filtered = filtered.filter(neg =>
+                (neg.paymentMethods ?? []).some(m => advancedFilters.paymentMethods.includes(m)),
+            );
         }
 
         if (advancedFilters.dataInicio) {
@@ -318,6 +331,7 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                 advancedFilters={advancedFilters}
                 onAdvancedFiltersChange={handleAdvancedFiltersChange}
                 onClearFilters={handleClearFilters}
+                paymentMethodOptions={paymentMethodOptions}
             />
 
             <NegotiationTable

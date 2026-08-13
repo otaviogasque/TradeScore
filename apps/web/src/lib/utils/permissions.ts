@@ -15,6 +15,7 @@ export type ModuleName =
     | 'negotiations'
     | 'payment_links'
     | 'payment_methods'
+    | 'campaigns'
     | 'receipts'
     | 'settings'
     | 'users'
@@ -28,6 +29,7 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         negotiations:    { module: 'negotiations',    canView: true,  canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
         payment_links:   { module: 'payment_links',   canView: true,  canCreate: true,  canEdit: false, canDelete: false, canExport: false },
         payment_methods: { module: 'payment_methods', canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
+        campaigns:       { module: 'campaigns',       canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         receipts:        { module: 'receipts',        canView: true,  canCreate: true,  canEdit: false, canDelete: false, canExport: false },
         settings:        { module: 'settings',        canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         users:           { module: 'users',           canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
@@ -40,6 +42,7 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         negotiations:    { module: 'negotiations',    canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
         payment_links:   { module: 'payment_links',   canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
         payment_methods: { module: 'payment_methods', canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
+        campaigns:       { module: 'campaigns',       canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
         receipts:        { module: 'receipts',        canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
         settings:        { module: 'settings',        canView: true, canCreate: false, canEdit: true,  canDelete: false, canExport: false },
         // Gestor só visualiza usuários agora — trocar papel/permissões de
@@ -54,6 +57,7 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         negotiations:    { module: 'negotiations',    canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         payment_links:   { module: 'payment_links',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         payment_methods: { module: 'payment_methods', canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        campaigns:       { module: 'campaigns',       canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         receipts:        { module: 'receipts',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         settings:        { module: 'settings',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         users:           { module: 'users',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
@@ -66,6 +70,7 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         negotiations:    { module: 'negotiations',    canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         payment_links:   { module: 'payment_links',   canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         payment_methods: { module: 'payment_methods', canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
+        campaigns:       { module: 'campaigns',       canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         receipts:        { module: 'receipts',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         settings:        { module: 'settings',        canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },
         users:           { module: 'users',           canView: true, canCreate: true, canEdit: true, canDelete: true, canExport: true },

@@ -8,6 +8,7 @@ import { DateRangePicker } from '@/components/ui/DateRangePicker';
 
 export interface AdvancedFilters {
     status: string[];
+    paymentMethods: string[];
     dataInicio: string;
     dataFim: string;
     valorMin: string;
@@ -22,6 +23,7 @@ interface NegotiationFiltersProps {
     advancedFilters: AdvancedFilters;
     onAdvancedFiltersChange: (filters: AdvancedFilters) => void;
     onClearFilters: () => void;
+    paymentMethodOptions: string[];
 }
 
 const STATUS_OPTIONS = ['Pendente', 'Em Andamento', 'Acordado', 'Cancelado', 'Concluído'];
@@ -34,10 +36,12 @@ export function NegotiationFilters({
     advancedFilters,
     onAdvancedFiltersChange,
     onClearFilters,
+    paymentMethodOptions,
 }: NegotiationFiltersProps) {
     const hasActiveFilters =
         !!searchTerm ||
         advancedFilters.status.length > 0 ||
+        advancedFilters.paymentMethods.length > 0 ||
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
         !!advancedFilters.dataInicio ||
@@ -95,6 +99,13 @@ export function NegotiationFilters({
                                 endDate={advancedFilters.dataFim}
                                 onStartDateChange={(date) => onAdvancedFiltersChange({ ...advancedFilters, dataInicio: date })}
                                 onEndDateChange={(date) => onAdvancedFiltersChange({ ...advancedFilters, dataFim: date })}
+                            />
+                            <MultiSelect
+                                label="Forma de Pagamento"
+                                options={paymentMethodOptions}
+                                selectedValues={advancedFilters.paymentMethods}
+                                onChange={(values) => onAdvancedFiltersChange({ ...advancedFilters, paymentMethods: values })}
+                                placeholder="Todas as formas de pagamento"
                             />
                         </div>
                         <div className="grid grid-cols-3 gap-4">

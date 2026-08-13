@@ -27,6 +27,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { RolesGuard } from './shared/guards/roles.guard';
 import { PermissionsGuard } from './shared/guards/permissions.guard';
 import { SharedModule } from './shared/shared.module';
@@ -58,6 +59,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     NotificationsModule,
     AuditModule,
     SettingsModule,
+    CampaignsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

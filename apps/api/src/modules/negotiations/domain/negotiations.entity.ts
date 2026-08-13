@@ -15,8 +15,20 @@ export const NEGOTIATION_STATUS_FROM_PRISMA: Record<string, string> = {
 };
 
 export function toNegotiationResponse(neg: any) {
+  const { coveredInstallments, ...rest } = neg;
+  const paymentMethods = Array.isArray(coveredInstallments)
+    ? [
+        ...new Set(
+          coveredInstallments
+            .map((c: any) => c.installment?.financialTitle?.paymentMethod)
+            .filter((method: unknown): method is string => !!method),
+        ),
+      ]
+    : undefined;
+
   return {
-    ...neg,
+    ...rest,
+    ...(paymentMethods ? { paymentMethods } : {}),
     status: NEGOTIATION_STATUS_FROM_PRISMA[neg.status] ?? neg.status,
     originalAmount: neg.originalAmount != null ? Number(neg.originalAmount) : null,
     proposedAmount: neg.proposedAmount != null ? Number(neg.proposedAmount) : null,
@@ -25,6 +37,7 @@ export function toNegotiationResponse(neg: any) {
     amountRecovered: neg.amountRecovered != null ? Number(neg.amountRecovered) : null,
     remainingBalance: neg.remainingBalance != null ? Number(neg.remainingBalance) : null,
     createdByName: neg.createdBy?.name ?? null,
+    campaignName: neg.campaign?.name ?? null,
     paymentPlan: Array.isArray(neg.paymentPlan)
       ? neg.paymentPlan.map((p: any) => ({
           ...p,

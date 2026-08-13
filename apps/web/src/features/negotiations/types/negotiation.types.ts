@@ -64,6 +64,9 @@ export interface Negotiation {
     salePaymentMethods?: SalePaymentMethod[];
     // Cobranças (boletos/parcelas) geradas por essa negociação.
     paymentPlan?: PaymentPlanInstallment[];
+    // Forma(s) de pagamento do(s) título(s) originais cobertos por essa negociação
+    // (derivado no backend a partir de FinancialTitle.paymentMethod — ver toNegotiationResponse).
+    paymentMethods?: string[];
 }
 
 export interface NegotiationFilters {

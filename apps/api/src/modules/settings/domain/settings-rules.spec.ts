@@ -23,4 +23,44 @@ describe('validateSettingValueForKey', () => {
   it('rejeita late_payment_interest_rate_monthly fora de 0-100', () => {
     expect(validateSettingValueForKey('late_payment_interest_rate_monthly', '101')).not.toEqual([]);
   });
+
+  describe('late_payment_interest_tiers', () => {
+    it('aceita faixas crescentes com a última sem teto de dias', () => {
+      const value = JSON.stringify([
+        { maxDays: 30, monthlyRate: 1 },
+        { maxDays: 60, monthlyRate: 2 },
+        { maxDays: null, monthlyRate: 3 },
+      ]);
+      expect(validateSettingValueForKey('late_payment_interest_tiers', value)).toEqual([]);
+    });
+
+    it('rejeita JSON inválido', () => {
+      expect(validateSettingValueForKey('late_payment_interest_tiers', '{not json')).not.toEqual([]);
+    });
+
+    it('rejeita lista vazia', () => {
+      expect(validateSettingValueForKey('late_payment_interest_tiers', '[]')).not.toEqual([]);
+    });
+
+    it('rejeita faixa intermediária sem teto de dias', () => {
+      const value = JSON.stringify([
+        { maxDays: null, monthlyRate: 1 },
+        { maxDays: 60, monthlyRate: 2 },
+      ]);
+      expect(validateSettingValueForKey('late_payment_interest_tiers', value)).not.toEqual([]);
+    });
+
+    it('rejeita faixas fora de ordem (teto não crescente)', () => {
+      const value = JSON.stringify([
+        { maxDays: 60, monthlyRate: 1 },
+        { maxDays: 30, monthlyRate: 2 },
+      ]);
+      expect(validateSettingValueForKey('late_payment_interest_tiers', value)).not.toEqual([]);
+    });
+
+    it('rejeita taxa mensal fora de 0-100', () => {
+      const value = JSON.stringify([{ maxDays: null, monthlyRate: 150 }]);
+      expect(validateSettingValueForKey('late_payment_interest_tiers', value)).not.toEqual([]);
+    });
+  });
 });

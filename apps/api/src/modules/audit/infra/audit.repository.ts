@@ -9,6 +9,8 @@ export interface AuditListFilters {
   modules?: string[];
   action?: string;
   search?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 @Injectable()
@@ -20,6 +22,14 @@ export class AuditRepository {
     if (filters.userId) where.userId = filters.userId;
     if (filters.modules?.length) where.module = { in: filters.modules };
     if (filters.action) where.action = filters.action;
+    if (filters.startDate || filters.endDate) {
+      where.createdAt = {
+        ...(filters.startDate ? { gte: new Date(filters.startDate) } : {}),
+        // Fim do dia — sem isso, endDate=hoje excluiria os registros de hoje
+        // (a data crua vem como "AAAA-MM-DD", meia-noite).
+        ...(filters.endDate ? { lte: new Date(`${filters.endDate}T23:59:59.999`) } : {}),
+      };
+    }
     if (filters.search) {
       const contains = { contains: filters.search, mode: 'insensitive' as const };
       where.OR = [

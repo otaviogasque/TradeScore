@@ -33,6 +33,13 @@ export class NegotiationsRepository {
         // pra exibir, buscar e exportar. Sem isso, o front baixava a base
         // INTEIRA de clientes só pra resolver esses campos por linha.
         customer: true,
+        // Forma(s) de pagamento do título original coberto por essa negociação —
+        // usado só para derivar `paymentMethods` na resposta (ver toNegotiationResponse),
+        // permite filtrar a listagem por forma de pagamento sem outra chamada por linha.
+        coveredInstallments: {
+          select: { installment: { select: { financialTitle: { select: { paymentMethod: true } } } } },
+        },
+        campaign: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -71,7 +78,11 @@ export class NegotiationsRepository {
   findById(id: string) {
     return this.prisma.negotiation.findFirst({
       where: { id, deletedAt: null },
-      include: { createdBy: { select: { id: true, name: true } }, customer: true },
+      include: {
+        createdBy: { select: { id: true, name: true } },
+        customer: true,
+        campaign: { select: { id: true, name: true } },
+      },
     });
   }
 
@@ -161,7 +172,10 @@ export class NegotiationsRepository {
 
       const negotiation = await tx.negotiation.create({
         data: { ...data, originalAmount },
-        include: { createdBy: { select: { id: true, name: true } } },
+        include: {
+          createdBy: { select: { id: true, name: true } },
+          campaign: { select: { id: true, name: true } },
+        },
       });
 
       await tx.negotiationInstallment.createMany({

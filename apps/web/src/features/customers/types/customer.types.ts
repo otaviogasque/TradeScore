@@ -74,6 +74,9 @@ export interface Customer {
     status: CustomerStatus;
     titlesCount: number;
     oldestOverdueDueDate: string | null;
+    // "Produto" = FinancialTitle.description dos títulos do cliente (texto livre
+    // vindo da origem, sem cadastro de produto dedicado — ver customer-summary.ts).
+    productDescriptions: string[];
 }
 
 export interface CustomerFilters {

@@ -4,6 +4,8 @@ import { CustomersRepository } from '../../customers/infra/customers.repository'
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 import { NotificationsService } from '../../notifications/application/notifications.service';
+import { CampaignsRepository } from '../../campaigns/infra/campaigns.repository';
+import { isCampaignApplicable } from '../../campaigns/domain/campaign-rules';
 import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
@@ -24,6 +26,7 @@ export class CreateNegotiationsUseCase {
     private readonly financialTitlesRepository: FinancialTitlesRepository,
     private readonly settingsRepository: SettingsRepository,
     private readonly notificationsService: NotificationsService,
+    private readonly campaignsRepository: CampaignsRepository,
   ) {}
 
   async execute(dto: CreateNegotiationDto, createdById: string, userRole: string) {
@@ -85,8 +88,23 @@ export class CreateNegotiationsUseCase {
     }
 
     const { discountPercent } = calculateDiscount(originalAmount, dto.proposedAmount);
-    const settings = await this.settingsRepository.findAll();
-    const maxDiscountPercent = resolveMaxDiscountPercent(toSettingsMap(settings));
+
+    // Campanha com condição especial: quando informada e válida (dentro do
+    // período, ativa), seu teto substitui o global de Settings — uma campanha
+    // inválida/expirada/inexistente é erro explícito, não fallback silencioso,
+    // pra não aprovar automaticamente um desconto achando que uma campanha
+    // valeu quando na verdade já tinha expirado.
+    let maxDiscountPercent: number;
+    if (dto.campaignId) {
+      const campaign = await this.campaignsRepository.findById(dto.campaignId);
+      if (!campaign || !isCampaignApplicable(campaign)) {
+        throw new BadRequestException('Campanha inválida, expirada ou desativada');
+      }
+      maxDiscountPercent = Number(campaign.maxDiscountPercent);
+    } else {
+      const settings = await this.settingsRepository.findAll();
+      maxDiscountPercent = resolveMaxDiscountPercent(toSettingsMap(settings));
+    }
     const needsApproval = discountPercent > maxDiscountPercent;
 
     const negotiation = await this.negotiationsRepository.createWithInstallments(
@@ -100,6 +118,7 @@ export class CreateNegotiationsUseCase {
         plannedInstallments,
         notes: dto.notes,
         discountApprovalStatus: needsApproval ? 'PENDING' : undefined,
+        campaignId: dto.campaignId,
       },
       installments.map((i) => ({ id: i.id, amount: i.amount, financialTitleId: i.financialTitleId })),
     );

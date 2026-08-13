@@ -25,6 +25,8 @@ export class AuditController {
     @Query('module') module?: string,
     @Query('action') action?: string,
     @Query('search') search?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
@@ -32,7 +34,7 @@ export class AuditController {
     const l = Math.min(100, Math.max(1, parseInt(limit ?? '25', 10) || 25));
     const modules = module?.trim() ? module.split(',').map((m) => m.trim()).filter(Boolean) : undefined;
     const s = search?.trim() || undefined;
-    return this.listAuditUseCase.execute({ userId, modules, action, search: s }, p, l);
+    return this.listAuditUseCase.execute({ userId, modules, action, search: s, startDate, endDate }, p, l);
   }
 
   @Get('stats')

@@ -8,12 +8,13 @@ import { customersService } from '@/features/customers/services/customers.servic
 import { useCustomers } from '@/features/customers/hooks/useCustomers';
 import { canCreateInModule, canDeleteInModule, canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, Plus, Download, Upload, DollarSign, AlertTriangle } from 'lucide-react';
+import { Users, Plus, Download, Upload, DollarSign, AlertTriangle, MapPin, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
 import { CustomerFilters, AdvancedFilters } from '@/features/customers/components/CustomerFilters';
 import { CustomerTable } from '@/features/customers/components/CustomerTable';
+import { CustomerAddressesTable } from '@/features/customers/components/CustomerAddressesTable';
 import { CustomerFormModal } from '@/features/customers/components/CustomerFormModal';
 import { CustomerDetail } from '@/features/customers/components/CustomerDetail';
 import { CustomerImportModal } from '@/features/customers/components/CustomerImportModal';
@@ -36,6 +37,7 @@ const EMPTY_FILTERS: AdvancedFilters = {
     status: [],
     tags: [],
     countries: [],
+    products: [],
     periodoInadimplencia: '',
     valorMin: '',
     valorMax: '',
@@ -65,6 +67,7 @@ export function Customers({
     const [showDetailView, setShowDetailView] = useState(false);
     const [showCreateNegotiation, setShowCreateNegotiation] = useState(false);
     const [showPaymentLinks, setShowPaymentLinks] = useState(false);
+    const [showAddresses, setShowAddresses] = useState(false);
 
     // Selection state
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -125,6 +128,8 @@ export function Customers({
             const matchesStatus = advancedFilters.status.length === 0 || advancedFilters.status.includes(customer.status);
             const matchesTag = advancedFilters.tags.length === 0 || (customer.tag && advancedFilters.tags.includes(customer.tag));
             const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
+            const matchesProduct = advancedFilters.products.length === 0 ||
+                customer.productDescriptions.some(p => advancedFilters.products.includes(p));
 
             const matchesValorMin = !advancedFilters.valorMin || customer.openAmount >= parseFloat(advancedFilters.valorMin);
             const matchesValorMax = !advancedFilters.valorMax || customer.openAmount <= parseFloat(advancedFilters.valorMax);
@@ -136,10 +141,16 @@ export function Customers({
             // quando há installment OVERDUE).
             const matchesVencidos = !advancedFilters.somenteVencidos || !!customer.oldestOverdueDueDate;
 
-            return matchesSearch && matchesStatus && matchesTag && matchesCountry &&
+            return matchesSearch && matchesStatus && matchesTag && matchesCountry && matchesProduct &&
                 matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos;
         });
     }, [customers, searchTerm, advancedFilters]);
+
+    const productOptions = useMemo(() => {
+        const values = new Set<string>();
+        customers.forEach(c => c.productDescriptions.forEach(p => values.add(p)));
+        return Array.from(values).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    }, [customers]);
 
     // "Período de Inadimplência" ordena pela data de vencimento mais antiga em
     // aberto (oldestOverdueDueDate); clientes sem parcela vencida vão para o final.
@@ -168,6 +179,7 @@ export function Customers({
         advancedFilters.status.length > 0 ||
         advancedFilters.tags.length > 0 ||
         advancedFilters.countries.length > 0 ||
+        advancedFilters.products.length > 0 ||
         !!advancedFilters.periodoInadimplencia ||
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
@@ -288,6 +300,24 @@ export function Customers({
         auditService.create({ action: 'Exportar', module: 'devedores', details: `Exportados ${filteredCustomers.length} inadimplentes` });
     };
 
+    const handleExportAddresses = () => {
+        const csvContent = [
+            ['Cliente', 'Endereço', 'Cidade', 'Estado', 'CEP', 'País'].join(','),
+            ...filteredCustomers.map(c =>
+                [c.name, c.address ?? '', c.city ?? '', c.state ?? '', c.zipCode ?? '', c.country ?? ''].join(',')
+            ),
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `enderecos_${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+
+        auditService.create({ action: 'Exportar', module: 'devedores', details: `Exportados ${filteredCustomers.length} endereços` });
+    };
+
     const handleDelete = async (customer: Customer) => {
         if (!window.confirm(`Remover "${customer.name}"? Esta ação não pode ser desfeita.`)) return;
         try {
@@ -366,23 +396,36 @@ export function Customers({
             <div className="mb-6 md:mb-8">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Gestão de Inadimplentes</h1>
-                        <p className="text-gray-600 text-sm md:text-base">Listagem e busca de alunos inadimplentes</p>
+                        <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">
+                            {showAddresses ? 'Endereços dos Clientes' : 'Gestão de Inadimplentes'}
+                        </h1>
+                        <p className="text-gray-600 text-sm md:text-base">
+                            {showAddresses ? 'Endereço cadastrado de cada cliente' : 'Listagem e busca de alunos inadimplentes'}
+                        </p>
                     </div>
                     <div className="flex gap-3">
+                        <Button
+                            variant={showAddresses ? 'primary' : 'outline'}
+                            size="md"
+                            icon={showAddresses ? ArrowLeft : MapPin}
+                            onClick={() => { setShowAddresses(prev => !prev); setCurrentPage(1); }}
+                            className="flex-1 md:flex-initial"
+                        >
+                            {showAddresses ? 'Voltar' : 'Endereços'}
+                        </Button>
                         {canExportFromModule(currentUser.role, 'customers') && (
-                            <Button variant="outline" size="md" icon={Download} onClick={handleExport} className="flex-1 md:flex-initial">
+                            <Button variant="outline" size="md" icon={Download} onClick={showAddresses ? handleExportAddresses : handleExport} className="flex-1 md:flex-initial">
                                 <span className="hidden sm:inline">Exportar</span>
                                 <span className="sm:hidden">Export</span>
                             </Button>
                         )}
-                        {canCreateInModule(currentUser.role, 'customers') && (
+                        {!showAddresses && canCreateInModule(currentUser.role, 'customers') && (
                             <Button variant="outline" size="md" icon={Upload} onClick={() => setShowImportModal(true)} className="flex-1 md:flex-initial">
                                 <span className="hidden sm:inline">Importar</span>
                                 <span className="sm:hidden">Import</span>
                             </Button>
                         )}
-                        {canCreateInModule(currentUser.role, 'customers') && (
+                        {!showAddresses && canCreateInModule(currentUser.role, 'customers') && (
                             <Button variant="primary" size="md" icon={Plus} onClick={handleCreate} className="flex-1 md:flex-initial">
                                 <span className="hidden sm:inline">Novo Inadimplente</span>
                                 <span className="sm:hidden">Novo</span>
@@ -426,20 +469,33 @@ export function Customers({
                 onToggleAdvancedFilters={() => setShowAdvancedFilters(prev => !prev)}
                 onClearFilters={handleClearFilters}
                 hasActiveFilters={hasActiveFilters}
+                productOptions={productOptions}
             />
 
-            <CustomerTable
-                customers={paginatedCustomers}
-                totalCount={filteredCustomers.length}
-                currentPage={currentPage}
-                itemsPerPage={itemsPerPage}
-                totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                onItemsPerPageChange={(count) => { setItemsPerPage(count); setCurrentPage(1); }}
-                onViewDetails={handleViewDetails}
-                getDaysOverdue={getDaysOverdue}
-                onDelete={canDeleteInModule(currentUser.role, 'customers') ? handleDelete : undefined}
-            />
+            {showAddresses ? (
+                <CustomerAddressesTable
+                    customers={paginatedCustomers}
+                    totalCount={filteredCustomers.length}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    totalPages={totalPages}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={(count) => { setItemsPerPage(count); setCurrentPage(1); }}
+                />
+            ) : (
+                <CustomerTable
+                    customers={paginatedCustomers}
+                    totalCount={filteredCustomers.length}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    totalPages={totalPages}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={(count) => { setItemsPerPage(count); setCurrentPage(1); }}
+                    onViewDetails={handleViewDetails}
+                    getDaysOverdue={getDaysOverdue}
+                    onDelete={canDeleteInModule(currentUser.role, 'customers') ? handleDelete : undefined}
+                />
+            )}
 
             {customerFormModal}
 

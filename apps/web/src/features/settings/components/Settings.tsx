@@ -1,11 +1,47 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User } from '@/types';
 import { useSettings } from '@/features/settings/hooks/useSettings';
-import { Settings as SettingsIcon, Save } from 'lucide-react';
+import { Settings as SettingsIcon, Save, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
+
+const INTEREST_TIERS_KEY = 'late_payment_interest_tiers';
+
+interface InterestTierForm {
+    // Vazio na última linha — sem teto de dias (ver serializeTiers).
+    maxDays: string;
+    monthlyRate: string;
+}
+
+function serializeTiers(tiers: InterestTierForm[]): string {
+    return JSON.stringify(
+        tiers.map((t, i) => ({
+            maxDays: i === tiers.length - 1 ? null : (parseFloat(t.maxDays) || null),
+            monthlyRate: parseFloat(t.monthlyRate) || 0,
+        })),
+    );
+}
+
+function parseTiers(raw: string | undefined, fallbackFlatRate: string | undefined): InterestTierForm[] {
+    if (raw) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed.map((t: any) => ({
+                    maxDays: t?.maxDays == null ? '' : String(t.maxDays),
+                    monthlyRate: t?.monthlyRate != null ? String(t.monthlyRate) : '',
+                }));
+            }
+        } catch {
+            // JSON inválido — cai no fallback abaixo, igual a não ter nada configurado.
+        }
+    }
+    // Migra a configuração antiga (taxa única) para uma faixa "sem teto" só na
+    // primeira vez que a tela carrega, sem taxa configurada em faixas ainda.
+    return [{ maxDays: '', monthlyRate: fallbackFlatRate ?? '' }];
+}
 
 interface SettingsProps {
     currentUser: User;
@@ -24,20 +60,24 @@ const PREDEFINED_KEYS: { key: string; label: string; help?: string }[] = [
     { key: 'default_payment_days', label: 'Prazo Padrão de Pagamento (dias)' },
 ];
 
-// Usadas em deriveCustomerSummary (via resolveLateFeeConfig) para acrescentar
-// multa + juros simples pro-rata/dia ao valor em aberto de parcelas OVERDUE.
-// Vazio/inválido é tratado como 0 no backend, então não é obrigatório preencher.
+// Usada em deriveCustomerSummary (via resolveLateFeeConfig) para acrescentar
+// multa fixa ao valor em aberto de parcelas OVERDUE. Vazio/inválido é tratado
+// como 0 no backend, então não é obrigatório preencher.
 const LATE_FEE_KEYS = [
     { key: 'late_payment_penalty_percent', label: 'Multa por Atraso (%)' },
-    { key: 'late_payment_interest_rate_monthly', label: 'Juros ao Mês por Atraso (%)' },
 ];
 
-const HIDDEN_KEYS = ['default_commission_rate', 'payment_link_expiration_days'];
+// late_payment_interest_rate_monthly (taxa única antiga) e
+// late_payment_interest_tiers (faixas por dias em atraso) são tratadas à
+// parte, num editor próprio — não entram nas listas genéricas acima.
+const HIDDEN_KEYS = ['default_commission_rate', 'payment_link_expiration_days', 'late_payment_interest_rate_monthly', INTEREST_TIERS_KEY];
 
 export function Settings({ currentUser }: SettingsProps) {
     const { settings, isLoading, updateSetting, bulkUpdateSettings } = useSettings();
     const [localValues, setLocalValues] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
+    const [tiers, setTiers] = useState<InterestTierForm[]>([]);
+    const [tiersInitialized, setTiersInitialized] = useState(false);
 
     const getValue = (key: string) => {
         if (key in localValues) return localValues[key];
@@ -46,6 +86,37 @@ export function Settings({ currentUser }: SettingsProps) {
 
     const handleChange = (key: string, value: string) => {
         setLocalValues(prev => ({ ...prev, [key]: value }));
+    };
+
+    // Migra a taxa única antiga (se existir) pra uma faixa "sem teto" só na
+    // primeira carga — depois disso, `tiers` é a única fonte de verdade da UI.
+    useEffect(() => {
+        if (tiersInitialized || isLoading) return;
+        setTiers(parseTiers(settings[INTEREST_TIERS_KEY], settings['late_payment_interest_rate_monthly']));
+        setTiersInitialized(true);
+    }, [isLoading, settings, tiersInitialized]);
+
+    const updateTiers = (next: InterestTierForm[]) => {
+        setTiers(next);
+        handleChange(INTEREST_TIERS_KEY, serializeTiers(next));
+    };
+
+    const handleTierMaxDaysChange = (index: number, value: string) => {
+        updateTiers(tiers.map((t, i) => (i === index ? { ...t, maxDays: value } : t)));
+    };
+
+    const handleTierRateChange = (index: number, value: string) => {
+        updateTiers(tiers.map((t, i) => (i === index ? { ...t, monthlyRate: value } : t)));
+    };
+
+    const addTier = () => {
+        // Nova faixa entra antes da última (que fica sempre "sem teto").
+        updateTiers([...tiers.slice(0, -1), { maxDays: '', monthlyRate: '' }, tiers[tiers.length - 1]]);
+    };
+
+    const removeTier = (index: number) => {
+        if (tiers.length <= 1) return;
+        updateTiers(tiers.filter((_, i) => i !== index));
     };
 
     const handleSaveAll = async () => {
@@ -112,6 +183,60 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                         onChange={e => handleChange(key, e.target.value)}
                     />
                 ))}
+
+                <div>
+                    <h3 className="text-sm font-medium text-gray-700 mb-1">Juros por Faixa de Tempo em Atraso</h3>
+                    <p className="text-sm text-gray-500 mb-3">
+                        Cada faixa cobra sua taxa mensal só sobre os dias de atraso que caem nela — sem compor entre faixas. A última faixa não tem teto de dias.
+                    </p>
+                    <div className="space-y-2">
+                        {tiers.map((tier, index) => {
+                            const isLast = index === tiers.length - 1;
+                            return (
+                                <div key={index} className="flex items-center gap-2">
+                                    <span className="text-sm text-gray-500 whitespace-nowrap">Até</span>
+                                    {isLast ? (
+                                        <span className="w-24 text-sm text-gray-500 italic">sem limite</span>
+                                    ) : (
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            value={tier.maxDays}
+                                            onChange={e => handleTierMaxDaysChange(index, e.target.value)}
+                                            placeholder="dias"
+                                            className="w-24 h-10 px-3 border-2 border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:border-[#0066ff] transition-colors"
+                                        />
+                                    )}
+                                    <span className="text-sm text-gray-500 whitespace-nowrap">dias em atraso:</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.01"
+                                        value={tier.monthlyRate}
+                                        onChange={e => handleTierRateChange(index, e.target.value)}
+                                        placeholder="% ao mês"
+                                        className="w-28 h-10 px-3 border-2 border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:border-[#0066ff] transition-colors"
+                                    />
+                                    <span className="text-sm text-gray-500">% ao mês</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => removeTier(index)}
+                                        disabled={tiers.length <= 1}
+                                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-gray-400"
+                                        title="Remover faixa"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <Button variant="outline" size="sm" className="mt-3" onClick={addTier}>
+                        <Plus className="w-4 h-4 mr-2" />
+                        Adicionar Faixa
+                    </Button>
+                </div>
             </div>
 
             <div className="flex justify-end">

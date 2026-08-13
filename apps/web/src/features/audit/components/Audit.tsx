@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { Button } from '@/components/ui/Button';
 import { ClipboardList, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -80,6 +81,8 @@ export function Audit({ currentUser }: AuditProps) {
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [moduleFilter, setModuleFilter] = useState('all');
     const [actionFilter, setActionFilter] = useState('all');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
 
     // Stats (cards + opções dos dropdowns) — uma vez, sobre a base inteira,
     // sem baixar a lista de logs.
@@ -125,6 +128,8 @@ export function Audit({ currentUser }: AuditProps) {
             search: debouncedSearch || undefined,
             module: moduleParam,
             action: actionFilter !== 'all' ? actionFilter : undefined,
+            startDate: startDate || undefined,
+            endDate: endDate || undefined,
         })
             .then((res: any) => {
                 const rows: ActivityLog[] = Array.isArray(res) ? res : (res?.data ?? []);
@@ -138,17 +143,21 @@ export function Audit({ currentUser }: AuditProps) {
     // depois que stats (e portanto moduleGroups) já carregou, então a troca de
     // moduleFilter já dispara o efeito com o moduleGroups correto no closure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, debouncedSearch, moduleFilter, actionFilter]);
+    }, [page, debouncedSearch, moduleFilter, actionFilter, startDate, endDate]);
 
     const handleModuleChange = (v: string) => { setModuleFilter(v); setPage(1); };
     const handleActionChange = (v: string) => { setActionFilter(v); setPage(1); };
+    const handleStartDateChange = (v: string) => { setStartDate(v); setPage(1); };
+    const handleEndDateChange = (v: string) => { setEndDate(v); setPage(1); };
 
-    const hasFilters = search || moduleFilter !== 'all' || actionFilter !== 'all';
+    const hasFilters = search || moduleFilter !== 'all' || actionFilter !== 'all' || !!startDate || !!endDate;
 
     const clearFilters = () => {
         setSearch('');
         setModuleFilter('all');
         setActionFilter('all');
+        setStartDate('');
+        setEndDate('');
         setPage(1);
     };
 
@@ -223,6 +232,13 @@ export function Audit({ currentUser }: AuditProps) {
                             <option key={a} value={a}>{ACTION_LABELS[a] ?? a}</option>
                         ))}
                     </FloatingLabelSelect>
+                    <DateRangePicker
+                        label="Período"
+                        startDate={startDate}
+                        endDate={endDate}
+                        onStartDateChange={handleStartDateChange}
+                        onEndDateChange={handleEndDateChange}
+                    />
                     {hasFilters && (
                         <Button variant="ghost" size="sm" icon={X} onClick={clearFilters}>
                             Limpar

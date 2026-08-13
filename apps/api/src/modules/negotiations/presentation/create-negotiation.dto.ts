@@ -44,4 +44,11 @@ export class CreateNegotiationDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  // Campanha com condição especial de desconto (ver CreateNegotiationsUseCase) —
+  // quando informada, seu maxDiscountPercent substitui o teto global de
+  // Settings na decisão de aprovação automática de desconto.
+  @IsOptional()
+  @IsUUID()
+  campaignId?: string;
 }
