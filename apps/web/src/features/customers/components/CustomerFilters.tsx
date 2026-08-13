@@ -49,6 +49,8 @@ export interface AdvancedFilters {
     status: string[];
     tags: string[];
     countries: string[];
+    cities: string[];
+    states: string[];
     products: string[];
     periodoInadimplencia: string;
     valorMin: string;
@@ -69,6 +71,8 @@ interface CustomerFiltersProps {
     onClearFilters: () => void;
     hasActiveFilters: boolean;
     productOptions: string[];
+    cityOptions: string[];
+    stateOptions: string[];
 }
 
 export function CustomerFilters({
@@ -81,6 +85,8 @@ export function CustomerFilters({
     onClearFilters,
     hasActiveFilters,
     productOptions,
+    cityOptions,
+    stateOptions,
 }: CustomerFiltersProps) {
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
@@ -170,6 +176,26 @@ export function CustomerFilters({
                                 selectedValues={advancedFilters.products}
                                 onChange={(values) => setFilter('products', values)}
                                 placeholder="Todos os produtos"
+                                searchable
+                            />
+                        </div>
+
+                        {/* Row 1.5: Cidade, Estado */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <MultiSelect
+                                label="Cidade"
+                                options={cityOptions}
+                                selectedValues={advancedFilters.cities}
+                                onChange={(values) => setFilter('cities', values)}
+                                placeholder="Todas as cidades"
+                                searchable
+                            />
+                            <MultiSelect
+                                label="Estado"
+                                options={stateOptions}
+                                selectedValues={advancedFilters.states}
+                                onChange={(values) => setFilter('states', values)}
+                                placeholder="Todos os estados"
                                 searchable
                             />
                         </div>
