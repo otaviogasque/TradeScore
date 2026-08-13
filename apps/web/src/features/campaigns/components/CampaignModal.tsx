@@ -123,7 +123,9 @@ export function CampaignModal({ isOpen, editingCampaign, onClose, onSave }: Camp
                 <p className="text-xs text-gray-500 -mt-2">
                     Substitui o teto padrão do sistema (Configurações) para negociações criadas com essa campanha selecionada, dentro do período acima.
                 </p>
-                <label className="flex items-center gap-2 cursor-pointer w-fit">
+            </div>
+            <ModalFooter>
+                <label className="flex items-center gap-2 cursor-pointer w-fit sm:mr-auto">
                     <input
                         type="checkbox"
                         checked={form.isActive}
@@ -132,8 +134,6 @@ export function CampaignModal({ isOpen, editingCampaign, onClose, onSave }: Camp
                     />
                     <span className="text-sm text-gray-700">Ativa</span>
                 </label>
-            </div>
-            <ModalFooter>
                 <Button variant="outline" icon={X} onClick={onClose}>Cancelar</Button>
                 <Button variant="primary" onClick={handleSubmit} disabled={isSaving}>
                     {isSaving ? 'Salvando…' : 'Salvar'}
