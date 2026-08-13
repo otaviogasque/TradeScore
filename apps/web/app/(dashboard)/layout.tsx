@@ -73,7 +73,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
 
             <div className="flex flex-col flex-1 min-w-0">
-                <main className="flex-1 overflow-y-auto min-w-0">
+                {/* pt-14 reserva espaço pro botão de menu fixo (top-4 left-4, z-50) no
+                    mobile — sem isso, ele fica sobreposto a qualquer botão/seta que a
+                    página coloque no canto superior esquerdo do próprio conteúdo (ex.:
+                    seta "Voltar" do Detalhe do Cliente), interceptando o clique. */}
+                <main className="flex-1 overflow-y-auto min-w-0 pt-14 lg:pt-0">
                     {children}
                 </main>
             </div>
