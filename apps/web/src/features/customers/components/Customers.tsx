@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { User } from '@/features/users/types/user.types';
 import { Customer } from '@/features/customers/types/customer.types';
 import { auditService } from '@/features/audit/services/audit.service';
@@ -84,11 +84,24 @@ export function Customers({
     const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
     const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilters>(EMPTY_FILTERS);
 
-    // Auto-open customer detail if selectedCustomerId is provided
+    // Auto-open customer detail if selectedCustomerId is provided. Guardado por
+    // lastAutoOpenedIdRef pra só abrir uma vez por id — sem isso, fechar o
+    // detalhe (handleBackFromDetail) chama refreshCustomers() e limpa a URL ao
+    // mesmo tempo; se a lista recarregar antes da URL atualizar, este efeito via
+    // a dependência `customers` reabria a tela na hora, fazendo a seta "Voltar"
+    // parecer não fazer nada.
+    const lastAutoOpenedIdRef = useRef<string | null>(null);
     useEffect(() => {
-        if (selectedCustomerId) {
-            const customer = customers.find(c => c.id === selectedCustomerId);
-            if (customer) { setSelectedCustomer(customer); setShowDetailView(true); }
+        if (!selectedCustomerId) {
+            lastAutoOpenedIdRef.current = null;
+            return;
+        }
+        if (lastAutoOpenedIdRef.current === selectedCustomerId) return;
+        const customer = customers.find(c => c.id === selectedCustomerId);
+        if (customer) {
+            setSelectedCustomer(customer);
+            setShowDetailView(true);
+            lastAutoOpenedIdRef.current = selectedCustomerId;
         }
     }, [selectedCustomerId, customers]);
 
@@ -100,11 +113,22 @@ export function Customers({
         }
     }, [openPaymentLinksForCustomer, paymentLinksNegotiationId, customers]);
 
-    // Auto-open create negotiation
+    // Auto-open create negotiation. Mesmo guard da ref acima — handleBackFromNegotiation
+    // também chama refreshCustomers() + onClearSelection() juntos, sujeito à mesma
+    // corrida (lista recarrega antes da URL, este efeito reabre a tela na hora).
+    const lastAutoOpenedNegotiationIdRef = useRef<string | null>(null);
     useEffect(() => {
-        if (createNegotiationForCustomer) {
-            const customer = customers.find(c => c.id === createNegotiationForCustomer);
-            if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setShowCreateNegotiation(true); }
+        if (!createNegotiationForCustomer) {
+            lastAutoOpenedNegotiationIdRef.current = null;
+            return;
+        }
+        if (lastAutoOpenedNegotiationIdRef.current === createNegotiationForCustomer) return;
+        const customer = customers.find(c => c.id === createNegotiationForCustomer);
+        if (customer) {
+            setSelectedCustomer(customer);
+            setShowDetailView(false);
+            setShowCreateNegotiation(true);
+            lastAutoOpenedNegotiationIdRef.current = createNegotiationForCustomer;
         }
     }, [createNegotiationForCustomer, customers]);
 
