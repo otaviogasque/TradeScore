@@ -11,6 +11,7 @@ import { getRoleLabel } from '@/lib/utils/formatters';
 import { X, ChevronLeft, ChevronRight, Shield, Search } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
 
 interface UsersProps {
     currentUser: User;
@@ -319,9 +320,9 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                 <td className="px-6 py-4 text-gray-900">{user.department || '-'}</td>
                                 <td className="px-6 py-4 text-gray-900">{getRoleLabel(user.role)}</td>
                                 <td className="px-6 py-4">
-                                    <span className={`inline-flex items-center whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${user.status === 'INACTIVE' ? 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]' : 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]'}`}>
+                                    <Badge variant={user.status === 'INACTIVE' ? 'danger' : 'success'}>
                                         {user.status === 'INACTIVE' ? 'Inativo' : 'Ativo'}
-                                    </span>
+                                    </Badge>
                                 </td>
                                 <td className="px-6 py-4 text-gray-500 text-sm">
                                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '-'}

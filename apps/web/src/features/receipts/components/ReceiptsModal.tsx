@@ -6,6 +6,7 @@ import { receiptsService } from '@/features/receipts/services/receipts.service';
 import { formatDate } from '@/lib/utils/formatters';
 import { X, FileText, Upload, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { toast } from 'sonner';
 
 interface ReceiptsModalProps {
@@ -15,10 +16,10 @@ interface ReceiptsModalProps {
     onClose: () => void;
 }
 
-const STATUS_INFO: Record<string, { label: string; color: string; icon: any }> = {
-    pendente:  { label: 'Pendente',  color: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]', icon: Clock },
-    validado:  { label: 'Validado',  color: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]', icon: CheckCircle },
-    rejeitado: { label: 'Rejeitado', color: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]', icon: XCircle },
+const STATUS_INFO: Record<string, { label: string; variant: BadgeVariant; icon: any }> = {
+    pendente:  { label: 'Pendente',  variant: 'warning', icon: Clock },
+    validado:  { label: 'Validado',  variant: 'success', icon: CheckCircle },
+    rejeitado: { label: 'Rejeitado', variant: 'danger',  icon: XCircle },
 };
 
 export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose }: ReceiptsModalProps) {
@@ -139,7 +140,6 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                             <tbody className="divide-y divide-gray-50">
                                 {receipts.map((receipt: any) => {
                                     const info = STATUS_INFO[receipt.status] ?? STATUS_INFO.pendente;
-                                    const StatusIcon = info.icon;
                                     return (
                                         <tr key={receipt.id} className="hover:bg-gray-50">
                                             <td className="py-3 pr-4">
@@ -156,10 +156,9 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                                                 {formatDate(receipt.uploadedAt)}
                                             </td>
                                             <td className="py-3 pr-4">
-                                                <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-normal ${info.color}`}>
-                                                    <StatusIcon className="w-3 h-3" />
+                                                <Badge variant={info.variant} icon={info.icon}>
                                                     {info.label}
-                                                </span>
+                                                </Badge>
                                             </td>
                                             {canManage && (
                                                 <td className="py-3 text-right">

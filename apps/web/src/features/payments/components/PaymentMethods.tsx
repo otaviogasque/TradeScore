@@ -8,18 +8,19 @@ import { formatCurrency } from '@/lib/utils/formatters';
 import { Plus, CheckCircle, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { PaymentMethodModal, PaymentMethodPayload } from './PaymentMethodModal';
 
 interface PaymentMethodsProps {
     currentUser: User;
 }
 
-// Mesmo pill outline das tags de status, mas só com cores da paleta do design
-// system (ver "01 — Cores"): ASAAS=azul, CIELO=laranja, PAYPAL=roxo.
-const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
-    ASAAS: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
-    CIELO: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
-    PAYPAL: 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]',
+// Mesma tag de status, só com cores da paleta do design system
+// (ver "01 — Cores"): ASAAS=azul, CIELO=laranja, PAYPAL=roxo.
+const GATEWAY_VARIANTS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', BadgeVariant> = {
+    ASAAS: 'info',
+    CIELO: 'warning',
+    PAYPAL: 'purple',
 };
 
 const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
@@ -95,7 +96,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
             </div>
 
             {loadError && (
-                <div className="mb-4 px-4 py-3 rounded-lg bg-[#ff0000]/10 border border-[#ff0000] text-[#ff0000] text-sm">
+                <div className="mb-4 px-4 py-3 rounded-lg bg-status-danger/10 border border-status-danger text-black text-sm">
                     Não foi possível carregar as formas de pagamento. Recarregue a página e tente novamente.
                 </div>
             )}
@@ -183,13 +184,12 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             {currentItems.map(method => (
                                 <tr key={method.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
-                                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-normal ${method.enabled ? 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]' : 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
-                                            {method.enabled ? (
-                                                <><CheckCircle className="w-3.5 h-3.5" />Sim</>
-                                            ) : (
-                                                <><XCircle className="w-3.5 h-3.5" />Não</>
-                                            )}
-                                        </span>
+                                        <Badge
+                                            variant={method.enabled ? 'success' : 'default'}
+                                            icon={method.enabled ? CheckCircle : XCircle}
+                                        >
+                                            {method.enabled ? 'Sim' : 'Não'}
+                                        </Badge>
                                     </td>
                                     <td className="px-6 py-4 text-gray-900">{method.name}</td>
                                     <td className="px-6 py-4 text-gray-900">{method.maxInstallments}</td>
@@ -197,14 +197,12 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
                                     <td className="px-6 py-4">
                                         {method.method === 'cartao_credito' ? (
-                                            method.gateway && GATEWAY_BADGE_STYLES[method.gateway] ? (
-                                                <span className={`px-3 py-1 rounded-full text-sm font-normal ${GATEWAY_BADGE_STYLES[method.gateway]}`}>
+                                            method.gateway && GATEWAY_VARIANTS[method.gateway] ? (
+                                                <Badge variant={GATEWAY_VARIANTS[method.gateway]}>
                                                     {GATEWAY_LABELS[method.gateway]}
-                                                </span>
+                                                </Badge>
                                             ) : (
-                                                <span className="px-3 py-1 rounded-full text-sm font-normal bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]">
-                                                    Gateway não configurado
-                                                </span>
+                                                <Badge variant="danger">Gateway não configurado</Badge>
                                             )
                                         ) : (
                                             <span className="text-gray-400 text-xs">—</span>

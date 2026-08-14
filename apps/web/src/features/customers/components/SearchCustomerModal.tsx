@@ -6,6 +6,7 @@ import { Customer } from '@/features/customers/types/customer.types';
 import { customersService } from '@/features/customers/services/customers.service';
 import { formatCurrency, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
 
 interface SearchCustomerModalProps {
     isOpen: boolean;
@@ -119,9 +120,7 @@ export function SearchCustomerModal({ isOpen, onClose, onSelectCustomer }: Searc
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-3 mb-2">
                                                     <h3 className="text-gray-900">{customer.name}</h3>
-                                                    <span className="inline-block px-3 py-1 rounded-full text-sm font-normal capitalize bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]">
-                                                        Inadimplente
-                                                    </span>
+                                                    <Badge variant="danger">Inadimplente</Badge>
                                                 </div>
 
                                                 <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2 text-sm">

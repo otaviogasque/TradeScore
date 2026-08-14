@@ -11,8 +11,9 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import {
     ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle,
-    ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck,
+    ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck, LucideIcon,
 } from 'lucide-react';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 
@@ -209,16 +210,18 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
                 </div>
                 <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
                     <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Pagos</p>
-                    <p className="text-[#00e676] text-2xl">{stats.paid}</p>
-                    <p className="text-[#00e676] text-xs">{formatCurrency(stats.paidValue)}</p>
+                    {/* Cards em fundo branco: as cores puras da paleta são ilegíveis aqui
+                        (#00e676 dá 1.67:1). Usa-se a variante -on-light, mesma matiz a 4.5:1+. */}
+                    <p className="text-status-success-on-light text-2xl">{stats.paid}</p>
+                    <p className="text-status-success-on-light text-xs">{formatCurrency(stats.paidValue)}</p>
                 </div>
                 <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
                     <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Pendentes</p>
-                    <p className="text-[#ff9100] text-2xl">{stats.pending}</p>
+                    <p className="text-status-warning-on-light text-2xl">{stats.pending}</p>
                 </div>
                 <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
                     <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Expirados</p>
-                    <p className="text-[#ff0000] text-2xl">{stats.expired}</p>
+                    <p className="text-status-danger-on-light text-2xl">{stats.expired}</p>
                 </div>
             </div>
 
@@ -295,19 +298,17 @@ function NegotiationSectionCard({
     const [copiedWhatsApp, setCopiedWhatsApp] = useState<string | null>(null);
 
     const getLegacyStatusBadge = (status: PaymentLink['status']) => {
-        const badges = {
-            pendente: { icon: Clock, className: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]', label: 'Pendente' },
-            pago: { icon: CheckCircle, className: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]', label: 'Pago' },
-            expirado: { icon: XCircle, className: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]', label: 'Expirado' },
-            cancelado: { icon: XCircle, className: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]', label: 'Cancelado' },
+        const badges: Record<PaymentLink['status'], { icon: LucideIcon; variant: BadgeVariant; label: string }> = {
+            pendente: { icon: Clock, variant: 'warning', label: 'Pendente' },
+            pago: { icon: CheckCircle, variant: 'success', label: 'Pago' },
+            expirado: { icon: XCircle, variant: 'default', label: 'Expirado' },
+            cancelado: { icon: XCircle, variant: 'danger', label: 'Cancelado' },
         };
         const badge = badges[status];
-        const Icon = badge.icon;
         return (
-            <span className={`inline-flex items-center gap-1 whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${badge.className}`}>
-                <Icon className="w-3 h-3" />
+            <Badge variant={badge.variant} icon={badge.icon}>
                 {badge.label}
-            </span>
+            </Badge>
         );
     };
 
@@ -524,9 +525,9 @@ function NegotiationSectionCard({
                             {invisiblePlans.map((plan) => (
                                 <tr key={plan.id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4">
-                                        <span className={`px-3 py-1 rounded-full text-sm font-normal ${plan.status === 'FAILED' ? 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]' : 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
+                                        <Badge variant={plan.status === 'FAILED' ? 'danger' : 'default'}>
                                             {plan.status === 'FAILED' ? 'Falhou' : 'Manual'}
-                                        </span>
+                                        </Badge>
                                     </td>
                                     <td className="px-6 py-4 text-gray-900">{methodLabel(plan.method)}</td>
                                     <td className="px-6 py-4 text-gray-400">—</td>
@@ -559,8 +560,8 @@ function NegotiationSectionCard({
                                     <td className="px-6 py-4 text-gray-900">{formatDate(charge.dueDate)}</td>
                                     <td className="px-6 py-4">
                                         {charge.metadata?.totalCycles ? (
-                                            <span
-                                                className="px-3 py-1 rounded-full text-sm font-normal bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]"
+                                            <Badge
+                                                variant="purple"
                                                 title={
                                                     charge.gateway === 'CIELO' && charge.metadata?.manual
                                                         ? 'Cobrança recorrente via Cielo (manual) — cada ciclo é cobrado pelo operador fora do sistema e confirmado aqui via comprovante validado.'
@@ -570,7 +571,7 @@ function NegotiationSectionCard({
                                                 }
                                             >
                                                 Ciclo {charge.metadata.cycleIndex ?? '?'}/{charge.metadata.totalCycles}
-                                            </span>
+                                            </Badge>
                                         ) : (
                                             <span className="text-gray-400">—</span>
                                         )}

@@ -3,6 +3,7 @@
 import { Negotiation, Customer } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw, Check, X as XIcon } from 'lucide-react';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 
 interface NegotiationTableProps {
     negotiations: Negotiation[];
@@ -24,15 +25,15 @@ interface NegotiationTableProps {
     onRejectDiscount?: (negotiation: Negotiation) => void;
 }
 
-function getStatusInfo(status: string) {
-    const statusMap: Record<string, { label: string; color: string }> = {
-        pendente: { label: 'Pendente', color: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]' },
-        em_andamento: { label: 'Em Andamento', color: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]' },
-        acordado: { label: 'Acordado', color: 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]' },
-        cancelado: { label: 'Cancelado', color: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]' },
-        concluido: { label: 'Concluído', color: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]' },
+function getStatusInfo(status: string): { label: string; variant: BadgeVariant } {
+    const statusMap: Record<string, { label: string; variant: BadgeVariant }> = {
+        pendente: { label: 'Pendente', variant: 'warning' },
+        em_andamento: { label: 'Em Andamento', variant: 'info' },
+        acordado: { label: 'Acordado', variant: 'purple' },
+        cancelado: { label: 'Cancelado', variant: 'danger' },
+        concluido: { label: 'Concluído', variant: 'success' },
     };
-    return statusMap[status] || { label: status, color: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]' };
+    return statusMap[status] || { label: status, variant: 'default' };
 }
 
 function calculateValues(negotiation: Negotiation) {
@@ -116,13 +117,11 @@ export function NegotiationTable({
                                     return (
                                         <tr key={negotiation.id} className="hover:bg-gray-50">
                                             <td className="px-6 py-4">
-                                                <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${statusInfo.color}`}>
-                                                    {statusInfo.label}
-                                                </span>
+                                                <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
                                                 {negotiation.discountApprovalStatus === 'PENDING' && (
-                                                    <span className="block mt-1 whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100] w-fit">
+                                                    <Badge variant="warning" className="mt-1 flex w-fit">
                                                         Desconto pendente
-                                                    </span>
+                                                    </Badge>
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 text-gray-900">{formatDate(negotiation.createdAt)}</td>

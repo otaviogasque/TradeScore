@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Edit2, Trash2, RotateCcw } from 'lucide-react';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { FinancialTitle } from '@/features/customers/types/customer.types';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
@@ -15,13 +16,13 @@ const STATUS_LABELS: Record<string, string> = {
     CANCELLED: 'Cancelado',
 };
 
-const STATUS_COLORS: Record<string, string> = {
-    OPEN: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
-    IN_NEGOTIATION: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
-    PARTIALLY_PAID: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
-    PAID: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
-    WRITTEN_OFF: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
-    CANCELLED: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
+const STATUS_VARIANTS: Record<string, BadgeVariant> = {
+    OPEN: 'danger',
+    IN_NEGOTIATION: 'warning',
+    PARTIALLY_PAID: 'info',
+    PAID: 'success',
+    WRITTEN_OFF: 'default',
+    CANCELLED: 'default',
 };
 
 interface CustomerFinancialTitlesProps {
@@ -106,9 +107,9 @@ export function CustomerFinancialTitles({
                                 <div>
                                     <p className="text-gray-900">{title.description || `Título #${title.id.slice(0, 8)}`}</p>
                                     <div className="flex items-center gap-2 mt-1">
-                                        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${STATUS_COLORS[title.status] ?? 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
+                                        <Badge variant={STATUS_VARIANTS[title.status] ?? 'default'}>
                                             {STATUS_LABELS[title.status] ?? title.status}
-                                        </span>
+                                        </Badge>
                                         <span className="text-gray-500 text-xs">{title.totalInstallments}x</span>
                                     </div>
                                 </div>

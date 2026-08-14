@@ -281,12 +281,12 @@ export function Audit({ currentUser }: AuditProps) {
                                             </div>
                                         </td>
                                         <td className="p-4">
-                                            <Badge variant={ACTION_VARIANTS[log.action] ?? 'default'} size="sm">
+                                            <Badge variant={ACTION_VARIANTS[log.action] ?? 'default'}>
                                                 {ACTION_LABELS[log.action] ?? log.action}
                                             </Badge>
                                         </td>
                                         <td className="p-4">
-                                            <Badge variant="default" size="sm">
+                                            <Badge variant="default">
                                                 {MODULE_LABELS[log.module] ?? log.module}
                                             </Badge>
                                         </td>

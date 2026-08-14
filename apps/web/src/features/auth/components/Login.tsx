@@ -57,8 +57,10 @@ export function Login({ onLogin }: LoginProps) {
 
                 {error && (
                     <div className="bg-[#ff0000]/10 border border-[#ff0000] rounded-lg p-4 flex items-center gap-2 mb-6">
-                        <AlertCircle className="w-5 h-5 text-[#ff0000] shrink-0" />
-                        <p className="text-[#ff0000]">{error}</p>
+                        {/* Ícone mantém a cor cheia (grafismo exige só 3:1); o texto vai a preto.
+                            Vermelho sobre o próprio fundo a 10% dá 3.81:1 e reprova AA. */}
+                        <AlertCircle className="w-5 h-5 text-status-danger shrink-0" />
+                        <p className="text-black">{error}</p>
                     </div>
                 )}
 

@@ -9,6 +9,7 @@ import { formatDate } from '@/lib/utils/formatters';
 import { Plus, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CampaignModal } from './CampaignModal';
 
@@ -92,7 +93,7 @@ export function Campaigns({ currentUser }: CampaignsProps) {
             </div>
 
             {loadError && (
-                <div className="mb-4 px-4 py-3 rounded-lg bg-[#ff0000]/10 border border-[#ff0000] text-[#ff0000] text-sm">
+                <div className="mb-4 px-4 py-3 rounded-lg bg-status-danger/10 border border-status-danger text-black text-sm">
                     Não foi possível carregar as campanhas. Recarregue a página e tente novamente.
                 </div>
             )}
@@ -123,11 +124,11 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                                         <tr key={campaign.id} className="hover:bg-gray-50">
                                             <td className="px-6 py-4">
                                                 {!campaign.isActive ? (
-                                                    <span className="px-3 py-1 rounded-full text-sm font-normal bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]">Desativada</span>
+                                                    <Badge>Desativada</Badge>
                                                 ) : active ? (
-                                                    <span className="px-3 py-1 rounded-full text-sm font-normal bg-[#00e676]/10 text-[#00e676] border border-[#00e676]">Vigente</span>
+                                                    <Badge variant="success">Vigente</Badge>
                                                 ) : (
-                                                    <span className="px-3 py-1 rounded-full text-sm font-normal bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]">Fora do período</span>
+                                                    <Badge variant="info">Fora do período</Badge>
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 text-gray-900">

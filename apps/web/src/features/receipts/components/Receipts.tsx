@@ -6,15 +6,16 @@ import { receiptsService } from '@/features/receipts/services/receipts.service';
 import { formatDate } from '@/lib/utils/formatters';
 import { FileText, CheckCircle, XCircle, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 
 interface ReceiptsProps {
     currentUser: User;
 }
 
-const STATUS_LABELS: Record<string, { label: string; color: string; icon: any }> = {
-    pendente: { label: 'Pendente', color: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]', icon: Clock },
-    validado: { label: 'Validado', color: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]', icon: CheckCircle },
-    rejeitado: { label: 'Rejeitado', color: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]', icon: XCircle },
+const STATUS_LABELS: Record<string, { label: string; variant: BadgeVariant; icon: any }> = {
+    pendente: { label: 'Pendente', variant: 'warning', icon: Clock },
+    validado: { label: 'Validado', variant: 'success', icon: CheckCircle },
+    rejeitado: { label: 'Rejeitado', variant: 'danger', icon: XCircle },
 };
 
 export function Receipts({ currentUser }: ReceiptsProps) {
@@ -95,8 +96,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                             </thead>
                             <tbody className="divide-y divide-gray-100">
                                 {paginatedReceipts.map((receipt: any) => {
-                                    const statusInfo = STATUS_LABELS[receipt.status] ?? { label: receipt.status, color: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]', icon: Clock };
-                                    const StatusIcon = statusInfo.icon;
+                                    const statusInfo = STATUS_LABELS[receipt.status] ?? { label: receipt.status, variant: 'default' as BadgeVariant, icon: Clock };
                                     const isPending = receipt.status === 'pendente';
 
                                     return (
@@ -118,10 +118,9 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                                 {formatDate(receipt.uploadedAt)}
                                             </td>
                                             <td className="px-4 py-3">
-                                                <span className={`inline-flex items-center gap-1 whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${statusInfo.color}`}>
-                                                    <StatusIcon className="w-3 h-3" />
+                                                <Badge variant={statusInfo.variant} icon={statusInfo.icon}>
                                                     {statusInfo.label}
-                                                </span>
+                                                </Badge>
                                             </td>
                                             <td className="px-4 py-3 text-right">
                                                 {isPending && (currentUser.role === 'admin' || currentUser.role === 'gestor') && (

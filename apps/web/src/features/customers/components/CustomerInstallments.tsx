@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { Installment } from '@/features/customers/types/customer.types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { InstallmentStats } from '@/features/customers/hooks/useCustomerDetail';
@@ -12,21 +13,17 @@ interface CustomerInstallmentsProps {
 }
 
 function getStatusBadge(status: string) {
-    const colors: Record<string, string> = {
-        PENDING: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
-        PAID: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
-        OVERDUE: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
-        RENEGOTIATED: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
-        CANCELLED: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
+    const variants: Record<string, BadgeVariant> = {
+        PENDING: 'warning',
+        PAID: 'success',
+        OVERDUE: 'danger',
+        RENEGOTIATED: 'info',
+        CANCELLED: 'default',
     };
     const labels: Record<string, string> = {
         PENDING: 'Pendente', PAID: 'Pago', OVERDUE: 'Atrasado', RENEGOTIATED: 'Renegociado', CANCELLED: 'Cancelado',
     };
-    return (
-        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${colors[status] || 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
-            {labels[status] || status}
-        </span>
-    );
+    return <Badge variant={variants[status] ?? 'default'}>{labels[status] || status}</Badge>;
 }
 
 export function CustomerInstallments({ installments, installmentStats }: CustomerInstallmentsProps) {

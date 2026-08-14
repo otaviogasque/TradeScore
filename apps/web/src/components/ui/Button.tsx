@@ -2,25 +2,6 @@
 
 import { ButtonHTMLAttributes, ReactNode } from 'react';
 import { LucideIcon, Loader2 } from 'lucide-react';
-import { cva } from 'class-variance-authority';
-
-export const buttonVariants = cva(
-    'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-offset-2 px-4 py-2.5 text-sm',
-    {
-        variants: {
-            variant: {
-                default: 'bg-[#0066ff] text-white hover:bg-[#0052cc] shadow-sm',
-                outline: 'border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
-                destructive: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
-                ghost: 'text-gray-700 hover:bg-gray-100',
-                link: 'text-[#0066ff] hover:underline',
-            },
-        },
-        defaultVariants: {
-            variant: 'default',
-        },
-    },
-);
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost' | 'success' | 'link';
@@ -46,16 +27,23 @@ export function Button({
   disabled,
   ...props
 }: ButtonProps) {
-  // rounded-lg = 8px — radius padrão de botões de ação no design system (ver token "radius-sm").
+  // rounded-lg = 12px, o degrau de card/modal/botão do design system (token "03 — Raio de Borda").
+  // O comentário anterior afirmava "rounded-lg = 8px ... ver token radius-sm" — errado nas três
+  // pontas: rounded-lg valia 10px, radius-sm vale 4px, e 8px é radius-md.
   const baseClasses = 'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-offset-2';
   
+  // `danger` e `success` usavam red-600/green-600 do Tailwind, fora da paleta da empresa.
+  // Agora usam as variantes -on-light: mesma matiz de #ff0000/#00e676, escurecida até
+  // suportar texto branco. As cores puras não servem de preenchimento — #00e676 com
+  // branco dá 1.50:1. O green-600 anterior também reprovava (3.30:1); red-600 passava
+  // por acidente, não por estar na paleta.
   const variantClasses = {
     primary: 'bg-[#0066ff] text-white hover:bg-[#0052cc] shadow-sm hover:shadow focus:ring-[#0066ff]/50 active:scale-[0.98]',
     secondary: 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200 active:scale-[0.98]',
     outline: 'border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 active:scale-[0.98]',
-    danger: 'bg-red-600 text-white hover:bg-red-700 shadow-sm hover:shadow focus:ring-red-500/50 active:scale-[0.98]',
+    danger: 'bg-status-danger-on-light text-white hover:bg-[#c30000] shadow-sm hover:shadow focus:ring-status-danger/50 active:scale-[0.98]',
     ghost: 'text-gray-700 hover:bg-gray-100 hover:text-gray-900 active:scale-[0.98]',
-    success: 'bg-green-600 text-white hover:bg-green-700 shadow-sm hover:shadow focus:ring-green-500/50 active:scale-[0.98]',
+    success: 'bg-status-success-on-light text-white hover:bg-[#007039] shadow-sm hover:shadow focus:ring-status-success/50 active:scale-[0.98]',
     link: 'text-[#0066ff] hover:text-[#0052cc] hover:underline',
   };
 

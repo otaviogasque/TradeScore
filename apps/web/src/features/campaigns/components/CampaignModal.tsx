@@ -125,19 +125,21 @@ export function CampaignModal({ isOpen, editingCampaign, onClose, onSave }: Camp
                 </p>
             </div>
             <ModalFooter>
-                <label className="flex items-center gap-2 cursor-pointer w-fit sm:mr-auto">
-                    <input
-                        type="checkbox"
-                        checked={form.isActive}
-                        onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                        className="w-4 h-4 accent-[#0066ff] cursor-pointer"
-                    />
-                    <span className="text-sm text-gray-700">Ativa</span>
-                </label>
-                <Button variant="outline" icon={X} onClick={onClose}>Cancelar</Button>
-                <Button variant="primary" onClick={handleSubmit} disabled={isSaving}>
-                    {isSaving ? 'Salvando…' : 'Salvar'}
-                </Button>
+                <div className="flex w-full flex-row items-center justify-end gap-3">
+                    <label className="flex items-center gap-2 cursor-pointer w-fit mr-auto">
+                        <input
+                            type="checkbox"
+                            checked={form.isActive}
+                            onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                            className="w-4 h-4 accent-[#0066ff] cursor-pointer"
+                        />
+                        <span className="text-sm text-gray-700">Ativa</span>
+                    </label>
+                    <Button variant="outline" icon={X} onClick={onClose}>Cancelar</Button>
+                    <Button variant="primary" onClick={handleSubmit} disabled={isSaving}>
+                        {isSaving ? 'Salvando…' : 'Salvar'}
+                    </Button>
+                </div>
             </ModalFooter>
         </Modal>
     );

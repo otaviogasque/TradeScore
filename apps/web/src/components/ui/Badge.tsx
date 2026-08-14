@@ -1,38 +1,52 @@
 'use client';
 
+import { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
-type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'purple';
-type BadgeSize = 'sm' | 'md';
+export type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'purple';
 
 interface BadgeProps {
     variant?: BadgeVariant;
-    size?: BadgeSize;
+    /** Ícone opcional à esquerda do texto, renderizado em 12px. */
+    icon?: LucideIcon;
+    /** Tooltip nativo (atributo title do span). */
+    title?: string;
     className?: string;
     children: React.ReactNode;
 }
 
 // Paleta fixa do design system (ver token set "04 — Tags de Status") — cores de
-// status nunca devem ser alteradas, só reaproveitadas. Texto sempre preto sobre
-// todas as cores, exceto o vermelho (Status/Red), que exige texto branco pro contraste.
+// status nunca devem ser alteradas, só reaproveitadas.
+//
+// A cor vive na BORDA e no fundo a 10%; o texto é SEMPRE preto, sem exceção.
+// Não há caso de texto branco: sobre o fundo vermelho a 10% (~#ffe6e6) o branco
+// dá 1.19:1, o pior contraste de todas as combinações possíveis.
+// Texto preto sobre os seis fundos: 17.7:1 a 19.7:1.
 const variantClasses: Record<BadgeVariant, string> = {
-    default: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
-    success: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
-    warning: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
-    danger:  'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
-    info:    'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
-    purple:  'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]',
+    default: 'bg-status-neutral/10 border-status-neutral',
+    success: 'bg-status-success/10 border-status-success',
+    warning: 'bg-status-warning/10 border-status-warning',
+    danger: 'bg-status-danger/10 border-status-danger',
+    info: 'bg-status-info/10 border-status-info',
+    purple: 'bg-status-purple/10 border-status-purple',
 };
 
-// Texto Montserrat Regular 14-16px, radius 19px (pill parcial) e altura 28-32px.
-const sizeClasses: Record<BadgeSize, string> = {
-    sm: 'px-3 py-1 text-sm',
-    md: 'px-3.5 py-1.5 text-base',
-};
+// O design system tem UM tamanho de tag: altura 28px, texto Montserrat Regular 14px,
+// padding lateral 20px. `px-5 py-1 text-sm` entrega exatamente isso (14px de texto,
+// line-height 20px, + 4px×2 de padding vertical = 28px).
+// Não há prop `size`: existia com dois valores que geravam a mesma classe.
 
-export function Badge({ variant = 'default', size = 'md', className, children }: BadgeProps) {
+export function Badge({ variant = 'default', icon: Icon, title, className, children }: BadgeProps) {
     return (
-        <span className={cn('inline-flex items-center rounded-full font-normal', variantClasses[variant], sizeClasses[size], className)}>
+        <span
+            title={title}
+            className={cn(
+                'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-5 py-1 text-sm font-normal text-black',
+                variantClasses[variant],
+                className,
+            )}
+        >
+            {Icon && <Icon className="w-3 h-3 shrink-0" />}
             {children}
         </span>
     );

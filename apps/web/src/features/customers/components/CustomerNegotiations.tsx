@@ -5,6 +5,7 @@ import { Link as LinkIcon, Upload, Eye, Plus, CheckCircle, Archive } from 'lucid
 import { Customer, Negotiation } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 
 interface LocalReceipt {
@@ -44,11 +45,11 @@ function getNegotiationStatusLabel(status: string) {
     return labels[status] || (status.charAt(0).toUpperCase() + status.slice(1));
 }
 
-function getNegotiationStatusColor(status: string) {
-    if (status === 'concluido') return 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]';
-    if (status === 'acordado') return 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]';
-    if (status === 'em_andamento') return 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]';
-    return 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]';
+function getNegotiationStatusVariant(status: string): BadgeVariant {
+    if (status === 'concluido') return 'success';
+    if (status === 'acordado') return 'purple';
+    if (status === 'em_andamento') return 'info';
+    return 'danger';
 }
 
 function getChargeStatusLabel(status: string) {
@@ -60,10 +61,10 @@ function getChargeStatusLabel(status: string) {
     return labels[status] || status;
 }
 
-function getChargeStatusColor(status: string) {
-    if (status === 'PAID') return 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]';
-    if (status === 'OVERDUE') return 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]';
-    return 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]';
+function getChargeStatusVariant(status: string): BadgeVariant {
+    if (status === 'PAID') return 'success';
+    if (status === 'OVERDUE') return 'danger';
+    return 'default';
 }
 
 export function CustomerNegotiations({
@@ -129,13 +130,11 @@ export function CustomerNegotiations({
                                             <div>
                                                 <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Status Atual</p>
                                                 <div className="flex flex-col gap-1">
-                                                    <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal inline-block w-fit ${getNegotiationStatusColor(negotiation.status)}`}>
+                                                    <Badge variant={getNegotiationStatusVariant(negotiation.status)} className="w-fit">
                                                         {getNegotiationStatusLabel(negotiation.status)}
-                                                    </span>
+                                                    </Badge>
                                                     {negotiation.createdByName && (
-                                                        <span className="whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal inline-block w-fit bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]">
-                                                            {negotiation.createdByName}
-                                                        </span>
+                                                        <Badge className="w-fit">{negotiation.createdByName}</Badge>
                                                     )}
                                                 </div>
                                             </div>
@@ -200,9 +199,9 @@ export function CustomerNegotiations({
                                                                 <td className="px-4 py-2 text-gray-900">{formatDate(charge.dueDate)}</td>
                                                                 <td className="px-4 py-2 text-gray-900">{formatCurrency(charge.amount)}</td>
                                                                 <td className="px-4 py-2">
-                                                                    <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${getChargeStatusColor(charge.status)}`}>
+                                                                    <Badge variant={getChargeStatusVariant(charge.status)}>
                                                                         {getChargeStatusLabel(charge.status)}
-                                                                    </span>
+                                                                    </Badge>
                                                                 </td>
                                                             </tr>
                                                         ))}

@@ -21,12 +21,39 @@
   --secondary-foreground: #030213;
   --ts-primary: #0066ff;
   --ts-primary-hover: #0052cc;
-  --ts-sidebar: #1a1a1a;
+  /* Cores de status (token set "04 — Tags de Status").
+     As seis primeiras são as do design system e servem para FUNDO, BORDA e ÍCONE
+     sobre fundo escuro/tingido — nunca para texto sobre branco, onde todas
+     reprovam WCAG AA (1.67:1 a 4.04:1).
+     Cada uma tem um par `-on-light`: mesma matiz escurecida até >= 4.5:1 sobre
+     branco, para uso em texto corrido, números e mensagens. */
+  --ts-status-neutral: #b2b2b2;
+  --ts-status-success: #00e676;
+  --ts-status-warning: #ff9100;
+  --ts-status-danger: #ff0000;
+  --ts-status-info: #2979ff;
+  --ts-status-purple: #d500f9;
+  --ts-status-neutral-on-light: #767676; /* 4.52:1 */
+  --ts-status-success-on-light: #008946; /* 4.51:1 */
+  --ts-status-warning-on-light: #af6300; /* 4.55:1 */
+  --ts-status-danger-on-light: #ee0000; /* 4.52:1 */
+  --ts-status-info-on-light: #2671ed; /* 4.52:1 */
+  --ts-status-purple-on-light: #c800ea; /* 4.52:1 */
+  /* Menu lateral (token set "05 — Menu Lateral"). O valor anterior era #1a1a1a,
+     que não existe no design system e não era consumido pelo Sidebar. */
+  --ts-sidebar: #050505; /* Background / Item Padrão */
+  --ts-sidebar-item-active: #111111; /* Item Ativo  */
+  --ts-sidebar-item-hover: #1f1f1f; /* Item Hover  */
+  --ts-sidebar-toggle: #161616; /* Botão de recolher */
   --muted: #ececf0;
   --muted-foreground: #717182;
   --accent: #e9ebef;
   --accent-foreground: #030213;
-  --destructive: #d4183d;
+  /* Alinhado à paleta. O valor anterior era #d4183d, um vermelho que não existe
+     em nenhuma parte do design system. Nada no app consome este token hoje
+     (zero ocorrências de `destructive` em .tsx) — mantido apontando para a
+     paleta para que, se algum componente shadcn passar a usá-lo, já nasça certo. */
+  --destructive: var(--ts-status-danger-on-light);
   --destructive-foreground: #ffffff;
   --border: rgba(0, 0, 0, 0.1);
   --input: transparent;
@@ -40,7 +67,13 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
+  /* Escala de raio do design system (token set "03 — Raio de Borda"): 4 / 8 / 12 / 19 / pill.
+     Valores literais de propósito — a escala anterior derivava tudo de um --radius por calc(),
+     o que produzia 6/8/10/14 e não batia com nenhum degrau do sistema. */
+  --ts-radius-sm: 0.25rem; /* 4px  — chips, itens de menu, tags */
+  --ts-radius-md: 0.5rem; /* 8px  — inputs, botões pequenos */
+  --ts-radius-lg: 0.75rem; /* 12px — cards, modais, botões */
+  --ts-radius-pill: 1.1875rem; /* 19px — pill parcial (badge) */
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: #030213;
@@ -105,6 +138,20 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  /* Utilitários de status. Use `-on-light` sempre que a cor for TEXTO sobre
+     fundo branco; as variantes puras são para borda, fundo e ícone. */
+  --color-status-neutral: var(--ts-status-neutral);
+  --color-status-success: var(--ts-status-success);
+  --color-status-warning: var(--ts-status-warning);
+  --color-status-danger: var(--ts-status-danger);
+  --color-status-info: var(--ts-status-info);
+  --color-status-purple: var(--ts-status-purple);
+  --color-status-neutral-on-light: var(--ts-status-neutral-on-light);
+  --color-status-success-on-light: var(--ts-status-success-on-light);
+  --color-status-warning-on-light: var(--ts-status-warning-on-light);
+  --color-status-danger-on-light: var(--ts-status-danger-on-light);
+  --color-status-info-on-light: var(--ts-status-info-on-light);
+  --color-status-purple-on-light: var(--ts-status-purple-on-light);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-input-background: var(--input-background);
@@ -115,10 +162,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: var(--ts-radius-sm); /* 4px  */
+  --radius-md: var(--ts-radius-md); /* 8px  */
+  --radius-lg: var(--ts-radius-lg); /* 12px */
+  --radius-xl: var(--ts-radius-pill); /* 19px */
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -141,57 +188,12 @@
   }
 }
 
-@layer base {
-  :where(:not(:has([class*=' text-']), :not(:has([class^='text-'])))) {
-    h1 {
-      font-size: var(--text-2xl);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    h2 {
-      font-size: var(--text-xl);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    h3 {
-      font-size: var(--text-lg);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    h4 {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    p {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-normal);
-      line-height: 1.5;
-    }
-
-    label {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    button {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    input {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-normal);
-      line-height: 1.5;
-    }
-  }
-}
+/* Removido: um bloco @layer base com defaults de h1–h4/p/label/button/input.
+   O seletor era :where(:not(:has([class*=' text-']), :not(:has([class^='text-']))))
+   — sempre falso, porque a segunda alternativa do :not() casa com qualquer
+   elemento, então nenhuma das regras jamais chegou a aplicar. Era código morto:
+   toda a tipografia do app já vem de classes utilitárias nos componentes.
+   Ativá-lo mudaria o tamanho de todo título, parágrafo, botão e input de uma vez. */
 
 html {
   font-size: var(--font-size);

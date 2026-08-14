@@ -379,8 +379,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
             }}
           />
           {rulePercentage > 0 && (
-            <div className="bg-[#2979ff]/10 border border-[#2979ff] rounded-lg p-3">
-              <p className="text-[14px] text-[#2979ff]">
+            <div className="bg-status-info/10 border border-status-info rounded-lg p-3">
+              <p className="text-[14px] text-black">
                 <strong>Exemplo:</strong> Valor recuperado de {formatCurrency(10000)} via {rulePaymentMethod || '…'} gera comissão de{' '}
                 {formatCurrency(10000 * rulePercentage / 100)} ({rulePercentage}%).
               </p>

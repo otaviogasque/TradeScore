@@ -14,6 +14,7 @@ import { validateNegotiationSimulation, NegotiationFormErrors } from '@/features
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { AddPaymentMethodModal } from './AddPaymentMethodModal';
 import { NegotiationNotes } from './NegotiationNotes';
@@ -65,11 +66,11 @@ const PAYPAL_CURRENCY_OPTIONS: { value: PaypalCurrency; label: string }[] = [
 // Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
 // catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
 // "Formas de Pagamento", não é mais escolhido aqui na negociação.
-// Mesmo pill outline das tags de status, só com cores da paleta do design system.
-const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
-  ASAAS: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
-  CIELO: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
-  PAYPAL: 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]',
+// Mesma tag de status, só com cores da paleta do design system.
+const GATEWAY_VARIANTS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', BadgeVariant> = {
+  ASAAS: 'info',
+  CIELO: 'warning',
+  PAYPAL: 'purple',
 };
 
 const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
@@ -593,9 +594,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                     <td className="px-4 py-3 text-gray-900">{installment.sequenceNumber}</td>
                     <td className="px-4 py-3 text-gray-900">{formatDate(installment.dueDate)}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-3 py-1 rounded-full text-sm font-normal ${installment.status === 'OVERDUE' ? 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]' : 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]'}`}>
+                      <Badge variant={installment.status === 'OVERDUE' ? 'danger' : 'warning'}>
                         {installment.status === 'OVERDUE' ? 'Vencida' : 'Pendente'}
-                      </span>
+                      </Badge>
                     </td>
                     <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.amount ?? 0)}</td>
                   </tr>
@@ -697,9 +698,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         <div className="flex flex-col gap-1">
                           {/* Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
                               configurado em "Formas de Pagamento") — aqui é só leitura. */}
-                          <span className={`px-3 py-1 rounded-full text-sm font-normal w-fit ${GATEWAY_BADGE_STYLES[rowGateway]}`}>
+                          <Badge variant={GATEWAY_VARIANTS[rowGateway]} className="w-fit">
                             {GATEWAY_LABELS[rowGateway]}
-                          </span>
+                          </Badge>
                           {rowGateway === 'CIELO' && (
                             <>
                               <label
@@ -759,9 +760,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`px-3 py-1 rounded-full text-sm font-normal ${sim.isInstant ? 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]' : 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]'}`}>
+                      <Badge variant={sim.isInstant ? 'success' : 'default'}>
                         {sim.isInstant ? 'SIM' : 'NÃO'}
-                      </span>
+                      </Badge>
                     </td>
                     <td className="px-4 py-3">
                       {/* key inclui a moeda: ao trocar, o input remonta e re-exibe
@@ -875,7 +876,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           ? <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>
           : paymentSimulations.length > 0 && <p className="text-gray-400 text-sm text-right mt-2">Salve o rascunho para habilitar a geração dos links de pagamento.</p>}
         {savedNegotiationId && discountApprovalStatus === 'PENDING' && (
-          <div className="mt-3 rounded-lg bg-[#ff9100]/10 border border-[#ff9100] px-4 py-3 text-sm text-[#ff9100]">
+          <div className="mt-3 rounded-lg bg-status-warning/10 border border-status-warning px-4 py-3 text-sm text-black">
             ⏳ Desconto acima do limite <strong>aguardando aprovação do líder de cobrança</strong>. A geração dos links de pagamento fica bloqueada até a aprovação.
           </div>
         )}

@@ -65,8 +65,10 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
         canViewModule(currentUser.role, item.module as any)
     );
 
+    // Fundo #050505 (token set "05 — Menu Lateral"). Antes era `bg-black` (#000000),
+    // que não é a cor do design system.
     return (
-        <div className={`bg-black text-white flex flex-col h-full transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-56'}`}>
+        <div className={`bg-[#050505] text-white flex flex-col h-full transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-56'}`}>
             {/* Logo */}
             <div className="border-b border-white/10 flex items-center justify-center px-4 py-4">
                 {isCollapsed ? <LogoStar /> : <LogoFull />}
@@ -74,17 +76,19 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
 
             {/* Nav items */}
             <nav className="flex-1 overflow-y-auto scrollbar-hide pt-[16px] pr-[12px] pb-[12px] pl-[12px]">
-                {/* Texto de navegação: Regular 16px, branco sobre fundo escuro em ambos os
-                    estados (ver token set "02 — Tipografia" e "05 — Menu Lateral") — a
-                    diferenciação Padrão/Ativo vem só do fundo, nunca da cor do texto. */}
+                {/* Texto de navegação: Montserrat Regular 14px, branco em ambos os estados.
+                    ATENÇÃO: o design system ("05 — Menu Lateral") especifica o item padrão com
+                    texto e ícone a 40% de opacidade, e só o ativo a 100%. Não aplicado aqui:
+                    branco a 40% sobre #050505 dá 3.71:1, que reprova WCAG AA (4.5:1) a 14px.
+                    Aplicar isso seria uma regressão de acessibilidade — pendente de decisão. */}
                 {visibleMenuItems.map(item => (
                     <button
                         key={item.id}
                         onClick={() => onNavigate(item.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition text-white text-left ${isCollapsed ? 'justify-center' : ''
+                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-sm mb-1 transition text-white text-left ${isCollapsed ? 'justify-center' : ''
                             } ${currentPage === item.id
                                 ? 'bg-[#111111]'
-                                : 'hover:bg-[#101828]'
+                                : 'hover:bg-[#1f1f1f]'
                             }`}
                         title={isCollapsed ? item.label : ''}
                     >
@@ -102,7 +106,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
                 {/* Logout */}
                 <button
                     onClick={onLogout}
-                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition text-white hover:bg-[#101828] ${isCollapsed ? 'justify-center' : ''}`}
+                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-sm transition text-white hover:bg-[#1f1f1f] ${isCollapsed ? 'justify-center' : ''}`}
                     title="Sair"
                 >
                     <LogOut className="w-5 h-5 flex-shrink-0" />
@@ -112,7 +116,7 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
                 {/* Collapse toggle — desktop only */}
                 <button
                     onClick={onToggleCollapse}
-                    className={`hidden lg:flex w-full items-center justify-center px-3 py-3 text-white hover:bg-[#101828] rounded-lg transition`}
+                    className={`hidden lg:flex w-full items-center justify-center px-3 py-3 text-white hover:bg-[#1f1f1f] rounded-sm transition`}
                     title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
                 >
                     {isCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
