@@ -219,7 +219,20 @@ export class RunFinancialSyncUseCase {
     const totalAmount = newInstallments.reduce((sum, installment) => sum + installment.amount, 0);
     const title = await this.financialTitlesRepository.create({
       customerId: customer.id,
-      description: group.title.description ?? undefined,
+      // `description` NÃO é preenchido pelo sync — é o campo "Produto", de
+      // preenchimento exclusivamente manual (informado na criação do inadimplente).
+      //
+      // A origem manda NOME DE CLIENTE em `descricao`: dos 9301 títulos sincronizados,
+      // 86% tinham description idêntica ao Customer.name e 14% o nome + uma anotação
+      // ("- FALTA ENVIO LINK", "- acesso bloqueado"). Isso enchia o filtro "Produto"
+      // da listagem com milhares de nomes de pessoa, já que productDescriptions é
+      // montado a partir daqui (ver customer-summary.ts).
+      //
+      // Nada de informação se perde: o nome já vive em Customer.name, e o que mais se
+      // parece com produto na origem (`centro_custo`) continua vindo em costCenter.
+      // A chave de agrupamento segue usando row.description e NÃO muda — ela já
+      // inclui a identidade do cliente, então o nome ali não discrimina nada
+      // (ver financial-title-grouping.strategy.ts).
       costCenter: group.title.costCenter ?? undefined,
       unit: group.title.unit ?? undefined,
       paymentMethod: group.title.paymentMethod ?? undefined,

@@ -5,6 +5,7 @@ import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { GetCommissionsUseCase } from '../application/get-commissions.use-case';
 import { ListCommissionRulesUseCase } from '../application/list-commission-rules.use-case';
 import { UpsertCommissionRuleUseCase } from '../application/update-commission-rate.use-case';
+import { ListPaymentMethodsInUseUseCase } from '../application/list-payment-methods-in-use.use-case';
 import { UpsertCommissionRuleDto } from './update-commission-rate.dto';
 
 @UseGuards(JwtAuthGuard)
@@ -14,6 +15,7 @@ export class CommissionsController {
     private readonly getCommissionsUseCase: GetCommissionsUseCase,
     private readonly listRulesUseCase: ListCommissionRulesUseCase,
     private readonly upsertRuleUseCase: UpsertCommissionRuleUseCase,
+    private readonly listPaymentMethodsUseCase: ListPaymentMethodsInUseUseCase,
   ) {}
 
   @Get()
@@ -30,6 +32,13 @@ export class CommissionsController {
   @Get('rules')
   listRules() {
     return this.listRulesUseCase.execute();
+  }
+
+  // Formas de pagamento existentes nos titulos — alimenta o select do cadastro de
+  // regra. Sem @Roles: e lista de apoio, quem ve comissoes precisa dela.
+  @Get('rules/payment-methods')
+  listPaymentMethods() {
+    return this.listPaymentMethodsUseCase.execute();
   }
 
   @Put('rules')

@@ -4,8 +4,9 @@ import { useState, useMemo } from 'react';
 import { User } from '@/types';
 import { Customer, FinancialTitle } from '@/features/customers/types/customer.types';
 import { canEditInModule } from '@/lib/utils/permissions';
-import { formatCurrency, formatPhone, formatCPFCNPJ, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
+import { formatCurrency, formatPhone, formatCPFCNPJ, getStatusVariant, getStatusLabel } from '@/lib/utils/formatters';
 import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus, Receipt } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useCustomerDetail } from '@/features/customers/hooks/useCustomerDetail';
 import { CustomerInstallments } from '@/features/customers/components/CustomerInstallments';
@@ -110,9 +111,9 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                         <h1 className="text-black text-heading-xl truncate">{customer.name}</h1>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 md:gap-3 justify-end">
-                        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-body-md ${getStatusColor(customer.status)}`}>
+                        <Badge variant={getStatusVariant(customer.status)}>
                             Status: {getStatusLabel(customer.status)}
-                        </span>
+                        </Badge>
                         <Button variant="outline" icon={FileText} onClick={() => setShowNotesModal(true)} className="flex-1 sm:flex-initial">
                             Notas
                         </Button>

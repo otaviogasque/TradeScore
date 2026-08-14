@@ -3,6 +3,7 @@
 import { Calendar, DollarSign, FileText, Link as LinkIcon, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Badge } from '@/components/ui/Badge';
+import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 
 export interface PaymentData {
     id: string;
@@ -31,6 +32,8 @@ interface MonthlyPaymentsTableProps {
     onViewLink: (linkId: string) => void;
     onViewReceipt: (negotiationId: string, customerName: string) => void;
     onConfirmPayment: (payment: PaymentData) => void;
+    /** Filtro renderizado dentro do card da tabela, acima da barra de resultados. */
+    filtersSlot?: React.ReactNode;
 }
 
 function getStatusBadge(status: string) {
@@ -59,17 +62,38 @@ export function MonthlyPaymentsTable({
     onViewLink,
     onViewReceipt,
     onConfirmPayment,
+    filtersSlot,
 }: MonthlyPaymentsTableProps) {
     const totalPages = Math.ceil(payments.length / itemsPerPage);
     const indexOfLastItem = currentPage * itemsPerPage;
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
     const currentPayments = payments.slice(indexOfFirstItem, indexOfLastItem);
 
-    // h-full flex flex-col: o pai entrega este componente num flex item
-    // `flex-1 min-h-0`. Só a tabela rola. Ver PageShell.
-    return (
-        <div className="h-full flex flex-col">
-            <div className="shrink-0 mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+    // Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas (cabeçalho
+    // e corpo) para elas alinharem. "Aluno" fica sem width e absorve a sobra — é o
+    // campo de texto mais longo e o que mais varia.
+    // A coluna "Confirmar" só existe para quem pode gerenciar, então o array é
+    // montado condicionalmente: com colgroup, uma coluna a mais ou a menos desloca
+    // todas as outras se o array não bater com os <td> renderizados.
+    const columns: TableColumn[] = [
+        { label: 'Status', width: '150px' },
+        { label: 'Data de Vencimento', width: '175px' },
+        { label: 'Aluno' },
+        { label: 'Atendente', width: '160px' },
+        { label: 'Valor', width: '130px' },
+        { label: 'Forma de Pagamento', width: '200px' },
+        { label: 'Negociação', width: '130px', className: 'text-center' },
+        { label: 'Link', width: '90px', className: 'text-center' },
+        { label: 'Comprovante', width: '140px', className: 'text-center' },
+        ...(canManage ? [{ label: 'Confirmar', width: '130px', className: 'text-center' }] : []),
+    ];
+
+    // Filtro + contagem + itens por página entram como `toolbar` do TableFrame, ou
+    // seja, DENTRO do mesmo card da tabela. Ver PageShell.
+    const toolbar = (
+        <>
+            {filtersSlot}
+            <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 py-3 ${filtersSlot ? 'border-t border-light-400' : ''}`}>
                 <p className="text-text-secondary text-body-md">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentPayments.length}</span> de{' '}
                     <span className="text-body-md-semi text-text-primary">{payments.length}</span> resultado(s)
@@ -133,24 +157,14 @@ export function MonthlyPaymentsTable({
                     )}
                 </div>
             </div>
+        </>
+    );
 
-            <div className="flex-1 min-h-0 flex flex-col bg-white rounded-sm border-2 border-light-400 overflow-hidden">
-                <div className="flex-1 min-h-0 overflow-auto">
-                    <table className="w-full">
-                        <thead>
-                            <tr>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Data de Vencimento</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Aluno</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Atendente</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Forma de Pagamento</th>
-                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Negociação</th>
-                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Link</th>
-                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Comprovante</th>
-                                {canManage && <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Confirmar</th>}
-                            </tr>
-                        </thead>
+    // h-full flex flex-col: o pai entrega este componente num flex item
+    // `flex-1 min-h-0`. Só a tabela rola. Ver PageShell.
+    return (
+        <div className="h-full flex flex-col">
+            <TableFrame columns={columns} toolbar={toolbar}>
                         <tbody className="divide-y divide-light-400">
                             {currentPayments.length === 0 ? (
                                 <tr>
@@ -227,9 +241,7 @@ export function MonthlyPaymentsTable({
                                 })
                             )}
                         </tbody>
-                    </table>
-                </div>
-            </div>
+            </TableFrame>
         </div>
     );
 }

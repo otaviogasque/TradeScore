@@ -25,118 +25,78 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
   max,
 }) => {
   const [isFocused, setIsFocused] = useState(false);
-  const [inputValue, setInputValue] = useState('');
 
-  // Formata número para exibição quando NÃO está focado (1234.56 -> "R$ 1.234,56")
-  const formatToCurrency = (val: string | number): string => {
-    if (!val && val !== 0) return '';
-    
-    const numValue = typeof val === 'string' ? parseFloat(val) : val;
-    if (isNaN(numValue)) return '';
-    
-    return numValue.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  /**
+   * Acumulador de CENTAVOS.
+   *
+   * O modelo anterior era "digite a vírgula": você escrevia `1234,56` e os centavos
+   * só existiam depois de teclar a vírgula. Agora os dígitos entram sempre pela
+   * direita e o número se monta ao vivo:
+   *
+   *   1      -> R$ 0,01
+   *   12     -> R$ 0,12
+   *   123    -> R$ 1,23
+   *   12345  -> R$ 123,45
+   *
+   * Backspace remove o último dígito e o número desmonta na mesma lógica. Nada de
+   * separador digitável: vírgula e ponto são ignorados, o que também elimina o
+   * ambíguo "1.234" (mil e duzentos ou um vírgula dois?).
+   */
+  const centsFromValue = (val: string | number): string => {
+    if (val === '' || val === null || val === undefined) return '';
+    const num = typeof val === 'string' ? parseFloat(val) : val;
+    if (isNaN(num) || num === 0) return '';
+    return String(Math.round(num * 100));
   };
 
-  // Quando o value externo muda e o input NÃO está focado, atualiza o inputValue
+  const [digits, setDigits] = useState<string>(() => centsFromValue(value));
+
+  // Ressincroniza quando o valor externo muda (ex.: limpar filtros, abrir modal em
+  // modo edição) — mas nunca enquanto o campo está focado, para não brigar com quem
+  // está digitando.
   useEffect(() => {
-    if (!isFocused) {
-      if (value) {
-        const numValue = parseFloat(value.toString());
-        if (!isNaN(numValue)) {
-          const [intPart, decPart] = numValue.toFixed(2).split('.');
-          const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-          setInputValue(`R$ ${formattedInt},${decPart}`);
-        }
-      } else {
-        setInputValue('');
-      }
-    }
+    if (!isFocused) setDigits(centsFromValue(value));
   }, [value, isFocused]);
 
+  const formatDigits = (d: string): string => {
+    if (!d) return '';
+    const padded = d.padStart(3, '0');
+    const cents = padded.slice(-2);
+    const int = padded.slice(0, -2).replace(/^0+(?=\d)/, '');
+    const withThousands = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `R$ ${withThousands},${cents}`;
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawValue = e.target.value;
-    
-    // Remove "R$ " e espaços, mantém apenas números e vírgula
-    let cleaned = rawValue.replace(/^R\$\s*/, '').replace(/\./g, '').replace(/[^\d,]/g, '');
-    
-    // Se vazio, limpa tudo
-    if (!cleaned) {
-      setInputValue('');
+    // Só os dígitos importam: qualquer outro caractere é descartado, então colar
+    // "R$ 1.234,56" funciona igual a digitar 123456.
+    let next = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
+
+    if (!next) {
+      setDigits('');
       onChange('');
       return;
     }
-    
-    // Separa inteiro e decimal
-    const parts = cleaned.split(',');
-    let intPart = parts[0] || '';
-    let decPart = parts[1] !== undefined ? parts[1] : '';
-    
-    // Remove zeros à esquerda
-    intPart = intPart.replace(/^0+/, '') || '0';
-    
-    // Limita a 8 dígitos
-    if (intPart.length > 8) {
-      return; // Não permite digitar mais
-    }
-    
-    // Limita decimais a 2
-    decPart = decPart.slice(0, 2);
 
-    // Envia para o onChange sem formatação (apenas número com ponto decimal)
-    const normalized = intPart + (decPart ? '.' + decPart : '');
+    const numeric = parseInt(next, 10) / 100;
 
-    // Teto opcional — bloqueia o dígito que faria o valor ultrapassar o máximo,
-    // em vez de aceitar e só reclamar depois no submit.
-    if (max != null && parseFloat(normalized) > max) {
-      return;
-    }
+    // Teto — bloqueia o dígito que faria passar do máximo, em vez de aceitar e só
+    // reclamar no submit.
+    if (max != null && numeric > max) return;
 
-    // Formata com pontos de milhar
-    const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-
-    // Monta o valor formatado
-    let formatted = `R$ ${formattedInt}`;
-    if (parts.length > 1) {
-      formatted += `,${decPart}`;
-    }
-
-    setInputValue(formatted);
-    onChange(normalized);
+    setDigits(next);
+    onChange(numeric.toFixed(2));
   };
 
-  const handleFocus = () => {
-    setIsFocused(true);
-    
-    // Formata o valor atual para edição
-    if (value) {
-      const numValue = parseFloat(value.toString());
-      if (!isNaN(numValue)) {
-        const [intPart, decPart] = numValue.toFixed(2).split('.');
-        const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-        setInputValue(`R$ ${formattedInt},${decPart}`);
-      }
-    } else {
-      setInputValue('');
-    }
-  };
+  const handleFocus = () => setIsFocused(true);
 
   const handleBlur = () => {
     setIsFocused(false);
-    
-    // Formata para ter sempre 2 casas decimais
-    if (value) {
-      const numValue = parseFloat(value.toString());
-      if (!isNaN(numValue)) {
-        onChange(numValue.toFixed(2));
-      }
-    }
+    // Sem normalização extra: o valor emitido já sai sempre com 2 casas do handleChange.
   };
 
-  const hasValue = value !== '' && value !== null && value !== undefined && value !== '0' && value !== '0.00';
-  const isLabelFloating = isFocused || hasValue || inputValue !== '';
+  const inputValue = formatDigits(digits);
+  const isLabelFloating = isFocused || inputValue !== '';
 
   return (
     <div className={`relative ${className}`}>

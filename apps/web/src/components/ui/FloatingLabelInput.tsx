@@ -321,6 +321,16 @@ interface FloatingLabelComboboxProps {
     disabled?: boolean;
     className?: string;
     error?: string;
+    /**
+     * Filtro de caractere aplicado ao que o usuário digita.
+     *
+     * Tem de viver AQUI, não no `onChange` do pai: este componente mantém o texto
+     * digitado em estado interno (`inputValue`) e só o ressincroniza quando o `value`
+     * externo muda. Se o pai filtrasse "Bras1l" para "Brasl", o `value` continuaria
+     * igual ao que já era e o efeito de sincronia não dispararia — a tela seguiria
+     * mostrando o texto cru.
+     */
+    sanitize?: (value: string) => string;
 }
 
 export const FloatingLabelCombobox: React.FC<FloatingLabelComboboxProps> = ({
@@ -333,6 +343,7 @@ export const FloatingLabelCombobox: React.FC<FloatingLabelComboboxProps> = ({
     disabled = false,
     className = '',
     error,
+    sanitize,
 }) => {
     const [inputValue, setInputValue] = useState(value);
     const [isOpen, setIsOpen] = useState(false);
@@ -370,8 +381,9 @@ export const FloatingLabelCombobox: React.FC<FloatingLabelComboboxProps> = ({
     };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setInputValue(e.target.value);
-        onChange(e.target.value);
+        const next = sanitize ? sanitize(e.target.value) : e.target.value;
+        setInputValue(next);
+        onChange(next);
         setIsOpen(true);
     };
 

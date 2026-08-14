@@ -48,30 +48,42 @@ export const formatPercentage = (value: number): string => {
 // PaymentLink e Receipt — cada domínio usa só um subconjunto destas chaves,
 // então valores em comum (ex.: "pendente", "cancelado") têm o mesmo
 // significado/rótulo em todos os domínios que os usam.
-// Paleta fixa do design system (ver token set "04 — Tags de Status") — texto
-// preto sobre todas as cores, exceto vermelho (Status/Red), que exige branco.
-export const getStatusColor = (status: string): string => {
-    const colors: Record<string, string> = {
+/**
+ * Variante da <Badge> para cada status de negócio.
+ *
+ * Substitui o antigo `getStatusColor`, que devolvia classes Tailwind soltas e
+ * montava um pill à mão em paralelo ao componente <Badge> — duas aparências
+ * diferentes para a mesma coisa. Pior: ele pintava o TEXTO com a cor de status
+ * (`text-[#ff0000]`), quando a regra do token set "04" é texto sempre preto, e
+ * usava rounded-full + py-1 em vez do raio de 19px e da altura de 28px do spec.
+ *
+ * Devolver só a variante mantém cor, borda, raio, altura e cor do texto num
+ * lugar só: o componente <Badge>.
+ */
+export type StatusVariant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'purple';
+
+export const getStatusVariant = (status: string): StatusVariant => {
+    const variants: Record<string, StatusVariant> = {
         // Customer (derivado de FinancialTitle/Installment)
-        ativo: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
-        em_negociacao: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
-        quitado: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
-        inativo: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
+        ativo: 'danger',
+        em_negociacao: 'warning',
+        quitado: 'success',
+        inativo: 'default',
         // Negotiation
-        em_andamento: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
-        acordado: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
-        concluido: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
+        em_andamento: 'warning',
+        acordado: 'info',
+        concluido: 'success',
         // PaymentLink
-        pago: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
-        expirado: 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]',
-        cancelado: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
+        pago: 'success',
+        expirado: 'default',
+        cancelado: 'danger',
         // Receipt
-        validado: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
-        rejeitado: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
+        validado: 'success',
+        rejeitado: 'danger',
         // Compartilhado (Negotiation/PaymentLink/Receipt)
-        pendente: 'bg-[#ff9100]/10 text-[#ff9100] border border-[#ff9100]',
+        pendente: 'warning',
     };
-    return colors[status] || 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]';
+    return variants[status] ?? 'default';
 };
 
 export const getStatusLabel = (status: string): string => {

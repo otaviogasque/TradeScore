@@ -6,6 +6,7 @@ import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { MultiSelect } from '@/components/ui/MultiSelect';
 import { Button } from '@/components/ui/Button';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
+import { Modal, ModalFooter } from '@/components/ui/Modal';
 
 export interface AdvancedFilters {
     status: string[];
@@ -48,9 +49,12 @@ export function NegotiationFilters({
         !!advancedFilters.dataInicio ||
         !!advancedFilters.dataFim;
 
+    // Sem card próprio: entregue como `toolbar` do TableFrame, dentro do mesmo card
+    // da tabela. Os avançados abrem em <Modal> porque, com a tela de altura travada,
+    // um painel que expande inline esmaga a lista. Mesmo padrão do CustomerFilters.
     return (
-        <div className="bg-white rounded-sm border-2 border-light-400 mb-6">
-            <div className="p-6">
+        <>
+            <div className="p-4">
                 <div className="flex items-center gap-3">
                     <div className="flex-1">
                         <div className="relative">
@@ -82,9 +86,18 @@ export function NegotiationFilters({
                 </div>
             </div>
 
-            {showAdvancedFilters && (
-                <div className="p-6 border-t border-light-400">
-                    <h3 className="text-text-primary mb-4">Filtros Avançados</h3>
+            <Modal
+                isOpen={showAdvancedFilters}
+                onClose={onToggleAdvancedFilters}
+                title="Filtros Avançados"
+                size="xl"
+                footer={
+                    <ModalFooter>
+                        <Button variant="outline" onClick={onClearFilters}>Limpar Filtros</Button>
+                        <Button variant="primary" onClick={onToggleAdvancedFilters}>Ver Resultados</Button>
+                    </ModalFooter>
+                }
+            >
                     <div className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <MultiSelect
@@ -123,12 +136,9 @@ export function NegotiationFilters({
                         </div>
                     </div>
                     {/* Sem botão "Aplicar Filtros": a filtragem é reativa a cada
-                        mudança de estado (ver o useMemo de filteredNegotiations). */}
-                    <div className="flex justify-end gap-3 mt-6">
-                        <Button variant="ghost" onClick={onClearFilters}>Limpar Filtros Avançados</Button>
-                    </div>
-                </div>
-            )}
-        </div>
+                        mudança de estado (ver o useMemo de filteredNegotiations).
+                        "Ver Resultados" no rodapé do modal só fecha. */}
+            </Modal>
+        </>
     );
 }

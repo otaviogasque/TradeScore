@@ -9,7 +9,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { Button } from '@/components/ui/Button';
-import { PageShell, PageBar, PageScrollCard, PageScrollArea } from '@/components/layout/PageShell';
+import { PageShell, PageBar, TableFrame, TableColumn } from '@/components/layout/PageShell';
+import { formatLegacyDetails } from '@/features/audit/utils/format-legacy-details';
 import { ClipboardList, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface AuditProps {
@@ -73,6 +74,18 @@ function formatDateTime(date: string): string {
 }
 
 const ITEMS_PER_PAGE = 25;
+
+// Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas (cabeçalho e
+// corpo) para alinharem. "Detalhes" fica sem width e absorve a sobra — é a coluna
+// de texto livre, e a única que já truncava.
+// Ação precisa dos ~240px por causa da badge mais larga ("Upload de Comprovante").
+const AUDIT_COLUMNS: TableColumn[] = [
+    { label: 'Data / Hora', width: '175px' },
+    { label: 'Usuário', width: '210px' },
+    { label: 'Ação', width: '245px' },
+    { label: 'Módulo', width: '195px' },
+    { label: 'Detalhes' },
+];
 
 export function Audit({ currentUser }: AuditProps) {
     const [logs, setLogs] = useState<ActivityLog[]>([]);
@@ -233,8 +246,15 @@ export function Audit({ currentUser }: AuditProps) {
                 </PageBar>
             )}
 
-            <PageBar className="p-4 mb-4 border-2 border-light-400 rounded-sm bg-white">
-                <div className="flex flex-col sm:flex-row gap-3">
+            <TableFrame
+                columns={AUDIT_COLUMNS}
+                headCellClassName="p-4"
+                /* Barra de filtros DENTRO do card da tabela — antes era um card
+                   separado logo acima, roubando altura da lista numa tela de altura
+                   travada. Fica inline (não em modal como Inadimplentes/Negociações)
+                   porque os quatro controles cabem numa linha e não expandem. */
+                toolbar={
+                <div className="flex flex-col sm:flex-row gap-3 p-4">
                     <div className="relative flex-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
                         <input
@@ -278,19 +298,12 @@ export function Audit({ currentUser }: AuditProps) {
                         </Button>
                     )}
                 </div>
-            </PageBar>
-
-            {logs.length === 0 ? (
-                <PageScrollArea>
-                    <EmptyState
-                        icon={ClipboardList}
-                        title="Nenhum registro encontrado"
-                        description={hasFilters ? 'Tente ajustar os filtros aplicados.' : 'Nenhuma ação registrada ainda.'}
-                    />
-                </PageScrollArea>
-            ) : (
-                <PageScrollCard
-                    footer={totalPages > 1 ? (
+                }
+                /* O estado vazio virou LINHA da tabela, não um bloco que substitui o
+                   card: com os filtros dentro do card, trocar o card pelo EmptyState
+                   esconderia justamente os filtros que zeraram a lista — sem como
+                   limpá-los. */
+                footer={totalPages > 1 ? (
                         <div className="flex items-center justify-between p-4">
                             <p className="text-body-md text-text-secondary">
                                 {(page - 1) * ITEMS_PER_PAGE + 1}–{Math.min(page * ITEMS_PER_PAGE, total)} de {total}
@@ -307,17 +320,18 @@ export function Audit({ currentUser }: AuditProps) {
                         </div>
                     ) : undefined}
                 >
-                        <table className="w-full">
-                            <thead>
-                                <tr>
-                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Data / Hora</th>
-                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Usuário</th>
-                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Ação</th>
-                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Módulo</th>
-                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Detalhes</th>
-                                </tr>
-                            </thead>
                             <tbody>
+                                {logs.length === 0 && (
+                                    <tr>
+                                        <td colSpan={AUDIT_COLUMNS.length} className="p-4">
+                                            <EmptyState
+                                                icon={ClipboardList}
+                                                title="Nenhum registro encontrado"
+                                                description={hasFilters ? 'Tente ajustar os filtros aplicados.' : 'Nenhuma ação registrada ainda.'}
+                                            />
+                                        </td>
+                                    </tr>
+                                )}
                                 {logs.map(log => (
                                     <tr key={log.id} className="border-b border-light-400 hover:bg-light-200 transition-colors">
                                         <td className="p-4 text-body-sm text-text-secondary whitespace-nowrap">
@@ -341,15 +355,18 @@ export function Audit({ currentUser }: AuditProps) {
                                                 {MODULE_LABELS[log.module] ?? log.module}
                                             </Badge>
                                         </td>
-                                        <td className="p-4 text-body-sm text-text-secondary max-w-xs truncate" title={log.details}>
-                                            {log.details ?? '—'}
+                                        {/* Sem max-w-xs: com table-fixed a largura já vem do
+                                            colgroup, e o cap de 320px deixaria a célula mais
+                                            estreita que a coluna. O truncate continua valendo.
+                                            O `title` guarda o valor CRU do banco — a tradução é
+                                            só de exibição, e quem audita precisa do original. */}
+                                        <td className="p-4 text-body-sm text-text-secondary truncate" title={log.details ?? undefined}>
+                                            {formatLegacyDetails(log.details)}
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
-                </PageScrollCard>
-            )}
+                </TableFrame>
         </PageShell>
     );
 }

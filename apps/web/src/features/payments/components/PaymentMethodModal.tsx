@@ -5,7 +5,9 @@ import { PaymentMethod, PaymentMethodType, PaymentMethodMethod, PaymentMethodGat
 import { Download, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelInput, FloatingLabelSelect, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
+import { COUNTRIES } from '@/lib/constants/countries';
+import { onlyLetters } from '@/lib/utils/input-filters';
 import {
     FINANCIAL_SYSTEM_ACCOUNTS,
     FINANCIAL_SYSTEM_SUBCATEGORIES,
@@ -72,6 +74,10 @@ const DEFAULT_FORM: FormState = {
     externalTypePayment: '',
     installmentDateRule: '',
 };
+
+// Os 4 países que o campo oferecia antes de virar combobox — mantidos no topo
+// da lista como atalho para os mercados de fato usados hoje.
+const PRIORITY_COUNTRIES = ['Brasil', 'Portugal', 'Angola', 'Moçambique'];
 
 interface PaymentMethodModalProps {
     isOpen: boolean;
@@ -240,17 +246,19 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             </label>
                         </div>
 
-                        <FloatingLabelSelect
+                        {/* Combobox digitável com a lista completa, igual ao campo País do
+                            cadastro de cliente. Era um select fechado com 4 países: como o
+                            cliente pode ser cadastrado em qualquer um dos 194, não havia
+                            como restringir um método a um país que o cliente realmente tem.
+                            Os 4 antigos seguem no topo como atalho. */}
+                        <FloatingLabelCombobox
                             label="Exclusivo para este País"
                             value={formData.exclusiveToCountry}
-                            onChange={(e) => setFormData({ ...formData, exclusiveToCountry: e.target.value })}
-                        >
-                            <option value="" disabled hidden></option>
-                            <option value="Angola">Angola</option>
-                            <option value="Brasil">Brasil</option>
-                            <option value="Portugal">Portugal</option>
-                            <option value="Moçambique">Moçambique</option>
-                        </FloatingLabelSelect>
+                            onChange={(value) => setFormData({ ...formData, exclusiveToCountry: value })}
+                            sanitize={onlyLetters}
+                            options={COUNTRIES}
+                            priorityOptions={PRIORITY_COUNTRIES}
+                        />
 
                         <div className="pt-2 border-t">
                             <p className="text-text-secondary text-label uppercase tracking-wide mb-3">Dados Sistema Financeiro</p>

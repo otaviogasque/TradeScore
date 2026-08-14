@@ -67,8 +67,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
 
             {/* Sem topbar — sino de notificações flutua sobre o conteúdo, fixo no
-                canto superior direito, presente em todas as telas. */}
-            <div className="fixed top-4 right-4 z-50">
+                canto superior direito, presente em todas as telas.
+                top-1 (era top-4): a 16px o sino ficava rente ao botão de ação
+                primária das telas de listagem ("Nova Forma de Pagamento" e
+                companhia), que começa em ~52px do topo. */}
+            <div className="fixed top-1 right-4 z-50">
                 <NotificationBell />
             </div>
 

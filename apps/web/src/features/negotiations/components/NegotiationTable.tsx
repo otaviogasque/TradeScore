@@ -4,6 +4,7 @@ import { Negotiation, Customer } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw, Check, X as XIcon } from 'lucide-react';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
+import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 
 interface NegotiationTableProps {
     negotiations: Negotiation[];
@@ -23,6 +24,8 @@ interface NegotiationTableProps {
     // ver Negotiations.tsx. Os botões só aparecem quando discountApprovalStatus=PENDING.
     onApproveDiscount?: (negotiation: Negotiation) => void;
     onRejectDiscount?: (negotiation: Negotiation) => void;
+    /** Barra de busca/filtros renderizada dentro do card da tabela. */
+    filtersSlot?: React.ReactNode;
 }
 
 function getStatusInfo(status: string): { label: string; variant: BadgeVariant } {
@@ -47,6 +50,22 @@ function calculateValues(negotiation: Negotiation) {
     return { valorOriginal, valorRecuperado, saldoRemanescente, percentualPago };
 }
 
+// Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas (cabeçalho e
+// corpo) para elas alinharem. "Cliente" fica sem width e absorve a sobra — a célula
+// tem duas linhas (nome + e-mail) e é o texto que mais varia.
+// Status precisa de 150px porque a célula pode empilhar duas badges (o status e
+// "Desconto pendente").
+const NEGOTIATION_COLUMNS: TableColumn[] = [
+    { label: 'Status', width: '180px' },
+    { label: 'Data', width: '130px' },
+    { label: 'Cliente' },
+    { label: 'Valor da Negociação', width: '190px' },
+    { label: 'Recuperado', width: '150px' },
+    { label: 'Restante', width: '150px' },
+    { label: 'Progresso', width: '160px' },
+    { label: 'Ações', width: '140px', className: 'text-center' },
+];
+
 export function NegotiationTable({
     negotiations,
     customers,
@@ -60,17 +79,18 @@ export function NegotiationTable({
     onRestore,
     onApproveDiscount,
     onRejectDiscount,
+    filtersSlot,
 }: NegotiationTableProps) {
     const totalPages = Math.ceil(negotiations.length / itemsPerPage);
     const startIndex = (currentPage - 1) * itemsPerPage;
     const currentNegotiations = negotiations.slice(startIndex, startIndex + itemsPerPage);
 
-    // h-full flex flex-col: o pai entrega este componente num flex item
-    // `flex-1 min-h-0`. Barra de resultados e paginação ficam fixas; só a
-    // tabela rola. Ver PageShell.
-    return (
-        <div className="h-full flex flex-col">
-            <div className="shrink-0 mb-4 flex items-center justify-between">
+    // Busca + contagem + itens por página entram como `toolbar` do TableFrame, ou
+    // seja, DENTRO do mesmo card da tabela. Ver PageShell.
+    const toolbar = (
+        <>
+            {filtersSlot}
+            <div className="flex items-center justify-between border-t border-light-400 px-4 py-3">
                 <p className="text-text-secondary">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentNegotiations.length}</span> de{' '}
                     <span className="text-body-md-semi text-text-primary">{negotiations.length}</span> resultado(s)
@@ -89,22 +109,14 @@ export function NegotiationTable({
                     </select>
                 </div>
             </div>
+        </>
+    );
 
-            <div className="flex-1 min-h-0 flex flex-col bg-white rounded-sm border-2 border-light-400 overflow-hidden mb-4">
-                <div className="flex-1 min-h-0 overflow-auto">
-                    <table className="w-full text-body-md">
-                        <thead>
-                            <tr>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Cliente</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor da Negociação</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Recuperado</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Restante</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider min-w-[120px]">Progresso</th>
-                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
-                            </tr>
-                        </thead>
+    // h-full flex flex-col: o pai entrega este componente num flex item
+    // `flex-1 min-h-0`. Busca, contagem e paginação ficam fixas; só a tabela rola.
+    return (
+        <div className="h-full flex flex-col">
+            <TableFrame columns={NEGOTIATION_COLUMNS} toolbar={toolbar} className="mb-4">
                         <tbody className="divide-y divide-light-400">
                             {currentNegotiations.length === 0 ? (
                                 <tr>
@@ -209,9 +221,7 @@ export function NegotiationTable({
                                 })
                             )}
                         </tbody>
-                    </table>
-                </div>
-            </div>
+            </TableFrame>
 
             {totalPages > 1 && (
                 <div className="shrink-0 flex items-center justify-center gap-2">

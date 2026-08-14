@@ -324,21 +324,24 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                 </div>
             </PageBar>
 
-            <NegotiationFilters
-                searchTerm={searchTerm}
-                onSearchChange={handleSearchChange}
-                showAdvancedFilters={showAdvancedFilters}
-                onToggleAdvancedFilters={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                advancedFilters={advancedFilters}
-                onAdvancedFiltersChange={handleAdvancedFiltersChange}
-                onClearFilters={handleClearFilters}
-                paymentMethodOptions={paymentMethodOptions}
-            />
-
             {/* flex-1 min-h-0 dá altura definida ao NegotiationTable, que fixa
-                barra de resultados e paginação e rola só a tabela. */}
+                barra de resultados e paginação e rola só a tabela.
+                Os filtros entram como slot DENTRO do card da tabela; os avançados
+                abrem em modal para não esmagar a lista. */}
             <div className="flex-1 min-h-0">
             <NegotiationTable
+                filtersSlot={
+                    <NegotiationFilters
+                        searchTerm={searchTerm}
+                        onSearchChange={handleSearchChange}
+                        showAdvancedFilters={showAdvancedFilters}
+                        onToggleAdvancedFilters={() => setShowAdvancedFilters(!showAdvancedFilters)}
+                        advancedFilters={advancedFilters}
+                        onAdvancedFiltersChange={handleAdvancedFiltersChange}
+                        onClearFilters={handleClearFilters}
+                        paymentMethodOptions={paymentMethodOptions}
+                    />
+                }
                 negotiations={filteredNegotiations}
                 customers={customers}
                 currentPage={currentPage}

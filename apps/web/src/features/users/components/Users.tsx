@@ -12,7 +12,19 @@ import { X, ChevronLeft, ChevronRight, Shield, Search } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { PageShell, PageBar, PageScrollCard } from '@/components/layout/PageShell';
+import { PageShell, PageBar, TableFrame, TableColumn } from '@/components/layout/PageShell';
+
+// Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas para elas
+// alinharem. "E-mail" fica sem width e absorve a sobra.
+const USER_COLUMNS: TableColumn[] = [
+    { label: 'Nome', width: '220px' },
+    { label: 'E-mail' },
+    { label: 'Time', width: '150px' },
+    { label: 'Função', width: '150px' },
+    { label: 'Status', width: '130px' },
+    { label: 'Criado em', width: '140px' },
+    { label: 'Ações', width: '120px', className: 'text-right' },
+];
 
 interface UsersProps {
     currentUser: User;
@@ -48,9 +60,18 @@ const PERMISSION_LABELS: Record<string, string> = {
 
 // A tela mostra SOMENTE os setores relevantes ao sistema de cobrança
 // (comparados sem acento/caixa) — nada de papel técnico/gestão fora desses setores.
+//
+// `tei` entrou porque é onde vivem os DEV e ADMIN: sem ele, quem administra o
+// sistema não se via na própria tela de Usuários. Sem isso o filtro deixava
+// passar 2 de 99 (só CEO e Cobrança).
+//
+// ATENÇÃO: 'administrativo' e 'financeiro' não correspondem a nenhum setor
+// existente no banco hoje — ficam na lista à espera desses setores, mas não
+// contribuem com ninguém. Setores fora daqui (Tribo, Perpétuos, Closer, Aldeia,
+// Presencial, Suporte, BI, Eventos, Desativado) seguem ocultos de propósito.
 const normalizeDept = (d?: string) =>
     (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const ALLOWED_DEPARTMENTS = ['administrativo', 'ceo', 'cobranca', 'financeiro'];
+const ALLOWED_DEPARTMENTS = ['administrativo', 'ceo', 'cobranca', 'financeiro', 'tei'];
 const isVisible = (u: User) =>
     ALLOWED_DEPARTMENTS.includes(normalizeDept(u.department));
 
@@ -215,20 +236,25 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                 <p className="text-text-secondary">Gestão de equipe e permissões</p>
             </PageBar>
 
-            {/* Search */}
-            <PageBar className="mb-4 relative max-w-sm">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
-                <input
-                    type="text"
-                    placeholder="Buscar por nome, e-mail ou time..."
-                    value={search}
-                    onChange={(e) => handleSearchChange(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border-2 border-light-400 rounded-sm bg-white text-body-md text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
-                />
-            </PageBar>
+            {/* Busca, contagem e paginação entram como `toolbar` do TableFrame, ou
+                seja, DENTRO do card da tabela. Antes eram dois blocos separados acima
+                dela e, com a tela de altura travada, cada um roubava altura da lista.
+                Esta tela não tem filtros avançados, então não precisa de modal. */}
+            <TableFrame
+                columns={USER_COLUMNS}
+                toolbar={<>
+                    <div className="p-4 relative max-w-sm">
+                        <Search className="absolute left-7 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
+                        <input
+                            type="text"
+                            placeholder="Buscar por nome, e-mail ou time..."
+                            value={search}
+                            onChange={(e) => handleSearchChange(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2 border-2 border-light-400 rounded-sm bg-white text-body-md text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
+                        />
+                    </div>
 
-            {/* Pagination Info and Controls */}
-            <PageBar className="mb-4 flex items-center justify-between">
+                    <div className="flex items-center justify-between border-t border-light-400 px-4 py-3">
                 <p className="text-text-secondary">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de <span className="text-body-md-semi text-text-primary">{total}</span> resultado(s)
                 </p>
@@ -296,23 +322,10 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                             </button>
                         </div>
                     )}
-                </div>
-            </PageBar>
-
-            {/* Users Table */}
-            <PageScrollCard>
-                <table className="w-full text-body-md">
-                    <thead className="bg-white border-b border-light-400">
-                        <tr>
-                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
-                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">E-mail</th>
-                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Time</th>
-                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Função</th>
-                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Criado em</th>
-                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
-                        </tr>
-                    </thead>
+                    </div>
+                    </div>
+                </>}
+            >
                     <tbody className="divide-y divide-light-400">
                         {currentItems.map(user => (
                             <tr key={user.id} className="hover:bg-light-200">
@@ -344,8 +357,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                             </tr>
                         ))}
                     </tbody>
-                </table>
-            </PageScrollCard>
+            </TableFrame>
 
             {/* Edit Modal */}
             {showModal && editingUser && (

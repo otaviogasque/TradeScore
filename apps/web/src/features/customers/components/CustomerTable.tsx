@@ -2,7 +2,9 @@
 
 import { Eye, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Customer } from '@/features/customers/types/customer.types';
-import { formatCurrency, formatDate, formatPhone, getStatusColor, getStatusLabel } from '@/lib/utils/formatters';
+import { formatCurrency, formatDate, formatPhone, getStatusVariant, getStatusLabel } from '@/lib/utils/formatters';
+import { TableFrame, TableColumn } from '@/components/layout/PageShell';
+import { Badge } from '@/components/ui/Badge';
 
 interface CustomerTableProps {
     customers: Customer[];
@@ -15,7 +17,26 @@ interface CustomerTableProps {
     onViewDetails: (customer: Customer) => void;
     getDaysOverdue: (dueDate: string | null) => number;
     onDelete?: (customer: Customer) => void;
+    /**
+     * Barra de busca/filtros renderizada DENTRO do card da tabela, no topo. Vem de
+     * fora porque o estado dos filtros é do Customers, não desta tabela.
+     */
+    filtersSlot?: React.ReactNode;
 }
+
+// Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas para elas
+// alinharem. "Nome do Aluno" fica sem width e absorve a sobra.
+const CUSTOMER_COLUMNS: TableColumn[] = [
+    { label: 'Status Atual', width: '170px' },
+    { label: 'Nome do Aluno' },
+    { label: 'Email', width: '230px' },
+    { label: 'Telefone', width: '160px' },
+    { label: 'Valor Atualizado', width: '160px' },
+    { label: 'Vencido Há', width: '120px' },
+    { label: 'Última Atualização', width: '155px' },
+    { label: 'Criado por', width: '150px' },
+    { label: 'Ações', width: '110px', className: 'text-center' },
+];
 
 export function CustomerTable({
     customers,
@@ -28,19 +49,20 @@ export function CustomerTable({
     onViewDetails,
     getDaysOverdue,
     onDelete,
+    filtersSlot,
 }: CustomerTableProps) {
-    // `h-full flex flex-col`: o pai (Customers) entrega este componente dentro de
-    // um flex item `flex-1 min-h-0`, então aqui a altura já está definida. Barra de
-    // resultados e paginação são shrink-0; só a tabela/cards rolam. Ver PageShell.
-    return (
-        <div className="h-full flex flex-col">
-            {/* Pagination Info and Controls */}
-            <div className="shrink-0 mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+    // Busca + contagem + itens por página entram como `toolbar` do TableFrame, ou
+    // seja, DENTRO do mesmo card da tabela. Antes eram dois cards separados acima
+    // dela; com a tela de altura travada, cada um roubava altura da lista.
+    const toolbar = (
+        <>
+            {filtersSlot}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-t border-light-400 px-4 py-3">
                 <p className="text-text-secondary text-body-md">
                     Exibindo <span className="text-body-md-semi text-text-primary">{customers.length}</span> de{' '}
                     <span className="text-body-md-semi text-text-primary">{totalCount}</span> resultado(s)
                 </p>
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex items-center gap-2">
                     <label className="text-text-secondary text-body-md whitespace-nowrap">Itens por página:</label>
                     <select
                         value={itemsPerPage}
@@ -54,31 +76,22 @@ export function CustomerTable({
                     </select>
                 </div>
             </div>
+        </>
+    );
 
+    // `h-full flex flex-col`: o pai (Customers) entrega este componente dentro de
+    // um flex item `flex-1 min-h-0`, então aqui a altura já está definida.
+    return (
+        <div className="h-full flex flex-col">
             {/* Desktop Table */}
-            <div className="hidden lg:flex flex-1 min-h-0 flex-col bg-white rounded-sm border-2 border-light-400 overflow-hidden mb-4">
-                <div className="flex-1 min-h-0 overflow-auto">
-                    <table className="w-full text-body-md">
-                        <thead>
-                            <tr>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status Atual</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome do Aluno</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Email</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Telefone</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Atualizado</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Vencido Há</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Última Atualização</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Criado por</th>
-                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
-                            </tr>
-                        </thead>
+            <TableFrame columns={CUSTOMER_COLUMNS} toolbar={toolbar} className="hidden lg:flex mb-4">
                         <tbody className="divide-y divide-light-400">
                             {customers.map(customer => (
                                 <tr key={customer.id} className="hover:bg-light-200">
                                     <td className="px-6 py-4">
-                                        <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-body-md ${getStatusColor(customer.status)}`}>
+                                        <Badge variant={getStatusVariant(customer.status)}>
                                             {getStatusLabel(customer.status)}
-                                        </span>
+                                        </Badge>
                                     </td>
                                     <td className="px-6 py-4 text-text-primary">{customer.name}</td>
                                     <td className="px-6 py-4 text-text-secondary">{customer.email ?? '—'}</td>
@@ -110,20 +123,21 @@ export function CustomerTable({
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
-                </div>
-            </div>
+            </TableFrame>
 
-            {/* Mobile Cards — no mobile é esta lista que rola, não a tabela */}
+            {/* Mobile: a toolbar (busca + contagem) vive no card da tabela, que está
+                oculto abaixo de lg — então ela é renderizada aqui de novo, acima da
+                lista de cards, que é o que rola no mobile. */}
+            <div className="lg:hidden shrink-0 bg-white rounded-sm border-2 border-light-400 mb-4">{toolbar}</div>
             <div className="lg:hidden flex-1 min-h-0 overflow-auto space-y-4 mb-4">
                 {customers.map(customer => (
                     <div key={customer.id} className="bg-white rounded-sm border-2 border-light-400 p-4">
                         <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
                                 <h3 className="text-body-md-semi text-text-primary mb-1">{customer.name}</h3>
-                                <span className={`inline-block whitespace-nowrap px-3 py-1 rounded-full text-body-md ${getStatusColor(customer.status)}`}>
+                                <Badge variant={getStatusVariant(customer.status)}>
                                     {getStatusLabel(customer.status)}
-                                </span>
+                                </Badge>
                             </div>
                             <div className="flex items-center gap-1 ml-2">
                                 <button

@@ -33,13 +33,17 @@ interface CustomersProps {
     onClearSelection?: () => void;
 }
 
+// Busca de produto: sem acento, sem caixa, trecho livre.
+const normalizeText = (s: string) =>
+    (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
 const EMPTY_FILTERS: AdvancedFilters = {
     status: [],
     tags: [],
     countries: [],
     cities: [],
     states: [],
-    products: [],
+    product: '',
     periodoInadimplencia: '',
     valorMin: '',
     valorMax: '',
@@ -155,8 +159,12 @@ export function Customers({
             const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
             const matchesCity = advancedFilters.cities.length === 0 || (customer.city && advancedFilters.cities.includes(customer.city));
             const matchesState = advancedFilters.states.length === 0 || (customer.state && advancedFilters.states.includes(customer.state));
-            const matchesProduct = advancedFilters.products.length === 0 ||
-                customer.productDescriptions.some(p => advancedFilters.products.includes(p));
+            // Produto é busca por trecho, sem acento e sem caixa: o campo é texto
+            // livre digitado no cadastro, então casar exato exigiria o operador
+            // lembrar a grafia inteira.
+            const productTerm = normalizeText(advancedFilters.product);
+            const matchesProduct = !productTerm ||
+                customer.productDescriptions.some(p => normalizeText(p).includes(productTerm));
 
             const matchesValorMin = !advancedFilters.valorMin || customer.openAmount >= parseFloat(advancedFilters.valorMin);
             const matchesValorMax = !advancedFilters.valorMax || customer.openAmount <= parseFloat(advancedFilters.valorMax);
@@ -173,11 +181,9 @@ export function Customers({
         });
     }, [customers, searchTerm, advancedFilters]);
 
-    const productOptions = useMemo(() => {
-        const values = new Set<string>();
-        customers.forEach(c => c.productDescriptions.forEach(p => values.add(p)));
-        return Array.from(values).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    }, [customers]);
+    // productOptions removido: o filtro de Produto virou campo digitado, então não
+    // há mais lista de opções para montar. Era ele que expunha os 8864 valores de
+    // FinancialTitle.description — em sua maioria nomes de cliente gravados pelo sync.
 
     const cityOptions = useMemo(() => {
         const values = new Set<string>();
@@ -220,7 +226,7 @@ export function Customers({
         advancedFilters.countries.length > 0 ||
         advancedFilters.cities.length > 0 ||
         advancedFilters.states.length > 0 ||
-        advancedFilters.products.length > 0 ||
+        !!advancedFilters.product ||
         !!advancedFilters.periodoInadimplencia ||
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
@@ -470,24 +476,27 @@ export function Customers({
                 </div>
             </PageBar>
 
-            <CustomerFilters
-                searchTerm={searchTerm}
-                onSearchChange={(term) => { setSearchTerm(term); setCurrentPage(1); }}
-                advancedFilters={advancedFilters}
-                onAdvancedFiltersChange={(filters) => { setAdvancedFilters(filters); setCurrentPage(1); }}
-                showAdvancedFilters={showAdvancedFilters}
-                onToggleAdvancedFilters={() => setShowAdvancedFilters(prev => !prev)}
-                onClearFilters={handleClearFilters}
-                hasActiveFilters={hasActiveFilters}
-                productOptions={productOptions}
-                cityOptions={cityOptions}
-                stateOptions={stateOptions}
-            />
-
             {/* flex-1 min-h-0: dá altura definida ao CustomerTable, que internamente
-                fixa a barra de resultados e a paginação e rola só a tabela. */}
+                fixa a barra de resultados e a paginação e rola só a tabela.
+                Os filtros entram como slot DENTRO do card da tabela — antes eram um
+                card separado logo acima, e ao expandir os avançados a lista era
+                esmagada. Agora os avançados abrem em modal. */}
             <div className="flex-1 min-h-0">
             <CustomerTable
+                filtersSlot={
+                    <CustomerFilters
+                        searchTerm={searchTerm}
+                        onSearchChange={(term) => { setSearchTerm(term); setCurrentPage(1); }}
+                        advancedFilters={advancedFilters}
+                        onAdvancedFiltersChange={(filters) => { setAdvancedFilters(filters); setCurrentPage(1); }}
+                        showAdvancedFilters={showAdvancedFilters}
+                        onToggleAdvancedFilters={() => setShowAdvancedFilters(prev => !prev)}
+                        onClearFilters={handleClearFilters}
+                        hasActiveFilters={hasActiveFilters}
+                        cityOptions={cityOptions}
+                        stateOptions={stateOptions}
+                    />
+                }
                 customers={paginatedCustomers}
                 totalCount={filteredCustomers.length}
                 currentPage={currentPage}

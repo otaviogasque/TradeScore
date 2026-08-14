@@ -12,7 +12,18 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CampaignModal } from './CampaignModal';
-import { PageShell, PageBar, PageScrollCard, PageScrollArea } from '@/components/layout/PageShell';
+import { PageShell, PageBar, PageScrollArea, TableFrame, TableColumn } from '@/components/layout/PageShell';
+
+// Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas para elas
+// alinharem. "Nome" fica sem width e absorve a sobra — a célula empilha nome e
+// descrição.
+const CAMPAIGN_COLUMNS: TableColumn[] = [
+    { label: 'Status', width: '200px' },
+    { label: 'Nome' },
+    { label: 'Período', width: '250px' },
+    { label: 'Desconto Máximo', width: '200px', className: 'text-right' },
+    { label: 'Ações', width: '190px', className: 'text-right' },
+];
 
 interface CampaignsProps {
     currentUser: User;
@@ -108,17 +119,7 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                     />
                 </PageScrollArea>
             ) : (
-                <PageScrollCard>
-                        <table className="w-full text-body-md">
-                            <thead>
-                                <tr>
-                                    <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                                    <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
-                                    <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Período</th>
-                                    <th className="th-sticky px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider">Desconto Máximo</th>
-                                    <th className="th-sticky px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider w-px">Ações</th>
-                                </tr>
-                            </thead>
+                <TableFrame columns={CAMPAIGN_COLUMNS}>
                             <tbody className="divide-y divide-light-400">
                                 {campaigns.map((campaign) => {
                                     const active = isCurrentlyActive(campaign);
@@ -167,8 +168,7 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                                     );
                                 })}
                             </tbody>
-                        </table>
-                </PageScrollCard>
+                </TableFrame>
             )}
 
             <CampaignModal

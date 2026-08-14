@@ -7,7 +7,18 @@ import { formatDate } from '@/lib/utils/formatters';
 import { FileText, CheckCircle, XCircle, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
-import { PageShell, PageBar, PageScrollCard, PageScrollArea } from '@/components/layout/PageShell';
+import { PageShell, PageBar, PageScrollArea, TableFrame, TableColumn } from '@/components/layout/PageShell';
+
+// Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas para elas
+// alinharem. "Arquivo" fica sem width e absorve a sobra — é o nome do arquivo,
+// o texto mais longo e variável.
+const RECEIPT_COLUMNS: TableColumn[] = [
+    { label: 'Arquivo' },
+    { label: 'Negociação', width: '160px' },
+    { label: 'Data', width: '140px' },
+    { label: 'Status', width: '160px' },
+    { label: 'Ações', width: '260px', className: 'text-right' },
+];
 
 interface ReceiptsProps {
     currentUser: User;
@@ -83,18 +94,25 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                     <p>Nenhum comprovante encontrado</p>
                 </PageScrollArea>
             ) : (
-                <>
-                    <PageScrollCard>
-                        <table className="w-full text-body-md">
-                            <thead>
-                                <tr>
-                                    <th className="th-sticky text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Arquivo</th>
-                                    <th className="th-sticky text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Negociação</th>
-                                    <th className="th-sticky text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
-                                    <th className="th-sticky text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                                    <th className="th-sticky text-right px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
-                                </tr>
-                            </thead>
+                <TableFrame
+                    columns={RECEIPT_COLUMNS}
+                    headCellClassName="px-4 py-3"
+                    footer={totalPages > 1 ? (
+                        <div className="flex items-center justify-between p-4">
+                            <p className="text-body-md text-text-secondary">
+                                {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, total)} de {total}
+                            </p>
+                            <div className="flex gap-2">
+                                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}>
+                                    <ChevronLeft className="w-4 h-4" />
+                                </Button>
+                                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p + 1)} disabled={currentPage === totalPages}>
+                                    <ChevronRight className="w-4 h-4" />
+                                </Button>
+                            </div>
+                        </div>
+                    ) : undefined}
+                >
                             <tbody className="divide-y divide-light-400">
                                 {paginatedReceipts.map((receipt: any) => {
                                     const statusInfo = STATUS_LABELS[receipt.status] ?? { label: receipt.status, variant: 'default' as BadgeVariant, icon: Clock };
@@ -153,25 +171,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                     );
                                 })}
                             </tbody>
-                        </table>
-                    </PageScrollCard>
-
-                    {totalPages > 1 && (
-                        <PageBar className="flex items-center justify-between mt-4">
-                            <p className="text-body-md text-text-secondary">
-                                {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, total)} de {total}
-                            </p>
-                            <div className="flex gap-2">
-                                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}>
-                                    <ChevronLeft className="w-4 h-4" />
-                                </Button>
-                                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p + 1)} disabled={currentPage === totalPages}>
-                                    <ChevronRight className="w-4 h-4" />
-                                </Button>
-                            </div>
-                        </PageBar>
-                    )}
-                </>
+                </TableFrame>
             )}
         </PageShell>
     );

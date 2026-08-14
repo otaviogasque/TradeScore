@@ -282,6 +282,7 @@ model Customer {
   negotiations    Negotiation[]
   customerNotes   CustomerNote[]
   payments        Payment[]
+  addresses       Address[]
 
   @@index([cpfCnpj])
   @@index([email])
@@ -291,6 +292,46 @@ model Customer {
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_email_trgm_idx")
   @@index([cpfCnpj(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_cpf_cnpj_trgm_idx")
   @@map("customers")
+}
+
+/// Endereço de um cliente. Um cliente pode ter vários (residencial, cobrança,
+/// comercial), com exatamente um marcado como principal.
+///
+/// Antes disso o endereço vivia em 5 campos soltos no próprio Customer, e só cabia
+/// UM. Pior: o formulário tinha "Número" e "Complemento" que não existiam no
+/// schema — eram concatenados dentro de `address` ("Rua X, 123, Apto 4"), então ao
+/// editar voltavam vazios e o número ficava preso no logradouro, sem como separar.
+/// Aqui cada parte tem sua coluna.
+///
+/// Os 5 campos originais em Customer NÃO foram removidos: continuam como espelho
+/// do endereço principal, escrito pelo backend a cada mudança de endereço. Isso
+/// mantém funcionando o filtro por Cidade/Estado, o export e a listagem, que leem
+/// de Customer. São read-model — nunca devem ser editados direto.
+model Address {
+  id         String  @id @default(uuid())
+  customerId String
+  /// Rótulo livre para o operador distinguir os endereços ("Residencial", "Cobrança").
+  label      String?
+  street     String?
+  number     String?
+  complement String?
+  district   String?
+  city       String?
+  state      String?
+  zipCode    String?
+  country    String?
+  /// Exatamente um por cliente. Garantido por índice único parcial na migração
+  /// (o Prisma não expressa unique-com-WHERE no schema).
+  isPrimary  Boolean @default(false)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("addresses")
 }
 
 model CustomerNote {

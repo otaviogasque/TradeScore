@@ -315,13 +315,24 @@ html {
 /* Cabeçalho de tabela que fica fixo enquanto o corpo rola dentro do card.
    Aplicar em cada <th>, NÃO no <thead>: com border-collapse (o padrão) o Chrome
    não fixa thead nem tr, só as células. O fundo precisa ser opaco, senão as
-   linhas do corpo aparecem por baixo dos rótulos ao rolar. */
+   linhas do corpo aparecem por baixo dos rótulos ao rolar.
+
+   Fundo Light/200 em vez de branco: dá o destaque leve que separa a faixa de
+   títulos do corpo da tabela, deixando claro que ela é estática. */
 @utility th-sticky {
   position: sticky;
   top: 0;
   z-index: 10;
-  background-color: var(--ts-light-100);
+  background-color: var(--ts-light-200);
   border-bottom: 1px solid var(--ts-light-400);
+}
+
+/* Cabeçalho que JÁ está fora da área de rolagem (ver TableFrame): não precisa de
+   sticky, e o fundo/borda ficam no CONTÊINER, não na célula — a calha reservada
+   pelo scrollbar-gutter fica fora da <table>, então um fundo aplicado só no <th>
+   deixaria um vão branco na ponta direita da faixa. */
+@utility th-static {
+  background-color: transparent;
 }
 
 .scrollbar-hide::-webkit-scrollbar {

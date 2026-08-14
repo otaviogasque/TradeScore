@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { PaymentMethodModal, PaymentMethodPayload } from './PaymentMethodModal';
-import { PageShell, PageBar, PageScrollCard } from '@/components/layout/PageShell';
+import { PageShell, PageBar, TableFrame, TableColumn } from '@/components/layout/PageShell';
 
 interface PaymentMethodsProps {
     currentUser: User;
@@ -23,6 +23,18 @@ const GATEWAY_VARIANTS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', BadgeVariant> = {
     CIELO: 'warning',
     PAYPAL: 'purple',
 };
+
+// Larguras explícitas porque o TableFrame usa table-fixed nas duas tabelas
+// (cabeçalho e corpo) para elas alinharem. "Nome" fica sem width e absorve a sobra.
+const PAYMENT_METHOD_COLUMNS: TableColumn[] = [
+    { label: 'Habilitado', width: '140px' },
+    { label: 'Nome' },
+    { label: 'Max. de Parcelas', width: '170px' },
+    { label: 'Valor Mínimo de Parcela', width: '210px' },
+    { label: 'Tipo', width: '130px' },
+    { label: 'Gateway', width: '140px' },
+    { label: 'Ações', width: '190px', className: 'text-right' },
+];
 
 const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
     ASAAS: 'Asaas',
@@ -168,19 +180,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                 </div>
             </PageBar>
 
-            <PageScrollCard>
-                    <table className="w-full text-body-md">
-                        <thead>
-                            <tr>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Habilitado</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Nome</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Tipo</th>
-                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Gateway</th>
-                                <th className="th-sticky px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
-                            </tr>
-                        </thead>
+            <TableFrame columns={PAYMENT_METHOD_COLUMNS}>
                         <tbody className="divide-y divide-light-400">
                             {currentItems.map(method => (
                                 <tr key={method.id} className="hover:bg-light-200">
@@ -232,8 +232,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
-            </PageScrollCard>
+            </TableFrame>
 
             <PaymentMethodModal
                 isOpen={showModal}

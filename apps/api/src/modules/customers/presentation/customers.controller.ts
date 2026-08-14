@@ -1,9 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateCustomersUseCase } from '../application/create-customers.use-case';
+import { ManageAddressesUseCase } from '../application/manage-addresses.use-case';
+import { AddressDto } from './address.dto';
 import { ListCustomersUseCase } from '../application/list-customers.use-case';
 import { GetCustomerUseCase } from '../application/get-customer.use-case';
 import { UpdateCustomerUseCase } from '../application/update-customer.use-case';
@@ -28,6 +30,7 @@ export class CustomersController {
     private readonly createCustomerNoteUseCase: CreateCustomerNoteUseCase,
     private readonly listCustomerNotesUseCase: ListCustomerNotesUseCase,
     private readonly deleteCustomerNoteUseCase: DeleteCustomerNoteUseCase,
+    private readonly manageAddressesUseCase: ManageAddressesUseCase,
   ) {}
 
   @Get()
@@ -103,5 +106,41 @@ export class CustomersController {
     @CurrentUser() user: { id: string; role: string },
   ) {
     return this.deleteCustomerNoteUseCase.execute(noteId, user.id, user.role);
+  }
+
+  // ---- Endereços ---------------------------------------------------------
+  // Um cliente pode ter vários. Antes cabia um só, em 5 campos soltos no próprio
+  // Customer — que agora são espelho do principal (ver AddressesRepository).
+
+  @Get(':id/addresses')
+  listAddresses(@Param('id') id: string) {
+    return this.manageAddressesUseCase.list(id);
+  }
+
+  @Post(':id/addresses')
+  createAddress(@Param('id') id: string, @Body() dto: AddressDto) {
+    return this.manageAddressesUseCase.create(id, dto);
+  }
+
+  @Put(':id/addresses/:addressId')
+  updateAddress(
+    @Param('id') id: string,
+    @Param('addressId') addressId: string,
+    @Body() dto: AddressDto,
+  ) {
+    return this.manageAddressesUseCase.update(id, addressId, dto);
+  }
+
+  // Rota própria porque promover exige despromover o anterior na mesma transação —
+  // não é um campo que se manda no PUT.
+  @Patch(':id/addresses/:addressId/primary')
+  setPrimaryAddress(@Param('id') id: string, @Param('addressId') addressId: string) {
+    return this.manageAddressesUseCase.setPrimary(id, addressId);
+  }
+
+  @Delete(':id/addresses/:addressId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteAddress(@Param('id') id: string, @Param('addressId') addressId: string) {
+    await this.manageAddressesUseCase.remove(id, addressId);
   }
 }

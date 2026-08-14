@@ -27,7 +27,11 @@ const sora = Sora({
 });
 
 export const metadata: Metadata = {
-  title: "TradeScore — Sistema de Gestão de Cobrança",
+  // Só o nome do produto: na largura real de uma aba o sufixo era cortado no meio
+  // ("TradeScore — Sistema de Gestã"), então ele não informava nada e só roubava
+  // espaço do que identifica a aba. A descrição completa segue em `description`,
+  // que é o que buscadores e prévias de link leem.
+  title: "TradeScore",
   description: "Plataforma de gestão de cobrança e negociação",
 };
 

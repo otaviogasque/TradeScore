@@ -75,6 +75,20 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const [rulePercentageStr, setRulePercentageStr] = useState<string>('5');
   const rulePercentage = parseFloat(rulePercentageStr) || 0;
   const [isSavingRule, setIsSavingRule] = useState(false);
+  // Formas de pagamento que existem nos títulos — origem do select do modal de regra.
+  // Carregadas uma vez; não mudam com os filtros de mês/ano/usuário.
+  const [methodsInUse, setMethodsInUse] = useState<string[]>([]);
+
+  useEffect(() => {
+    commissionsService.listPaymentMethodsInUse()
+      .then(setMethodsInUse)
+      .catch(err => {
+        // Não engolir: sem a lista o select fica vazio e parece que não há forma de
+        // pagamento nenhuma cadastrada, quando o que houve foi falha de carga.
+        console.error('GET /commissions/rules/payment-methods falhou:', err);
+        setMethodsInUse([]);
+      });
+  }, []);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -273,8 +287,13 @@ export function Commissions({ currentUser }: CommissionsProps) {
         </Card>
       )}
 
-      {/* Filtros */}
-      <Card className="p-4 mb-6">
+      {/* Filtros + tabela num card SÓ. Eram dois cards separados; aqui não uso o
+          TableFrame porque esta tela rola inteira (duas tabelas + seções empilhadas),
+          então não há altura definida para um scroll interno — a junção é só de card.
+          Os estados de carregando/vazio ficam DENTRO deste card, abaixo dos filtros:
+          se substituíssem o card, esconderiam os filtros que zeraram o resultado. */}
+      <Card padding="none" className="mb-6 overflow-hidden">
+        <div className="p-4">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-body-lg text-text-primary">Filtros</h3>
           {hasActiveFilters && <Button variant="ghost" size="sm" onClick={clearFilters}>Limpar Filtros</Button>}
@@ -301,17 +320,17 @@ export function Commissions({ currentUser }: CommissionsProps) {
             </FloatingLabelSelect>
           )}
         </div>
-      </Card>
+        </div>
 
-      {/* Tabela de comissões por operador */}
-      {isLoading ? (
+        {/* Tabela de comissões por operador */}
+        <div className="border-t border-light-400">
+        {isLoading ? (
         <div className="flex items-center justify-center h-40">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand" />
         </div>
       ) : userCommissions.length === 0 ? (
         <EmptyState icon={Users} title="Nenhuma comissão encontrada" description="Não há comissões calculadas para o período e filtros selecionados." />
       ) : (
-        <Card>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -350,8 +369,9 @@ export function Commissions({ currentUser }: CommissionsProps) {
               </tbody>
             </table>
           </div>
-        </Card>
       )}
+        </div>
+      </Card>
 
       </PageScrollArea>
 
@@ -365,13 +385,39 @@ export function Commissions({ currentUser }: CommissionsProps) {
           <p className="text-body-md text-text-secondary">
             Configure o percentual de comissão aplicado sobre o valor recuperado para o método de pagamento selecionado.
           </p>
-          <FloatingLabelInput
-            label="Método de Pagamento (ex: PIX, Boleto, Cartão)"
-            type="text"
-            value={rulePaymentMethod}
-            onChange={(e) => setRulePaymentMethod(e.target.value)}
-            disabled={!!editingRule}
-          />
+          {/* Select, não texto livre. Era texto livre e deixou entrar "PIx" e
+              "aaaaaaaaa" — regras que nunca casam com pagamento nenhum. As opções
+              vêm das formas que EXISTEM em títulos financeiros, já deduplicadas por
+              grafia no backend (48 valores crus -> 25 opções).
+              Ao editar, o campo fica travado: a forma de pagamento é a identidade da
+              regra, então trocá-la seria criar outra. */}
+          {editingRule ? (
+            <FloatingLabelInput
+              label="Método de Pagamento"
+              type="text"
+              value={rulePaymentMethod}
+              onChange={() => {}}
+              disabled
+            />
+          ) : (
+            <FloatingLabelSelect
+              label="Método de Pagamento"
+              value={rulePaymentMethod}
+              onChange={(e) => setRulePaymentMethod(e.target.value)}
+              required
+            >
+              <option value="">Selecione…</option>
+              {methodsInUse.map(m => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </FloatingLabelSelect>
+          )}
+          {!editingRule && methodsInUse.length === 0 && (
+            <p className="text-caption text-status-red">
+              Nenhuma forma de pagamento encontrada nos títulos financeiros — não é
+              possível cadastrar regra sem ela.
+            </p>
+          )}
           <FloatingLabelInput
             label="Percentual de Comissão (%)"
             type="number"

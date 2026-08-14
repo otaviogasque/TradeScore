@@ -219,20 +219,9 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                 </div>
             </PageBar>
 
-            {/* Filtro por forma de pagamento */}
-            <PageBar className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6 mb-6">
-                <div className="max-w-sm">
-                    <MultiSelect
-                        label="Forma de Pagamento"
-                        options={paymentMethodOptions}
-                        selectedValues={paymentMethodFilter}
-                        onChange={(values) => { setPaymentMethodFilter(values); setCurrentPage(1); }}
-                        placeholder="Todas as formas de pagamento"
-                    />
-                </div>
-            </PageBar>
-
-            {/* Summary Cards */}
+            {/* Summary Cards — vêm ANTES do filtro: são o panorama do mês, leitura
+                de cima para baixo. O filtro desceu para dentro do card da tabela,
+                junto do que ele filtra. */}
             <PageBar className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-4 md:mb-6">
                 <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6">
                     <p className="text-text-secondary text-caption md:text-body-md mb-1">Total de Pagamentos</p>
@@ -255,6 +244,19 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
 
             <div className="flex-1 min-h-0">
             <MonthlyPaymentsTable
+                filtersSlot={
+                    <div className="p-4">
+                        <div className="max-w-sm">
+                            <MultiSelect
+                                label="Forma de Pagamento"
+                                options={paymentMethodOptions}
+                                selectedValues={paymentMethodFilter}
+                                onChange={(values) => { setPaymentMethodFilter(values); setCurrentPage(1); }}
+                                placeholder="Todas as formas de pagamento"
+                            />
+                        </div>
+                    </div>
+                }
                 payments={monthlyPayments}
                 currentPage={currentPage}
                 itemsPerPage={itemsPerPage}

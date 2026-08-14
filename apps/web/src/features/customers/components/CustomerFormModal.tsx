@@ -11,37 +11,11 @@ import { validateCustomerForm, CustomerFormErrors } from '@/features/customers/s
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { COUNTRIES } from '@/lib/constants/countries';
 import { FloatingLabelInput, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
+import { onlyLetters, onlyDigits } from '@/lib/utils/input-filters';
 
-const COUNTRIES = [
-    'Afeganistão', 'África do Sul', 'Albânia', 'Alemanha', 'Andorra', 'Angola', 'Antígua e Barbuda',
-    'Arábia Saudita', 'Argélia', 'Argentina', 'Armênia', 'Austrália', 'Áustria', 'Azerbaijão',
-    'Bahamas', 'Bangladesh', 'Barbados', 'Barein', 'Bélgica', 'Belize', 'Benin', 'Bielorrússia',
-    'Bolívia', 'Bósnia e Herzegovina', 'Botsuana', 'Brasil', 'Brunei', 'Bulgária', 'Burquina Fasso',
-    'Burundi', 'Butão', 'Cabo Verde', 'Camarões', 'Camboja', 'Canadá', 'Catar', 'Cazaquistão',
-    'Chade', 'Chile', 'China', 'Chipre', 'Colômbia', 'Comores', 'Congo', 'Coreia do Norte',
-    'Coreia do Sul', 'Costa do Marfim', 'Costa Rica', 'Croácia', 'Cuba', 'Dinamarca', 'Djibuti',
-    'Dominica', 'Egito', 'El Salvador', 'Emirados Árabes Unidos', 'Equador', 'Eritreia', 'Eslováquia',
-    'Eslovênia', 'Espanha', 'Estados Unidos', 'Estônia', 'Etiópia', 'Fiji', 'Filipinas', 'Finlândia',
-    'França', 'Gabão', 'Gâmbia', 'Gana', 'Geórgia', 'Granada', 'Grécia', 'Guatemala', 'Guiana',
-    'Guiné', 'Guiné-Bissau', 'Guiné Equatorial', 'Haiti', 'Honduras', 'Hungria', 'Iêmen', 'Índia',
-    'Indonésia', 'Irã', 'Iraque', 'Irlanda', 'Islândia', 'Israel', 'Itália', 'Jamaica', 'Japão',
-    'Jordânia', 'Kênia', 'Kiribati', 'Kosovo', 'Kuwait', 'Laos', 'Lesoto', 'Letônia', 'Líbano',
-    'Libéria', 'Líbia', 'Liechtenstein', 'Lituânia', 'Luxemburgo', 'Macedônia do Norte', 'Madagascar',
-    'Malásia', 'Malawi', 'Maldivas', 'Mali', 'Malta', 'Marrocos', 'Maurício', 'Mauritânia', 'México',
-    'Micronésia', 'Moçambique', 'Moldávia', 'Mônaco', 'Mongólia', 'Montenegro', 'Myanmar', 'Namíbia',
-    'Nauru', 'Nepal', 'Nicarágua', 'Níger', 'Nigéria', 'Noruega', 'Nova Zelândia', 'Omã', 'Países Baixos',
-    'Palau', 'Palestina', 'Panamá', 'Papua Nova Guiné', 'Paquistão', 'Paraguai', 'Peru', 'Polônia',
-    'Portugal', 'Quênia', 'Quirguistão', 'Reino Unido', 'República Centro-Africana',
-    'República Democrática do Congo', 'República Dominicana', 'República Tcheca', 'Romênia', 'Ruanda',
-    'Rússia', 'Salomão', 'Samoa', 'San Marino', 'Santa Lúcia', 'São Cristóvão e Névis',
-    'São Tomé e Príncipe', 'São Vicente e Granadinas', 'Senegal', 'Serra Leoa', 'Sérvia', 'Seychelles',
-    'Singapura', 'Síria', 'Somália', 'Sri Lanka', 'Sudão', 'Sudão do Sul', 'Suécia', 'Suíça',
-    'Suriname', 'Tailândia', 'Tanzânia', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad e Tobago', 'Tunísia',
-    'Turcomenistão', 'Turquia', 'Tuvalu', 'Ucrânia', 'Uganda', 'Uruguai', 'Uzbequistão', 'Vanuatu',
-    'Vaticano', 'Venezuela', 'Vietnã', 'Zâmbia', 'Zimbábue',
-];
 
 const COUNTRY_CODES: Record<string, string> = {
     'Afeganistão': 'af', 'África do Sul': 'za', 'Albânia': 'al', 'Alemanha': 'de',
@@ -211,14 +185,20 @@ export function CustomerFormModal({
     const [initialProduct, setInitialProduct] = useState('');
     const [delinquencyErrors, setDelinquencyErrors] = useState<{ date?: string; amount?: string; product?: string }>({});
 
-    // Sugestões a partir do que já existe, para não fragmentar o filtro com
-    // variações de digitação do mesmo produto. É <datalist>, não select: produto
-    // não tem cadastro próprio, então texto novo continua permitido.
-    const productSuggestions = useMemo(() => {
-        const values = new Set<string>();
-        existingCustomers.forEach(c => c.productDescriptions?.forEach(p => { if (p) values.add(p); }));
-        return Array.from(values).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    }, [existingCustomers]);
+    // SEM sugestões por enquanto. O campo Produto grava FinancialTitle.description,
+    // e é lá que o sync do BigQuery despeja NOME DE CLIENTE: dos 8864 valores
+    // distintos hoje, ~99% são o nome do próprio cliente (86% idênticos, 14% nome
+    // + anotação) e nenhum é produto de verdade. Sugerir a partir desse campo
+    // ofereceria milhares de nomes de pessoa como produto.
+    //
+    // Tentei filtrar o ruído comparando com Customer.name: derrubava 8864 para 59,
+    // mas os 59 restantes ainda eram nomes (grafia divergente entre as duas
+    // tabelas) e zero produtos — a heurística só dava falsa sensação de limpeza.
+    //
+    // Quando a origem for corrigida e existirem produtos digitados de verdade,
+    // reativar: montar o Set a partir de c.productDescriptions e passar em
+    // `list={...}` no campo, como estava antes.
+    const productSuggestions: string[] = [];
     const [cepLoading, setCepLoading] = useState(false);
     const [cepError, setCepError] = useState('');
     const [cepNote, setCepNote] = useState('');
@@ -235,7 +215,8 @@ export function CustomerFormModal({
     const handleCepChange = async (raw: string) => {
         const isBrazil = !formData.country || formData.country === 'Brasil';
         if (!isBrazil) {
-            setField('zipCode', raw);
+            // Codigo postal estrangeiro tambem e so digito (ver comentario do campo).
+            setField('zipCode', onlyDigits(raw));
             setCepError('');
             setCepNote('');
             setAddressLockedByCep(false);
@@ -317,6 +298,9 @@ export function CustomerFormModal({
         }
     };
 
+    // O filtro do País NÃO fica aqui: o combobox guarda o texto digitado em estado
+    // interno, então filtrar no pai não limpa o que está na tela. Vai na prop
+    // `sanitize` do próprio componente (ver FloatingLabelCombobox).
     const handleCountryChange = (val: string) => {
         setFormData(prev => ({ ...prev, country: val, zipCode: '', address: '', city: '', state: '' }));
         setFormErrors(prev => ({ ...prev, country: undefined, zipCode: undefined, address: undefined, city: undefined, state: undefined }));
@@ -452,7 +436,7 @@ export function CustomerFormModal({
                                     label="Nome Completo"
                                     type="text"
                                     value={formData.name}
-                                    onChange={(e) => setField('name', e.target.value)}
+                                    onChange={(e) => setField('name', onlyLetters(e.target.value))}
                                     required
                                     error={formErrors.name}
                                 />
@@ -564,6 +548,7 @@ export function CustomerFormModal({
                                         label="País"
                                         value={formData.country}
                                         onChange={handleCountryChange}
+                                        sanitize={onlyLetters}
                                         options={COUNTRIES}
                                         priorityOptions={priorityCountries}
                                     />
@@ -606,7 +591,7 @@ export function CustomerFormModal({
                                     label="Número"
                                     type="text"
                                     value={formData.number}
-                                    onChange={(e) => setField('number', e.target.value)}
+                                    onChange={(e) => setField('number', onlyDigits(e.target.value))}
                                 />
                                 <div className="col-span-2">
                                     <FloatingLabelInput
@@ -623,14 +608,14 @@ export function CustomerFormModal({
                                     label="Cidade"
                                     type="text"
                                     value={formData.city}
-                                    onChange={(e) => setField('city', e.target.value)}
+                                    onChange={(e) => setField('city', onlyLetters(e.target.value))}
                                     error={formErrors.city}
                                 />
                                 <FloatingLabelInput
                                     label="Estado"
                                     type="text"
                                     value={formData.state}
-                                    onChange={(e) => setField('state', e.target.value)}
+                                    onChange={(e) => setField('state', onlyLetters(e.target.value))}
                                     error={formErrors.state}
                                 />
                             </div>
