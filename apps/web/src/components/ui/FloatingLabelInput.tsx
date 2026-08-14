@@ -17,6 +17,8 @@ interface FloatingLabelInputProps {
     max?: string;
     className?: string;
     error?: string;
+    /** id de um <datalist> para sugerir valores sem impedir texto novo. */
+    list?: string;
 }
 
 export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
@@ -33,6 +35,7 @@ export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
     max,
     className = '',
     error,
+    list,
 }) => {
     const [isFocused, setIsFocused] = useState(false);
     const hasValue = value !== '' && value !== null && value !== undefined;
@@ -51,6 +54,7 @@ export const FloatingLabelInput: React.FC<FloatingLabelInputProps> = ({
                 step={step}
                 min={min}
                 max={max}
+                list={list}
                 placeholder={isLabelFloating ? placeholder : ''}
                 className={`
   w-full h-12 px-4 border-2 rounded-sm

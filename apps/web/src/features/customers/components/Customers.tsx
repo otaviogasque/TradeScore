@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
 import { CustomerFilters, AdvancedFilters } from '@/features/customers/components/CustomerFilters';
 import { CustomerTable } from '@/features/customers/components/CustomerTable';
+import { PageShell, PageBar } from '@/components/layout/PageShell';
 import { CustomerFormModal } from '@/features/customers/components/CustomerFormModal';
 import { CustomerDetail } from '@/features/customers/components/CustomerDetail';
 import { CustomerImportModal } from '@/features/customers/components/CustomerImportModal';
@@ -413,9 +414,9 @@ export function Customers({
     }
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
+        <PageShell>
             {/* Header */}
-            <div className="mb-6 md:mb-8">
+            <PageBar className="mb-6 md:mb-8">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
                         <h1 className="text-black text-heading-xl mb-2">Gestão de Inadimplentes</h1>
@@ -467,7 +468,7 @@ export function Customers({
                         description="Média geral"
                     />
                 </div>
-            </div>
+            </PageBar>
 
             <CustomerFilters
                 searchTerm={searchTerm}
@@ -483,6 +484,9 @@ export function Customers({
                 stateOptions={stateOptions}
             />
 
+            {/* flex-1 min-h-0: dá altura definida ao CustomerTable, que internamente
+                fixa a barra de resultados e a paginação e rola só a tabela. */}
+            <div className="flex-1 min-h-0">
             <CustomerTable
                 customers={paginatedCustomers}
                 totalCount={filteredCustomers.length}
@@ -495,6 +499,7 @@ export function Customers({
                 getDaysOverdue={getDaysOverdue}
                 onDelete={canDeleteInModule(currentUser.role, 'customers') ? handleDelete : undefined}
             />
+            </div>
 
             {customerFormModal}
 
@@ -504,6 +509,6 @@ export function Customers({
                     onSuccess={refreshCustomers}
                 />
             )}
-        </div>
+        </PageShell>
     );
 }

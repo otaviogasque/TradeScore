@@ -12,6 +12,7 @@ import { X, ChevronLeft, ChevronRight, Shield, Search } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { PageShell, PageBar, PageScrollCard } from '@/components/layout/PageShell';
 
 interface UsersProps {
     currentUser: User;
@@ -207,15 +208,15 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const canEditPermissions = currentUser.role === 'dev' || currentUser.role === 'admin';
 
     return (
-        <div className="p-8 bg-light-200 min-h-screen">
+        <PageShell className="p-8">
             {/* Header */}
-            <div className="mb-6">
+            <PageBar className="mb-6">
                 <h1 className="text-black text-heading-xl mb-2">Usuários</h1>
                 <p className="text-text-secondary">Gestão de equipe e permissões</p>
-            </div>
+            </PageBar>
 
             {/* Search */}
-            <div className="mb-4 relative max-w-sm">
+            <PageBar className="mb-4 relative max-w-sm">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
                 <input
                     type="text"
@@ -224,10 +225,10 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                     onChange={(e) => handleSearchChange(e.target.value)}
                     className="w-full pl-9 pr-4 py-2 border-2 border-light-400 rounded-sm bg-white text-body-md text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
                 />
-            </div>
+            </PageBar>
 
             {/* Pagination Info and Controls */}
-            <div className="mb-4 flex items-center justify-between">
+            <PageBar className="mb-4 flex items-center justify-between">
                 <p className="text-text-secondary">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de <span className="text-body-md-semi text-text-primary">{total}</span> resultado(s)
                 </p>
@@ -296,20 +297,20 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                         </div>
                     )}
                 </div>
-            </div>
+            </PageBar>
 
             {/* Users Table */}
-            <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
+            <PageScrollCard>
                 <table className="w-full text-body-md">
                     <thead className="bg-white border-b border-light-400">
                         <tr>
-                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
-                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">E-mail</th>
-                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Time</th>
-                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Função</th>
-                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Criado em</th>
-                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
+                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
+                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">E-mail</th>
+                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Time</th>
+                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Função</th>
+                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Criado em</th>
+                            <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-light-400">
@@ -344,7 +345,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                         ))}
                     </tbody>
                 </table>
-            </div>
+            </PageScrollCard>
 
             {/* Edit Modal */}
             {showModal && editingUser && (
@@ -522,6 +523,6 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                     </div>
                 </div>
             )}
-        </div>
+        </PageShell>
     );
 }

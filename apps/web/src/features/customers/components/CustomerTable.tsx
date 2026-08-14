@@ -29,10 +29,13 @@ export function CustomerTable({
     getDaysOverdue,
     onDelete,
 }: CustomerTableProps) {
+    // `h-full flex flex-col`: o pai (Customers) entrega este componente dentro de
+    // um flex item `flex-1 min-h-0`, então aqui a altura já está definida. Barra de
+    // resultados e paginação são shrink-0; só a tabela/cards rolam. Ver PageShell.
     return (
-        <>
+        <div className="h-full flex flex-col">
             {/* Pagination Info and Controls */}
-            <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="shrink-0 mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <p className="text-text-secondary text-body-md">
                     Exibindo <span className="text-body-md-semi text-text-primary">{customers.length}</span> de{' '}
                     <span className="text-body-md-semi text-text-primary">{totalCount}</span> resultado(s)
@@ -53,20 +56,20 @@ export function CustomerTable({
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden lg:block bg-white rounded-sm border-2 border-light-400 overflow-hidden mb-6">
-                <div className="overflow-x-auto">
+            <div className="hidden lg:flex flex-1 min-h-0 flex-col bg-white rounded-sm border-2 border-light-400 overflow-hidden mb-4">
+                <div className="flex-1 min-h-0 overflow-auto">
                     <table className="w-full text-body-md">
-                        <thead className="bg-white border-b border-light-400">
+                        <thead>
                             <tr>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status Atual</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome do Aluno</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Email</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Telefone</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Atualizado</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Vencido Há</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Última Atualização</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Criado por</th>
-                                <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status Atual</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome do Aluno</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Email</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Telefone</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Atualizado</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Vencido Há</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Última Atualização</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Criado por</th>
+                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-light-400">
@@ -111,8 +114,8 @@ export function CustomerTable({
                 </div>
             </div>
 
-            {/* Mobile Cards */}
-            <div className="lg:hidden space-y-4 mb-6">
+            {/* Mobile Cards — no mobile é esta lista que rola, não a tabela */}
+            <div className="lg:hidden flex-1 min-h-0 overflow-auto space-y-4 mb-4">
                 {customers.map(customer => (
                     <div key={customer.id} className="bg-white rounded-sm border-2 border-light-400 p-4">
                         <div className="flex items-start justify-between mb-3">
@@ -175,7 +178,7 @@ export function CustomerTable({
 
             {/* Pagination */}
             {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2">
+                <div className="shrink-0 flex items-center justify-center gap-2">
                     <button
                         onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                         disabled={currentPage === 1}
@@ -215,6 +218,6 @@ export function CustomerTable({
                     </button>
                 </div>
             )}
-        </>
+        </div>
     );
 }

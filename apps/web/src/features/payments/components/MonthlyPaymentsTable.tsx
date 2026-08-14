@@ -65,9 +65,11 @@ export function MonthlyPaymentsTable({
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
     const currentPayments = payments.slice(indexOfFirstItem, indexOfLastItem);
 
+    // h-full flex flex-col: o pai entrega este componente num flex item
+    // `flex-1 min-h-0`. Só a tabela rola. Ver PageShell.
     return (
-        <>
-            <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="h-full flex flex-col">
+            <div className="shrink-0 mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <p className="text-text-secondary text-body-md">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentPayments.length}</span> de{' '}
                     <span className="text-body-md-semi text-text-primary">{payments.length}</span> resultado(s)
@@ -132,21 +134,21 @@ export function MonthlyPaymentsTable({
                 </div>
             </div>
 
-            <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
-                <div className="overflow-x-auto">
+            <div className="flex-1 min-h-0 flex flex-col bg-white rounded-sm border-2 border-light-400 overflow-hidden">
+                <div className="flex-1 min-h-0 overflow-auto">
                     <table className="w-full">
-                        <thead className="bg-white border-b border-light-400">
+                        <thead>
                             <tr>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Data de Vencimento</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Aluno</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Atendente</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Forma de Pagamento</th>
-                                <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Negociação</th>
-                                <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Link</th>
-                                <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Comprovante</th>
-                                {canManage && <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Confirmar</th>}
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Data de Vencimento</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Aluno</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Atendente</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Forma de Pagamento</th>
+                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Negociação</th>
+                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Link</th>
+                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Comprovante</th>
+                                {canManage && <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Confirmar</th>}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-light-400">
@@ -228,6 +230,6 @@ export function MonthlyPaymentsTable({
                     </table>
                 </div>
             </div>
-        </>
+        </div>
     );
 }

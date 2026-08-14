@@ -11,6 +11,7 @@ import { Download, Plus, Archive, ArrowLeft, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { NegotiationFilters, AdvancedFilters } from './NegotiationFilters';
 import { NegotiationTable } from './NegotiationTable';
+import { PageShell, PageBar } from '@/components/layout/PageShell';
 
 interface NegotiationsProps {
     currentUser: User;
@@ -277,8 +278,8 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
     const canReviewDiscount = ['admin', 'dev', 'gestor'].includes(currentUser.role);
 
     return (
-        <div className="p-8 bg-[#f5f5f5] min-h-screen">
-            <div className="flex items-center justify-between mb-6">
+        <PageShell className="p-8">
+            <PageBar className="flex items-center justify-between mb-6">
                 <div>
                     <h1 className="text-black text-heading-xl mb-2">
                         {viewMode === 'discarded' ? 'Negociações Descartadas' : 'Gestão de Negociações'}
@@ -321,7 +322,7 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                         </Button>
                     )}
                 </div>
-            </div>
+            </PageBar>
 
             <NegotiationFilters
                 searchTerm={searchTerm}
@@ -334,6 +335,9 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                 paymentMethodOptions={paymentMethodOptions}
             />
 
+            {/* flex-1 min-h-0 dá altura definida ao NegotiationTable, que fixa
+                barra de resultados e paginação e rola só a tabela. */}
+            <div className="flex-1 min-h-0">
             <NegotiationTable
                 negotiations={filteredNegotiations}
                 customers={customers}
@@ -348,6 +352,7 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                 onApproveDiscount={canReviewDiscount ? (neg) => handleReviewDiscount(neg, 'approved') : undefined}
                 onRejectDiscount={canReviewDiscount ? (neg) => handleReviewDiscount(neg, 'rejected') : undefined}
             />
-        </div>
+            </div>
+        </PageShell>
     );
 }

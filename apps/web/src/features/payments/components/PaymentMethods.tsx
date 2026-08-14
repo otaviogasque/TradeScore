@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { PaymentMethodModal, PaymentMethodPayload } from './PaymentMethodModal';
+import { PageShell, PageBar, PageScrollCard } from '@/components/layout/PageShell';
 
 interface PaymentMethodsProps {
     currentUser: User;
@@ -81,9 +82,10 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const currentItems = paymentMethods.slice(indexOfFirstItem, indexOfLastItem);
     const totalPages = Math.ceil(paymentMethods.length / itemsPerPage);
 
+    // Altura travada no viewport, scroll só dentro do card — ver PageShell.
     return (
-        <div className="p-8 bg-light-200 min-h-screen">
-            <div className="flex items-center justify-between mb-6">
+        <PageShell>
+            <PageBar className="flex items-center justify-between mb-6">
                 <div>
                     <h1 className="text-black text-heading-xl mb-2">Formas de Pagamento</h1>
                     <p className="text-text-secondary">Geração de links e métodos de pagamento</p>
@@ -93,15 +95,15 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                         Nova Forma de Pagamento
                     </Button>
                 )}
-            </div>
+            </PageBar>
 
             {loadError && (
-                <div className="mb-4 px-4 py-3 rounded-sm bg-status-danger/10 border border-status-danger text-black text-body-md">
+                <PageBar className="mb-4 px-4 py-3 rounded-sm bg-status-danger/10 border border-status-danger text-black text-body-md">
                     Não foi possível carregar as formas de pagamento. Recarregue a página e tente novamente.
-                </div>
+                </PageBar>
             )}
 
-            <div className="mb-4 flex items-center justify-between">
+            <PageBar className="mb-4 flex items-center justify-between">
                 <p className="text-text-secondary">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de{' '}
                     <span className="text-body-md-semi text-text-primary">{paymentMethods.length}</span> resultado(s)
@@ -164,20 +166,19 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                         </div>
                     )}
                 </div>
-            </div>
+            </PageBar>
 
-            <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
-                <div className="overflow-x-auto">
+            <PageScrollCard>
                     <table className="w-full text-body-md">
-                        <thead className="bg-white border-b border-light-400">
+                        <thead>
                             <tr>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Habilitado</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Nome</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Tipo</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Gateway</th>
-                                <th className="px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Habilitado</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Nome</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Tipo</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Gateway</th>
+                                <th className="th-sticky px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-light-400">
@@ -232,8 +233,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             ))}
                         </tbody>
                     </table>
-                </div>
-            </div>
+            </PageScrollCard>
 
             <PaymentMethodModal
                 isOpen={showModal}
@@ -241,6 +241,6 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                 onClose={() => setShowModal(false)}
                 onSave={handleSave}
             />
-        </div>
+        </PageShell>
     );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { User, ActivityLog } from '@/types';
 import { auditService, AuditStats } from '@/features/audit/services/audit.service';
 import { Badge } from '@/components/ui/Badge';
@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { Button } from '@/components/ui/Button';
+import { PageShell, PageBar, PageScrollCard, PageScrollArea } from '@/components/layout/PageShell';
 import { ClipboardList, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface AuditProps {
@@ -36,6 +37,9 @@ const MODULE_LABELS: Record<string, string> = {
     'comprovantes': 'Comprovantes',
     'notificações': 'Notificações',
     'autenticação': 'Autenticação',
+    // Módulo novo: o AuditInterceptor passou a auditar /campaigns, que antes não
+    // gerava log nenhum. Sem esta entrada o dropdown mostraria "campanhas" cru.
+    'campanhas': 'Campanhas',
 };
 
 // Ações que não aparecem no filtro (obsoletas ou substituídas)
@@ -75,6 +79,7 @@ export function Audit({ currentUser }: AuditProps) {
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
     const [stats, setStats] = useState<AuditStats | null>(null);
+    const [statsFailed, setStatsFailed] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState('');
@@ -86,9 +91,23 @@ export function Audit({ currentUser }: AuditProps) {
 
     // Stats (cards + opções dos dropdowns) — uma vez, sobre a base inteira,
     // sem baixar a lista de logs.
-    useEffect(() => {
-        auditService.stats().then(setStats).catch(() => {});
+    //
+    // O erro NÃO pode ser engolido: as opções de Módulo e Ação vêm daqui, então
+    // uma falha aqui deixa os dois dropdowns só com "Todos os..." — visualmente
+    // idêntico a "esta base não tem módulos nem ações", que é uma conclusão
+    // errada e difícil de diagnosticar. Antes era `.catch(() => {})`.
+    const loadStats = useCallback(() => {
+        setStatsFailed(false);
+        auditService.stats()
+            .then(s => { setStats(s); setStatsFailed(false); })
+            .catch(err => {
+                console.error('GET /audit/stats falhou:', err);
+                setStats(null);
+                setStatsFailed(true);
+            });
     }, []);
+
+    useEffect(() => { loadStats(); }, [loadStats]);
 
     // Agrupa os módulos crus/legados do banco pelo seu valor normalizado — um
     // módulo exibido (ex.: "negociações") pode cobrir vários valores no banco
@@ -172,16 +191,16 @@ export function Audit({ currentUser }: AuditProps) {
     }
 
     return (
-        <div className="p-4 md:p-6 max-w-[1400px] mx-auto">
-            <div className="flex items-center gap-3 mb-6">
+        <PageShell className="max-w-[1400px] mx-auto w-full">
+            <PageBar className="flex items-center gap-3 mb-6">
                 <ClipboardList className="w-6 h-6 text-brand" />
                 <div>
                     <h1 className="text-heading-xl text-black">Auditoria</h1>
                     <p className="text-body-md text-text-secondary">Histórico de todas as ações realizadas no sistema</p>
                 </div>
-            </div>
+            </PageBar>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <PageBar className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <Card className="p-4 text-center">
                     <p className="text-title-lg text-text-primary">{stats?.totalCount ?? 0}</p>
                     <p className="text-caption text-text-secondary mt-1">Total de registros</p>
@@ -198,9 +217,23 @@ export function Audit({ currentUser }: AuditProps) {
                     <p className="text-title-lg text-text-primary">{moduleOptions.length}</p>
                     <p className="text-caption text-text-secondary mt-1">Módulos</p>
                 </Card>
-            </div>
+            </PageBar>
 
-            <Card className="p-4 mb-4">
+            {/* Sem isto, a falha do /audit/stats se disfarça de "esta base não tem
+                módulos nem ações": os dois dropdowns ficam só com a opção "Todos". */}
+            {statsFailed && (
+                <PageBar className="p-4 mb-4 border-2 border-status-red rounded-sm bg-white">
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-body-md text-text-primary">
+                            Não foi possível carregar os módulos e ações. Os filtros de Módulo e Ação estão
+                            indisponíveis — a lista abaixo continua funcionando.
+                        </p>
+                        <Button variant="outline" size="sm" onClick={loadStats}>Tentar novamente</Button>
+                    </div>
+                </PageBar>
+            )}
+
+            <PageBar className="p-4 mb-4 border-2 border-light-400 rounded-sm bg-white">
                 <div className="flex flex-col sm:flex-row gap-3">
                     <div className="relative flex-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
@@ -245,25 +278,43 @@ export function Audit({ currentUser }: AuditProps) {
                         </Button>
                     )}
                 </div>
-            </Card>
+            </PageBar>
 
             {logs.length === 0 ? (
-                <EmptyState
-                    icon={ClipboardList}
-                    title="Nenhum registro encontrado"
-                    description={hasFilters ? 'Tente ajustar os filtros aplicados.' : 'Nenhuma ação registrada ainda.'}
-                />
+                <PageScrollArea>
+                    <EmptyState
+                        icon={ClipboardList}
+                        title="Nenhum registro encontrado"
+                        description={hasFilters ? 'Tente ajustar os filtros aplicados.' : 'Nenhuma ação registrada ainda.'}
+                    />
+                </PageScrollArea>
             ) : (
-                <Card>
-                    <div className="overflow-x-auto">
+                <PageScrollCard
+                    footer={totalPages > 1 ? (
+                        <div className="flex items-center justify-between p-4">
+                            <p className="text-body-md text-text-secondary">
+                                {(page - 1) * ITEMS_PER_PAGE + 1}–{Math.min(page * ITEMS_PER_PAGE, total)} de {total}
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <Button variant="outline" size="sm" icon={ChevronLeft} onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
+                                    Anterior
+                                </Button>
+                                <span className="text-body-md text-text-secondary">Página {page} de {totalPages}</span>
+                                <Button variant="outline" size="sm" icon={ChevronRight} onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+                                    Próxima
+                                </Button>
+                            </div>
+                        </div>
+                    ) : undefined}
+                >
                         <table className="w-full">
                             <thead>
-                                <tr className="border-b border-light-400">
-                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Data / Hora</th>
-                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Usuário</th>
-                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Ação</th>
-                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Módulo</th>
-                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Detalhes</th>
+                                <tr>
+                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Data / Hora</th>
+                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Usuário</th>
+                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Ação</th>
+                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Módulo</th>
+                                    <th className="th-sticky text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Detalhes</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -297,26 +348,8 @@ export function Audit({ currentUser }: AuditProps) {
                                 ))}
                             </tbody>
                         </table>
-                    </div>
-
-                    {totalPages > 1 && (
-                        <div className="flex items-center justify-between p-4 border-t border-light-400">
-                            <p className="text-body-md text-text-secondary">
-                                {(page - 1) * ITEMS_PER_PAGE + 1}–{Math.min(page * ITEMS_PER_PAGE, total)} de {total}
-                            </p>
-                            <div className="flex items-center gap-2">
-                                <Button variant="outline" size="sm" icon={ChevronLeft} onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
-                                    Anterior
-                                </Button>
-                                <span className="text-body-md text-text-secondary">Página {page} de {totalPages}</span>
-                                <Button variant="outline" size="sm" icon={ChevronRight} onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
-                                    Próxima
-                                </Button>
-                            </div>
-                        </div>
-                    )}
-                </Card>
+                </PageScrollCard>
             )}
-        </div>
+        </PageShell>
     );
 }

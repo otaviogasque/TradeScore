@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CampaignModal } from './CampaignModal';
+import { PageShell, PageBar, PageScrollCard, PageScrollArea } from '@/components/layout/PageShell';
 
 interface CampaignsProps {
     currentUser: User;
@@ -77,8 +78,8 @@ export function Campaigns({ currentUser }: CampaignsProps) {
     };
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-light-200 min-h-screen">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <PageShell>
+            <PageBar className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-black text-heading-xl mb-2">Campanhas</h1>
                     <p className="text-text-secondary text-body-md md:text-body-lg">
@@ -90,31 +91,32 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                         Nova Campanha
                     </Button>
                 )}
-            </div>
+            </PageBar>
 
             {loadError && (
-                <div className="mb-4 px-4 py-3 rounded-sm bg-status-danger/10 border border-status-danger text-black text-body-md">
+                <PageBar className="mb-4 px-4 py-3 rounded-sm bg-status-danger/10 border border-status-danger text-black text-body-md">
                     Não foi possível carregar as campanhas. Recarregue a página e tente novamente.
-                </div>
+                </PageBar>
             )}
 
             {campaigns.length === 0 && !loadError ? (
-                <EmptyState
-                    icon={Megaphone}
-                    title="Nenhuma campanha cadastrada"
-                    description="Crie uma campanha para liberar um teto de desconto especial durante um período específico."
-                />
+                <PageScrollArea>
+                    <EmptyState
+                        icon={Megaphone}
+                        title="Nenhuma campanha cadastrada"
+                        description="Crie uma campanha para liberar um teto de desconto especial durante um período específico."
+                    />
+                </PageScrollArea>
             ) : (
-                <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
-                    <div className="overflow-x-auto">
+                <PageScrollCard>
                         <table className="w-full text-body-md">
-                            <thead className="bg-white border-b border-light-400">
+                            <thead>
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                                    <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
-                                    <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Período</th>
-                                    <th className="px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider">Desconto Máximo</th>
-                                    <th className="px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider w-px">Ações</th>
+                                    <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                    <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
+                                    <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Período</th>
+                                    <th className="th-sticky px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider">Desconto Máximo</th>
+                                    <th className="th-sticky px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider w-px">Ações</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-light-400">
@@ -166,8 +168,7 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                                 })}
                             </tbody>
                         </table>
-                    </div>
-                </div>
+                </PageScrollCard>
             )}
 
             <CampaignModal
@@ -176,6 +177,6 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                 onClose={() => setShowModal(false)}
                 onSave={handleSave}
             />
-        </div>
+        </PageShell>
     );
 }

@@ -11,6 +11,7 @@ import { Download, DollarSign, TrendingUp, Users, FileText, Edit2, Plus, X, Sett
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
+import { PageShell, PageBar, PageScrollArea } from '@/components/layout/PageShell';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Modal, ModalFooter } from '@/components/ui/Modal';
@@ -191,9 +192,9 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const hasActiveFilters = !!selectedMonth || !!selectedYear || selectedUserId !== 'all';
 
   return (
-    <div className="p-4 md:p-6 max-w-[1400px] mx-auto">
+    <PageShell className="max-w-[1400px] mx-auto w-full">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <PageBar className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h1 className="text-heading-xl text-black mb-1">
             {isOperator ? 'Minhas Comissões' : 'Comissões'}
@@ -211,8 +212,11 @@ export function Commissions({ currentUser }: CommissionsProps) {
             </Button>
           )}
         </div>
-      </div>
+      </PageBar>
 
+      {/* Comissões tem duas tabelas e seções empilhadas: em vez de eleger uma
+          para rolar, o cabeçalho fica fixo e todo o conteúdo rola junto. */}
+      <PageScrollArea>
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <StatCard label="Total Recuperado" value={formatCurrency(totals.totalRecovered)} icon={DollarSign} variant="success" />
@@ -349,6 +353,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
         </Card>
       )}
 
+      </PageScrollArea>
+
       {/* Modal: adicionar / editar regra */}
       <Modal
         isOpen={showRuleModal}
@@ -398,6 +404,6 @@ export function Commissions({ currentUser }: CommissionsProps) {
           </Button>
         </ModalFooter>
       </Modal>
-    </div>
+    </PageShell>
   );
 }

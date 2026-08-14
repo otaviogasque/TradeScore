@@ -65,9 +65,12 @@ export function NegotiationTable({
     const startIndex = (currentPage - 1) * itemsPerPage;
     const currentNegotiations = negotiations.slice(startIndex, startIndex + itemsPerPage);
 
+    // h-full flex flex-col: o pai entrega este componente num flex item
+    // `flex-1 min-h-0`. Barra de resultados e paginação ficam fixas; só a
+    // tabela rola. Ver PageShell.
     return (
-        <>
-            <div className="mb-4 flex items-center justify-between">
+        <div className="h-full flex flex-col">
+            <div className="shrink-0 mb-4 flex items-center justify-between">
                 <p className="text-text-secondary">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentNegotiations.length}</span> de{' '}
                     <span className="text-body-md-semi text-text-primary">{negotiations.length}</span> resultado(s)
@@ -87,19 +90,19 @@ export function NegotiationTable({
                 </div>
             </div>
 
-            <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden mb-6">
-                <div className="overflow-x-auto">
+            <div className="flex-1 min-h-0 flex flex-col bg-white rounded-sm border-2 border-light-400 overflow-hidden mb-4">
+                <div className="flex-1 min-h-0 overflow-auto">
                     <table className="w-full text-body-md">
-                        <thead className="bg-white border-b border-light-400">
+                        <thead>
                             <tr>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Cliente</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor da Negociação</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Recuperado</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Restante</th>
-                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider min-w-[120px]">Progresso</th>
-                                <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Cliente</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor da Negociação</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Recuperado</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Restante</th>
+                                <th className="th-sticky px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider min-w-[120px]">Progresso</th>
+                                <th className="th-sticky px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-light-400">
@@ -211,7 +214,7 @@ export function NegotiationTable({
             </div>
 
             {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mb-6">
+                <div className="shrink-0 flex items-center justify-center gap-2">
                     <button
                         onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                         disabled={currentPage === 1}
@@ -253,6 +256,6 @@ export function NegotiationTable({
                     </button>
                 </div>
             )}
-        </>
+        </div>
     );
 }

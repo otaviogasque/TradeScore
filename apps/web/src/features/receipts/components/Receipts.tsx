@@ -7,6 +7,7 @@ import { formatDate } from '@/lib/utils/formatters';
 import { FileText, CheckCircle, XCircle, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
+import { PageShell, PageBar, PageScrollCard, PageScrollArea } from '@/components/layout/PageShell';
 
 interface ReceiptsProps {
     currentUser: User;
@@ -69,29 +70,29 @@ export function Receipts({ currentUser }: ReceiptsProps) {
     }
 
     return (
-        <div className="p-6">
-            <div className="flex items-center gap-3 mb-6">
+        <PageShell>
+            <PageBar className="flex items-center gap-3 mb-6">
                 <FileText className="w-6 h-6 text-brand" />
                 <h1 className="text-heading-xl text-black">Comprovantes</h1>
                 <span className="text-body-md text-text-secondary">({total} total)</span>
-            </div>
+            </PageBar>
 
             {total === 0 ? (
-                <div className="text-center py-16 text-text-secondary">
+                <PageScrollArea className="text-center py-16 text-text-secondary">
                     <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
                     <p>Nenhum comprovante encontrado</p>
-                </div>
+                </PageScrollArea>
             ) : (
                 <>
-                    <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
+                    <PageScrollCard>
                         <table className="w-full text-body-md">
-                            <thead className="bg-white border-b border-light-400">
+                            <thead>
                                 <tr>
-                                    <th className="text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Arquivo</th>
-                                    <th className="text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Negociação</th>
-                                    <th className="text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
-                                    <th className="text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
-                                    <th className="text-right px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
+                                    <th className="th-sticky text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Arquivo</th>
+                                    <th className="th-sticky text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Negociação</th>
+                                    <th className="th-sticky text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
+                                    <th className="th-sticky text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                    <th className="th-sticky text-right px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-light-400">
@@ -153,10 +154,10 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                 })}
                             </tbody>
                         </table>
-                    </div>
+                    </PageScrollCard>
 
                     {totalPages > 1 && (
-                        <div className="flex items-center justify-between mt-4">
+                        <PageBar className="flex items-center justify-between mt-4">
                             <p className="text-body-md text-text-secondary">
                                 {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, total)} de {total}
                             </p>
@@ -168,11 +169,11 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                     <ChevronRight className="w-4 h-4" />
                                 </Button>
                             </div>
-                        </div>
+                        </PageBar>
                     )}
                 </>
             )}
-        </div>
+        </PageShell>
     );
 }
 

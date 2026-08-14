@@ -116,7 +116,12 @@ export function Settings({ currentUser }: SettingsProps) {
 
     const removeTier = (index: number) => {
         if (tiers.length <= 1) return;
-        updateTiers(tiers.filter((_, i) => i !== index));
+        const remaining = tiers.filter((_, i) => i !== index);
+        // Ao remover a última faixa, a anterior assume o papel de "sem teto" — e o
+        // maxDays que ela já tinha precisa sair do estado, não só da tela. Sem isso
+        // o handleSaveAll manda para o backend uma faixa sem teto COM teto de dias
+        // preenchido. `addTier` já tem o cuidado simétrico de inserir antes da última.
+        updateTiers(remaining.map((t, i) => (i === remaining.length - 1 ? { ...t, maxDays: '' } : t)));
     };
 
     const handleSaveAll = async () => {
@@ -194,20 +199,26 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                             const isLast = index === tiers.length - 1;
                             return (
                                 <div key={index} className="flex items-center gap-2">
-                                    <span className="text-body-md text-text-secondary whitespace-nowrap">Até</span>
+                                    {/* A última faixa não tem campo de dias — e a frase também não
+                                        cita "dias" perto da caixa de taxa. Antes lia "Até sem limite
+                                        dias em atraso: [ ]", o que fazia a caixa de % parecer o campo
+                                        de dias, agravado pelo placeholder "% ao mês" cortado em w-28. */}
                                     {isLast ? (
-                                        <span className="w-24 text-body-md text-text-secondary italic">sem limite</span>
+                                        <span className="text-body-md text-text-secondary whitespace-nowrap">Acima da última faixa, cobrar:</span>
                                     ) : (
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            value={tier.maxDays}
-                                            onChange={e => handleTierMaxDaysChange(index, e.target.value)}
-                                            placeholder="dias"
-                                            className="w-24 h-10 px-3 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:border-[#0066ff] transition-colors"
-                                        />
+                                        <>
+                                            <span className="text-body-md text-text-secondary whitespace-nowrap">Até</span>
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                value={tier.maxDays}
+                                                onChange={e => handleTierMaxDaysChange(index, e.target.value)}
+                                                placeholder="dias"
+                                                className="w-24 h-10 px-3 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:border-[#0066ff] transition-colors"
+                                            />
+                                            <span className="text-body-md text-text-secondary whitespace-nowrap">dias em atraso:</span>
+                                        </>
                                     )}
-                                    <span className="text-body-md text-text-secondary whitespace-nowrap">dias em atraso:</span>
                                     <input
                                         type="number"
                                         min="0"
@@ -215,8 +226,8 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                                         step="0.01"
                                         value={tier.monthlyRate}
                                         onChange={e => handleTierRateChange(index, e.target.value)}
-                                        placeholder="% ao mês"
-                                        className="w-28 h-10 px-3 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:border-[#0066ff] transition-colors"
+                                        placeholder="0,00"
+                                        className="w-24 h-10 px-3 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:border-[#0066ff] transition-colors"
                                     />
                                     <span className="text-body-md text-text-secondary">% ao mês</span>
                                     <button

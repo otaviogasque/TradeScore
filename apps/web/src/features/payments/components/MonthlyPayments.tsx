@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { MultiSelect } from '@/components/ui/MultiSelect';
 import { MonthlyPaymentsTable, PaymentData } from './MonthlyPaymentsTable';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
+import { PageShell, PageBar } from '@/components/layout/PageShell';
 
 interface MonthlyPaymentsProps {
     currentUser: User;
@@ -150,8 +151,8 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     };
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-light-200 min-h-screen">
-            <div className="mb-4 md:mb-6">
+        <PageShell>
+            <PageBar className="mb-4 md:mb-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <h1 className="text-black text-heading-xl mb-2">Pagamentos do Mês</h1>
@@ -166,10 +167,10 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                         Exportar
                     </Button>
                 </div>
-            </div>
+            </PageBar>
 
             {/* Month Selector */}
-            <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6 mb-6">
+            <PageBar className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6 mb-6">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1 md:gap-2 flex-1 justify-center overflow-hidden">
                         <button
@@ -216,10 +217,10 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                         </button>
                     </div>
                 </div>
-            </div>
+            </PageBar>
 
             {/* Filtro por forma de pagamento */}
-            <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6 mb-6">
+            <PageBar className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6 mb-6">
                 <div className="max-w-sm">
                     <MultiSelect
                         label="Forma de Pagamento"
@@ -229,10 +230,10 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                         placeholder="Todas as formas de pagamento"
                     />
                 </div>
-            </div>
+            </PageBar>
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-4 md:mb-6">
+            <PageBar className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-4 md:mb-6">
                 <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6">
                     <p className="text-text-secondary text-caption md:text-body-md mb-1">Total de Pagamentos</p>
                     <p className="text-text-primary text-title-lg md:text-title-lg">{summary.total}</p>
@@ -250,8 +251,9 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                     <p className="text-brand text-title-lg md:text-title-lg">{formatCurrencyBR(summary.totalValue)}</p>
                     <p className="text-status-green text-caption mt-1">Recebido: {formatCurrencyBR(summary.paidValue)}</p>
                 </div>
-            </div>
+            </PageBar>
 
+            <div className="flex-1 min-h-0">
             <MonthlyPaymentsTable
                 payments={monthlyPayments}
                 currentPage={currentPage}
@@ -266,6 +268,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                 onViewReceipt={(negotiationId, customerName) => setReceiptModal({ negotiationId, debtorName: customerName })}
                 onConfirmPayment={handleConfirmPayment}
             />
+            </div>
 
             {receiptModal && currentUser && (
                 <ReceiptsModal
@@ -275,6 +278,6 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                     onClose={() => setReceiptModal(null)}
                 />
             )}
-        </div>
+        </PageShell>
     );
 }

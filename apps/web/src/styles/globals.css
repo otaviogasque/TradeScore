@@ -312,6 +312,18 @@ html {
   animation: slide-in-right 0.3s ease-out;
 }
 
+/* Cabeçalho de tabela que fica fixo enquanto o corpo rola dentro do card.
+   Aplicar em cada <th>, NÃO no <thead>: com border-collapse (o padrão) o Chrome
+   não fixa thead nem tr, só as células. O fundo precisa ser opaco, senão as
+   linhas do corpo aparecem por baixo dos rótulos ao rolar. */
+@utility th-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--ts-light-100);
+  border-bottom: 1px solid var(--ts-light-400);
+}
+
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }

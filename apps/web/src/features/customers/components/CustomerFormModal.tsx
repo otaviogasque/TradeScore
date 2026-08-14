@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { Customer } from '@/features/customers/types/customer.types';
 import { User } from '@/features/users/types/user.types';
 import { customersService } from '@/features/customers/services/customers.service';
@@ -204,7 +204,21 @@ export function CustomerFormModal({
     const isCreating = !editingCustomer;
     const [delinquencyDate, setDelinquencyDate] = useState('');
     const [initialOpenAmount, setInitialOpenAmount] = useState('');
-    const [delinquencyErrors, setDelinquencyErrors] = useState<{ date?: string; amount?: string }>({});
+    // "Produto" é o FinancialTitle.description (ver customer-summary.ts): é o que
+    // alimenta productDescriptions e o filtro por Produto na listagem. Antes ia
+    // fixo como 'Inadimplência inicial', então todo cliente criado por este
+    // formulário nascia com o mesmo "produto" e o filtro era inútil.
+    const [initialProduct, setInitialProduct] = useState('');
+    const [delinquencyErrors, setDelinquencyErrors] = useState<{ date?: string; amount?: string; product?: string }>({});
+
+    // Sugestões a partir do que já existe, para não fragmentar o filtro com
+    // variações de digitação do mesmo produto. É <datalist>, não select: produto
+    // não tem cadastro próprio, então texto novo continua permitido.
+    const productSuggestions = useMemo(() => {
+        const values = new Set<string>();
+        existingCustomers.forEach(c => c.productDescriptions?.forEach(p => { if (p) values.add(p); }));
+        return Array.from(values).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    }, [existingCustomers]);
     const [cepLoading, setCepLoading] = useState(false);
     const [cepError, setCepError] = useState('');
     const [cepNote, setCepNote] = useState('');
@@ -324,7 +338,8 @@ export function CustomerFormModal({
         // Dados da inadimplência são obrigatórios na criação (não na edição).
         const parsedAmount = parseFloat(initialOpenAmount);
         if (isCreating) {
-            const dErrors: { date?: string; amount?: string } = {};
+            const dErrors: { date?: string; amount?: string; product?: string } = {};
+            if (!initialProduct.trim()) dErrors.product = 'Informe o produto';
             if (!delinquencyDate) dErrors.date = 'Informe a data de início da inadimplência';
             // `max` no input só trava o calendário — reforça aqui pro caso de
             // digitação manual da data (não existe inadimplência futura).
@@ -377,7 +392,7 @@ export function CustomerFormModal({
                 try {
                     await financialTitlesService.create({
                         customerId: newCustomer.id,
-                        description: 'Inadimplência inicial',
+                        description: initialProduct.trim(),
                         totalInstallments: 1,
                         totalAmount: parsedAmount,
                         installments: [{ sequenceNumber: 1, dueDate: delinquencyDate, amount: parsedAmount }],
@@ -389,7 +404,7 @@ export function CustomerFormModal({
                     action: 'Criar',
                     module: 'devedores',
                     entityId: newCustomer.id,
-                    details: `Criado novo inadimplente: ${newCustomer.name} (início ${delinquencyDate}, ${formatCurrency(parsedAmount)})`,
+                    details: `Criado novo inadimplente: ${newCustomer.name} (produto ${initialProduct.trim()}, início ${delinquencyDate}, ${formatCurrency(parsedAmount)})`,
                 });
                 toast.success(`Inadimplente ${newCustomer.name} criado com sucesso`);
             }
@@ -500,6 +515,21 @@ export function CustomerFormModal({
                             <div>
                                 <h3 className="text-text-primary mb-4">Dados da Inadimplência</h3>
                                 <div className="grid grid-cols-2 gap-4">
+                                    {/* Produto ocupa a linha inteira: nomes de curso/produto são
+                                        longos e cortariam em meia coluna. */}
+                                    <div className="col-span-2">
+                                        <FloatingLabelInput
+                                            label="Produto"
+                                            value={initialProduct}
+                                            onChange={(e) => { setInitialProduct(e.target.value); setDelinquencyErrors(prev => ({ ...prev, product: undefined })); }}
+                                            required
+                                            list="produtos-existentes"
+                                            error={delinquencyErrors.product}
+                                        />
+                                        <datalist id="produtos-existentes">
+                                            {productSuggestions.map(p => <option key={p} value={p} />)}
+                                        </datalist>
+                                    </div>
                                     <FloatingLabelInput
                                         label="Data de Início da Inadimplência"
                                         type="date"
