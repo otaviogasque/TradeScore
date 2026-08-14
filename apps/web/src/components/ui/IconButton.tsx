@@ -22,6 +22,11 @@ interface IconButtonProps {
  * nos dois eixos, stroke 1.5px. "Não redimensionar o contêiner" — por isso o
  * tamanho não é configurável por prop.
  *
+ * O token set "07" se contradiz no stroke: diz 1,5px em dois lugares (no bloco de
+ * especificação e num "não alterar") e 2px na última regra da lista. Decidido em
+ * 14/08/2026 usar 1,5px, o valor que aparece duas vezes e com a instrução explícita.
+ * Não reabrir sem que o Figma seja corrigido.
+ *
  * Só ícones outlined: o lucide-react é outline por natureza, então não há
  * variante filled a evitar aqui.
  *

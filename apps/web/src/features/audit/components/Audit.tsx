@@ -43,8 +43,14 @@ const MODULE_LABELS: Record<string, string> = {
     'campanhas': 'Campanhas',
 };
 
-// Ações que não aparecem no filtro (obsoletas ou substituídas)
-const ACTION_HIDDEN = new Set(['Login']);
+// Ações que não aparecem no filtro (obsoletas ou substituídas).
+//
+// VAZIO de propósito. "Login" estava aqui como ação legada — substituída por
+// "Login SAML" — mas ainda tem 46 registros na base, e esconder a opção do filtro
+// tornava esses 46 impossíveis de filtrar. Numa trilha de auditoria, ação que existe
+// no banco tem de ser filtrável: o filtro serve para investigar o histórico, não
+// para refletir o que o sistema grava hoje.
+const ACTION_HIDDEN = new Set<string>([]);
 
 // Labels de exibição para ações (não afeta o valor no banco, só o display)
 const ACTION_LABELS: Record<string, string> = {

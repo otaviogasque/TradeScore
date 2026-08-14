@@ -57,8 +57,13 @@ export function Button({
 
   // Altura 45px do Tipo 1. A largura fixa de 316px do spec NÃO está aqui: ela vale
   // para o painel de ações vertical, e aplicá-la a botão de tabela ou rodapé de
-  // modal quebraria os dois. Ver nota sobre o Tipo 3 ausente no relato da tarefa.
-  // `sm` é menor que o spec e existe para ações inline em tabela — desvio conhecido.
+  // modal quebraria os dois.
+  //
+  // `sm` é menor que o único tamanho do spec e existe para ações inline em tabela.
+  // O token set "10 — Botões" anuncia "três tipos identificados" mas só documenta o
+  // Tipo 1 (ação com texto) e o Tipo 2 (ícone de filtro) — o Tipo 3, que muito
+  // provavelmente é este botão compacto, nunca chegou. Decidido em 14/08/2026 manter
+  // `sm` como desvio consciente até o Tipo 3 ser especificado.
   const sizeClasses = {
     xs: iconOnly ? 'p-1.5' : 'px-2.5 py-1.5',
     sm: iconOnly ? 'p-2' : 'h-9 px-3',

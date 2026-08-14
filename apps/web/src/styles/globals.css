@@ -69,11 +69,12 @@
   --ts-status-danger: var(--ts-status-red);
   --ts-status-info: var(--ts-status-blue);
   /* Menu lateral (token set "05 — Menu Lateral"), agora derivado da paleta.
-     CONFLITO PENDENTE: "05 — Menu Lateral" especifica #111111 para o item
+     CONFLITO RESOLVIDO: "05 — Menu Lateral" especifica #111111 para o item
      ativo, mas #111111 não existe em "01 — Cores" (os escuros são 050505 /
      161616 / 1f1f1f / 2e2e2e) e a regra de "01" proíbe cor fora do set.
-     Apontado para Dark/700 (#161616), o vizinho mais próximo — trocar por
-     --ts-dark-300 se a intenção era o degrau mais claro. */
+     Decidido em 14/08/2026 manter Dark/700 (#161616), o vizinho mais próximo —
+     a paleta prevalece sobre o valor avulso do token set do menu. Não reabrir
+     sem que "05" seja corrigido no Figma. */
   --ts-sidebar: var(--ts-dark-900); /* Background / Item Padrão */
   --ts-sidebar-item-active: var(--ts-dark-700); /* Item Ativo  */
   --ts-sidebar-item-hover: var(--ts-dark-500); /* Item Hover  */

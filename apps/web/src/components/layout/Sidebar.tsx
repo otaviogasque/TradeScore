@@ -92,9 +92,12 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
                     20px de ícone + 8px de gap). É folga de milímetros: se o Figma
                     mudar o padding do item, quebra. Ver nota no topo do componente.
                     ATENÇÃO 2: o design system ("05 — Menu Lateral") especifica o item padrão com
-                    texto e ícone a 40% de opacidade, e só o ativo a 100%. Não aplicado aqui:
-                    branco a 40% sobre #050505 dá 3.71:1, que reprova WCAG AA (4.5:1) a 14px.
-                    Aplicar isso seria uma regressão de acessibilidade — pendente de decisão. */}
+                    texto e ícone a 40% de opacidade, e só o ativo a 100%. NÃO aplicado, por
+                    decisão de 14/08/2026: branco a 40% sobre #050505 dá 3.71:1, e o mínimo do
+                    WCAG AA para texto normal é 4.5:1 — os 16px Regular daqui não se qualificam
+                    como "texto grande" (que exigiria 18.66px em negrito ou 24px). Seria trocar
+                    conformidade de acessibilidade por fidelidade visual num menu de navegação
+                    usado o dia inteiro. Reabrir só se o design system subir esse patamar. */}
                 {visibleMenuItems.map(item => (
                     <button
                         key={item.id}

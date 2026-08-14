@@ -39,15 +39,27 @@ function getStatusInfo(status: string): { label: string; variant: BadgeVariant }
     return statusMap[status] || { label: status, variant: 'default' };
 }
 
+/**
+ * A coluna "Valor da Negociação" mostra o valor NEGOCIADO (`proposedAmount`), não o
+ * original.
+ *
+ * Antes mostrava `originalAmount` enquanto Restante e Progresso eram calculados sobre
+ * `proposedAmount` — bases diferentes na mesma linha. O resultado visível era linha
+ * que não fecha: "Valor R$ 1.000, Recuperado R$ 0, Restante R$ 200". Agora
+ * Valor − Recuperado = Restante, e Progresso = Recuperado / Valor.
+ *
+ * O valor original não se perde: vai como segunda linha da mesma célula, que é onde
+ * ele pertence — contexto, não a base do cálculo.
+ */
 function calculateValues(negotiation: Negotiation) {
     const valorOriginal = negotiation.originalAmount ?? 0;
-    const proposedAmount = negotiation.proposedAmount ?? 0;
+    const valorNegociado = negotiation.proposedAmount ?? 0;
     const valorRecuperado = negotiation.amountRecovered || 0;
-    const saldoRemanescente = negotiation.remainingBalance ?? (proposedAmount - valorRecuperado);
-    const percentualPago = proposedAmount > 0
-        ? (valorRecuperado / proposedAmount) * 100
+    const saldoRemanescente = negotiation.remainingBalance ?? (valorNegociado - valorRecuperado);
+    const percentualPago = valorNegociado > 0
+        ? (valorRecuperado / valorNegociado) * 100
         : 0;
-    return { valorOriginal, valorRecuperado, saldoRemanescente, percentualPago };
+    return { valorOriginal, valorNegociado, valorRecuperado, saldoRemanescente, percentualPago };
 }
 
 // Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas (cabeçalho e
@@ -144,7 +156,16 @@ export function NegotiationTable({
                                                 <p className="text-text-primary">{customer?.name || 'N/A'}</p>
                                                 <p className="text-text-secondary text-caption">{customer?.email || ''}</p>
                                             </td>
-                                            <td className="px-6 py-4 text-text-primary">{formatCurrency(values.valorOriginal)}</td>
+                                            <td className="px-6 py-4">
+                                                <p className="text-text-primary">{formatCurrency(values.valorNegociado)}</p>
+                                                {/* Só mostra o original quando ele difere — repetir o mesmo
+                                                    número duas vezes seria ruído. */}
+                                                {values.valorOriginal > 0 && values.valorOriginal !== values.valorNegociado && (
+                                                    <p className="text-text-secondary text-caption">
+                                                        original: {formatCurrency(values.valorOriginal)}
+                                                    </p>
+                                                )}
+                                            </td>
                                             <td className="px-6 py-4 text-status-green">{formatCurrency(values.valorRecuperado)}</td>
                                             <td className="px-6 py-4 text-text-primary">{formatCurrency(values.saldoRemanescente)}</td>
                                             <td className="px-6 py-4">

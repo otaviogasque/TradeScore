@@ -18,6 +18,7 @@ import { CustomerManualApprovalModal } from '@/features/customers/components/Cus
 import { CustomerFinancialTitleModal } from '@/features/customers/components/CustomerFinancialTitleModal';
 import { CustomerFinancialTitleEditModal } from '@/features/customers/components/CustomerFinancialTitleEditModal';
 import { CustomerFinancialTitles } from '@/features/customers/components/CustomerFinancialTitles';
+import { CustomerAddresses } from '@/features/customers/components/CustomerAddresses';
 
 interface CustomerDetailProps {
     customer: Customer;
@@ -174,13 +175,18 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                     <div><p className="text-text-secondary text-body-md">Telefone</p><p className="text-text-primary">{customer.phone ? formatPhone(customer.phone) : '-'}</p></div>
                     <div><p className="text-text-secondary text-body-md">CPF/CNPJ</p><p className="text-text-primary">{customer.cpfCnpj ? formatCPFCNPJ(customer.cpfCnpj) : '-'}</p></div>
                     <div><p className="text-text-secondary text-body-md">Profissão</p><p className="text-text-primary">{customer.profession || '-'}</p></div>
-                    <div className="sm:col-span-2">
-                        <p className="text-text-secondary text-body-md">Endereço Completo</p>
-                        <p className="text-text-primary">{customer.address}, {customer.city} - {customer.state}, {customer.zipCode}</p>
-                    </div>
-                    <div><p className="text-text-secondary text-body-md">País</p><p className="text-text-primary">{customer.country || '-'}</p></div>
                 </div>
             </div>
+
+            {/* Endereços — bloco próprio porque agora são vários por cliente.
+                A linha "Endereço Completo" que existia aqui saiu: ela lia os campos
+                legados de `customers`, que hoje são só espelho do principal. Mostrar
+                os dois seria repetir a mesma informação em dois lugares, com risco de
+                divergirem visualmente. */}
+            <CustomerAddresses
+                customerId={customer.id}
+                canEdit={canEditInModule(currentUser.role, 'customers')}
+            />
 
             {/* Resumo de Títulos */}
             <div className="bg-white rounded-sm border-2 border-light-400 mb-6">
