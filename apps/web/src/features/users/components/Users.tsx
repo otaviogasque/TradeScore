@@ -43,7 +43,7 @@ const DEFAULT_PERMISSIONS: Record<string, Record<string, boolean>> = {
     admin: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
     dev: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
     gestor: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: false, manage_users: true, view_reports: true },
-    operador: { create_negotiation: true, generate_links: false, mark_adimplente: false, delete_negotiation: false, manage_users: false, view_reports: false },
+    operador: { create_negotiation: true, generate_links: true, mark_adimplente: false, delete_negotiation: false, manage_users: false, view_reports: false },
 };
 
 const PERMISSION_LABELS: Record<string, string> = {

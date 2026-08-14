@@ -1,5 +1,6 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CreateCieloCardChargeUseCase } from '../application/create-cielo-card-charge.use-case';
 import { CreatePendingCieloCardChargeUseCase } from '../application/create-pending-cielo-card-charge.use-case';
 import { CreateCieloCardChargeDto } from './create-cielo-card-charge.dto';
@@ -18,7 +19,7 @@ export class CieloChargesController {
   // Cobrança imediata, assistida pelo operador (ex.: cliente lê o número do cartão
   // por telefone) — dados do cartão já vêm no corpo, cobrado na hora.
   @Post('card')
-  @Roles('ADMIN', 'DEV')
+  @RequirePermission('generate_links')
   createCard(@Body() dto: CreateCieloCardChargeDto) {
     return this.createCieloCardChargeUseCase.execute(dto);
   }
@@ -27,7 +28,7 @@ export class CieloChargesController {
   // método/valor, igual ao cartão Asaas, e envia o link do checkout público para o
   // cliente preencher o cartão depois (ver SubmitPublicCieloCardPaymentUseCase).
   @Post('card-link')
-  @Roles('ADMIN', 'DEV')
+  @RequirePermission('generate_links')
   createPendingCard(@Body() dto: CreatePendingCieloCardChargeDto) {
     return this.createPendingCieloCardChargeUseCase.execute(dto);
   }

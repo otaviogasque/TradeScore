@@ -53,7 +53,12 @@ export const DEFAULT_PERMISSIONS: Record<string, Record<PermissionKey, boolean>>
   },
   OPERATOR: {
     create_negotiation: true,
-    generate_links: false,
+    // Emissao de cobranca (POST /billing/charges e variantes pix/boleto/card,
+    // mais o link de checkout) passou a exigir esta permissao em vez de
+    // @Roles('ADMIN','DEV'). Ligada para OPERATOR por decisao de 14/08/2026:
+    // quem cria a negociacao tambem emite a cobranca dela. Cancelar, estornar e
+    // e reprocessar tentativa seguem restritos a ADMIN/DEV.
+    generate_links: true,
     mark_adimplente: false,
     delete_negotiation: false,
     manage_users: false,

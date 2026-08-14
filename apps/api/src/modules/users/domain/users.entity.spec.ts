@@ -83,7 +83,11 @@ describe('toUserResponse', () => {
     const result = toUserResponse({ ...base, role: 'OPERATOR' });
     expect(result.effectivePermissions).toEqual({
       create_negotiation: true,
-      generate_links: false,
+      // Ligada em 14/08/2026: emissão de cobrança (POST /billing/charges e as
+      // variantes pix/boleto/card) deixou de ser @Roles('ADMIN','DEV') e passou a
+      // exigir esta permissão — quem cria a negociação emite a cobrança dela.
+      // Cancelar, estornar e reprocessar tentativa seguem restritos a ADMIN/DEV.
+      generate_links: true,
       mark_adimplente: false,
       delete_negotiation: false,
       manage_users: false,
