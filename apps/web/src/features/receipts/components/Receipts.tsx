@@ -63,7 +63,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center h-64">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand" />
             </div>
         );
     }
@@ -71,50 +71,50 @@ export function Receipts({ currentUser }: ReceiptsProps) {
     return (
         <div className="p-6">
             <div className="flex items-center gap-3 mb-6">
-                <FileText className="w-6 h-6 text-blue-600" />
-                <h1 className="text-[28px] md:text-[36px] font-bold text-black">Comprovantes</h1>
-                <span className="text-sm text-gray-400">({total} total)</span>
+                <FileText className="w-6 h-6 text-brand" />
+                <h1 className="text-heading-xl text-black">Comprovantes</h1>
+                <span className="text-body-md text-text-secondary">({total} total)</span>
             </div>
 
             {total === 0 ? (
-                <div className="text-center py-16 text-gray-400">
+                <div className="text-center py-16 text-text-secondary">
                     <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
                     <p>Nenhum comprovante encontrado</p>
                 </div>
             ) : (
                 <>
-                    <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
-                        <table className="w-full text-sm">
-                            <thead className="bg-white border-b border-gray-200">
+                    <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
+                        <table className="w-full text-body-md">
+                            <thead className="bg-white border-b border-light-400">
                                 <tr>
-                                    <th className="text-left px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Arquivo</th>
-                                    <th className="text-left px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Negociação</th>
-                                    <th className="text-left px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Data</th>
-                                    <th className="text-left px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
-                                    <th className="text-right px-4 py-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
+                                    <th className="text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Arquivo</th>
+                                    <th className="text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Negociação</th>
+                                    <th className="text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
+                                    <th className="text-left px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                    <th className="text-right px-4 py-3 text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100">
+                            <tbody className="divide-y divide-light-400">
                                 {paginatedReceipts.map((receipt: any) => {
                                     const statusInfo = STATUS_LABELS[receipt.status] ?? { label: receipt.status, variant: 'default' as BadgeVariant, icon: Clock };
                                     const isPending = receipt.status === 'pendente';
 
                                     return (
-                                        <tr key={receipt.id} className="hover:bg-gray-50">
+                                        <tr key={receipt.id} className="hover:bg-light-200">
                                             <td className="px-4 py-3">
                                                 <a
                                                     href={receipt.fileUrl}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-blue-600 hover:underline font-medium"
+                                                    className="text-brand hover:underline"
                                                 >
                                                     {receipt.fileName}
                                                 </a>
                                             </td>
-                                            <td className="px-4 py-3 text-gray-500 font-mono text-xs">
+                                            <td className="px-4 py-3 text-text-secondary font-mono text-caption">
                                                 {receipt.negotiationId?.slice(0, 8)}...
                                             </td>
-                                            <td className="px-4 py-3 text-gray-500">
+                                            <td className="px-4 py-3 text-text-secondary">
                                                 {formatDate(receipt.uploadedAt)}
                                             </td>
                                             <td className="px-4 py-3">
@@ -130,7 +130,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                                             variant="outline"
                                                             disabled={updatingId === receipt.id}
                                                             onClick={() => handleUpdateStatus(receipt.id, 'validado')}
-                                                            className="text-green-600 border-green-300 hover:bg-green-50"
+                                                            className="text-status-green border-status-green hover:bg-status-green/10"
                                                         >
                                                             <CheckCircle className="w-3 h-3 mr-1" />
                                                             Validar
@@ -140,7 +140,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                                             variant="outline"
                                                             disabled={updatingId === receipt.id}
                                                             onClick={() => handleUpdateStatus(receipt.id, 'rejeitado')}
-                                                            className="text-red-600 border-red-300 hover:bg-red-50"
+                                                            className="text-status-red border-status-red hover:bg-status-red/10"
                                                         >
                                                             <XCircle className="w-3 h-3 mr-1" />
                                                             Rejeitar
@@ -157,7 +157,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
 
                     {totalPages > 1 && (
                         <div className="flex items-center justify-between mt-4">
-                            <p className="text-sm text-gray-500">
+                            <p className="text-body-md text-text-secondary">
                                 {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, total)} de {total}
                             </p>
                             <div className="flex gap-2">

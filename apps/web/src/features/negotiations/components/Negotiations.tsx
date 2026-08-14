@@ -280,10 +280,10 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
         <div className="p-8 bg-[#f5f5f5] min-h-screen">
             <div className="flex items-center justify-between mb-6">
                 <div>
-                    <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">
+                    <h1 className="text-black text-heading-xl mb-2">
                         {viewMode === 'discarded' ? 'Negociações Descartadas' : 'Gestão de Negociações'}
                     </h1>
-                    <p className="text-gray-600">
+                    <p className="text-text-secondary">
                         {filteredNegotiations.length} negociação(ões) encontrada(s)
                     </p>
                 </div>

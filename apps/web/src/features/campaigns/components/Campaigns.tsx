@@ -77,11 +77,11 @@ export function Campaigns({ currentUser }: CampaignsProps) {
     };
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
+        <div className="p-4 md:p-6 lg:p-8 bg-light-200 min-h-screen">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                 <div>
-                    <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Campanhas</h1>
-                    <p className="text-gray-600 text-sm md:text-base">
+                    <h1 className="text-black text-heading-xl mb-2">Campanhas</h1>
+                    <p className="text-text-secondary text-body-md md:text-body-lg">
                         Condições especiais de desconto por período, aplicáveis na criação de negociações
                     </p>
                 </div>
@@ -93,7 +93,7 @@ export function Campaigns({ currentUser }: CampaignsProps) {
             </div>
 
             {loadError && (
-                <div className="mb-4 px-4 py-3 rounded-lg bg-status-danger/10 border border-status-danger text-black text-sm">
+                <div className="mb-4 px-4 py-3 rounded-sm bg-status-danger/10 border border-status-danger text-black text-body-md">
                     Não foi possível carregar as campanhas. Recarregue a página e tente novamente.
                 </div>
             )}
@@ -105,23 +105,23 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                     description="Crie uma campanha para liberar um teto de desconto especial durante um período específico."
                 />
             ) : (
-                <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
+                <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead className="bg-white border-b border-gray-200">
+                        <table className="w-full text-body-md">
+                            <thead className="bg-white border-b border-light-400">
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
-                                    <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nome</th>
-                                    <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Período</th>
-                                    <th className="px-6 py-3 text-right text-[#808080] text-[10px] font-bold uppercase tracking-wider">Desconto Máximo</th>
-                                    <th className="px-6 py-3 text-right text-[#808080] text-[10px] font-bold uppercase tracking-wider w-px">Ações</th>
+                                    <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                    <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
+                                    <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Período</th>
+                                    <th className="px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider">Desconto Máximo</th>
+                                    <th className="px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider w-px">Ações</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200">
+                            <tbody className="divide-y divide-light-400">
                                 {campaigns.map((campaign) => {
                                     const active = isCurrentlyActive(campaign);
                                     return (
-                                        <tr key={campaign.id} className="hover:bg-gray-50">
+                                        <tr key={campaign.id} className="hover:bg-light-200">
                                             <td className="px-6 py-4">
                                                 {!campaign.isActive ? (
                                                     <Badge>Desativada</Badge>
@@ -131,14 +131,14 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                                                     <Badge variant="info">Fora do período</Badge>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-4 text-gray-900">
+                                            <td className="px-6 py-4 text-text-primary">
                                                 {campaign.name}
-                                                {campaign.description && <p className="text-xs text-gray-500 mt-0.5">{campaign.description}</p>}
+                                                {campaign.description && <p className="text-caption text-text-secondary mt-0.5">{campaign.description}</p>}
                                             </td>
-                                            <td className="px-6 py-4 text-gray-600">
+                                            <td className="px-6 py-4 text-text-secondary">
                                                 {formatDate(campaign.startDate)} – {formatDate(campaign.endDate)}
                                             </td>
-                                            <td className="px-6 py-4 text-right text-gray-900 font-semibold">
+                                            <td className="px-6 py-4 text-right text-text-primary text-body-md-semi">
                                                 {campaign.maxDiscountPercent.toFixed(2)}%
                                             </td>
                                             <td className="px-6 py-4">
@@ -146,7 +146,7 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                                                     {canEditInModule(currentUser.role, 'campaigns') && (
                                                         <button
                                                             onClick={() => handleEdit(campaign)}
-                                                            className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
+                                                            className="px-3 py-2 text-brand hover:bg-brand/10 rounded-sm uppercase text-body-md transition-colors"
                                                         >
                                                             Editar
                                                         </button>
@@ -154,7 +154,7 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                                                     {canDeleteInModule(currentUser.role, 'campaigns') && (
                                                         <button
                                                             onClick={() => handleRemove(campaign)}
-                                                            className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-lg uppercase text-sm transition-colors"
+                                                            className="px-3 py-2 text-black hover:bg-light-200 rounded-sm uppercase text-body-md transition-colors"
                                                         >
                                                             Remover
                                                         </button>

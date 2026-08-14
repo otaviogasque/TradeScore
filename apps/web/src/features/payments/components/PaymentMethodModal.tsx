@@ -141,9 +141,9 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-sm shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6">
-                    <h2 className="text-gray-900 mb-6">
+                    <h2 className="text-text-primary mb-6">
                         {editingMethod ? 'Editar forma de pagamento' : 'Criar forma de pagamento'}
                     </h2>
 
@@ -221,9 +221,9 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                         onChange={(e) => setFormData({ ...formData, enabled: e.target.checked })}
                                         className="sr-only peer"
                                     />
-                                    <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0066ff]"></div>
+                                    <div className="w-11 h-6 bg-light-400 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-brand rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
                                 </div>
-                                <span className="text-gray-700 text-sm">Habilitado?</span>
+                                <span className="text-text-primary text-body-md">Habilitado?</span>
                             </label>
 
                             <label className="flex items-center gap-3 cursor-pointer">
@@ -234,9 +234,9 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                         onChange={(e) => setFormData({ ...formData, isInstantPayment: e.target.checked })}
                                         className="sr-only peer"
                                     />
-                                    <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0066ff]"></div>
+                                    <div className="w-11 h-6 bg-light-400 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-brand rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
                                 </div>
-                                <span className="text-gray-700 text-sm">À vista?</span>
+                                <span className="text-text-primary text-body-md">À vista?</span>
                             </label>
                         </div>
 
@@ -253,7 +253,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                         </FloatingLabelSelect>
 
                         <div className="pt-2 border-t">
-                            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-3">Dados Sistema Financeiro</p>
+                            <p className="text-text-secondary text-label uppercase tracking-wide mb-3">Dados Sistema Financeiro</p>
                         </div>
 
                         <FloatingLabelSelect
@@ -301,7 +301,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                         </FloatingLabelSelect>
 
                         <div className="pt-2 border-t">
-                            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-3">Dados Bancários</p>
+                            <p className="text-text-secondary text-label uppercase tracking-wide mb-3">Dados Bancários</p>
                         </div>
 
                         <FloatingLabelInput

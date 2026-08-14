@@ -418,9 +418,9 @@ export function CustomerFormModal({
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl max-w-5xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-sm shadow-xl max-w-5xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6">
-                    <h2 className="text-gray-900 mb-6">
+                    <h2 className="text-text-primary mb-6">
                         {editingCustomer ? 'Editar Inadimplente' : 'Criar Inadimplente'}
                     </h2>
 
@@ -431,7 +431,7 @@ export function CustomerFormModal({
 
                         {/* Seção 1: Dados Pessoais */}
                         <div>
-                            <h3 className="text-gray-700 mb-4">Dados Pessoais</h3>
+                            <h3 className="text-text-primary mb-4">Dados Pessoais</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 <FloatingLabelInput
                                     label="Nome Completo"
@@ -498,7 +498,7 @@ export function CustomerFormModal({
                             inadimplente se tiver ao menos uma parcela vencida). */}
                         {isCreating && (
                             <div>
-                                <h3 className="text-gray-700 mb-4">Dados da Inadimplência</h3>
+                                <h3 className="text-text-primary mb-4">Dados da Inadimplência</h3>
                                 <div className="grid grid-cols-2 gap-4">
                                     <FloatingLabelInput
                                         label="Data de Início da Inadimplência"
@@ -518,7 +518,7 @@ export function CustomerFormModal({
                                         error={delinquencyErrors.amount}
                                     />
                                 </div>
-                                <p className="text-xs text-gray-400 mt-2">
+                                <p className="text-caption text-text-secondary mt-2">
                                     Cria uma dívida inicial com uma parcela vencida nessa data. Você pode detalhar/parcelar depois em &quot;Nova Dívida&quot;.
                                 </p>
                             </div>
@@ -526,7 +526,7 @@ export function CustomerFormModal({
 
                         {/* Seção 2: Endereço */}
                         <div>
-                            <h3 className="text-gray-700 mb-4">Endereço</h3>
+                            <h3 className="text-text-primary mb-4">Endereço</h3>
                             {/* CEP primeiro — auto-preenche os demais campos via ViaCEP */}
                             <div className="grid grid-cols-3 gap-4">
                                 <div className="col-span-2">
@@ -549,13 +549,13 @@ export function CustomerFormModal({
                                         placeholder={!formData.country || formData.country === 'Brasil' ? '00000-000' : ''}
                                     />
                                     {cepLoading && (
-                                        <p className="text-xs text-blue-500 mt-1 ml-1">Buscando endereço…</p>
+                                        <p className="text-caption text-brand mt-1 ml-1">Buscando endereço…</p>
                                     )}
                                     {cepError && !cepLoading && (
-                                        <p className="text-xs text-red-500 mt-1 ml-1">{cepError}</p>
+                                        <p className="text-caption text-status-red mt-1 ml-1">{cepError}</p>
                                     )}
                                     {cepNote && !cepLoading && !cepError && (
-                                        <p className="text-xs text-gray-400 mt-1 ml-1">{cepNote}</p>
+                                        <p className="text-caption text-text-secondary mt-1 ml-1">{cepNote}</p>
                                     )}
                                 </div>
                             </div>

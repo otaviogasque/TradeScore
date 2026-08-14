@@ -150,28 +150,28 @@ export const FloatingLabelCurrencyInput: React.FC<FloatingLabelCurrencyInputProp
         required={required}
         placeholder={isFocused ? 'R$ 0,00' : ''}
         className={`
-          w-full h-12 px-4 border-2 rounded-lg
+          w-full h-12 px-4 border-2 rounded-sm
           focus:outline-none
           transition-all duration-200
-          text-gray-900
-          ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}
-          ${error ? 'border-red-500' : (isFocused ? 'border-[#0066ff]' : 'border-gray-300')}
+          text-text-primary
+          ${disabled ? 'bg-light-200 cursor-not-allowed' : 'bg-white'}
+          ${error ? 'border-status-red' : (isFocused ? 'border-[#0066ff]' : 'border-light-400')}
         `}
       />
       <label
         className={`
           absolute left-3 transition-all duration-200 pointer-events-none
           ${isLabelFloating
-            ? '-top-2.5 text-xs px-1 bg-white'
-            : 'top-1/2 -translate-y-1/2 text-base'
+            ? '-top-2.5 text-caption px-1 bg-white'
+            : 'top-1/2 -translate-y-1/2 text-body-lg'
           }
-          ${error ? 'text-red-500' : (isFocused ? 'text-[#0066ff]' : 'text-gray-600')}
+          ${error ? 'text-status-red' : (isFocused ? 'text-brand' : 'text-text-secondary')}
         `}
       >
         {label}
-        {required && <span className="text-red-500 ml-0.5">*</span>}
+        {required && <span className="text-status-red ml-0.5">*</span>}
       </label>
-      {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+      {error && <p className="mt-1 text-caption text-status-red">{error}</p>}
     </div>
   );
 };

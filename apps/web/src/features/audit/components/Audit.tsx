@@ -166,7 +166,7 @@ export function Audit({ currentUser }: AuditProps) {
     if (isLoading && logs.length === 0 && page === 1 && !hasFilters) {
         return (
             <div className="flex items-center justify-center h-64">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand" />
             </div>
         );
     }
@@ -174,42 +174,42 @@ export function Audit({ currentUser }: AuditProps) {
     return (
         <div className="p-4 md:p-6 max-w-[1400px] mx-auto">
             <div className="flex items-center gap-3 mb-6">
-                <ClipboardList className="w-6 h-6 text-blue-600" />
+                <ClipboardList className="w-6 h-6 text-brand" />
                 <div>
-                    <h1 className="text-[28px] md:text-[36px] font-bold text-black">Auditoria</h1>
-                    <p className="text-[14px] text-[#71717a]">Histórico de todas as ações realizadas no sistema</p>
+                    <h1 className="text-heading-xl text-black">Auditoria</h1>
+                    <p className="text-body-md text-text-secondary">Histórico de todas as ações realizadas no sistema</p>
                 </div>
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <Card className="p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">{stats?.totalCount ?? 0}</p>
-                    <p className="text-xs text-gray-500 mt-1">Total de registros</p>
+                    <p className="text-title-lg text-text-primary">{stats?.totalCount ?? 0}</p>
+                    <p className="text-caption text-text-secondary mt-1">Total de registros</p>
                 </Card>
                 <Card className="p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">{total}</p>
-                    <p className="text-xs text-gray-500 mt-1">Exibindo</p>
+                    <p className="text-title-lg text-text-primary">{total}</p>
+                    <p className="text-caption text-text-secondary mt-1">Exibindo</p>
                 </Card>
                 <Card className="p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">{stats?.distinctUsers ?? 0}</p>
-                    <p className="text-xs text-gray-500 mt-1">Usuários</p>
+                    <p className="text-title-lg text-text-primary">{stats?.distinctUsers ?? 0}</p>
+                    <p className="text-caption text-text-secondary mt-1">Usuários</p>
                 </Card>
                 <Card className="p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">{moduleOptions.length}</p>
-                    <p className="text-xs text-gray-500 mt-1">Módulos</p>
+                    <p className="text-title-lg text-text-primary">{moduleOptions.length}</p>
+                    <p className="text-caption text-text-secondary mt-1">Módulos</p>
                 </Card>
             </div>
 
             <Card className="p-4 mb-4">
                 <div className="flex flex-col sm:flex-row gap-3">
                     <div className="relative flex-1">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
                         <input
                             type="text"
                             placeholder="Buscar por usuário, ação ou detalhes..."
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-300 rounded-lg bg-white text-[14px] text-gray-700 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
+                            className="w-full pl-9 pr-4 py-2.5 border-2 border-light-400 rounded-sm bg-white text-body-md text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
                         />
                     </div>
                     <FloatingLabelSelect
@@ -258,26 +258,26 @@ export function Audit({ currentUser }: AuditProps) {
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead>
-                                <tr className="border-b border-gray-200">
-                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Data / Hora</th>
-                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Usuário</th>
-                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ação</th>
-                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Módulo</th>
-                                    <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Detalhes</th>
+                                <tr className="border-b border-light-400">
+                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Data / Hora</th>
+                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Usuário</th>
+                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Ação</th>
+                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Módulo</th>
+                                    <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Detalhes</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {logs.map(log => (
-                                    <tr key={log.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                                        <td className="p-4 text-[13px] text-gray-500 whitespace-nowrap">
+                                    <tr key={log.id} className="border-b border-light-400 hover:bg-light-200 transition-colors">
+                                        <td className="p-4 text-body-sm text-text-secondary whitespace-nowrap">
                                             {formatDateTime(log.createdAt)}
                                         </td>
                                         <td className="p-4">
                                             <div className="flex items-center gap-2">
-                                                <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-semibold flex-shrink-0">
+                                                <div className="w-7 h-7 rounded-full bg-brand text-white flex items-center justify-center text-caption flex-shrink-0">
                                                     {(log.userName ?? '?').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
                                                 </div>
-                                                <span className="text-[14px] text-[#202427] font-medium">{log.userName ?? '—'}</span>
+                                                <span className="text-body-md text-text-primary">{log.userName ?? '—'}</span>
                                             </div>
                                         </td>
                                         <td className="p-4">
@@ -290,7 +290,7 @@ export function Audit({ currentUser }: AuditProps) {
                                                 {MODULE_LABELS[log.module] ?? log.module}
                                             </Badge>
                                         </td>
-                                        <td className="p-4 text-[13px] text-gray-600 max-w-xs truncate" title={log.details}>
+                                        <td className="p-4 text-body-sm text-text-secondary max-w-xs truncate" title={log.details}>
                                             {log.details ?? '—'}
                                         </td>
                                     </tr>
@@ -300,15 +300,15 @@ export function Audit({ currentUser }: AuditProps) {
                     </div>
 
                     {totalPages > 1 && (
-                        <div className="flex items-center justify-between p-4 border-t border-gray-100">
-                            <p className="text-sm text-gray-500">
+                        <div className="flex items-center justify-between p-4 border-t border-light-400">
+                            <p className="text-body-md text-text-secondary">
                                 {(page - 1) * ITEMS_PER_PAGE + 1}–{Math.min(page * ITEMS_PER_PAGE, total)} de {total}
                             </p>
                             <div className="flex items-center gap-2">
                                 <Button variant="outline" size="sm" icon={ChevronLeft} onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
                                     Anterior
                                 </Button>
-                                <span className="text-sm text-gray-600">Página {page} de {totalPages}</span>
+                                <span className="text-body-md text-text-secondary">Página {page} de {totalPages}</span>
                                 <Button variant="outline" size="sm" icon={ChevronRight} onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
                                     Próxima
                                 </Button>

@@ -195,10 +195,10 @@ export function Commissions({ currentUser }: CommissionsProps) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-[28px] md:text-[36px] font-bold text-black mb-1">
+          <h1 className="text-heading-xl text-black mb-1">
             {isOperator ? 'Minhas Comissões' : 'Comissões'}
           </h1>
-          <p className="text-[14px] text-[#71717a]">
+          <p className="text-body-md text-text-secondary">
             {isOperator
               ? 'Visualize suas comissões por negociação'
               : 'Visualize e gerencie as comissões por operador'}
@@ -225,36 +225,36 @@ export function Commissions({ currentUser }: CommissionsProps) {
         <Card className="p-4 mb-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Settings className="w-4 h-4 text-[#71717a]" />
-              <h3 className="text-[16px] font-semibold text-[#202427]">Regras por Método de Pagamento</h3>
+              <Settings className="w-4 h-4 text-text-secondary" />
+              <h3 className="text-body-lg text-text-primary">Regras por Método de Pagamento</h3>
             </div>
             <Button variant="primary" size="sm" icon={Plus} onClick={openNewRule}>
               Nova Regra
             </Button>
           </div>
           {rules.length === 0 ? (
-            <p className="text-[14px] text-[#71717a] text-center py-4">
+            <p className="text-body-md text-text-secondary text-center py-4">
               Nenhuma regra configurada. Clique em &quot;Nova Regra&quot; para adicionar.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left p-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Método de Pagamento</th>
-                    <th className="text-right p-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Percentual (%)</th>
-                    <th className="text-center p-3 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
+                  <tr className="border-b border-light-400">
+                    <th className="text-left p-3 text-text-secondary text-label-bold uppercase tracking-wider">Método de Pagamento</th>
+                    <th className="text-right p-3 text-text-secondary text-label-bold uppercase tracking-wider">Percentual (%)</th>
+                    <th className="text-center p-3 text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rules.map((rule) => (
-                    <tr key={rule.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="p-3 text-[14px] font-medium text-[#202427]">{rule.paymentMethod}</td>
-                      <td className="p-3 text-right text-[14px] text-[#0066ff] font-semibold">{Number(rule.percentage).toFixed(2)}%</td>
+                    <tr key={rule.id} className="border-b border-light-400 hover:bg-light-200">
+                      <td className="p-3 text-body-md text-text-primary">{rule.paymentMethod}</td>
+                      <td className="p-3 text-right text-body-md-semi text-brand">{Number(rule.percentage).toFixed(2)}%</td>
                       <td className="p-3 text-center">
                         <button
                           onClick={() => openEditRule(rule)}
-                          className="p-2 text-gray-600 hover:text-[#0066ff] hover:bg-blue-50 rounded-md transition"
+                          className="p-2 text-text-secondary hover:text-brand hover:bg-brand/10 rounded-sm transition"
                           title="Editar regra"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -272,7 +272,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
       {/* Filtros */}
       <Card className="p-4 mb-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-[16px] font-semibold text-[#202427]">Filtros</h3>
+          <h3 className="text-body-lg text-text-primary">Filtros</h3>
           {hasActiveFilters && <Button variant="ghost" size="sm" onClick={clearFilters}>Limpar Filtros</Button>}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -302,7 +302,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
       {/* Tabela de comissões por operador */}
       {isLoading ? (
         <div className="flex items-center justify-center h-40">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand" />
         </div>
       ) : userCommissions.length === 0 ? (
         <EmptyState icon={Users} title="Nenhuma comissão encontrada" description="Não há comissões calculadas para o período e filtros selecionados." />
@@ -311,37 +311,37 @@ export function Commissions({ currentUser }: CommissionsProps) {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200">
-                  <th className="text-left p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Usuário</th>
-                  <th className="text-right p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Negociações</th>
-                  <th className="text-right p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Recuperado</th>
-                  <th className="text-right p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Taxa Efetiva</th>
-                  <th className="text-right p-4 text-[#808080] text-[10px] font-bold uppercase tracking-wider">Comissão</th>
+                <tr className="border-b border-light-400">
+                  <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Usuário</th>
+                  <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Negociações</th>
+                  <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Valor Recuperado</th>
+                  <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Taxa Efetiva</th>
+                  <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Comissão</th>
                 </tr>
               </thead>
               <tbody>
                 {userCommissions.map((uc) => (
-                  <tr key={uc.userId} className="border-b border-gray-100 hover:bg-gray-50">
+                  <tr key={uc.userId} className="border-b border-light-400 hover:bg-light-200">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[#0066ff] text-white flex items-center justify-center text-[14px] font-semibold">
+                        <div className="w-10 h-10 rounded-full bg-brand text-white flex items-center justify-center text-body-md-semi">
                           {uc.userName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                         </div>
-                        <div className="font-medium text-[14px] text-[#202427]">{uc.userName}</div>
+                        <div className=" text-body-md text-text-primary">{uc.userName}</div>
                       </div>
                     </td>
-                    <td className="p-4 text-right text-[14px] text-[#202427]">{uc.totalNegotiations}</td>
-                    <td className="p-4 text-right text-[14px] font-semibold text-green-600">{formatCurrency(uc.totalRecovered)}</td>
-                    <td className="p-4 text-right text-[14px] text-[#202427]">{uc.effectiveRate.toFixed(2)}%</td>
-                    <td className="p-4 text-right text-[14px] font-bold text-[#0066ff]">{formatCurrency(uc.commission)}</td>
+                    <td className="p-4 text-right text-body-md text-text-primary">{uc.totalNegotiations}</td>
+                    <td className="p-4 text-right text-body-md-semi text-status-green">{formatCurrency(uc.totalRecovered)}</td>
+                    <td className="p-4 text-right text-body-md text-text-primary">{uc.effectiveRate.toFixed(2)}%</td>
+                    <td className="p-4 text-right text-body-md-bold text-brand">{formatCurrency(uc.commission)}</td>
                   </tr>
                 ))}
-                <tr className="bg-gray-50 font-bold">
-                  <td className="p-4 text-[14px] text-[#202427]">TOTAL</td>
-                  <td className="p-4 text-right text-[14px] text-[#202427]">{totals.totalNegotiations}</td>
-                  <td className="p-4 text-right text-[14px] text-green-600">{formatCurrency(totals.totalRecovered)}</td>
+                <tr className="bg-light-200 text-body-md-bold">
+                  <td className="p-4 text-body-md text-text-primary">TOTAL</td>
+                  <td className="p-4 text-right text-body-md text-text-primary">{totals.totalNegotiations}</td>
+                  <td className="p-4 text-right text-body-md text-status-green">{formatCurrency(totals.totalRecovered)}</td>
                   <td className="p-4" />
-                  <td className="p-4 text-right text-[14px] text-[#0066ff]">{formatCurrency(totals.totalCommission)}</td>
+                  <td className="p-4 text-right text-body-md text-brand">{formatCurrency(totals.totalCommission)}</td>
                 </tr>
               </tbody>
             </table>
@@ -356,7 +356,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
         title={editingRule ? 'Editar Regra de Comissão' : 'Nova Regra de Comissão'}
       >
         <div className="space-y-4">
-          <p className="text-[14px] text-[#71717a]">
+          <p className="text-body-md text-text-secondary">
             Configure o percentual de comissão aplicado sobre o valor recuperado para o método de pagamento selecionado.
           </p>
           <FloatingLabelInput
@@ -379,8 +379,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
             }}
           />
           {rulePercentage > 0 && (
-            <div className="bg-status-info/10 border border-status-info rounded-lg p-3">
-              <p className="text-[14px] text-black">
+            <div className="bg-status-info/10 border border-status-info rounded-sm p-3">
+              <p className="text-body-md text-black">
                 <strong>Exemplo:</strong> Valor recuperado de {formatCurrency(10000)} via {rulePaymentMethod || '…'} gera comissão de{' '}
                 {formatCurrency(10000 * rulePercentage / 100)} ({rulePercentage}%).
               </p>

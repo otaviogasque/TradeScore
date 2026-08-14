@@ -99,18 +99,18 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
     };
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
+        <div className="p-4 md:p-6 lg:p-8 bg-light-200 min-h-screen">
             {/* Header */}
             <div className="mb-6">
                 <div className="flex items-center justify-between gap-4 mb-6">
                     <div className="flex items-center gap-3">
-                        <button onClick={onBack} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Voltar">
+                        <button onClick={onBack} className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors" title="Voltar">
                             <ArrowLeft className="w-5 h-5" />
                         </button>
-                        <h1 className="text-black text-[22px] md:text-[36px] font-bold truncate">{customer.name}</h1>
+                        <h1 className="text-black text-heading-xl truncate">{customer.name}</h1>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 md:gap-3 justify-end">
-                        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-sm font-normal ${getStatusColor(customer.status)}`}>
+                        <span className={`whitespace-nowrap px-3 py-1 rounded-full text-body-md ${getStatusColor(customer.status)}`}>
                             Status: {getStatusLabel(customer.status)}
                         </span>
                         <Button variant="outline" icon={FileText} onClick={() => setShowNotesModal(true)} className="flex-1 sm:flex-initial">
@@ -133,7 +133,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                                 <span className="sm:hidden">Nova Negociação</span>
                             </Button>
                             {lockedByOther && (
-                                <p className="text-xs text-red-500">Em negociação por {lockedByName}</p>
+                                <p className="text-caption text-status-red">Em negociação por {lockedByName}</p>
                             )}
                         </div>
                     </div>
@@ -142,53 +142,53 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-6">
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-6">
-                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-2">Valor Original dos Títulos</p>
+                <div className="bg-white rounded-sm border-2 border-light-400 p-6">
+                    <p className="text-text-secondary text-label uppercase tracking-wide mb-2">Valor Original dos Títulos</p>
                     {statsLoading
-                        ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
-                        : <p className="text-gray-900 text-2xl">{formatCurrency(originalAmount)}</p>}
+                        ? <div className="h-8 w-32 bg-light-400 rounded-sm animate-pulse" />
+                        : <p className="text-text-primary text-title-lg">{formatCurrency(originalAmount)}</p>}
                 </div>
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-6">
-                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-2">Dívida Atual</p>
+                <div className="bg-white rounded-sm border-2 border-light-400 p-6">
+                    <p className="text-text-secondary text-label uppercase tracking-wide mb-2">Dívida Atual</p>
                     {statsLoading
-                        ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
-                        : <p className="text-red-600 text-2xl">{formatCurrency(currentDebt)}</p>}
-                    <p className="text-gray-500 text-xs mt-1">Soma das parcelas em aberto</p>
+                        ? <div className="h-8 w-32 bg-light-400 rounded-sm animate-pulse" />
+                        : <p className="text-status-red text-title-lg">{formatCurrency(currentDebt)}</p>}
+                    <p className="text-text-secondary text-caption mt-1">Soma das parcelas em aberto</p>
                 </div>
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-6">
-                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-2">Negociação Disponível</p>
+                <div className="bg-white rounded-sm border-2 border-light-400 p-6">
+                    <p className="text-text-secondary text-label uppercase tracking-wide mb-2">Negociação Disponível</p>
                     {statsLoading
-                        ? <div className="h-8 w-32 bg-gray-200 rounded animate-pulse" />
-                        : <p className="text-green-600 text-2xl">{formatCurrency(minNegotiationValue)}</p>}
-                    <p className="text-gray-500 text-xs mt-1">Menor valor disponível</p>
+                        ? <div className="h-8 w-32 bg-light-400 rounded-sm animate-pulse" />
+                        : <p className="text-status-green text-title-lg">{formatCurrency(minNegotiationValue)}</p>}
+                    <p className="text-text-secondary text-caption mt-1">Menor valor disponível</p>
                 </div>
             </div>
 
             {/* Dados Pessoais */}
-            <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6 mb-6">
-                <h2 className="text-gray-900 mb-4 text-[18px] md:text-[20px] font-semibold">Dados Pessoais</h2>
+            <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6 mb-6">
+                <h2 className="text-text-primary mb-4 text-title-md md:text-title-lg">Dados Pessoais</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-                    <div><p className="text-gray-500 text-sm">Nome Completo</p><p className="text-gray-900">{customer.name}</p></div>
-                    <div><p className="text-gray-500 text-sm">Email</p><p className="text-gray-900 break-all">{customer.email ?? '-'}</p></div>
-                    <div><p className="text-gray-500 text-sm">Telefone</p><p className="text-gray-900">{customer.phone ? formatPhone(customer.phone) : '-'}</p></div>
-                    <div><p className="text-gray-500 text-sm">CPF/CNPJ</p><p className="text-gray-900">{customer.cpfCnpj ? formatCPFCNPJ(customer.cpfCnpj) : '-'}</p></div>
-                    <div><p className="text-gray-500 text-sm">Profissão</p><p className="text-gray-900">{customer.profession || '-'}</p></div>
+                    <div><p className="text-text-secondary text-body-md">Nome Completo</p><p className="text-text-primary">{customer.name}</p></div>
+                    <div><p className="text-text-secondary text-body-md">Email</p><p className="text-text-primary break-all">{customer.email ?? '-'}</p></div>
+                    <div><p className="text-text-secondary text-body-md">Telefone</p><p className="text-text-primary">{customer.phone ? formatPhone(customer.phone) : '-'}</p></div>
+                    <div><p className="text-text-secondary text-body-md">CPF/CNPJ</p><p className="text-text-primary">{customer.cpfCnpj ? formatCPFCNPJ(customer.cpfCnpj) : '-'}</p></div>
+                    <div><p className="text-text-secondary text-body-md">Profissão</p><p className="text-text-primary">{customer.profession || '-'}</p></div>
                     <div className="sm:col-span-2">
-                        <p className="text-gray-500 text-sm">Endereço Completo</p>
-                        <p className="text-gray-900">{customer.address}, {customer.city} - {customer.state}, {customer.zipCode}</p>
+                        <p className="text-text-secondary text-body-md">Endereço Completo</p>
+                        <p className="text-text-primary">{customer.address}, {customer.city} - {customer.state}, {customer.zipCode}</p>
                     </div>
-                    <div><p className="text-gray-500 text-sm">País</p><p className="text-gray-900">{customer.country || '-'}</p></div>
+                    <div><p className="text-text-secondary text-body-md">País</p><p className="text-text-primary">{customer.country || '-'}</p></div>
                 </div>
             </div>
 
             {/* Resumo de Títulos */}
-            <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
-                <div className="w-full p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition-colors">
+            <div className="bg-white rounded-sm border-2 border-light-400 mb-6">
+                <div className="w-full p-4 md:p-6 flex items-center justify-between hover:bg-light-200 transition-colors">
                     <button
                         onClick={() => setShowDebtSection(!showDebtSection)}
                         className="flex-1 flex items-center gap-2 text-left"
                     >
-                        <h2 className="text-gray-900 text-[18px] md:text-[20px] font-semibold">Resumo de Títulos</h2>
+                        <h2 className="text-text-primary text-title-md md:text-title-lg">Resumo de Títulos</h2>
                         {showDebtSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                     </button>
                     {canCreateFinancialTitle && (
@@ -205,11 +205,11 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                 {showDebtSection && (
                     <div className="px-4 md:px-6 pb-4 md:pb-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-                            <div><p className="text-gray-500 text-sm">Títulos em Aberto</p><p className="text-gray-900">{customer.titlesCount}</p></div>
-                            <div><p className="text-gray-500 text-sm">Tempo de Inadimplência</p><p className="text-gray-900">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</p></div>
-                            <div><p className="text-gray-500 text-sm">Parcelas Pendentes</p><p className="text-gray-900">{installmentStats.pendingCount + installmentStats.overdueCount}</p></div>
-                            <div><p className="text-gray-500 text-sm">Valor das Parcelas Pendentes</p><p className="text-gray-900">{formatCurrency(installmentStats.totalPending + installmentStats.totalOverdue)}</p></div>
-                            <div><p className="text-gray-500 text-sm">Valor Total da Dívida Atualizado</p><p className="text-red-600 text-xl">{formatCurrency(currentDebt)}</p></div>
+                            <div><p className="text-text-secondary text-body-md">Títulos em Aberto</p><p className="text-text-primary">{customer.titlesCount}</p></div>
+                            <div><p className="text-text-secondary text-body-md">Tempo de Inadimplência</p><p className="text-text-primary">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</p></div>
+                            <div><p className="text-text-secondary text-body-md">Parcelas Pendentes</p><p className="text-text-primary">{installmentStats.pendingCount + installmentStats.overdueCount}</p></div>
+                            <div><p className="text-text-secondary text-body-md">Valor das Parcelas Pendentes</p><p className="text-text-primary">{formatCurrency(installmentStats.totalPending + installmentStats.totalOverdue)}</p></div>
+                            <div><p className="text-text-secondary text-body-md">Valor Total da Dívida Atualizado</p><p className="text-status-red text-title-lg">{formatCurrency(currentDebt)}</p></div>
                         </div>
                     </div>
                 )}

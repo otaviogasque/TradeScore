@@ -15,25 +15,31 @@ interface BadgeProps {
     children: React.ReactNode;
 }
 
-// Paleta fixa do design system (ver token set "04 — Tags de Status") — cores de
-// status nunca devem ser alteradas, só reaproveitadas.
+// Componente fixo de negócio (token set "04 — Tags de Status"): cor, texto e raio
+// não podem ser alterados.
 //
-// A cor vive na BORDA e no fundo a 10%; o texto é SEMPRE preto, sem exceção.
-// Não há caso de texto branco: sobre o fundo vermelho a 10% (~#ffe6e6) o branco
-// dá 1.19:1, o pior contraste de todas as combinações possíveis.
-// Texto preto sobre os seis fundos: 17.7:1 a 19.7:1.
+// O preenchimento é SÓLIDO, não uma tinta a 10% como era antes. É o que a regra
+// da exceção denuncia: se o fundo fosse 10%, o preto seria legível em todas as
+// seis e não haveria por que abrir exceção de texto branco no vermelho.
+//
+// Texto preto sobre as seis cores sólidas: de 4.8:1 (roxo) a 19.7:1 (cinza).
+// A exceção do #ff0000 é a única combinação do design system que fica abaixo de
+// AA para texto normal — branco sobre vermelho dá 4.0:1 (o preto daria 5.3:1).
+// Mantida porque a regra é explícita e o componente é fechado.
 const variantClasses: Record<BadgeVariant, string> = {
-    default: 'bg-status-neutral/10 border-status-neutral',
-    success: 'bg-status-success/10 border-status-success',
-    warning: 'bg-status-warning/10 border-status-warning',
-    danger: 'bg-status-danger/10 border-status-danger',
-    info: 'bg-status-info/10 border-status-info',
-    purple: 'bg-status-purple/10 border-status-purple',
+    default: 'bg-status-gray text-black',
+    success: 'bg-status-green text-black',
+    warning: 'bg-status-orange text-black',
+    danger: 'bg-status-red text-white',
+    info: 'bg-status-blue text-black',
+    purple: 'bg-status-purple text-black',
 };
 
-// O design system tem UM tamanho de tag: altura 28px, texto Montserrat Regular 14px,
-// padding lateral 20px. `px-5 py-1 text-sm` entrega exatamente isso (14px de texto,
-// line-height 20px, + 4px×2 de padding vertical = 28px).
+// Altura 28px (faixa do spec: 28–32px), texto Montserrat Regular 14px (faixa: 14–16px),
+// raio 19px, padding lateral 20px. A altura vem de `h-7` explícito, não do padding: o
+// token text-body-md carrega line-height 150% (21px, regra de "02 — Tipografia"), que
+// com padding vertical daria 29px. Fixar h-7 respeita os dois tokens ao mesmo tempo.
+// Sem borda: com preenchimento sólido ela seria da mesma cor do fundo, invisível.
 // Não há prop `size`: existia com dois valores que geravam a mesma classe.
 
 export function Badge({ variant = 'default', icon: Icon, title, className, children }: BadgeProps) {
@@ -41,7 +47,7 @@ export function Badge({ variant = 'default', icon: Icon, title, className, child
         <span
             title={title}
             className={cn(
-                'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-5 py-1 text-sm font-normal text-black',
+                'inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg px-5 text-body-md',
                 variantClasses[variant],
                 className,
             )}

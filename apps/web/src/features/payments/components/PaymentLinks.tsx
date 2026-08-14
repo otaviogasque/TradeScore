@@ -175,26 +175,26 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
         : null;
 
     return (
-        <div className="p-8 bg-[#f5f5f5] min-h-screen">
+        <div className="p-8 bg-light-200 min-h-screen">
             {/* Header */}
             <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
-                    <button onClick={onBack} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Voltar">
+                    <button onClick={onBack} className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors" title="Voltar">
                         <ArrowLeft className="w-5 h-5" />
                     </button>
-                    <h1 className="text-black text-[24px] md:text-[36px] font-bold">
+                    <h1 className="text-black text-heading-xl">
                         {focusedNegotiationId ? 'Gestão de Cobranças da Negociação' : 'Geração e Gerenciamento de Links de Pagamento'}
                     </h1>
                 </div>
                 <div className="flex items-center justify-between">
                     <div>
-                        <p className="text-gray-600">Aluno: {customer.name}</p>
-                        <p className="text-gray-500 text-sm">Cliente ID: {customer.id}</p>
+                        <p className="text-text-secondary">Aluno: {customer.name}</p>
+                        <p className="text-text-secondary text-body-md">Cliente ID: {customer.id}</p>
                     </div>
                     {focusedNegotiationId && (
                         <button
                             onClick={() => setFocusedNegotiationId(null)}
-                            className="text-[#0066ff] hover:underline text-sm"
+                            className="text-brand hover:underline text-body-md"
                         >
                             Ver todas as negociações do cliente
                         </button>
@@ -204,29 +204,31 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
 
             {/* Summary Cards (baseados nos PaymentLinks legados, mesma métrica de hoje) */}
             <div className="grid grid-cols-4 gap-4 mb-6">
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
-                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Total de Links</p>
-                    <p className="text-gray-900 text-2xl">{stats.total}</p>
+                <div className="bg-white rounded-sm border-2 border-light-400 p-4">
+                    <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Total de Links</p>
+                    <p className="text-text-primary text-title-lg">{stats.total}</p>
                 </div>
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
-                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Pagos</p>
-                    {/* Cards em fundo branco: as cores puras da paleta são ilegíveis aqui
-                        (#00e676 dá 1.67:1). Usa-se a variante -on-light, mesma matiz a 4.5:1+. */}
-                    <p className="text-status-success-on-light text-2xl">{stats.paid}</p>
-                    <p className="text-status-success-on-light text-xs">{formatCurrency(stats.paidValue)}</p>
+                {/* Cor de status em fundo/borda e texto preto por cima — mesmo padrão da
+                    Badge. As cores puras da paleta não servem de texto sobre branco
+                    (#00e676 dá 1.67:1), e a regra proíbe escurecê-las. Levando a cor
+                    para o card, a semântica se mantém e o número fica em 19.7:1. */}
+                <div className="bg-status-green/10 rounded-sm border-2 border-status-green p-4">
+                    <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Pagos</p>
+                    <p className="text-text-primary text-title-lg">{stats.paid}</p>
+                    <p className="text-text-primary text-caption">{formatCurrency(stats.paidValue)}</p>
                 </div>
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
-                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Pendentes</p>
-                    <p className="text-status-warning-on-light text-2xl">{stats.pending}</p>
+                <div className="bg-status-orange/10 rounded-sm border-2 border-status-orange p-4">
+                    <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Pendentes</p>
+                    <p className="text-text-primary text-title-lg">{stats.pending}</p>
                 </div>
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-4">
-                    <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Expirados</p>
-                    <p className="text-status-danger-on-light text-2xl">{stats.expired}</p>
+                <div className="bg-status-red/10 rounded-sm border-2 border-status-red p-4">
+                    <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Expirados</p>
+                    <p className="text-text-primary text-title-lg">{stats.expired}</p>
                 </div>
             </div>
 
             {visibleSections.length === 0 && (
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-8 text-center text-gray-500">
+                <div className="bg-white rounded-sm border-2 border-light-400 p-8 text-center text-text-secondary">
                     Nenhuma negociação encontrada para este cliente.
                 </div>
             )}
@@ -244,7 +246,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
             </div>
 
             {focusedNegotiation === null && focusedNegotiationId && (
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-8 text-center text-gray-500 mt-6">
+                <div className="bg-white rounded-sm border-2 border-light-400 p-8 text-center text-text-secondary mt-6">
                     Negociação não encontrada.
                 </div>
             )}
@@ -440,10 +442,10 @@ function NegotiationSectionCard({
     };
 
     return (
-        <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
+        <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
             <div className="p-6 border-b">
-                <h2 className="text-gray-900">Negociação #{negotiation.id.slice(0, 8)}</h2>
-                <p className="text-gray-600 text-sm mt-1">
+                <h2 className="text-text-primary">Negociação #{negotiation.id.slice(0, 8)}</h2>
+                <p className="text-text-secondary text-body-md mt-1">
                     {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
                 </p>
             </div>
@@ -451,44 +453,44 @@ function NegotiationSectionCard({
             {/* Tabela de PaymentLinks legados — inalterada, só escopada a esta negociação */}
             {links.length > 0 && (
                 <div className="overflow-x-auto border-b">
-                    <table className="w-full text-sm">
-                        <thead className="bg-white border-b border-gray-200">
+                    <table className="w-full text-body-md">
+                        <thead className="bg-white border-b border-light-400">
                             <tr>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nome</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Total</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencimento</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Link</th>
-                                <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Total</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Vencimento</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Link</th>
+                                <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-200">
+                        <tbody className="divide-y divide-light-400">
                             {links.map((link) => (
-                                <tr key={link.id} className="hover:bg-gray-50">
+                                <tr key={link.id} className="hover:bg-light-200">
                                     <td className="px-6 py-4">{getLegacyStatusBadge(link.status)}</td>
                                     <td className="px-6 py-4">
-                                        <p className="text-gray-900">{link.nome}</p>
-                                        <p className="text-gray-500 text-xs">{link.paymentMethod === 'boleto' ? 'Boleto/PIX' : 'Cartão de Crédito'}</p>
+                                        <p className="text-text-primary">{link.nome}</p>
+                                        <p className="text-text-secondary text-caption">{link.paymentMethod === 'boleto' ? 'Boleto/PIX' : 'Cartão de Crédito'}</p>
                                     </td>
-                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(link.valor)}</td>
-                                    <td className="px-6 py-4 text-gray-900">
+                                    <td className="px-6 py-4 text-text-primary">{formatCurrency(link.valor)}</td>
+                                    <td className="px-6 py-4 text-text-primary">
                                         {link.expiresAt ? formatDate(link.expiresAt) : '-'}
-                                        {link.status === 'expirado' && <p className="text-red-600 text-xs">Expirado</p>}
+                                        {link.status === 'expirado' && <p className="text-status-red text-caption">Expirado</p>}
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-2">
-                                            <code className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-700 max-w-[200px] truncate">{link.url}</code>
-                                            <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700" title="Abrir link" aria-label="Abrir link externo">
+                                            <code className="text-caption bg-light-200 px-2 py-1 rounded-sm text-text-primary max-w-[200px] truncate">{link.url}</code>
+                                            <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-brand hover:text-brand" title="Abrir link" aria-label="Abrir link externo">
                                                 <ExternalLink className="w-4 h-4" />
                                             </a>
                                         </div>
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-center gap-2">
-                                            <button onClick={() => handleCopyLink(link)} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Copiar link">
-                                                {copiedLinkId === link.id ? <CheckCircle className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                                            <button onClick={() => handleCopyLink(link)} className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors" title="Copiar link">
+                                                {copiedLinkId === link.id ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                                             </button>
-                                            <button onClick={() => handleShareWhatsApp(link)} className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Compartilhar via WhatsApp">
+                                            <button onClick={() => handleShareWhatsApp(link)} className="p-2 text-black hover:bg-light-200 rounded-sm transition-colors" title="Compartilhar via WhatsApp">
                                                 {copiedWhatsApp === link.id ? <CheckCircle className="w-4 h-4" /> : <MessageCircle className="w-4 h-4" />}
                                             </button>
                                         </div>
@@ -502,41 +504,41 @@ function NegotiationSectionCard({
 
             {/* Tabela de Charges (billing) — novo */}
             <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className="bg-white border-b border-gray-200">
+                <table className="w-full text-body-md">
+                    <thead className="bg-white border-b border-light-400">
                         <tr>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Método</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Gateway</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencimento</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Recorrência</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Link/Checkout</th>
-                            <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Método</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Gateway</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Vencimento</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Recorrência</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Link/Checkout</th>
+                            <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200">
+                    <tbody className="divide-y divide-light-400">
                         {charges.length === 0 && invisiblePlans.length === 0 ? (
                             <tr>
-                                <td colSpan={8} className="px-6 py-8 text-center text-gray-500">Nenhuma cobrança criada para esta negociação</td>
+                                <td colSpan={8} className="px-6 py-8 text-center text-text-secondary">Nenhuma cobrança criada para esta negociação</td>
                             </tr>
                         ) : (
                             <>
                             {invisiblePlans.map((plan) => (
-                                <tr key={plan.id} className="hover:bg-gray-50">
+                                <tr key={plan.id} className="hover:bg-light-200">
                                     <td className="px-6 py-4">
                                         <Badge variant={plan.status === 'FAILED' ? 'danger' : 'default'}>
                                             {plan.status === 'FAILED' ? 'Falhou' : 'Manual'}
                                         </Badge>
                                     </td>
-                                    <td className="px-6 py-4 text-gray-900">{methodLabel(plan.method)}</td>
-                                    <td className="px-6 py-4 text-gray-400">—</td>
-                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(plan.totalValue)}</td>
-                                    <td className="px-6 py-4 text-gray-900">{formatDate(plan.firstDueDate)}</td>
-                                    <td className="px-6 py-4 text-gray-400">—</td>
+                                    <td className="px-6 py-4 text-text-primary">{methodLabel(plan.method)}</td>
+                                    <td className="px-6 py-4 text-text-secondary">—</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatCurrency(plan.totalValue)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatDate(plan.firstDueDate)}</td>
+                                    <td className="px-6 py-4 text-text-secondary">—</td>
                                     <td className="px-6 py-4">
                                         <span
-                                            className="text-amber-600 text-xs"
+                                            className="text-status-orange text-caption"
                                             title={
                                                 plan.status === 'FAILED'
                                                     ? 'O gateway recusou a criação desta cobrança — verifique os dados e gere novamente.'
@@ -546,18 +548,18 @@ function NegotiationSectionCard({
                                             {plan.status === 'FAILED' ? 'Falha ao gerar cobrança' : 'Cobrança manual — sem link'}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-center text-gray-400">—</td>
+                                    <td className="px-6 py-4 text-center text-text-secondary">—</td>
                                 </tr>
                             ))}
                             {charges.map((charge) => (
-                                <tr key={charge.id} className="hover:bg-gray-50">
+                                <tr key={charge.id} className="hover:bg-light-200">
                                     <td className="px-6 py-4"><ChargeStatusBadge status={charge.status} /></td>
-                                    <td className="px-6 py-4 text-gray-900">
+                                    <td className="px-6 py-4 text-text-primary">
                                         {methodLabel(charge.method)}
                                     </td>
-                                    <td className="px-6 py-4 text-gray-600">{charge.gateway}</td>
-                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(charge.amount)}</td>
-                                    <td className="px-6 py-4 text-gray-900">{formatDate(charge.dueDate)}</td>
+                                    <td className="px-6 py-4 text-text-secondary">{charge.gateway}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatCurrency(charge.amount)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatDate(charge.dueDate)}</td>
                                     <td className="px-6 py-4">
                                         {charge.metadata?.totalCycles ? (
                                             <Badge
@@ -573,12 +575,12 @@ function NegotiationSectionCard({
                                                 Ciclo {charge.metadata.cycleIndex ?? '?'}/{charge.metadata.totalCycles}
                                             </Badge>
                                         ) : (
-                                            <span className="text-gray-400">—</span>
+                                            <span className="text-text-secondary">—</span>
                                         )}
                                     </td>
                                     <td className="px-6 py-4">
                                         {isManualConfirmable(charge) ? (
-                                            <span className="text-amber-600 text-xs" title="Cobrança manual, sem link — a confirmação depende de um comprovante validado (ver Ações)">
+                                            <span className="text-status-orange text-caption" title="Cobrança manual, sem link — a confirmação depende de um comprovante validado (ver Ações)">
                                                 {charge.status === 'CONFIRMED' ? 'Confirmado manualmente' : 'Aguardando comprovante'}
                                             </span>
                                         ) : (
@@ -587,15 +589,15 @@ function NegotiationSectionCard({
                                             <div className="flex items-center gap-2">
                                                 {charge.pixQrCode && (
                                                     // eslint-disable-next-line @next/next/no-img-element
-                                                    <img src={`data:image/png;base64,${charge.pixQrCode}`} alt="QR Code PIX" className="w-10 h-10 border rounded" />
+                                                    <img src={`data:image/png;base64,${charge.pixQrCode}`} alt="QR Code PIX" className="w-10 h-10 border rounded-sm" />
                                                 )}
                                                 {charge.pixCopyPaste && (
                                                     <button
                                                         onClick={() => handleCopyChargeText(charge.id, charge.pixCopyPaste!, 'código Pix')}
-                                                        className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                                        className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors"
                                                         title="Copiar código Pix"
                                                     >
-                                                        {copiedChargeId === charge.id ? <CheckCircle className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                                                        {copiedChargeId === charge.id ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                                                     </button>
                                                 )}
                                             </div>
@@ -603,17 +605,17 @@ function NegotiationSectionCard({
                                         {charge.method === 'BOLETO' && (
                                             <div className="flex items-center gap-2">
                                                 {charge.boletoUrl && (
-                                                    <a href={charge.boletoUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700" title="Abrir boleto">
+                                                    <a href={charge.boletoUrl} target="_blank" rel="noopener noreferrer" className="text-brand hover:text-brand" title="Abrir boleto">
                                                         <ExternalLink className="w-4 h-4" />
                                                     </a>
                                                 )}
                                                 {charge.metadata?.identificationField && (
                                                     <button
                                                         onClick={() => handleCopyChargeText(charge.id, charge.metadata!.identificationField!, 'linha digitável')}
-                                                        className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                                        className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors"
                                                         title="Copiar linha digitável"
                                                     >
-                                                        {copiedChargeId === charge.id ? <CheckCircle className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                                                        {copiedChargeId === charge.id ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                                                     </button>
                                                 )}
                                             </div>
@@ -621,27 +623,27 @@ function NegotiationSectionCard({
                                         {(charge.method === 'CREDIT_CARD' || charge.method === 'DEBIT_CARD') && (
                                             charge.checkoutUrl ? (
                                                 <div className="flex items-center gap-2">
-                                                    <code className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-700 max-w-[160px] truncate">{charge.checkoutUrl}</code>
-                                                    <a href={charge.checkoutUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700" title="Abrir checkout">
+                                                    <code className="text-caption bg-light-200 px-2 py-1 rounded-sm text-text-primary max-w-[160px] truncate">{charge.checkoutUrl}</code>
+                                                    <a href={charge.checkoutUrl} target="_blank" rel="noopener noreferrer" className="text-brand hover:text-brand" title="Abrir checkout">
                                                         <ExternalLink className="w-4 h-4" />
                                                     </a>
                                                     <button
                                                         onClick={() => handleCopyChargeText(charge.id, charge.checkoutUrl!, 'link de checkout')}
-                                                        className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                                        className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors"
                                                         title="Copiar link"
                                                     >
-                                                        {copiedChargeId === charge.id ? <CheckCircle className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                                                        {copiedChargeId === charge.id ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                                                     </button>
                                                 </div>
                                             ) : charge.gateway === 'CIELO' && (charge.metadata?.cycleIndex ?? 1) > 1 && (charge.status === 'PENDING' || charge.status === 'FAILED') ? (
-                                                <span className="text-purple-600 text-xs" title="Ciclo recorrente — cobrado automaticamente pelo cartão tokenizado no 1º ciclo, sem link nenhum pro cliente preencher.">
+                                                <span className="text-status-purple text-caption" title="Ciclo recorrente — cobrado automaticamente pelo cartão tokenizado no 1º ciclo, sem link nenhum pro cliente preencher.">
                                                     Cobrança automática (ciclo {charge.metadata!.cycleIndex})
                                                 </span>
                                             ) : charge.gateway === 'CIELO' && (charge.status === 'PENDING' || charge.status === 'FAILED') ? (
-                                                <span className="text-amber-600 text-xs" title="Sem link próprio — use o botão de compartilhar link (nas Ações) desta cobrança; o cliente preenche o cartão por lá">
+                                                <span className="text-status-orange text-caption" title="Sem link próprio — use o botão de compartilhar link (nas Ações) desta cobrança; o cliente preenche o cartão por lá">
                                                     Aguardando cliente (via link de pagamento)
                                                 </span>
-                                            ) : <span className="text-gray-400">—</span>
+                                            ) : <span className="text-text-secondary">—</span>
                                         )}
                                         </>
                                         )}
@@ -652,7 +654,7 @@ function NegotiationSectionCard({
                                                 <>
                                                     <button
                                                         onClick={() => setReceiptsModalOpen(true)}
-                                                        className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors"
+                                                        className="p-2 text-brand hover:bg-brand/10 rounded-sm transition-colors"
                                                         title="Enviar/ver comprovante desta negociação"
                                                     >
                                                         <FileText className="w-4 h-4" />
@@ -661,7 +663,7 @@ function NegotiationSectionCard({
                                                         <button
                                                             onClick={() => handleConfirmManual(charge)}
                                                             disabled={confirmingId === charge.id}
-                                                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50"
+                                                            className="p-2 text-black hover:bg-light-200 rounded-sm transition-colors disabled:opacity-50"
                                                             title="Confirmar recebimento manual (exige comprovante validado)"
                                                         >
                                                             <BadgeCheck className="w-4 h-4" />
@@ -670,7 +672,7 @@ function NegotiationSectionCard({
                                                     <button
                                                         onClick={() => handleCancelCharge(charge)}
                                                         disabled={cancellingId === charge.id || NON_CANCELLABLE_CHARGE_STATUSES.includes(charge.status)}
-                                                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                        className="p-2 text-black hover:bg-light-200 rounded-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                                         title="Cancelar cobrança"
                                                     >
                                                         <Ban className="w-4 h-4" />
@@ -681,15 +683,15 @@ function NegotiationSectionCard({
                                             <button
                                                 onClick={() => handleCopyChargeLink(charge)}
                                                 disabled={loadingLinkChargeId === charge.id}
-                                                className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
+                                                className="p-2 text-brand hover:bg-brand/10 rounded-sm transition-colors disabled:opacity-50"
                                                 title="Copiar link de pagamento desta cobrança"
                                             >
-                                                {copiedLinkChargeId === charge.id ? <CheckCircle className="w-4 h-4 text-green-600" /> : <Share2 className="w-4 h-4" />}
+                                                {copiedLinkChargeId === charge.id ? <CheckCircle className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
                                             </button>
                                             <button
                                                 onClick={() => handleRefreshStatus(charge)}
                                                 disabled={refreshingId === charge.id}
-                                                className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
+                                                className="p-2 text-brand hover:bg-brand/10 rounded-sm transition-colors disabled:opacity-50"
                                                 title="Atualizar status"
                                             >
                                                 <RefreshCw className={`w-4 h-4 ${refreshingId === charge.id ? 'animate-spin' : ''}`} />
@@ -697,7 +699,7 @@ function NegotiationSectionCard({
                                             <button
                                                 onClick={() => handleCancelCharge(charge)}
                                                 disabled={cancellingId === charge.id || NON_CANCELLABLE_CHARGE_STATUSES.includes(charge.status)}
-                                                className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                className="p-2 text-black hover:bg-light-200 rounded-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                                 title="Cancelar cobrança"
                                             >
                                                 <Ban className="w-4 h-4" />
@@ -724,14 +726,14 @@ function NegotiationSectionCard({
             )}
 
             {/* Footer Help — mesmo texto de hoje */}
-            <div className="p-6 bg-gray-50 border-t">
+            <div className="p-6 bg-light-200 border-t">
                 <div className="flex items-start gap-3">
-                    <div className="bg-blue-100 rounded-full p-2">
-                        <LinkIcon className="w-5 h-5 text-blue-600" />
+                    <div className="bg-brand/10 rounded-full p-2">
+                        <LinkIcon className="w-5 h-5 text-brand" />
                     </div>
                     <div>
-                        <p className="text-gray-900 text-sm mb-1"><strong>Como usar:</strong></p>
-                        <ul className="text-gray-600 text-xs space-y-1 list-disc list-inside">
+                        <p className="text-text-primary text-body-md mb-1"><strong>Como usar:</strong></p>
+                        <ul className="text-text-secondary text-caption space-y-1 list-disc list-inside">
                             <li><strong>Copiar:</strong> copia o link/código relevante para o método da cobrança</li>
                             <li><strong>Compartilhar WhatsApp:</strong> copia uma mensagem formatada completa (links legados)</li>
                             <li><strong>Ícone de compartilhar (Ações):</strong> copia o link público de pagamento dessa cobrança específica — um link por forma de pagamento, para o cliente final concluir</li>

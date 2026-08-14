@@ -76,19 +76,19 @@ export function CustomerFinancialTitles({
     const visibleTitles = showDiscarded ? discardedTitles : titles;
 
     return (
-        <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
-            <div className="p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition-colors">
+        <div className="bg-white rounded-sm border-2 border-light-400 mb-6">
+            <div className="p-4 md:p-6 flex items-center justify-between hover:bg-light-200 transition-colors">
                 <button
                     onClick={() => setShowSection(!showSection)}
                     className="flex-1 flex items-center gap-2 text-left"
                 >
-                    <h2 className="text-gray-900 text-[18px] md:text-[20px] font-semibold">Títulos</h2>
+                    <h2 className="text-text-primary text-title-md md:text-title-lg">Títulos</h2>
                     {showSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                 </button>
                 {canViewDiscarded && (
                     <button
                         onClick={(e) => { e.stopPropagation(); handleToggleDiscarded(); }}
-                        className="text-[#0066ff] hover:underline text-sm shrink-0"
+                        className="text-brand hover:underline text-body-md shrink-0"
                     >
                         {showDiscarded ? 'Ver títulos ativos' : 'Ver dívidas descartadas'}
                     </button>
@@ -96,29 +96,29 @@ export function CustomerFinancialTitles({
             </div>
 
             {showSection && (
-                <div className="divide-y divide-gray-200 border-t">
+                <div className="divide-y divide-light-400 border-t">
                     {visibleTitles.length === 0 ? (
-                        <p className="p-6 text-center text-gray-500 text-sm">
+                        <p className="p-6 text-center text-text-secondary text-body-md">
                             {loadingDiscarded ? 'Carregando...' : showDiscarded ? 'Nenhuma dívida descartada.' : 'Nenhum título cadastrado.'}
                         </p>
                     ) : (
                         visibleTitles.map(title => (
                             <div key={title.id} className="p-4 md:p-6 flex items-center justify-between gap-4">
                                 <div>
-                                    <p className="text-gray-900">{title.description || `Título #${title.id.slice(0, 8)}`}</p>
+                                    <p className="text-text-primary">{title.description || `Título #${title.id.slice(0, 8)}`}</p>
                                     <div className="flex items-center gap-2 mt-1">
                                         <Badge variant={STATUS_VARIANTS[title.status] ?? 'default'}>
                                             {STATUS_LABELS[title.status] ?? title.status}
                                         </Badge>
-                                        <span className="text-gray-500 text-xs">{title.totalInstallments}x</span>
+                                        <span className="text-text-secondary text-caption">{title.totalInstallments}x</span>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-4">
-                                    <p className="text-gray-900">{formatCurrency(title.totalAmount ?? 0)}</p>
+                                    <p className="text-text-primary">{formatCurrency(title.totalAmount ?? 0)}</p>
                                     {showDiscarded ? (
                                         <button
                                             onClick={() => handleRestore(title.id)}
-                                            className="inline-flex items-center gap-2 px-3 py-2 text-blue-600 hover:bg-blue-50 rounded-md transition-colors text-sm"
+                                            className="inline-flex items-center gap-2 px-3 py-2 text-brand hover:bg-brand/10 rounded-sm transition-colors text-body-md"
                                             title="Restaurar dívida"
                                         >
                                             <RotateCcw className="w-4 h-4" /> Restaurar
@@ -128,7 +128,7 @@ export function CustomerFinancialTitles({
                                             {canEdit && (
                                                 <button
                                                     onClick={() => onEdit(title)}
-                                                    className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                                    className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors"
                                                     title="Editar dívida"
                                                 >
                                                     <Edit2 className="w-4 h-4" />
@@ -137,7 +137,7 @@ export function CustomerFinancialTitles({
                                             {canDelete && (
                                                 <button
                                                     onClick={() => onDelete(title.id)}
-                                                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                    className="p-2 text-black hover:bg-light-200 rounded-sm transition-colors"
                                                     title="Excluir dívida"
                                                 >
                                                     <Trash2 className="w-4 h-4" />

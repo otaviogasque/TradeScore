@@ -83,11 +83,11 @@ export function CustomerFinancialTitleModal({ isOpen, onClose, onConfirm }: Cust
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-sm shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6">
                     <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-gray-900">Nova Dívida</h2>
-                        <button onClick={onClose} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Fechar">
+                        <h2 className="text-text-primary">Nova Dívida</h2>
+                        <button onClick={onClose} className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors" title="Fechar">
                             <X className="w-5 h-5" />
                         </button>
                     </div>
@@ -137,8 +137,8 @@ export function CustomerFinancialTitleModal({ isOpen, onClose, onConfirm }: Cust
                         />
 
                         {totalAmount > 0 && (
-                            <p className="text-gray-500 text-sm">
-                                Valor total da dívida: <span className="text-gray-900">{totalAmount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                            <p className="text-text-secondary text-body-md">
+                                Valor total da dívida: <span className="text-text-primary">{totalAmount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                             </p>
                         )}
 

@@ -93,11 +93,11 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-sm shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6">
                     <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-gray-900">Editar Dívida</h2>
-                        <button onClick={onClose} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Fechar">
+                        <h2 className="text-text-primary">Editar Dívida</h2>
+                        <button onClick={onClose} className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors" title="Fechar">
                             <X className="w-5 h-5" />
                         </button>
                     </div>
@@ -111,11 +111,11 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
                         />
 
                         <div>
-                            <p className="text-[#808080] text-[10px] font-normal mb-2 uppercase tracking-wide">Parcelas</p>
+                            <p className="text-text-secondary text-label mb-2 uppercase tracking-wide">Parcelas</p>
                             <div className="space-y-3">
                                 {editableInstallments.map(installment => (
                                     <div key={installment.id} className="grid grid-cols-[2rem_1fr_1fr] gap-3 items-start">
-                                        <span className="text-gray-500 text-sm mt-3">{installment.sequenceNumber}ª</span>
+                                        <span className="text-text-secondary text-body-md mt-3">{installment.sequenceNumber}ª</span>
                                         <FloatingLabelInput
                                             label="Vencimento"
                                             type="date"
@@ -134,17 +134,17 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
                                     </div>
                                 ))}
                                 {editableInstallments.length === 0 && (
-                                    <p className="text-gray-400 text-sm">Nenhuma parcela editável — todas já foram pagas.</p>
+                                    <p className="text-text-secondary text-body-md">Nenhuma parcela editável — todas já foram pagas.</p>
                                 )}
                             </div>
                         </div>
 
                         {paidInstallments.length > 0 && (
                             <div>
-                                <p className="text-[#808080] text-[10px] font-normal mb-2 uppercase tracking-wide">Parcelas já pagas (não editáveis)</p>
+                                <p className="text-text-secondary text-label mb-2 uppercase tracking-wide">Parcelas já pagas (não editáveis)</p>
                                 <div className="space-y-1">
                                     {paidInstallments.map(installment => (
-                                        <p key={installment.sequenceNumber} className="text-gray-400 text-sm">
+                                        <p key={installment.sequenceNumber} className="text-text-secondary text-body-md">
                                             {installment.sequenceNumber}ª — {formatCurrency(installment.amount ?? 0)}
                                         </p>
                                     ))}

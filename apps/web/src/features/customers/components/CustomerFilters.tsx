@@ -1,6 +1,7 @@
 'use client';
 
 import { Filter, FilterX } from 'lucide-react';
+import { IconButton } from '@/components/ui/IconButton';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
@@ -93,13 +94,13 @@ export function CustomerFilters({
     };
 
     return (
-        <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
+        <div className="bg-white rounded-sm border-2 border-light-400 mb-6">
             {/* Search Bar */}
             <div className="p-4 md:p-6">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <div className="flex-1">
                         <div className="relative">
-                            <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
                             <input
@@ -107,7 +108,7 @@ export function CustomerFilters({
                                 value={searchTerm}
                                 onChange={(e) => onSearchChange(e.target.value)}
                                 placeholder="Buscar por nome, e-mail, telefone ou CPF..."
-                                className="w-full h-12 pl-12 pr-4 border-2 border-gray-300 rounded-md bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
+                                className="w-full h-12 pl-12 pr-4 border-2 border-light-400 rounded-sm bg-white text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
                             />
                         </div>
                     </div>
@@ -120,21 +121,21 @@ export function CustomerFilters({
                         <span className="hidden sm:inline">Filtros Avançados</span>
                         <span className="sm:hidden">Filtros</span>
                     </Button>
-                    <button
-                        onClick={onClearFilters}
+                    {/* Ativo = há filtro para limpar (token set "07"): fundo preto, ícone branco. */}
+                    <IconButton
+                        icon={FilterX}
+                        active={hasActiveFilters}
                         disabled={!hasActiveFilters}
-                        className="p-2.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-gray-600"
-                        title="Limpar Filtros"
-                    >
-                        <FilterX className="w-5 h-5" />
-                    </button>
+                        onClick={onClearFilters}
+                        label="Limpar Filtros"
+                    />
                 </div>
             </div>
 
             {/* Advanced Filters - Collapsible */}
             {showAdvancedFilters && (
-                <div className="px-6 pb-6 border-t border-gray-200 pt-6">
-                    <h3 className="text-gray-900 mb-4">Filtros Avançados</h3>
+                <div className="px-6 pb-6 border-t border-light-400 pt-6">
+                    <h3 className="text-text-primary mb-4">Filtros Avançados</h3>
 
                     <div className="space-y-4">
                         {/* Row 1: Status, País, Etiqueta, Produto */}
@@ -236,7 +237,7 @@ export function CustomerFilters({
                                 onChange={(e) => setFilter('somenteVencidos', e.target.checked)}
                                 className="w-4 h-4 accent-[#0066ff] cursor-pointer"
                             />
-                            <span className="text-sm text-gray-700">Somente vencidos (com parcela em atraso)</span>
+                            <span className="text-body-md text-text-primary">Somente vencidos (com parcela em atraso)</span>
                         </label>
                     </div>
                 </div>

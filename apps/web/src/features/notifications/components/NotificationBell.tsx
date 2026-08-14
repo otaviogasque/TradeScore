@@ -70,12 +70,12 @@ export function NotificationBell() {
             <button
                 ref={buttonRef}
                 onClick={() => setIsOpen(o => !o)}
-                className="relative p-2 rounded-full bg-white shadow text-gray-600 hover:bg-gray-100 transition-colors"
+                className="relative p-2 rounded-full bg-white shadow text-text-secondary hover:bg-light-200 transition-colors"
                 title="Notificações"
             >
                 <Bell className="w-5 h-5" />
                 {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-brand text-white text-label-bold flex items-center justify-center">
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                 )}
@@ -85,13 +85,13 @@ export function NotificationBell() {
                 <div
                     ref={panelRef}
                     style={{ position: 'fixed', top: panelPos.top, right: panelPos.right, zIndex: 9999 }}
-                    className="w-96 max-h-[70vh] flex flex-col bg-white rounded-lg shadow-xl border border-gray-200">
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-                        <h3 className="text-gray-900 text-[15px] font-semibold">Notificações</h3>
+                    className="w-96 max-h-[70vh] flex flex-col bg-white rounded-sm shadow-xl border border-light-400">
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-light-400">
+                        <h3 className="text-text-primary text-body-lg">Notificações</h3>
                         {unreadCount > 0 && (
                             <button
                                 onClick={markAllAsRead}
-                                className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium"
+                                className="flex items-center gap-1 text-caption text-brand hover:text-brand"
                             >
                                 <CheckCheck className="w-3.5 h-3.5" />
                                 Marcar todas como lidas
@@ -100,15 +100,15 @@ export function NotificationBell() {
                     </div>
 
                     {/* Abas Não lidas / Lidas */}
-                    <div className="flex border-b border-gray-200">
+                    <div className="flex border-b border-light-400">
                         {([['unread', 'Não lidas', unreadCount], ['read', 'Lidas', readCount]] as const).map(([key, label, count]) => (
                             <button
                                 key={key}
                                 onClick={() => setTab(key)}
-                                className={`flex-1 py-2 text-sm font-medium transition-colors border-b-2 ${
+                                className={`flex-1 py-2 text-body-md transition-colors border-b-2 ${
                                     tab === key
-                                        ? 'border-[#0066ff] text-[#0066ff]'
-                                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                                        ? 'border-[#0066ff] text-brand'
+                                        : 'border-transparent text-text-secondary hover:text-text-primary'
                                 }`}
                             >
                                 {label} ({count})
@@ -118,31 +118,31 @@ export function NotificationBell() {
 
                     <div className="overflow-y-auto">
                         {shown.length === 0 ? (
-                            <div className="text-center py-12 text-gray-400">
+                            <div className="text-center py-12 text-text-secondary">
                                 <Bell className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                                <p className="text-sm">{tab === 'unread' ? 'Nenhuma notificação não lida' : 'Nenhuma notificação lida'}</p>
+                                <p className="text-body-md">{tab === 'unread' ? 'Nenhuma notificação não lida' : 'Nenhuma notificação lida'}</p>
                             </div>
                         ) : (
-                            <div className="divide-y divide-gray-100">
+                            <div className="divide-y divide-light-400">
                                 {shown.map(notification => (
                                     <button
                                         key={notification.id}
                                         type="button"
                                         onClick={() => handleNotificationClick(notification)}
-                                        className={`w-full text-left flex items-start gap-3 px-4 py-3 transition-colors hover:bg-gray-50 ${notification.read ? '' : 'bg-blue-50'}`}
+                                        className={`w-full text-left flex items-start gap-3 px-4 py-3 transition-colors hover:bg-light-200 ${notification.read ? '' : 'bg-brand/10'}`}
                                     >
-                                        <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${notification.read ? 'bg-gray-300' : 'bg-blue-500'}`} />
+                                        <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${notification.read ? 'bg-light-400' : 'bg-brand'}`} />
                                         <div className="flex-1 min-w-0">
                                             {notification.title && (
-                                                <p className={`text-sm ${notification.read ? 'text-gray-700' : 'text-gray-900 font-semibold'}`}>{notification.title}</p>
+                                                <p className={`text-body-md-semi ${notification.read ? 'text-text-primary' : 'text-text-primary'}`}>{notification.title}</p>
                                             )}
-                                            <p className={`text-sm ${notification.read ? 'text-gray-600' : 'text-gray-800'}`}>
+                                            <p className={`text-body-md ${notification.read ? 'text-text-secondary' : 'text-text-primary'}`}>
                                                 {notification.message}
                                             </p>
-                                            <p className="text-xs text-gray-400 mt-1">{formatDate(notification.createdAt)}</p>
+                                            <p className="text-caption text-text-secondary mt-1">{formatDate(notification.createdAt)}</p>
                                         </div>
                                         {!notification.read && (
-                                            <span className="text-blue-500 flex-shrink-0" title="Marcar como lida">
+                                            <span className="text-brand flex-shrink-0" title="Marcar como lida">
                                                 <Check className="w-4 h-4" />
                                             </span>
                                         )}

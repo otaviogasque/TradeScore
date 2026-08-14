@@ -68,16 +68,16 @@ export function NegotiationTable({
     return (
         <>
             <div className="mb-4 flex items-center justify-between">
-                <p className="text-gray-600">
-                    Exibindo <span className="font-semibold text-gray-900">{currentNegotiations.length}</span> de{' '}
-                    <span className="font-semibold text-gray-900">{negotiations.length}</span> resultado(s)
+                <p className="text-text-secondary">
+                    Exibindo <span className="text-body-md-semi text-text-primary">{currentNegotiations.length}</span> de{' '}
+                    <span className="text-body-md-semi text-text-primary">{negotiations.length}</span> resultado(s)
                 </p>
                 <div className="flex items-center gap-2">
-                    <label className="text-gray-600 text-sm">Itens por página:</label>
+                    <label className="text-text-secondary text-body-md">Itens por página:</label>
                     <select
                         value={itemsPerPage}
                         onChange={(e) => { onItemsPerPageChange(Number(e.target.value)); onPageChange(1); }}
-                        className="px-3 py-1.5 border-2 border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                        className="px-3 py-1.5 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                     >
                         <option value={10}>10</option>
                         <option value={25}>25</option>
@@ -87,25 +87,25 @@ export function NegotiationTable({
                 </div>
             </div>
 
-            <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden mb-6">
+            <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden mb-6">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead className="bg-white border-b border-gray-200">
+                    <table className="w-full text-body-md">
+                        <thead className="bg-white border-b border-light-400">
                             <tr>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Data</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Cliente</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor da Negociação</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Recuperado</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Restante</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider min-w-[120px]">Progresso</th>
-                                <th className="px-6 py-3 text-center text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Cliente</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor da Negociação</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Recuperado</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Restante</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider min-w-[120px]">Progresso</th>
+                                <th className="px-6 py-3 text-center text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-200">
+                        <tbody className="divide-y divide-light-400">
                             {currentNegotiations.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="px-6 py-8 text-center text-gray-500">
+                                    <td colSpan={8} className="px-6 py-8 text-center text-text-secondary">
                                         Nenhuma negociação encontrada
                                     </td>
                                 </tr>
@@ -115,7 +115,7 @@ export function NegotiationTable({
                                     const statusInfo = getStatusInfo(negotiation.status);
                                     const values = calculateValues(negotiation);
                                     return (
-                                        <tr key={negotiation.id} className="hover:bg-gray-50">
+                                        <tr key={negotiation.id} className="hover:bg-light-200">
                                             <td className="px-6 py-4">
                                                 <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
                                                 {negotiation.discountApprovalStatus === 'PENDING' && (
@@ -124,23 +124,23 @@ export function NegotiationTable({
                                                     </Badge>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-4 text-gray-900">{formatDate(negotiation.createdAt)}</td>
+                                            <td className="px-6 py-4 text-text-primary">{formatDate(negotiation.createdAt)}</td>
                                             <td className="px-6 py-4">
-                                                <p className="text-gray-900">{customer?.name || 'N/A'}</p>
-                                                <p className="text-gray-500 text-xs">{customer?.email || ''}</p>
+                                                <p className="text-text-primary">{customer?.name || 'N/A'}</p>
+                                                <p className="text-text-secondary text-caption">{customer?.email || ''}</p>
                                             </td>
-                                            <td className="px-6 py-4 text-gray-900">{formatCurrency(values.valorOriginal)}</td>
-                                            <td className="px-6 py-4 text-green-600">{formatCurrency(values.valorRecuperado)}</td>
-                                            <td className="px-6 py-4 text-gray-900">{formatCurrency(values.saldoRemanescente)}</td>
+                                            <td className="px-6 py-4 text-text-primary">{formatCurrency(values.valorOriginal)}</td>
+                                            <td className="px-6 py-4 text-status-green">{formatCurrency(values.valorRecuperado)}</td>
+                                            <td className="px-6 py-4 text-text-primary">{formatCurrency(values.saldoRemanescente)}</td>
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center gap-2">
-                                                    <div className="flex-1 bg-gray-200 rounded-full h-2 overflow-hidden">
+                                                    <div className="flex-1 bg-light-400 rounded-full h-2 overflow-hidden">
                                                         <div
-                                                            className="bg-blue-600 h-full transition-all"
+                                                            className="bg-brand h-full transition-all"
                                                             style={{ width: `${Math.min(values.percentualPago, 100)}%` }}
                                                         />
                                                     </div>
-                                                    <span className="text-xs text-gray-600 min-w-[45px]">
+                                                    <span className="text-caption text-text-secondary min-w-[45px]">
                                                         {values.percentualPago.toFixed(1)}%
                                                     </span>
                                                 </div>
@@ -149,7 +149,7 @@ export function NegotiationTable({
                                                 <div className="flex items-center justify-center gap-2">
                                                     <button
                                                         onClick={() => onViewCustomer(negotiation.customerId)}
-                                                        className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg"
+                                                        className="p-2 text-brand hover:bg-brand/10 rounded-sm"
                                                         title="Ver Perfil"
                                                     >
                                                         <Eye className="w-4 h-4" />
@@ -157,7 +157,7 @@ export function NegotiationTable({
                                                     {onViewPaymentLinks && (
                                                         <button
                                                             onClick={() => onViewPaymentLinks(negotiation.customerId, negotiation.id)}
-                                                            className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg"
+                                                            className="p-2 text-brand hover:bg-brand/10 rounded-sm"
                                                             title="Ver Links"
                                                         >
                                                             <Link className="w-4 h-4" />
@@ -166,7 +166,7 @@ export function NegotiationTable({
                                                     {onDelete && (
                                                         <button
                                                             onClick={() => onDelete(negotiation)}
-                                                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
                                                             title="Descartar negociação"
                                                         >
                                                             <Trash2 className="w-4 h-4" />
@@ -175,7 +175,7 @@ export function NegotiationTable({
                                                     {onRestore && (
                                                         <button
                                                             onClick={() => onRestore(negotiation)}
-                                                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg"
+                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
                                                             title="Restaurar negociação"
                                                         >
                                                             <RotateCcw className="w-4 h-4" />
@@ -184,7 +184,7 @@ export function NegotiationTable({
                                                     {negotiation.discountApprovalStatus === 'PENDING' && onApproveDiscount && (
                                                         <button
                                                             onClick={() => onApproveDiscount(negotiation)}
-                                                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg"
+                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
                                                             title="Aprovar desconto"
                                                         >
                                                             <Check className="w-4 h-4" />
@@ -193,7 +193,7 @@ export function NegotiationTable({
                                                     {negotiation.discountApprovalStatus === 'PENDING' && onRejectDiscount && (
                                                         <button
                                                             onClick={() => onRejectDiscount(negotiation)}
-                                                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
                                                             title="Rejeitar desconto"
                                                         >
                                                             <XIcon className="w-4 h-4" />
@@ -215,7 +215,7 @@ export function NegotiationTable({
                     <button
                         onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                         disabled={currentPage === 1}
-                        className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <ChevronLeft className="w-5 h-5" />
                     </button>
@@ -234,10 +234,10 @@ export function NegotiationTable({
                             <button
                                 key={pageNum}
                                 onClick={() => onPageChange(pageNum)}
-                                className={`px-4 py-2 border-2 rounded-lg ${
+                                className={`px-4 py-2 border-2 rounded-sm ${
                                     currentPage === pageNum
-                                        ? 'bg-[#0066ff] text-white border-[#0066ff]'
-                                        : 'border-gray-300 hover:bg-gray-50 text-gray-700'
+                                        ? 'bg-black text-white border-black'
+                                        : 'border-light-400 hover:bg-light-200 text-text-primary'
                                 }`}
                             >
                                 {pageNum}
@@ -247,7 +247,7 @@ export function NegotiationTable({
                     <button
                         onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
                         disabled={currentPage === totalPages}
-                        className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <ChevronRight className="w-5 h-5" />
                     </button>

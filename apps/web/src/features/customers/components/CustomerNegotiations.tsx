@@ -83,9 +83,9 @@ export function CustomerNegotiations({
     const [openNegotiationId, setOpenNegotiationId] = useState<string | undefined>(undefined);
 
     return (
-        <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
+        <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
             <div className="p-6 border-b flex items-center justify-between">
-                <h2 className="text-gray-900">Negociações</h2>
+                <h2 className="text-text-primary">Negociações</h2>
                 {negotiations.length > 0 && (
                     <Button variant="primary" icon={Plus} onClick={onCreateNegotiation}>
                         Nova Negociação
@@ -94,9 +94,9 @@ export function CustomerNegotiations({
             </div>
 
             {negotiations.length === 0 ? (
-                <div className="p-8 text-center text-gray-500">
+                <div className="p-8 text-center text-text-secondary">
                     {lockedByOther ? (
-                        <p className="text-red-500">
+                        <p className="text-status-red">
                             Em negociação por <strong>{lockedByName}</strong>
                         </p>
                     ) : (
@@ -124,11 +124,11 @@ export function CustomerNegotiations({
 
                         return (
                             <AccordionItem key={negotiation.id} value={negotiation.id}>
-                                <div className="flex items-center hover:bg-gray-50 transition-colors">
+                                <div className="flex items-center hover:bg-light-200 transition-colors">
                                     <AccordionTrigger className="flex-1 px-6 py-4 hover:no-underline">
                                         <div className="flex-1 grid grid-cols-6 gap-4 text-left w-full">
                                             <div>
-                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Status Atual</p>
+                                                <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Status Atual</p>
                                                 <div className="flex flex-col gap-1">
                                                     <Badge variant={getNegotiationStatusVariant(negotiation.status)} className="w-fit">
                                                         {getNegotiationStatusLabel(negotiation.status)}
@@ -139,12 +139,12 @@ export function CustomerNegotiations({
                                                 </div>
                                             </div>
                                             <div>
-                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Data da Negociação</p>
-                                                <p className="text-gray-900">{formatDate(negotiation.createdAt)}</p>
+                                                <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Data da Negociação</p>
+                                                <p className="text-text-primary">{formatDate(negotiation.createdAt)}</p>
                                             </div>
                                             <div>
-                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Desconto</p>
-                                                <p className="text-gray-900">
+                                                <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Desconto</p>
+                                                <p className="text-text-primary">
                                                     {negotiation.discountPercent
                                                         ? `${negotiation.discountPercent.toFixed(1)}%`
                                                         : negotiation.discountAmount
@@ -153,22 +153,22 @@ export function CustomerNegotiations({
                                                 </p>
                                             </div>
                                             <div>
-                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor Original da Dívida</p>
-                                                <p className="text-gray-900">{formatCurrency(negotiation.originalAmount)}</p>
+                                                <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Valor Original da Dívida</p>
+                                                <p className="text-text-primary">{formatCurrency(negotiation.originalAmount)}</p>
                                             </div>
                                             <div>
-                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor Já Recuperado</p>
-                                                <p className="text-green-600">{formatCurrency(negotiation.amountRecovered || 0)}</p>
+                                                <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Valor Já Recuperado</p>
+                                                <p className="text-status-green">{formatCurrency(negotiation.amountRecovered || 0)}</p>
                                             </div>
                                             <div>
-                                                <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Saldo Remanescente</p>
-                                                <p className="text-red-600">{formatCurrency(negotiation.remainingBalance ?? negotiation.proposedAmount)}</p>
+                                                <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Saldo Remanescente</p>
+                                                <p className="text-status-red">{formatCurrency(negotiation.remainingBalance ?? negotiation.proposedAmount)}</p>
                                             </div>
                                         </div>
                                     </AccordionTrigger>
                                     <button
                                         onClick={(e) => { e.stopPropagation(); onShowPaymentLinks(negotiation.id); }}
-                                        className="inline-flex items-center gap-2 px-4 py-2 mr-4 text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-sm cursor-pointer flex-shrink-0"
+                                        className="inline-flex items-center gap-2 px-4 py-2 mr-4 text-text-primary hover:bg-light-200 rounded-sm transition-colors text-body-md cursor-pointer flex-shrink-0"
                                     >
                                         <LinkIcon className="w-5 h-5" />
                                         Links
@@ -178,26 +178,26 @@ export function CustomerNegotiations({
                                 <AccordionContent className="px-6">
                                     {/* Cobranças: Aluno -> Negociação -> Cobranças (parcelas/boletos gerados) */}
                                     <div className="mb-4">
-                                        <p className="text-[#808080] text-[10px] font-normal mb-2 uppercase tracking-wide">Cobranças</p>
+                                        <p className="text-text-secondary text-label mb-2 uppercase tracking-wide">Cobranças</p>
                                         {paymentPlan.length === 0 ? (
-                                            <p className="text-gray-400 text-sm">Nenhuma cobrança gerada para esta negociação.</p>
+                                            <p className="text-text-secondary text-body-md">Nenhuma cobrança gerada para esta negociação.</p>
                                         ) : (
-                                            <div className="border border-gray-200 rounded-md overflow-hidden">
-                                                <table className="w-full text-sm">
-                                                    <thead className="bg-white border-b border-gray-200">
+                                            <div className="border border-light-400 rounded-sm overflow-hidden">
+                                                <table className="w-full text-body-md">
+                                                    <thead className="bg-white border-b border-light-400">
                                                         <tr>
-                                                            <th className="px-4 py-2 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Parcela</th>
-                                                            <th className="px-4 py-2 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencimento</th>
-                                                            <th className="px-4 py-2 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
-                                                            <th className="px-4 py-2 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
+                                                            <th className="px-4 py-2 text-left text-text-secondary text-label-bold uppercase tracking-wider">Parcela</th>
+                                                            <th className="px-4 py-2 text-left text-text-secondary text-label-bold uppercase tracking-wider">Vencimento</th>
+                                                            <th className="px-4 py-2 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor</th>
+                                                            <th className="px-4 py-2 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
                                                         </tr>
                                                     </thead>
-                                                    <tbody className="divide-y divide-gray-100">
+                                                    <tbody className="divide-y divide-light-400">
                                                         {paymentPlan.map(charge => (
                                                             <tr key={charge.id}>
-                                                                <td className="px-4 py-2 text-gray-900">{charge.sequenceNumber}</td>
-                                                                <td className="px-4 py-2 text-gray-900">{formatDate(charge.dueDate)}</td>
-                                                                <td className="px-4 py-2 text-gray-900">{formatCurrency(charge.amount)}</td>
+                                                                <td className="px-4 py-2 text-text-primary">{charge.sequenceNumber}</td>
+                                                                <td className="px-4 py-2 text-text-primary">{formatDate(charge.dueDate)}</td>
+                                                                <td className="px-4 py-2 text-text-primary">{formatCurrency(charge.amount)}</td>
                                                                 <td className="px-4 py-2">
                                                                     <Badge variant={getChargeStatusVariant(charge.status)}>
                                                                         {getChargeStatusLabel(charge.status)}
@@ -214,26 +214,26 @@ export function CustomerNegotiations({
                                     <div className="flex items-center flex-wrap gap-3">
                                         {receipt ? (
                                             <button
-                                                className="inline-flex items-center gap-2 px-4 py-2 text-blue-600 hover:bg-blue-50 rounded-md text-sm"
+                                                className="inline-flex items-center gap-2 px-4 py-2 text-brand hover:bg-brand/10 rounded-sm text-body-md"
                                                 onClick={() => onViewReceipt(receipt.id)}
                                             >
                                                 <Eye className="w-4 h-4" /> Ver Comprovante
                                             </button>
                                         ) : (
                                             <button
-                                                className="inline-flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-md text-sm"
+                                                className="inline-flex items-center gap-2 px-4 py-2 text-text-primary hover:bg-light-200 rounded-sm text-body-md"
                                                 onClick={() => onUploadReceipt(negotiation.id)}
                                             >
                                                 <Upload className="w-4 h-4" /> Upload de Comprovante
                                             </button>
                                         )}
                                         {isConcluded ? (
-                                            <span className="text-green-600 text-sm inline-flex items-center gap-1">
+                                            <span className="text-status-green text-body-md inline-flex items-center gap-1">
                                                 <CheckCircle className="w-4 h-4" /> Concluída
                                             </span>
                                         ) : (
                                             <button
-                                                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm text-green-600 hover:bg-green-50 disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                                                className="inline-flex items-center gap-2 px-4 py-2 rounded-sm text-body-md text-black hover:bg-light-200 disabled:text-text-secondary disabled:hover:bg-transparent disabled:cursor-not-allowed"
                                                 onClick={() => onManualApproval(negotiation.id)}
                                                 disabled={!hasReceipt}
                                                 title={hasReceipt ? undefined : 'Anexe o comprovante antes de aprovar manualmente'}
@@ -242,13 +242,13 @@ export function CustomerNegotiations({
                                             </button>
                                         )}
                                         {!isConcluded && !hasReceipt && (
-                                            <span className="text-gray-400 text-xs">
+                                            <span className="text-text-secondary text-caption">
                                                 Anexe o comprovante para habilitar a aprovação manual
                                             </span>
                                         )}
                                         {canArchive && (
                                             <button
-                                                className="inline-flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-100 rounded-md text-sm"
+                                                className="inline-flex items-center gap-2 px-4 py-2 text-text-secondary hover:bg-light-200 rounded-sm text-body-md"
                                                 onClick={() => onArchiveNegotiation(negotiation.id)}
                                             >
                                                 <Archive className="w-4 h-4" /> Arquivar Negociação

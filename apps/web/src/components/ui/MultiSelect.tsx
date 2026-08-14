@@ -65,45 +65,45 @@ export function MultiSelect({ label, options, selectedValues, onChange, placehol
                     setIsFocused(true);
                 }}
                 className={`
-          relative w-full h-12 px-4 border-2 rounded-md bg-white cursor-pointer
+          relative w-full h-12 px-4 border-2 rounded-sm bg-white cursor-pointer
           flex items-center justify-between gap-2
           transition-all duration-200
-          ${isOpen || isFocused ? 'border-[#0066ff]' : 'border-gray-300'}
+          ${isOpen || isFocused ? 'border-[#0066ff]' : 'border-light-400'}
         `}
             >
                 <div className="flex flex-wrap gap-1 flex-1 overflow-hidden">
                     {selectedValues.length === 0 ? (
                         <span className="text-transparent">{placeholder || 'Selecione...'}</span>
                     ) : selectedValues.length === 1 ? (
-                        <span className="text-gray-900 truncate">{selectedValues[0]}</span>
+                        <span className="text-text-primary truncate">{selectedValues[0]}</span>
                     ) : (
-                        <span className="text-gray-900">
+                        <span className="text-text-primary">
                             {selectedValues.length} selecionado(s)
                         </span>
                     )}
                 </div>
-                <ChevronDown className={`w-4 h-4 text-gray-600 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 text-text-secondary transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
             </div>
 
             <label
                 className={`
           absolute left-3 transition-all duration-200 pointer-events-none
           ${isLabelFloating
-                        ? '-top-2.5 text-xs px-1 bg-white'
-                        : 'top-1/2 -translate-y-1/2 text-base'
+                        ? '-top-2.5 text-caption px-1 bg-white'
+                        : 'top-1/2 -translate-y-1/2 text-body-lg'
                     }
-          ${isOpen || isFocused ? 'text-[#0066ff]' : 'text-gray-600'}
+          ${isOpen || isFocused ? 'text-brand' : 'text-text-secondary'}
         `}
             >
                 {label}
             </label>
 
             {isOpen && (
-                <div className="absolute z-20 mt-1 w-full bg-white border border-gray-300 rounded-md shadow-lg">
+                <div className="absolute z-20 mt-1 w-full bg-white border border-light-400 rounded-sm shadow-lg">
                     {searchable && (
-                        <div className="p-2 border-b border-gray-200 sticky top-0 bg-white">
+                        <div className="p-2 border-b border-light-400 sticky top-0 bg-white">
                             <div className="relative">
-                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-secondary" />
                                 <input
                                     ref={searchRef}
                                     type="text"
@@ -111,28 +111,28 @@ export function MultiSelect({ label, options, selectedValues, onChange, placehol
                                     onChange={(e) => setSearch(e.target.value)}
                                     onClick={(e) => e.stopPropagation()}
                                     placeholder="Buscar..."
-                                    className="w-full h-8 pl-7 pr-3 text-sm border border-gray-300 rounded focus:outline-none focus:border-[#0066ff]"
+                                    className="w-full h-8 pl-7 pr-3 text-body-md border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff]"
                                 />
                             </div>
                         </div>
                     )}
                     <div className="max-h-52 overflow-y-auto">
                     {filteredOptions.length === 0 ? (
-                        <div className="px-3 py-2 text-sm text-gray-500">Nenhum resultado</div>
+                        <div className="px-3 py-2 text-body-md text-text-secondary">Nenhum resultado</div>
                     ) : filteredOptions.map(option => (
                         <div
                             key={option}
                             onClick={() => toggleOption(option)}
-                            className={`px-3 py-2 cursor-pointer hover:bg-gray-50 flex items-center gap-2 ${selectedValues.includes(option) ? 'bg-blue-50' : ''
+                            className={`px-3 py-2 cursor-pointer hover:bg-light-200 flex items-center gap-2 ${selectedValues.includes(option) ? 'bg-brand/10' : ''
                                 }`}
                         >
                             <input
                                 type="checkbox"
                                 checked={selectedValues.includes(option)}
                                 onChange={() => { }}
-                                className="w-4 h-4 text-[#0066ff] bg-white border-gray-300 rounded focus:ring-[#0066ff] accent-[#0066ff]"
+                                className="w-4 h-4 text-brand bg-white border-light-400 rounded-xs focus:ring-[#0066ff] accent-[#0066ff]"
                             />
-                            <span className="text-gray-900">{option}</span>
+                            <span className="text-text-primary">{option}</span>
                         </div>
                     ))}
                     </div>

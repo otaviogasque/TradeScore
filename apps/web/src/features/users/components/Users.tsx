@@ -207,41 +207,41 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const canEditPermissions = currentUser.role === 'dev' || currentUser.role === 'admin';
 
     return (
-        <div className="p-8 bg-[#f5f5f5] min-h-screen">
+        <div className="p-8 bg-light-200 min-h-screen">
             {/* Header */}
             <div className="mb-6">
-                <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Usuários</h1>
-                <p className="text-gray-600">Gestão de equipe e permissões</p>
+                <h1 className="text-black text-heading-xl mb-2">Usuários</h1>
+                <p className="text-text-secondary">Gestão de equipe e permissões</p>
             </div>
 
             {/* Search */}
             <div className="mb-4 relative max-w-sm">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
                 <input
                     type="text"
                     placeholder="Buscar por nome, e-mail ou time..."
                     value={search}
                     onChange={(e) => handleSearchChange(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border-2 border-gray-300 rounded-lg bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
+                    className="w-full pl-9 pr-4 py-2 border-2 border-light-400 rounded-sm bg-white text-body-md text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
                 />
             </div>
 
             {/* Pagination Info and Controls */}
             <div className="mb-4 flex items-center justify-between">
-                <p className="text-gray-600">
-                    Exibindo <span className="font-semibold text-gray-900">{currentItems.length}</span> de <span className="font-semibold text-gray-900">{total}</span> resultado(s)
+                <p className="text-text-secondary">
+                    Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de <span className="text-body-md-semi text-text-primary">{total}</span> resultado(s)
                 </p>
 
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <label className="text-gray-600 text-sm">Itens por página:</label>
+                        <label className="text-text-secondary text-body-md">Itens por página:</label>
                         <select
                             value={itemsPerPage}
                             onChange={(e) => {
                                 setItemsPerPage(Number(e.target.value));
                                 setCurrentPage(1);
                             }}
-                            className="px-3 py-1.5 border-2 border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                            className="px-3 py-1.5 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >
                             <option value={10}>10</option>
                             <option value={25}>25</option>
@@ -255,7 +255,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                                 disabled={currentPage === 1}
-                                className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
@@ -276,9 +276,9 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                     <button
                                         key={pageNum}
                                         onClick={() => setCurrentPage(pageNum)}
-                                        className={`px-4 py-2 border-2 rounded-lg ${currentPage === pageNum
-                                                ? 'bg-[#0066ff] text-white border-[#0066ff]'
-                                                : 'border-gray-300 hover:bg-gray-50 text-gray-700'
+                                        className={`px-4 py-2 border-2 rounded-sm ${currentPage === pageNum
+                                                ? 'bg-black text-white border-black'
+                                                : 'border-light-400 hover:bg-light-200 text-text-primary'
                                             }`}
                                     >
                                         {pageNum}
@@ -289,7 +289,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
                                 disabled={currentPage === totalPages}
-                                className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronRight className="w-5 h-5" />
                             </button>
@@ -299,32 +299,32 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
             </div>
 
             {/* Users Table */}
-            <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
-                <table className="w-full text-sm">
-                    <thead className="bg-white border-b border-gray-200">
+            <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
+                <table className="w-full text-body-md">
+                    <thead className="bg-white border-b border-light-400">
                         <tr>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nome</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">E-mail</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Time</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Função</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Criado em</th>
-                            <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Ações</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nome</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">E-mail</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Time</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Função</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Criado em</th>
+                            <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200">
+                    <tbody className="divide-y divide-light-400">
                         {currentItems.map(user => (
-                            <tr key={user.id} className="hover:bg-gray-50">
-                                <td className="px-6 py-4 text-gray-900">{user.name}</td>
-                                <td className="px-6 py-4 text-gray-900">{user.email}</td>
-                                <td className="px-6 py-4 text-gray-900">{user.department || '-'}</td>
-                                <td className="px-6 py-4 text-gray-900">{getRoleLabel(user.role)}</td>
+                            <tr key={user.id} className="hover:bg-light-200">
+                                <td className="px-6 py-4 text-text-primary">{user.name}</td>
+                                <td className="px-6 py-4 text-text-primary">{user.email}</td>
+                                <td className="px-6 py-4 text-text-primary">{user.department || '-'}</td>
+                                <td className="px-6 py-4 text-text-primary">{getRoleLabel(user.role)}</td>
                                 <td className="px-6 py-4">
                                     <Badge variant={user.status === 'INACTIVE' ? 'danger' : 'success'}>
                                         {user.status === 'INACTIVE' ? 'Inativo' : 'Ativo'}
                                     </Badge>
                                 </td>
-                                <td className="px-6 py-4 text-gray-500 text-sm">
+                                <td className="px-6 py-4 text-text-secondary text-body-md">
                                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '-'}
                                 </td>
                                 <td className="px-6 py-4">
@@ -334,7 +334,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                     {(canEditInModule(currentUser.role, 'users') || user.id === currentUser.id) && (
                                         <button
                                             onClick={() => handleEdit(user)}
-                                            className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
+                                            className="px-3 py-2 text-brand hover:bg-brand/10 rounded-sm uppercase text-body-md transition-colors"
                                         >
                                             Editar
                                         </button>
@@ -349,9 +349,9 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
             {/* Edit Modal */}
             {showModal && editingUser && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowModal(false); }}>
-                    <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+                    <div className="bg-white rounded-sm shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
                         <div className="p-8">
-                            <h2 className="text-gray-900 mb-6">Editar Usuário</h2>
+                            <h2 className="text-text-primary mb-6">Editar Usuário</h2>
 
                             <form onSubmit={handleSubmit} className="space-y-6" noValidate>
                                 <div className="grid grid-cols-2 gap-4">
@@ -431,11 +431,11 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                 </div>
 
                                 {/* Permissions section */}
-                                <div className="border border-gray-200 rounded-lg p-4">
+                                <div className="border border-light-400 rounded-sm p-4">
                                     <div className="flex items-center gap-2 mb-3">
-                                        <Shield className="w-4 h-4 text-gray-500" />
-                                        <span className="text-sm font-medium text-gray-700">Permissões do Perfil</span>
-                                        <span className="text-xs text-gray-400">
+                                        <Shield className="w-4 h-4 text-text-secondary" />
+                                        <span className="text-body-md text-text-primary">Permissões do Perfil</span>
+                                        <span className="text-caption text-text-secondary">
                                             {canEditPermissions
                                                 ? '(exceção individual — sobrescreve o padrão do perfil)'
                                                 : '(definidas pelo perfil selecionado)'}
@@ -450,7 +450,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                             return (
                                                 <label
                                                     key={key}
-                                                    className={`flex items-center gap-2 text-sm text-gray-600 ${canEditPermissions ? 'cursor-pointer' : 'cursor-default'}`}
+                                                    className={`flex items-center gap-2 text-body-md text-text-secondary ${canEditPermissions ? 'cursor-pointer' : 'cursor-default'}`}
                                                 >
                                                     <input
                                                         type="checkbox"
@@ -460,7 +460,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                                             setFormData(p => ({ ...p, permissions: { ...p.permissions, [key]: e.target.checked } }));
                                                             setTouchedPermissions(prev => new Set(prev).add(key));
                                                         } : undefined}
-                                                        className={`rounded text-[#0066ff] ${canEditPermissions ? '' : 'cursor-default'}`}
+                                                        className={`rounded-sm text-brand ${canEditPermissions ? '' : 'cursor-default'}`}
                                                     />
                                                     {label}
                                                 </label>
@@ -471,7 +471,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
 
                                 {/* Commission rate section — só DEV/ADMIN, mesma checagem do backend */}
                                 {canEditPermissions && (
-                                    <div className="border border-gray-200 rounded-lg p-4">
+                                    <div className="border border-light-400 rounded-sm p-4">
                                         <FloatingLabelInput
                                             label="Taxa de comissão individual (%)"
                                             type="number"
@@ -486,25 +486,25 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                 )}
 
                                 {/* Status section */}
-                                <div className="border border-gray-200 rounded-lg p-4 space-y-3">
-                                    <span className="text-sm font-medium text-gray-700">Status</span>
-                                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                                <div className="border border-light-400 rounded-sm p-4 space-y-3">
+                                    <span className="text-body-md text-text-primary">Status</span>
+                                    <label className="flex items-center gap-2 text-body-md text-text-primary cursor-pointer">
                                         <input
                                             type="checkbox"
                                             checked={formData.isActive}
                                             onChange={(e) => setFormData(p => ({ ...p, isActive: e.target.checked }))}
-                                            className="rounded text-[#0066ff]"
+                                            className="rounded-xs text-brand"
                                         />
                                         Usuário Ativo
                                     </label>
                                     <div className="grid grid-cols-2 gap-4 pt-1">
                                         <div>
-                                            <p className="text-xs text-gray-400">Data de Criação</p>
-                                            <p className="text-sm text-gray-700">{editingUser.createdAt ? new Date(editingUser.createdAt).toLocaleString('pt-BR') : '-'}</p>
+                                            <p className="text-caption text-text-secondary">Data de Criação</p>
+                                            <p className="text-body-md text-text-primary">{editingUser.createdAt ? new Date(editingUser.createdAt).toLocaleString('pt-BR') : '-'}</p>
                                         </div>
                                         <div>
-                                            <p className="text-xs text-gray-400">Última Atualização</p>
-                                            <p className="text-sm text-gray-700">{editingUser.updatedAt ? new Date(editingUser.updatedAt).toLocaleString('pt-BR') : '-'}</p>
+                                            <p className="text-caption text-text-secondary">Última Atualização</p>
+                                            <p className="text-body-md text-text-primary">{editingUser.updatedAt ? new Date(editingUser.updatedAt).toLocaleString('pt-BR') : '-'}</p>
                                         </div>
                                     </div>
                                 </div>

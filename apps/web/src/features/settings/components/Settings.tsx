@@ -142,7 +142,7 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
     if (isLoading) {
         return (
             <div className="flex items-center justify-center h-64">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand" />
             </div>
         );
     }
@@ -152,12 +152,12 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
     return (
         <div className="p-6 max-w-2xl mx-auto">
             <div className="flex items-center gap-3 mb-6">
-                <SettingsIcon className="w-6 h-6 text-blue-600" />
-                <h1 className="text-[28px] md:text-[36px] font-bold text-black">Configurações</h1>
+                <SettingsIcon className="w-6 h-6 text-brand" />
+                <h1 className="text-heading-xl text-black">Configurações</h1>
             </div>
 
-            <div className="bg-white rounded-lg border-2 border-gray-300 p-6 space-y-5 mb-6">
-                <h2 className="text-[#808080] text-[10px] font-normal uppercase tracking-wide">Dados da Empresa</h2>
+            <div className="bg-white rounded-sm border-2 border-light-400 p-6 space-y-5 mb-6">
+                <h2 className="text-text-secondary text-label uppercase tracking-wide">Dados da Empresa</h2>
                 {PREDEFINED_KEYS.map(({ key, label, help }) => (
                     <div key={key}>
                         <FloatingLabelInput
@@ -165,14 +165,14 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                             value={getValue(key)}
                             onChange={e => handleChange(key, e.target.value)}
                         />
-                        {help && <p className="text-xs text-gray-500 mt-1.5">{help}</p>}
+                        {help && <p className="text-caption text-text-secondary mt-1.5">{help}</p>}
                     </div>
                 ))}
             </div>
 
-            <div className="bg-white rounded-lg border-2 border-gray-300 p-6 space-y-5 mb-6">
-                <h2 className="text-[#808080] text-[10px] font-normal uppercase tracking-wide">Multa e Juros por Atraso</h2>
-                <p className="text-sm text-gray-500 -mt-3">
+            <div className="bg-white rounded-sm border-2 border-light-400 p-6 space-y-5 mb-6">
+                <h2 className="text-text-secondary text-label uppercase tracking-wide">Multa e Juros por Atraso</h2>
+                <p className="text-body-md text-text-secondary -mt-3">
                     Aplicados ao valor em aberto de parcelas vencidas (juros pro-rata por dia de atraso). Deixe em branco para não aplicar acréscimo.
                 </p>
                 {LATE_FEE_KEYS.map(({ key, label }) => (
@@ -185,8 +185,8 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                 ))}
 
                 <div>
-                    <h3 className="text-sm font-medium text-gray-700 mb-1">Juros por Faixa de Tempo em Atraso</h3>
-                    <p className="text-sm text-gray-500 mb-3">
+                    <h3 className="text-body-md text-text-primary mb-1">Juros por Faixa de Tempo em Atraso</h3>
+                    <p className="text-body-md text-text-secondary mb-3">
                         Cada faixa cobra sua taxa mensal só sobre os dias de atraso que caem nela — sem compor entre faixas. A última faixa não tem teto de dias.
                     </p>
                     <div className="space-y-2">
@@ -194,9 +194,9 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                             const isLast = index === tiers.length - 1;
                             return (
                                 <div key={index} className="flex items-center gap-2">
-                                    <span className="text-sm text-gray-500 whitespace-nowrap">Até</span>
+                                    <span className="text-body-md text-text-secondary whitespace-nowrap">Até</span>
                                     {isLast ? (
-                                        <span className="w-24 text-sm text-gray-500 italic">sem limite</span>
+                                        <span className="w-24 text-body-md text-text-secondary italic">sem limite</span>
                                     ) : (
                                         <input
                                             type="number"
@@ -204,10 +204,10 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                                             value={tier.maxDays}
                                             onChange={e => handleTierMaxDaysChange(index, e.target.value)}
                                             placeholder="dias"
-                                            className="w-24 h-10 px-3 border-2 border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:border-[#0066ff] transition-colors"
+                                            className="w-24 h-10 px-3 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:border-[#0066ff] transition-colors"
                                         />
                                     )}
-                                    <span className="text-sm text-gray-500 whitespace-nowrap">dias em atraso:</span>
+                                    <span className="text-body-md text-text-secondary whitespace-nowrap">dias em atraso:</span>
                                     <input
                                         type="number"
                                         min="0"
@@ -216,14 +216,14 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                                         value={tier.monthlyRate}
                                         onChange={e => handleTierRateChange(index, e.target.value)}
                                         placeholder="% ao mês"
-                                        className="w-28 h-10 px-3 border-2 border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:border-[#0066ff] transition-colors"
+                                        className="w-28 h-10 px-3 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:border-[#0066ff] transition-colors"
                                     />
-                                    <span className="text-sm text-gray-500">% ao mês</span>
+                                    <span className="text-body-md text-text-secondary">% ao mês</span>
                                     <button
                                         type="button"
                                         onClick={() => removeTier(index)}
                                         disabled={tiers.length <= 1}
-                                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-gray-400"
+                                        className="p-2 text-text-secondary hover:text-black hover:bg-light-200 rounded-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-secondary"
                                         title="Remover faixa"
                                     >
                                         <Trash2 className="w-4 h-4" />

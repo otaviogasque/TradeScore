@@ -20,7 +20,7 @@ export function Card({ children, className = '', padding = 'md', hoverable = fal
   return (
     <div 
       className={`
-        bg-white rounded-lg border-2 border-gray-300
+        bg-white rounded-sm border-2 border-light-400
         ${paddingClasses[padding]}
         ${className}
       `.trim().replace(/\s+/g, ' ')}
@@ -41,8 +41,8 @@ export function CardHeader({ title, subtitle, action, className = '' }: CardHead
   return (
     <div className={`flex items-start justify-between mb-6 ${className}`}>
       <div>
-        <h2 className="text-gray-900 text-lg">{title}</h2>
-        {subtitle && <p className="text-gray-500 text-sm mt-1">{subtitle}</p>}
+        <h2 className="text-text-primary text-title-md">{title}</h2>
+        {subtitle && <p className="text-text-secondary text-body-md mt-1">{subtitle}</p>}
       </div>
       {action && <div className="flex-shrink-0 ml-4">{action}</div>}
     </div>
@@ -57,7 +57,7 @@ interface CardSectionProps {
 
 export function CardSection({ children, className = '', noDivider = false }: CardSectionProps) {
   return (
-    <div className={`${!noDivider ? 'border-t border-gray-100 pt-6 mt-6' : ''} ${className}`}>
+    <div className={`${!noDivider ? 'border-t border-light-400 pt-6 mt-6' : ''} ${className}`}>
       {children}
     </div>
   );

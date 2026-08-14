@@ -548,25 +548,25 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   return (
-    <div className="p-8 bg-[#f5f5f5] min-h-screen">
+    <div className="p-8 bg-light-200 min-h-screen">
       <div className="mb-6">
         <div className="flex items-center gap-3 mb-4">
-          <button onClick={onBack} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+          <button onClick={onBack} className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-black text-[28px] md:text-[36px] font-bold">Criar Negociação</h1>
-            <p className="text-gray-600 text-lg mt-1">Cliente: <span className="font-semibold text-gray-900">{customer.name}</span></p>
+            <h1 className="text-black text-heading-xl">Criar Negociação</h1>
+            <p className="text-text-secondary text-title-md mt-1">Cliente: <span className="text-body-md-semi text-text-primary">{customer.name}</span></p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
-        <h2 className="text-gray-900 mb-4">Parcelas a Negociar</h2>
+      <div className="bg-white rounded-sm border-2 border-light-400 p-6 mb-6">
+        <h2 className="text-text-primary mb-4">Parcelas a Negociar</h2>
         {openInstallments.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-white border-b border-gray-200">
+            <table className="w-full text-body-md">
+              <thead className="bg-white border-b border-light-400">
                 <tr>
                   <th className="px-4 py-3 text-left">
                     <input
@@ -575,15 +575,15 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       onChange={toggleAllInstallments}
                     />
                   </th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nº Parcela</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Vencimento</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nº Parcela</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Vencimento</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y divide-light-400">
                 {openInstallments.map((installment) => (
-                  <tr key={installment.id} className="hover:bg-gray-50">
+                  <tr key={installment.id} className="hover:bg-light-200">
                     <td className="px-4 py-3">
                       <input
                         type="checkbox"
@@ -591,52 +591,52 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         onChange={() => toggleInstallment(installment.id)}
                       />
                     </td>
-                    <td className="px-4 py-3 text-gray-900">{installment.sequenceNumber}</td>
-                    <td className="px-4 py-3 text-gray-900">{formatDate(installment.dueDate)}</td>
+                    <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber}</td>
+                    <td className="px-4 py-3 text-text-primary">{formatDate(installment.dueDate)}</td>
                     <td className="px-4 py-3">
                       <Badge variant={installment.status === 'OVERDUE' ? 'danger' : 'warning'}>
                         {installment.status === 'OVERDUE' ? 'Vencida' : 'Pendente'}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.amount ?? 0)}</td>
+                    <td className="px-4 py-3 text-text-primary">{formatCurrency(installment.amount ?? 0)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <p className="text-gray-500 text-center py-8">Este cliente não tem parcelas em aberto para negociar.</p>
+          <p className="text-text-secondary text-center py-8">Este cliente não tem parcelas em aberto para negociar.</p>
         )}
       </div>
 
-      <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
-        <h2 className="text-gray-900 mb-4">Resumo da Dívida Atual</h2>
+      <div className="bg-white rounded-sm border-2 border-light-400 p-6 mb-6">
+        <h2 className="text-text-primary mb-4">Resumo da Dívida Atual</h2>
         <div className="grid grid-cols-4 gap-6">
           <div>
-            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor Total da Dívida</p>
-            <p className="text-red-600 text-2xl">{formatMoney(toDisplay(currentDebt, summaryCurrency), summaryCurrency)}</p>
+            <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Valor Total da Dívida</p>
+            <p className="text-status-red text-title-lg">{formatMoney(toDisplay(currentDebt, summaryCurrency), summaryCurrency)}</p>
           </div>
           <div>
-            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Desconto Aplicado</p>
-            <p className="text-green-600 text-2xl">{formatMoney(toDisplay(descontoAplicado, summaryCurrency), summaryCurrency)}</p>
+            <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Desconto Aplicado</p>
+            <p className="text-status-green text-title-lg">{formatMoney(toDisplay(descontoAplicado, summaryCurrency), summaryCurrency)}</p>
             {descontoPercentual > 0 && (
-              <p className="text-gray-600 text-sm">({descontoPercentual.toFixed(1)}%)</p>
+              <p className="text-text-secondary text-body-md">({descontoPercentual.toFixed(1)}%)</p>
             )}
           </div>
           <div>
-            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor para Pagamento</p>
-            <p className="text-blue-600 text-2xl">{formatMoney(toDisplay(totalNegociado, summaryCurrency), summaryCurrency)}</p>
+            <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Valor para Pagamento</p>
+            <p className="text-brand text-title-lg">{formatMoney(toDisplay(totalNegociado, summaryCurrency), summaryCurrency)}</p>
           </div>
           <div>
-            <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Total de Parcelas</p>
-            <p className="text-gray-900 text-2xl">{paymentSimulations.reduce((sum, sim) => sum + sim.installments, 0)}</p>
+            <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Total de Parcelas</p>
+            <p className="text-text-primary text-title-lg">{paymentSimulations.reduce((sum, sim) => sum + sim.installments, 0)}</p>
           </div>
         </div>
       </div>
 
       {campaigns.length > 0 && (
-        <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
-          <h2 className="text-gray-900 mb-4">Campanha (opcional)</h2>
+        <div className="bg-white rounded-sm border-2 border-light-400 p-6 mb-6">
+          <h2 className="text-text-primary mb-4">Campanha (opcional)</h2>
           <div className="max-w-sm">
             <FloatingLabelSelect
               label="Campanha com condição especial"
@@ -652,9 +652,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         </div>
       )}
 
-      <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mb-6">
+      <div className="bg-white rounded-sm border-2 border-light-400 p-6 mb-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-gray-900">Formas de Pagamento</h2>
+          <h2 className="text-text-primary">Formas de Pagamento</h2>
           <Button variant="primary" icon={Plus} onClick={() => setShowAddPaymentMethodModal(true)} disabled={availablePaymentMethods.length === 0}>
             Adicionar Forma de Pagamento
           </Button>
@@ -662,22 +662,22 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
 
         {paymentSimulations.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-white border-b border-gray-200">
+            <table className="w-full text-body-md">
+              <thead className="bg-white border-b border-light-400">
                 <tr>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Forma de Pagamento</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Gateway</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">À vista</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Mín. Entrada (R$)</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Total (R$)</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Parcelas</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor Parcela (R$)</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Primeira Parcela</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Desconto (%)</th>
-                  <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider"></th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Forma de Pagamento</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Gateway</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">À vista</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Mín. Entrada (R$)</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Total (R$)</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Parcelas</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Parcela (R$)</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Primeira Parcela</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Desconto (%)</th>
+                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y divide-light-400">
                 {paymentSimulations.map((sim) => {
                   const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
                   const chargeMethod = catalogPaymentMethod ? CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method] : undefined;
@@ -691,8 +691,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                   // via comprovante (ver "Gestão de Cobranças" da negociação).
                   const isAutomatic = catalogPaymentMethod?.type === 'automatico' && isGatewayCapableRow;
                   return (
-                  <tr key={sim.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-gray-900">{sim.paymentMethodName}</td>
+                  <tr key={sim.id} className="hover:bg-light-200">
+                    <td className="px-4 py-3 text-text-primary">{sim.paymentMethodName}</td>
                     <td className="px-4 py-3">
                       {isAutomatic ? (
                         <div className="flex flex-col gap-1">
@@ -704,7 +704,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                           {rowGateway === 'CIELO' && (
                             <>
                               <label
-                                className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer"
+                                className="flex items-center gap-1 text-caption text-text-secondary cursor-pointer"
                                 title='Parcelado (padrão): uma única transação, a Cielo/bandeira divide em N vezes. Recorrente: N cobranças reais, uma por ciclo mensal, cobradas automaticamente pelo cartão tokenizado no 1º ciclo.'
                               >
                                 <input
@@ -716,7 +716,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                               </label>
                               {sim.cieloRecurring && (
                                 <label
-                                  className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer pl-4"
+                                  className="flex items-center gap-1 text-caption text-text-secondary cursor-pointer pl-4"
                                   title='Recorrente automático (padrão): cartão tokenizado no 1º ciclo, cobrado sozinho todo mês pelo scheduler. Recorrente manual: mesmo cronograma mensal, mas sem link/tokenização — o cartão é cobrado pelo operador fora do sistema (ex.: maquininha própria) e cada ciclo é confirmado aqui via comprovante validado.'
                                 >
                                   <input
@@ -741,7 +741,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                                 }
                                 handleUpdateSimulation(sim.id, 'paypalCurrency', cur);
                               }}
-                              className="text-xs border border-gray-300 rounded-md px-1 py-0.5 focus:outline-none focus:border-[#0066ff]"
+                              className="text-caption border border-light-400 rounded-sm px-1 py-0.5 focus:outline-none focus:border-[#0066ff]"
                               title="Moeda da cobrança no PayPal. Os valores são convertidos automaticamente pela cotação do dia; o valor gravado da negociação permanece em R$."
                             >
                               {PAYPAL_CURRENCY_OPTIONS.map((opt) => (
@@ -752,7 +752,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         </div>
                       ) : (
                         <span
-                          className="text-amber-600 text-xs"
+                          className="text-status-orange text-caption"
                           title='Esta forma de pagamento não gera cobrança automática (marcada como "Manual" no catálogo, ou método sem gateway configurado) — ao clicar em "Gerar Links de Pagamento" ela cria uma cobrança manual, que precisa de comprovante enviado e validado antes de poder ser confirmada.'
                         >
                           Manual — confirmação via comprovante
@@ -771,7 +771,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         key={`${sim.id}-minEntrance-${sim.paypalCurrency}`}
                         value={toDisplay(sim.minEntrance, sim.paypalCurrency)}
                         onChange={(value) => handleUpdateSimulation(sim.id, 'minEntrance', toBRL(value, sim.paypalCurrency))}
-                        className="w-24 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]"
+                        className="w-24 px-2 py-1 border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff]"
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -779,35 +779,35 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         key={`${sim.id}-totalValue-${sim.paypalCurrency}`}
                         value={toDisplay(sim.totalValue, sim.paypalCurrency)}
                         onChange={(value) => handleUpdateSimulation(sim.id, 'totalValue', toBRL(value, sim.paypalCurrency))}
-                        className={`w-28 px-2 py-1 border rounded-md focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.proposedAmount ? 'border-red-500' : 'border-gray-300'}`}
+                        className={`w-28 px-2 py-1 border rounded-sm focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.proposedAmount ? 'border-status-red' : 'border-light-400'}`}
                       />
                       {simulationErrors[sim.id]?.proposedAmount && (
-                        <p className="text-xs text-red-500 mt-1 w-28">{simulationErrors[sim.id].proposedAmount}</p>
+                        <p className="text-caption text-status-red mt-1 w-28">{simulationErrors[sim.id].proposedAmount}</p>
                       )}
                     </td>
                     <td className="px-4 py-3">
                       <select
                         value={sim.installments}
                         onChange={(e) => handleUpdateSimulation(sim.id, 'installments', parseInt(e.target.value))}
-                        className={`w-16 px-2 py-1 border rounded-md focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.installments ? 'border-red-500' : 'border-gray-300'}`}
+                        className={`w-16 px-2 py-1 border rounded-sm focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.installments ? 'border-status-red' : 'border-light-400'}`}
                       >
                         {Array.from({ length: sim.maxInstallments }, (_, i) => i + 1).map(num => (
                           <option key={num} value={num}>{num}x</option>
                         ))}
                       </select>
                       {simulationErrors[sim.id]?.installments && (
-                        <p className="text-xs text-red-500 mt-1">{simulationErrors[sim.id].installments}</p>
+                        <p className="text-caption text-status-red mt-1">{simulationErrors[sim.id].installments}</p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-gray-900">{formatMoney(toDisplay(sim.installmentValue, sim.paypalCurrency), sim.paypalCurrency)}</td>
+                    <td className="px-4 py-3 text-text-primary">{formatMoney(toDisplay(sim.installmentValue, sim.paypalCurrency), sim.paypalCurrency)}</td>
                     <td className="px-4 py-3">
                       <DatePicker
                         value={sim.firstInstallmentDate}
                         onChange={(date) => handleUpdateSimulation(sim.id, 'firstInstallmentDate', date)}
-                        className={simulationErrors[sim.id]?.firstInstallmentDate ? 'border-red-500' : ''}
+                        className={simulationErrors[sim.id]?.firstInstallmentDate ? 'border-status-red' : ''}
                       />
                       {simulationErrors[sim.id]?.firstInstallmentDate && (
-                        <p className="text-xs text-red-500 mt-1">{simulationErrors[sim.id].firstInstallmentDate}</p>
+                        <p className="text-caption text-status-red mt-1">{simulationErrors[sim.id].firstInstallmentDate}</p>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -819,21 +819,21 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                           step={1}
                           value={sim.discountPercent || ''}
                           onChange={(e) => handleUpdateSimulation(sim.id, 'discountPercent', Math.min(parseFloat(e.target.value) || 0, HARD_DISCOUNT_CAP))}
-                          className="w-16 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff]"
+                          className="w-16 px-2 py-1 border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff]"
                           placeholder="0"
                         />
-                        <button onClick={() => handleApplyDiscountToSimulation(sim.id)} className="p-1 text-[#0066ff] hover:bg-blue-50 rounded transition-colors">
+                        <button onClick={() => handleApplyDiscountToSimulation(sim.id)} className="p-1 text-brand hover:bg-brand/10 rounded-sm transition-colors">
                           <Calculator className="w-4 h-4" />
                         </button>
                       </div>
                       {sim.discountPercent > autoApprovalLimit && (
-                        <p className="text-xs text-amber-600 mt-1 w-40">
+                        <p className="text-caption text-status-orange mt-1 w-40">
                           Acima de {autoApprovalLimit}% — exige aprovação da Líder do Setor de Cobrança
                         </p>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <button onClick={() => handleRemoveSimulation(sim.id)} className="text-red-600 hover:text-red-700 transition-colors">
+                      <button onClick={() => handleRemoveSimulation(sim.id)} className="text-black hover:opacity-70 transition-colors">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
@@ -844,14 +844,14 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             </table>
           </div>
         ) : (
-          <div className="text-center py-12 text-gray-500">
+          <div className="text-center py-12 text-text-secondary">
             <p>Nenhuma forma de pagamento adicionada ainda.</p>
-            <p className="text-sm mt-2">Clique em &quot;Adicionar Forma de Pagamento&quot; para começar.</p>
+            <p className="text-body-md mt-2">Clique em &quot;Adicionar Forma de Pagamento&quot; para começar.</p>
           </div>
         )}
       </div>
 
-      <div className="bg-white rounded-lg border-2 border-gray-300 p-6">
+      <div className="bg-white rounded-sm border-2 border-light-400 p-6">
         <div className="flex justify-between items-center">
           <Button variant="outline" icon={Copy} onClick={handleCopyNegotiationSummary} disabled={paymentSimulations.length === 0}>
             Copiar Resumo
@@ -873,10 +873,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           </div>
         </div>
         {savedNegotiationId
-          ? <p className="text-green-600 text-sm text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>
-          : paymentSimulations.length > 0 && <p className="text-gray-400 text-sm text-right mt-2">Salve o rascunho para habilitar a geração dos links de pagamento.</p>}
+          ? <p className="text-status-green text-body-md text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>
+          : paymentSimulations.length > 0 && <p className="text-text-secondary text-body-md text-right mt-2">Salve o rascunho para habilitar a geração dos links de pagamento.</p>}
         {savedNegotiationId && discountApprovalStatus === 'PENDING' && (
-          <div className="mt-3 rounded-lg bg-status-warning/10 border border-status-warning px-4 py-3 text-sm text-black">
+          <div className="mt-3 rounded-sm bg-status-warning/10 border border-status-warning px-4 py-3 text-body-md text-black">
             ⏳ Desconto acima do limite <strong>aguardando aprovação do líder de cobrança</strong>. A geração dos links de pagamento fica bloqueada até a aprovação.
           </div>
         )}

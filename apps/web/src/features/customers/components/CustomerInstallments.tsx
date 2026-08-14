@@ -37,51 +37,51 @@ export function CustomerInstallments({ installments, installmentStats }: Custome
         installmentStats.totalPending + installmentStats.totalOverdue - installmentStats.totalPaid;
 
     return (
-        <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
+        <div className="bg-white rounded-sm border-2 border-light-400 mb-6">
             <button
                 onClick={() => setShowSection(!showSection)}
-                className="w-full p-6 flex items-center justify-between hover:bg-gray-50"
+                className="w-full p-6 flex items-center justify-between hover:bg-light-200"
             >
-                <h2 className="text-gray-900">Histórico de Parcelas</h2>
+                <h2 className="text-text-primary">Histórico de Parcelas</h2>
                 {showSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
             </button>
 
             {showSection && (
                 <div className="px-6 pb-6">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead className="bg-white border-b border-gray-200">
+                        <table className="w-full text-body-md">
+                            <thead className="bg-white border-b border-light-400">
                                 <tr>
-                                    <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Status</th>
-                                    <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Data Vencimento</th>
-                                    <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Nº Parcela</th>
-                                    <th className="px-4 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider">Valor</th>
+                                    <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                    <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Data Vencimento</th>
+                                    <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nº Parcela</th>
+                                    <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200">
+                            <tbody className="divide-y divide-light-400">
                                 {installments.map(installment => (
-                                    <tr key={installment.id} className="hover:bg-gray-50">
+                                    <tr key={installment.id} className="hover:bg-light-200">
                                         <td className="px-4 py-3">{getStatusBadge(installment.status)}</td>
-                                        <td className="px-4 py-3 text-gray-900">{installment.dueDate ? formatDate(installment.dueDate) : '-'}</td>
-                                        <td className="px-4 py-3 text-gray-900">{installment.sequenceNumber || '—'}</td>
-                                        <td className="px-4 py-3 text-gray-900">{formatCurrency(installment.amount)}</td>
+                                        <td className="px-4 py-3 text-text-primary">{installment.dueDate ? formatDate(installment.dueDate) : '-'}</td>
+                                        <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber || '—'}</td>
+                                        <td className="px-4 py-3 text-text-primary">{formatCurrency(installment.amount)}</td>
                                     </tr>
                                 ))}
-                                <tr className="bg-blue-50">
-                                    <td colSpan={3} className="px-4 py-3 text-gray-700">Valor Pago</td>
-                                    <td className="px-4 py-3 text-green-600">{formatCurrency(installmentStats.totalPaid)}</td>
+                                <tr className="bg-brand/10">
+                                    <td colSpan={3} className="px-4 py-3 text-text-primary">Valor Pago</td>
+                                    <td className="px-4 py-3 text-status-green">{formatCurrency(installmentStats.totalPaid)}</td>
                                 </tr>
-                                <tr className="bg-yellow-50">
-                                    <td colSpan={3} className="px-4 py-3 text-gray-700">Valor a Pagar</td>
-                                    <td className="px-4 py-3 text-yellow-600">{formatCurrency(installmentStats.totalPending)}</td>
+                                <tr className="bg-status-orange/10">
+                                    <td colSpan={3} className="px-4 py-3 text-text-primary">Valor a Pagar</td>
+                                    <td className="px-4 py-3 text-status-orange">{formatCurrency(installmentStats.totalPending)}</td>
                                 </tr>
-                                <tr className="bg-red-50">
-                                    <td colSpan={3} className="px-4 py-3 text-gray-700">Valor Vencido</td>
-                                    <td className="px-4 py-3 text-red-600">{formatCurrency(installmentStats.totalOverdue)}</td>
+                                <tr className="bg-status-red/10">
+                                    <td colSpan={3} className="px-4 py-3 text-text-primary">Valor Vencido</td>
+                                    <td className="px-4 py-3 text-status-red">{formatCurrency(installmentStats.totalOverdue)}</td>
                                 </tr>
-                                <tr className="bg-gray-50 font-semibold">
-                                    <td colSpan={3} className="px-4 py-3 text-gray-900">Total em Aberto</td>
-                                    <td className="px-4 py-3 text-gray-900">{formatCurrency(totalEmAberto)}</td>
+                                <tr className="bg-light-200 text-body-md-semi">
+                                    <td colSpan={3} className="px-4 py-3 text-text-primary">Total em Aberto</td>
+                                    <td className="px-4 py-3 text-text-primary">{formatCurrency(totalEmAberto)}</td>
                                 </tr>
                             </tbody>
                         </table>

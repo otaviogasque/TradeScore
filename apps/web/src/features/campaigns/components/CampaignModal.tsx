@@ -103,11 +103,11 @@ export function CampaignModal({ isOpen, editingCampaign, onClose, onSave }: Camp
                 />
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs text-gray-500 mb-1">Início</label>
+                        <label className="block text-caption text-text-secondary mb-1">Início</label>
                         <DatePicker value={form.startDate} onChange={(date) => setForm({ ...form, startDate: date })} />
                     </div>
                     <div>
-                        <label className="block text-xs text-gray-500 mb-1">Término</label>
+                        <label className="block text-caption text-text-secondary mb-1">Término</label>
                         <DatePicker value={form.endDate} onChange={(date) => setForm({ ...form, endDate: date })} />
                     </div>
                 </div>
@@ -120,7 +120,7 @@ export function CampaignModal({ isOpen, editingCampaign, onClose, onSave }: Camp
                     value={form.maxDiscountPercentStr}
                     onChange={(e) => setForm({ ...form, maxDiscountPercentStr: e.target.value })}
                 />
-                <p className="text-xs text-gray-500 -mt-2">
+                <p className="text-caption text-text-secondary -mt-2">
                     Substitui o teto padrão do sistema (Configurações) para negociações criadas com essa campanha selecionada, dentro do período acima.
                 </p>
             </div>
@@ -133,7 +133,7 @@ export function CampaignModal({ isOpen, editingCampaign, onClose, onSave }: Camp
                             onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
                             className="w-4 h-4 accent-[#0066ff] cursor-pointer"
                         />
-                        <span className="text-sm text-gray-700">Ativa</span>
+                        <span className="text-body-md text-text-primary">Ativa</span>
                     </label>
                     <Button variant="outline" icon={X} onClick={onClose}>Cancelar</Button>
                     <Button variant="primary" onClick={handleSubmit} disabled={isSaving}>

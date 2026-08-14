@@ -70,35 +70,35 @@ export function NegotiationNotes({ negotiationId, currentUserId, isAdmin }: Nego
   };
 
   return (
-    <div className="bg-white rounded-lg border-2 border-gray-300 p-6 mt-6">
+    <div className="bg-white rounded-sm border-2 border-light-400 p-6 mt-6">
       <div className="flex items-center gap-2 mb-4">
-        <MessageSquare className="w-5 h-5 text-[#0066ff]" />
-        <h2 className="text-gray-900 text-[18px] font-semibold">Anotações</h2>
+        <MessageSquare className="w-5 h-5 text-brand" />
+        <h2 className="text-text-primary text-title-md">Anotações</h2>
         {notes.length > 0 && (
-          <span className="text-[12px] text-[#71717a] bg-gray-100 px-2 py-0.5 rounded-full">
+          <span className="text-caption text-text-secondary bg-light-200 px-2 py-0.5 rounded-full">
             {notes.length}
           </span>
         )}
       </div>
 
       {notes.length === 0 ? (
-        <p className="text-[14px] text-[#71717a] mb-4">Nenhuma anotação ainda. Registre o primeiro contato abaixo.</p>
+        <p className="text-body-md text-text-secondary mb-4">Nenhuma anotação ainda. Registre o primeiro contato abaixo.</p>
       ) : (
         <div className="space-y-3 mb-4 max-h-80 overflow-y-auto pr-1">
           {notes.map(note => (
             <div key={note.id} className="flex gap-3">
-              <div className="w-8 h-8 rounded-full bg-[#0066ff] text-white flex items-center justify-center text-[12px] font-semibold shrink-0">
+              <div className="w-8 h-8 rounded-full bg-brand text-white flex items-center justify-center text-caption shrink-0">
                 {note.user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
-              <div className="flex-1 bg-gray-50 rounded-lg p-3">
+              <div className="flex-1 bg-light-200 rounded-sm p-3">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[13px] font-semibold text-[#202427]">{note.user.name}</span>
+                  <span className="text-body-sm text-text-primary">{note.user.name}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-[12px] text-[#71717a]">{formatDate(note.createdAt)}</span>
+                    <span className="text-caption text-text-secondary">{formatDate(note.createdAt)}</span>
                     {(isAdmin || note.user.id === currentUserId) && (
                       <button
                         onClick={() => handleDelete(note.id)}
-                        className="text-gray-400 hover:text-red-500 transition-colors"
+                        className="text-text-secondary hover:text-black transition-colors"
                         title="Excluir anotação"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -106,7 +106,7 @@ export function NegotiationNotes({ negotiationId, currentUserId, isAdmin }: Nego
                     )}
                   </div>
                 </div>
-                <p className="text-[14px] text-[#202427] whitespace-pre-wrap">{note.content}</p>
+                <p className="text-body-md text-text-primary whitespace-pre-wrap">{note.content}</p>
               </div>
             </div>
           ))}
@@ -120,12 +120,12 @@ export function NegotiationNotes({ negotiationId, currentUserId, isAdmin }: Nego
           onKeyDown={handleKeyDown}
           placeholder="Escreva uma anotação… (Ctrl+Enter para enviar)"
           rows={2}
-          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-[14px] resize-none focus:outline-none focus:border-[#0066ff] transition-colors"
+          className="flex-1 px-3 py-2 border border-light-400 rounded-sm text-body-md resize-none focus:outline-none focus:border-[#0066ff] transition-colors"
         />
         <button
           onClick={handleSend}
           disabled={isSending || !content.trim()}
-          className="px-4 py-2 bg-[#0066ff] text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
+          className="px-4 py-2 bg-black text-white rounded-sm hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
         >
           <Send className="w-4 h-4" />
         </button>

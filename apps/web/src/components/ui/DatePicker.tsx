@@ -152,12 +152,12 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
         ref={buttonRef}
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:border-[#0066ff] bg-white text-left flex items-center justify-between hover:border-gray-400 transition-colors"
+        className="w-full px-2 py-1 border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff] bg-white text-left flex items-center justify-between hover:border-light-400 transition-colors"
       >
-        <span className={selectedDate ? 'text-gray-900' : 'text-gray-400'}>
+        <span className={selectedDate ? 'text-text-primary' : 'text-text-secondary'}>
           {selectedDate ? formatDisplayDate(selectedDate) : placeholder}
         </span>
-        <Calendar className="w-4 h-4 text-gray-500" />
+        <Calendar className="w-4 h-4 text-text-secondary" />
       </button>
 
       {/* Calendar Dropdown - Using Portal */}
@@ -171,33 +171,33 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
             minWidth: '280px',
             zIndex: 9999
           }}
-          className="bg-white border border-gray-300 rounded-lg shadow-lg p-3"
+          className="bg-white border border-light-400 rounded-sm shadow-lg p-3"
         >
           {/* Month Navigation */}
           <div className="flex items-center justify-between mb-3">
             <button
               type="button"
               onClick={handlePreviousMonth}
-              className="p-1 hover:bg-gray-100 rounded transition-colors"
+              className="p-1 hover:bg-light-200 rounded-sm transition-colors"
             >
-              <ChevronLeft className="w-5 h-5 text-gray-600" />
+              <ChevronLeft className="w-5 h-5 text-text-secondary" />
             </button>
-            <span className="font-semibold text-gray-900">
+            <span className="text-body-md-semi text-text-primary">
               {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
             </span>
             <button
               type="button"
               onClick={handleNextMonth}
-              className="p-1 hover:bg-gray-100 rounded transition-colors"
+              className="p-1 hover:bg-light-200 rounded-sm transition-colors"
             >
-              <ChevronRight className="w-5 h-5 text-gray-600" />
+              <ChevronRight className="w-5 h-5 text-text-secondary" />
             </button>
           </div>
 
           {/* Week Days */}
           <div className="grid grid-cols-7 gap-1 mb-2">
             {weekDays.map(day => (
-              <div key={day} className="text-center text-xs font-semibold text-gray-500 py-1">
+              <div key={day} className="text-center text-caption text-text-secondary py-1">
                 {day}
               </div>
             ))}
@@ -219,12 +219,12 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
                   type="button"
                   onClick={() => handleSelectDate(date)}
                   className={`
-                    aspect-square flex items-center justify-center rounded text-sm transition-colors
+                    aspect-square flex items-center justify-center rounded-sm text-body-md-semi transition-colors
                     ${selected 
-                      ? 'bg-[#0066ff] text-white font-semibold' 
+                      ? 'bg-black text-white' 
                       : today
-                      ? 'bg-blue-50 text-[#0066ff] font-semibold hover:bg-blue-100'
-                      : 'text-gray-700 hover:bg-gray-100'
+                      ? 'bg-brand/10 text-brand hover:bg-brand'
+                      : 'text-text-primary hover:bg-light-200'
                     }
                   `}
                 >
@@ -238,7 +238,7 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
           <button
             type="button"
             onClick={() => handleSelectDate(new Date())}
-            className="w-full mt-3 py-1.5 text-sm text-[#0066ff] hover:bg-blue-50 rounded transition-colors"
+            className="w-full mt-3 py-1.5 text-body-md text-brand hover:bg-brand/10 rounded-sm transition-colors"
           >
             Hoje
           </button>

@@ -310,10 +310,10 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         const user = users.find(u => u.name === authorName);
         const role = user?.role || 'operador';
         const roleColors: Record<string, { bg: string; text: string; border: string }> = {
-            admin: { bg: '#FFFFFF', text: '#000000', border: '#3B82F6' },
-            gestor: { bg: '#FFFFFF', text: '#000000', border: '#A855F7' },
-            operador: { bg: '#FFFFFF', text: '#000000', border: '#EC4899' },
-            dev: { bg: '#FFFFFF', text: '#000000', border: '#8B5CF6' },
+            admin: { bg: '#FFFFFF', text: '#000000', border: '#2979ff' },
+            gestor: { bg: '#FFFFFF', text: '#000000', border: '#d500f9' },
+            operador: { bg: '#FFFFFF', text: '#000000', border: '#ff9100' },
+            dev: { bg: '#FFFFFF', text: '#000000', border: '#b2b2b2' },
         };
         return roleColors[role] || roleColors.operador;
     };

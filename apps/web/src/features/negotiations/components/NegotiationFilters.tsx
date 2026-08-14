@@ -1,6 +1,7 @@
 'use client';
 
 import { Search, Filter, FilterX } from 'lucide-react';
+import { IconButton } from '@/components/ui/IconButton';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { MultiSelect } from '@/components/ui/MultiSelect';
 import { Button } from '@/components/ui/Button';
@@ -48,18 +49,18 @@ export function NegotiationFilters({
         !!advancedFilters.dataFim;
 
     return (
-        <div className="bg-white rounded-lg border-2 border-gray-300 mb-6">
+        <div className="bg-white rounded-sm border-2 border-light-400 mb-6">
             <div className="p-6">
                 <div className="flex items-center gap-3">
                     <div className="flex-1">
                         <div className="relative">
-                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary" />
                             <input
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => onSearchChange(e.target.value)}
                                 placeholder="Buscar por nome, e-mail, telefone ou CPF..."
-                                className="w-full h-12 pl-12 pr-4 border-2 border-gray-300 rounded-md bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
+                                className="w-full h-12 pl-12 pr-4 border-2 border-light-400 rounded-sm bg-white text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
                             />
                         </div>
                     </div>
@@ -70,20 +71,20 @@ export function NegotiationFilters({
                     >
                         Filtros Avançados
                     </Button>
-                    <button
-                        onClick={() => { onSearchChange(''); onClearFilters(); }}
+                    {/* Ativo = há filtro para limpar (token set "07"): fundo preto, ícone branco. */}
+                    <IconButton
+                        icon={FilterX}
+                        active={hasActiveFilters}
                         disabled={!hasActiveFilters}
-                        className="p-2.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-gray-600"
-                        title="Limpar todos os filtros"
-                    >
-                        <FilterX className="w-5 h-5" />
-                    </button>
+                        onClick={() => { onSearchChange(''); onClearFilters(); }}
+                        label="Limpar todos os filtros"
+                    />
                 </div>
             </div>
 
             {showAdvancedFilters && (
-                <div className="p-6 border-t border-gray-200">
-                    <h3 className="text-gray-900 mb-4">Filtros Avançados</h3>
+                <div className="p-6 border-t border-light-400">
+                    <h3 className="text-text-primary mb-4">Filtros Avançados</h3>
                     <div className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <MultiSelect

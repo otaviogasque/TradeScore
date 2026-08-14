@@ -150,12 +150,12 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     };
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
+        <div className="p-4 md:p-6 lg:p-8 bg-light-200 min-h-screen">
             <div className="mb-4 md:mb-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Pagamentos do Mês</h1>
-                        <p className="text-gray-600 text-sm md:text-base">Visualize todos os pagamentos programados para o mês selecionado</p>
+                        <h1 className="text-black text-heading-xl mb-2">Pagamentos do Mês</h1>
+                        <p className="text-text-secondary text-body-md md:text-body-lg">Visualize todos os pagamentos programados para o mês selecionado</p>
                     </div>
                     <Button
                         variant="outline"
@@ -169,15 +169,15 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
             </div>
 
             {/* Month Selector */}
-            <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6 mb-6">
+            <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6 mb-6">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1 md:gap-2 flex-1 justify-center overflow-hidden">
                         <button
                             onClick={handlePreviousMonth}
-                            className="p-1.5 md:p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+                            className="p-1.5 md:p-2 hover:bg-light-200 rounded-sm transition-colors flex-shrink-0"
                             title="Mês anterior"
                         >
-                            <ChevronLeft className="w-4 h-4 md:w-5 md:h-5 text-gray-600" />
+                            <ChevronLeft className="w-4 h-4 md:w-5 md:h-5 text-text-secondary" />
                         </button>
 
                         <div
@@ -198,7 +198,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                                     <button
                                         key={i}
                                         onClick={() => { setSelectedMonth(month); setSelectedYear(year); setCurrentPage(1); }}
-                                        className={`px-3 py-2 md:px-6 md:py-3 rounded-lg transition-all whitespace-nowrap flex-shrink-0 ${hiddenOnMobile ? 'hidden md:block' : ''} ${isSelected ? 'text-[#0066ff] font-bold' : 'text-gray-500 hover:text-gray-700'}`}
+                                        className={`px-3 py-2 md:px-6 md:py-3 rounded-sm transition-all whitespace-nowrap flex-shrink-0 ${hiddenOnMobile ? 'hidden md:block' : ''} ${isSelected ? 'text-brand text-body-md-bold' : 'text-text-secondary hover:text-text-primary'}`}
                                     >
                                         <span className="hidden sm:inline">{MONTH_NAMES[month]} {year}</span>
                                         <span className="sm:hidden">{MONTH_NAMES[month].slice(0, 3)} {year}</span>
@@ -209,17 +209,17 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
 
                         <button
                             onClick={handleNextMonth}
-                            className="p-1.5 md:p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+                            className="p-1.5 md:p-2 hover:bg-light-200 rounded-sm transition-colors flex-shrink-0"
                             title="Próximo mês"
                         >
-                            <ChevronRight className="w-4 h-4 md:w-5 md:h-5 text-gray-600" />
+                            <ChevronRight className="w-4 h-4 md:w-5 md:h-5 text-text-secondary" />
                         </button>
                     </div>
                 </div>
             </div>
 
             {/* Filtro por forma de pagamento */}
-            <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6 mb-6">
+            <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6 mb-6">
                 <div className="max-w-sm">
                     <MultiSelect
                         label="Forma de Pagamento"
@@ -233,22 +233,22 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
 
             {/* Summary Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-4 md:mb-6">
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6">
-                    <p className="text-gray-500 text-xs md:text-sm mb-1">Total de Pagamentos</p>
-                    <p className="text-gray-900 text-xl md:text-2xl">{summary.total}</p>
+                <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6">
+                    <p className="text-text-secondary text-caption md:text-body-md mb-1">Total de Pagamentos</p>
+                    <p className="text-text-primary text-title-lg md:text-title-lg">{summary.total}</p>
                 </div>
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6">
-                    <p className="text-gray-500 text-xs md:text-sm mb-1">Pagos</p>
-                    <p className="text-green-600 text-xl md:text-2xl">{summary.paid}</p>
+                <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6">
+                    <p className="text-text-secondary text-caption md:text-body-md mb-1">Pagos</p>
+                    <p className="text-status-green text-title-lg md:text-title-lg">{summary.paid}</p>
                 </div>
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6">
-                    <p className="text-gray-500 text-xs md:text-sm mb-1">Pendentes</p>
-                    <p className="text-yellow-600 text-xl md:text-2xl">{summary.pending}</p>
+                <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6">
+                    <p className="text-text-secondary text-caption md:text-body-md mb-1">Pendentes</p>
+                    <p className="text-status-orange text-title-lg md:text-title-lg">{summary.pending}</p>
                 </div>
-                <div className="bg-white rounded-lg border-2 border-gray-300 p-4 md:p-6">
-                    <p className="text-gray-500 text-xs md:text-sm mb-1">Valor Total</p>
-                    <p className="text-blue-600 text-xl md:text-2xl">{formatCurrencyBR(summary.totalValue)}</p>
-                    <p className="text-green-600 text-xs mt-1">Recebido: {formatCurrencyBR(summary.paidValue)}</p>
+                <div className="bg-white rounded-sm border-2 border-light-400 p-4 md:p-6">
+                    <p className="text-text-secondary text-caption md:text-body-md mb-1">Valor Total</p>
+                    <p className="text-brand text-title-lg md:text-title-lg">{formatCurrencyBR(summary.totalValue)}</p>
+                    <p className="text-status-green text-caption mt-1">Recebido: {formatCurrencyBR(summary.paidValue)}</p>
                 </div>
             </div>
 

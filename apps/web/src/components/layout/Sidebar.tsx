@@ -67,17 +67,25 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
 
     // Fundo #050505 (token set "05 — Menu Lateral"). Antes era `bg-black` (#000000),
     // que não é a cor do design system.
+    // Larguras do design system: 316px expandido / 113px recolhido. Os itens têm
+    // largura fixa (239px / 40px) e são centralizados, em vez de esticarem até as
+    // bordas — a folga lateral resultante é o respiro do spec.
     return (
-        <div className={`bg-[#050505] text-white flex flex-col h-full transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-56'}`}>
+        <div className={`bg-[var(--ts-sidebar)] text-white flex flex-col h-full transition-all duration-300 ${isCollapsed ? 'w-[113px]' : 'w-[316px]'}`}>
             {/* Logo */}
             <div className="border-b border-white/10 flex items-center justify-center px-4 py-4">
                 {isCollapsed ? <LogoStar /> : <LogoFull />}
             </div>
 
             {/* Nav items */}
-            <nav className="flex-1 overflow-y-auto scrollbar-hide pt-[16px] pr-[12px] pb-[12px] pl-[12px]">
-                {/* Texto de navegação: Montserrat Regular 14px, branco em ambos os estados.
-                    ATENÇÃO: o design system ("05 — Menu Lateral") especifica o item padrão com
+            <nav className="flex-1 overflow-y-auto scrollbar-hide pt-[16px] pb-[12px]">
+                {/* Texto de navegação: Montserrat Regular 16px (text-body-lg), branco —
+                    regra explícita de "02 — Tipografia". Era 14px.
+                    ATENÇÃO: a 16px o label mais longo ("Gestão de Negociações") mede
+                    ~185px e sobram ~187px dentro do item de 239px (24px de padding +
+                    20px de ícone + 8px de gap). É folga de milímetros: se o Figma
+                    mudar o padding do item, quebra. Ver nota no topo do componente.
+                    ATENÇÃO 2: o design system ("05 — Menu Lateral") especifica o item padrão com
                     texto e ícone a 40% de opacidade, e só o ativo a 100%. Não aplicado aqui:
                     branco a 40% sobre #050505 dá 3.71:1, que reprova WCAG AA (4.5:1) a 14px.
                     Aplicar isso seria uma regressão de acessibilidade — pendente de decisão. */}
@@ -85,38 +93,38 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
                     <button
                         key={item.id}
                         onClick={() => onNavigate(item.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-sm mb-1 transition text-white text-left ${isCollapsed ? 'justify-center' : ''
+                        className={`mx-auto flex items-center gap-2 h-[44px] rounded-sm mb-1 transition text-white text-left ${isCollapsed ? 'w-10 justify-center' : 'w-[239px] px-3'
                             } ${currentPage === item.id
-                                ? 'bg-[#111111]'
-                                : 'hover:bg-[#1f1f1f]'
+                                ? 'bg-[var(--ts-sidebar-item-active)]'
+                                : 'hover:bg-[var(--ts-sidebar-item-hover)]'
                             }`}
                         title={isCollapsed ? item.label : ''}
                     >
                         {item.icon}
-                        {/* Sem whitespace-nowrap: labels longos ("Formas de Pagamento",
-                            "Gestão de Negociações") quebram em 2 linhas em vez de
-                            espremer a fonte pra caber numa linha só. */}
-                        {!isCollapsed && <span className="text-sm font-normal leading-tight">{item.label}</span>}
+                        {/* whitespace-nowrap: nos 239px do item o label mais longo
+                            ("Gestão de Negociações") cabe numa linha só, então a altura
+                            fixa de 44px do spec é respeitada sem quebra. */}
+                        {!isCollapsed && <span className="text-body-lg whitespace-nowrap">{item.label}</span>}
                     </button>
                 ))}
             </nav>
 
             {/* Bottom actions */}
-            <div className="p-3 border-t border-white/10 flex flex-col gap-1">
+            <div className="py-3 border-t border-white/10 flex flex-col gap-1">
                 {/* Logout */}
                 <button
                     onClick={onLogout}
-                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-sm transition text-white hover:bg-[#1f1f1f] ${isCollapsed ? 'justify-center' : ''}`}
+                    className={`mx-auto flex items-center gap-2 h-[44px] rounded-sm transition text-white hover:bg-[var(--ts-sidebar-item-hover)] ${isCollapsed ? 'w-10 justify-center' : 'w-[239px] px-3'}`}
                     title="Sair"
                 >
                     <LogOut className="w-5 h-5 flex-shrink-0" />
-                    {!isCollapsed && <span className="text-sm font-normal">Sair</span>}
+                    {!isCollapsed && <span className="text-body-lg">Sair</span>}
                 </button>
 
                 {/* Collapse toggle — desktop only */}
                 <button
                     onClick={onToggleCollapse}
-                    className={`hidden lg:flex w-full items-center justify-center px-3 py-3 text-white hover:bg-[#1f1f1f] rounded-sm transition`}
+                    className={`hidden lg:flex mx-auto items-center justify-center h-[44px] text-white hover:bg-[var(--ts-sidebar-item-hover)] rounded-sm transition ${isCollapsed ? 'w-10' : 'w-[239px]'}`}
                     title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
                 >
                     {isCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}

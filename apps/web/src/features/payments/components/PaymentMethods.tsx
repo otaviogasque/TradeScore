@@ -82,11 +82,11 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const totalPages = Math.ceil(paymentMethods.length / itemsPerPage);
 
     return (
-        <div className="p-8 bg-[#f5f5f5] min-h-screen">
+        <div className="p-8 bg-light-200 min-h-screen">
             <div className="flex items-center justify-between mb-6">
                 <div>
-                    <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Formas de Pagamento</h1>
-                    <p className="text-gray-600">Geração de links e métodos de pagamento</p>
+                    <h1 className="text-black text-heading-xl mb-2">Formas de Pagamento</h1>
+                    <p className="text-text-secondary">Geração de links e métodos de pagamento</p>
                 </div>
                 {canCreateInModule(currentUser.role, 'payment_methods') && (
                     <Button variant="primary" size="md" icon={Plus} onClick={handleCreate}>
@@ -96,23 +96,23 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
             </div>
 
             {loadError && (
-                <div className="mb-4 px-4 py-3 rounded-lg bg-status-danger/10 border border-status-danger text-black text-sm">
+                <div className="mb-4 px-4 py-3 rounded-sm bg-status-danger/10 border border-status-danger text-black text-body-md">
                     Não foi possível carregar as formas de pagamento. Recarregue a página e tente novamente.
                 </div>
             )}
 
             <div className="mb-4 flex items-center justify-between">
-                <p className="text-gray-600">
-                    Exibindo <span className="font-semibold text-gray-900">{currentItems.length}</span> de{' '}
-                    <span className="font-semibold text-gray-900">{paymentMethods.length}</span> resultado(s)
+                <p className="text-text-secondary">
+                    Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de{' '}
+                    <span className="text-body-md-semi text-text-primary">{paymentMethods.length}</span> resultado(s)
                 </p>
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <label className="text-gray-600 text-sm">Itens por página:</label>
+                        <label className="text-text-secondary text-body-md">Itens por página:</label>
                         <select
                             value={itemsPerPage}
                             onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                            className="px-3 py-1.5 border-2 border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                            className="px-3 py-1.5 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >
                             <option value={10}>10</option>
                             <option value={25}>25</option>
@@ -125,7 +125,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                                 disabled={currentPage === 1}
-                                className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
@@ -144,10 +144,10 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     <button
                                         key={pageNum}
                                         onClick={() => setCurrentPage(pageNum)}
-                                        className={`px-4 py-2 border-2 rounded-lg ${
+                                        className={`px-4 py-2 border-2 rounded-sm ${
                                             currentPage === pageNum
-                                                ? 'bg-[#0066ff] text-white border-[#0066ff]'
-                                                : 'border-gray-300 hover:bg-gray-50 text-gray-700'
+                                                ? 'bg-black text-white border-black'
+                                                : 'border-light-400 hover:bg-light-200 text-text-primary'
                                         }`}
                                     >
                                         {pageNum}
@@ -157,7 +157,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
                                 disabled={currentPage === totalPages}
-                                className="p-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronRight className="w-5 h-5" />
                             </button>
@@ -166,23 +166,23 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                 </div>
             </div>
 
-            <div className="bg-white rounded-lg border-2 border-gray-300 overflow-hidden">
+            <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead className="bg-white border-b border-gray-200">
+                    <table className="w-full text-body-md">
+                        <thead className="bg-white border-b border-light-400">
                             <tr>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Habilitado</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Nome</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Tipo</th>
-                                <th className="px-6 py-3 text-left text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Gateway</th>
-                                <th className="px-6 py-3 text-right text-[#808080] text-[10px] font-bold uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Habilitado</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Nome</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Tipo</th>
+                                <th className="px-6 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap">Gateway</th>
+                                <th className="px-6 py-3 text-right text-text-secondary text-label-bold uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-200">
+                        <tbody className="divide-y divide-light-400">
                             {currentItems.map(method => (
-                                <tr key={method.id} className="hover:bg-gray-50">
+                                <tr key={method.id} className="hover:bg-light-200">
                                     <td className="px-6 py-4">
                                         <Badge
                                             variant={method.enabled ? 'success' : 'default'}
@@ -191,10 +191,10 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                             {method.enabled ? 'Sim' : 'Não'}
                                         </Badge>
                                     </td>
-                                    <td className="px-6 py-4 text-gray-900">{method.name}</td>
-                                    <td className="px-6 py-4 text-gray-900">{method.maxInstallments}</td>
-                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(method.minInstallmentValue)}</td>
-                                    <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
+                                    <td className="px-6 py-4 text-text-primary">{method.name}</td>
+                                    <td className="px-6 py-4 text-text-primary">{method.maxInstallments}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatCurrency(method.minInstallmentValue)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
                                     <td className="px-6 py-4">
                                         {method.method === 'cartao_credito' ? (
                                             method.gateway && GATEWAY_VARIANTS[method.gateway] ? (
@@ -205,7 +205,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                                 <Badge variant="danger">Gateway não configurado</Badge>
                                             )
                                         ) : (
-                                            <span className="text-gray-400 text-xs">—</span>
+                                            <span className="text-text-secondary text-caption">—</span>
                                         )}
                                     </td>
                                     <td className="px-6 py-4">
@@ -213,7 +213,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                             {canEditInModule(currentUser.role, 'payment_methods') && (
                                                 <button
                                                     onClick={() => handleEdit(method)}
-                                                    className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
+                                                    className="px-3 py-2 text-brand hover:bg-brand/10 rounded-sm uppercase text-body-md transition-colors"
                                                 >
                                                     Editar
                                                 </button>
@@ -221,7 +221,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                             {canDeleteInModule(currentUser.role, 'payment_methods') && (
                                                 <button
                                                     onClick={() => handleRemove(method)}
-                                                    className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-lg uppercase text-sm transition-colors"
+                                                    className="px-3 py-2 text-black hover:bg-light-200 rounded-sm uppercase text-body-md transition-colors"
                                                 >
                                                     Remover
                                                 </button>

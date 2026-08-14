@@ -95,12 +95,12 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   };
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 bg-[#f5f5f5] min-h-screen">
+    <div className="p-4 md:p-6 lg:p-8 bg-light-200 min-h-screen">
       <div className="mb-6 md:mb-8">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
           <div>
-            <h1 className="text-black text-[28px] md:text-[36px] font-bold mb-2">Dashboard</h1>
-            <p className="text-gray-600 text-sm md:text-base">Visão Geral da Carteira de Inadimplentes</p>
+            <h1 className="text-black text-heading-xl mb-2">Dashboard</h1>
+            <p className="text-text-secondary text-body-md md:text-body-lg">Visão Geral da Carteira de Inadimplentes</p>
           </div>
         </div>
 
@@ -136,93 +136,93 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-6">
-        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
+        <div className="bg-white rounded-sm p-6 border-2 border-light-400">
           <div className="flex items-center justify-between mb-2">
-            <div className="p-3 bg-orange-100 rounded-lg"><Users className="w-6 h-6 text-orange-600" /></div>
+            <div className="p-3 bg-status-orange/10 rounded-sm"><Users className="w-6 h-6 text-status-orange" /></div>
           </div>
-          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Total de Inadimplentes</p>
-          <p className="text-gray-900 text-xl">{kpis.totalCustomers}</p>
-          <p className="text-gray-500 text-xs mt-2">Alunos ativos e em negociação</p>
+          <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Total de Inadimplentes</p>
+          <p className="text-text-primary text-title-lg">{kpis.totalCustomers}</p>
+          <p className="text-text-secondary text-caption mt-2">Alunos ativos e em negociação</p>
         </div>
 
-        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
+        <div className="bg-white rounded-sm p-6 border-2 border-light-400">
           <div className="flex items-center justify-between mb-2">
-            <div className="p-3 bg-red-100 rounded-lg"><DollarSign className="w-6 h-6 text-red-600" /></div>
+            <div className="p-3 bg-status-red/10 rounded-sm"><DollarSign className="w-6 h-6 text-status-red" /></div>
           </div>
-          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Valor Total em Atraso</p>
-          <p className="text-red-600 text-xl">{formatCurrency(kpis.totalOpenAmount)}</p>
-          <p className="text-gray-500 text-xs mt-2">Incluindo juros e multas</p>
+          <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Valor Total em Atraso</p>
+          <p className="text-status-red text-title-lg">{formatCurrency(kpis.totalOpenAmount)}</p>
+          <p className="text-text-secondary text-caption mt-2">Incluindo juros e multas</p>
         </div>
 
-        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
+        <div className="bg-white rounded-sm p-6 border-2 border-light-400">
           <div className="flex items-center justify-between mb-2">
-            <div className="p-3 bg-blue-100 rounded-lg"><TrendingUp className="w-6 h-6 text-blue-600" /></div>
+            <div className="p-3 bg-brand/10 rounded-sm"><TrendingUp className="w-6 h-6 text-brand" /></div>
           </div>
-          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Negociações Ativas</p>
-          <p className="text-gray-900 text-xl">{kpis.activeNegotiations}</p>
-          <p className="text-gray-500 text-xs mt-2">Em negociação ou acordadas</p>
+          <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Negociações Ativas</p>
+          <p className="text-text-primary text-title-lg">{kpis.activeNegotiations}</p>
+          <p className="text-text-secondary text-caption mt-2">Em negociação ou acordadas</p>
         </div>
 
-        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
+        <div className="bg-white rounded-sm p-6 border-2 border-light-400">
           <div className="flex items-center justify-between mb-2">
-            <div className="p-3 bg-green-100 rounded-lg"><Wallet className="w-6 h-6 text-green-600" /></div>
+            <div className="p-3 bg-status-green/10 rounded-sm"><Wallet className="w-6 h-6 text-status-green" /></div>
           </div>
-          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Recuperado no Mês</p>
-          <p className="text-green-600 text-xl">{formatCurrency(kpis.recoveredThisMonth)}</p>
+          <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Recuperado no Mês</p>
+          <p className="text-status-green text-title-lg">{formatCurrency(kpis.recoveredThisMonth)}</p>
           <div className="flex items-center gap-1 mt-2">
             {kpis.recoveryGrowth >= 0 ? (
-              <><ArrowUp className="w-4 h-4 text-green-600" /><span className="text-green-600 text-xs">+{kpis.recoveryGrowth.toFixed(1)}%</span></>
+              <><ArrowUp className="w-4 h-4 text-status-green" /><span className="text-status-green text-caption">+{kpis.recoveryGrowth.toFixed(1)}%</span></>
             ) : (
-              <><ArrowDown className="w-4 h-4 text-red-600" /><span className="text-red-600 text-xs">{kpis.recoveryGrowth.toFixed(1)}%</span></>
+              <><ArrowDown className="w-4 h-4 text-status-red" /><span className="text-status-red text-caption">{kpis.recoveryGrowth.toFixed(1)}%</span></>
             )}
-            <span className="text-gray-500 text-xs ml-1">vs mês anterior</span>
+            <span className="text-text-secondary text-caption ml-1">vs mês anterior</span>
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-6 border-2 border-gray-300">
+        <div className="bg-white rounded-sm p-6 border-2 border-light-400">
           <div className="flex items-center justify-between mb-2">
-            <div className="p-3 bg-purple-100 rounded-lg"><PiggyBank className="w-6 h-6 text-purple-600" /></div>
+            <div className="p-3 bg-status-purple/10 rounded-sm"><PiggyBank className="w-6 h-6 text-status-purple" /></div>
           </div>
-          <p className="text-[#808080] text-[10px] font-normal uppercase tracking-wide mb-1">Saldo Pendente</p>
-          <p className="text-gray-900 text-xl">{formatCurrency(kpis.totalOpenAmount - kpis.recoveredThisMonth)}</p>
-          <p className="text-gray-500 text-xs mt-2">Dívida total menos recuperado</p>
+          <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Saldo Pendente</p>
+          <p className="text-text-primary text-title-lg">{formatCurrency(kpis.totalOpenAmount - kpis.recoveredThisMonth)}</p>
+          <p className="text-text-secondary text-caption mt-2">Dívida total menos recuperado</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6">
-        <div className="bg-white rounded-lg p-4 md:p-6 select-none border-2 border-gray-300">
-          <h2 className="text-gray-900 mb-4 text-base md:text-lg">Evolução da Inadimplência</h2>
+        <div className="bg-white rounded-sm p-4 md:p-6 select-none border-2 border-light-400">
+          <h2 className="text-text-primary mb-4 text-body-lg md:text-title-md">Evolução da Inadimplência</h2>
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-              <XAxis dataKey="month" stroke="#6b7280" style={{ fontSize: '12px' }} />
-              <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} tickFormatter={(value) => `${value}k`} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#d9d9d9" />
+              <XAxis dataKey="month" stroke="#808080" style={{ fontSize: '12px' }} />
+              <YAxis stroke="#808080" style={{ fontSize: '12px' }} tickFormatter={(value) => `${value}k`} />
               <Tooltip
                 formatter={(value: any) => [`R$ ${(value * 1000).toLocaleString('pt-BR')}`, '']}
-                contentStyle={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                itemStyle={{ color: '#111827', fontWeight: 500 }}
-                labelStyle={{ color: '#374151', fontWeight: 600 }}
+                contentStyle={{ backgroundColor: 'white', border: '1px solid #d9d9d9', borderRadius: 'var(--ts-radius-sm)', fontSize: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                itemStyle={{ color: '#000000', fontWeight: 500 }}
+                labelStyle={{ color: '#000000', fontWeight: 600 }}
               />
               <Legend wrapperStyle={{ fontSize: '12px' }} formatter={(value) => value === 'inadimplencia' ? 'Inadimplência' : 'Recuperado'} />
-              <Line type="monotone" dataKey="inadimplencia" stroke="#ef4444" strokeWidth={2} dot={{ fill: '#ef4444', r: 4 }} activeDot={{ r: 6 }} />
-              <Line type="monotone" dataKey="recuperado" stroke="#10b981" strokeWidth={2} dot={{ fill: '#10b981', r: 4 }} activeDot={{ r: 6 }} />
+              <Line type="monotone" dataKey="inadimplencia" stroke="#ff0000" strokeWidth={2} dot={{ fill: '#ff0000', r: 4 }} activeDot={{ r: 6 }} />
+              <Line type="monotone" dataKey="recuperado" stroke="#00e676" strokeWidth={2} dot={{ fill: '#00e676', r: 4 }} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
 
-        <div className="bg-white rounded-lg p-4 md:p-6 select-none border-2 border-gray-300">
-          <h2 className="text-gray-900 mb-4 text-base md:text-lg">Distribuição por Status</h2>
+        <div className="bg-white rounded-sm p-4 md:p-6 select-none border-2 border-light-400">
+          <h2 className="text-text-primary mb-4 text-body-lg md:text-title-md">Distribuição por Status</h2>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={statusDistribution}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-              <XAxis dataKey="name" stroke="#6b7280" style={{ fontSize: '12px' }} angle={-45} textAnchor="end" height={80} />
-              <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#d9d9d9" />
+              <XAxis dataKey="name" stroke="#808080" style={{ fontSize: '12px' }} angle={-45} textAnchor="end" height={80} />
+              <YAxis stroke="#808080" style={{ fontSize: '12px' }} />
               <Tooltip
                 formatter={(value: any) => [`${value} alunos`, 'Quantidade']}
-                cursor={{ fill: '#f3f4f6' }}
-                contentStyle={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                itemStyle={{ color: '#111827', fontWeight: 500 }}
-                labelStyle={{ color: '#374151', fontWeight: 600 }}
+                cursor={{ fill: '#f5f5f5' }}
+                contentStyle={{ backgroundColor: 'white', border: '1px solid #d9d9d9', borderRadius: 'var(--ts-radius-sm)', fontSize: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                itemStyle={{ color: '#000000', fontWeight: 500 }}
+                labelStyle={{ color: '#000000', fontWeight: 600 }}
               />
               <Bar dataKey="value" radius={[8, 8, 0, 0]}>
                 {statusDistribution.map((status) => (
@@ -235,25 +235,25 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:gap-6">
-        <div className="bg-white rounded-lg p-4 md:p-6 border-2 border-gray-300">
-          <h3 className="text-gray-700 mb-4 text-sm md:text-base">Desempenho Atual</h3>
+        <div className="bg-white rounded-sm p-4 md:p-6 border-2 border-light-400">
+          <h3 className="text-text-primary mb-4 text-body-md md:text-body-lg">Desempenho Atual</h3>
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-gray-600 text-sm">Taxa de Recuperação</span>
-                <span className="text-gray-900 text-sm md:text-base">{kpis.totalOpenAmount > 0 ? ((kpis.recoveredThisMonth / kpis.totalOpenAmount) * 100).toFixed(1) : 0}%</span>
+                <span className="text-text-secondary text-body-md">Taxa de Recuperação</span>
+                <span className="text-text-primary text-body-md md:text-body-lg">{kpis.totalOpenAmount > 0 ? ((kpis.recoveredThisMonth / kpis.totalOpenAmount) * 100).toFixed(1) : 0}%</span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div className="bg-green-500 h-2 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, kpis.totalOpenAmount > 0 ? (kpis.recoveredThisMonth / kpis.totalOpenAmount) * 100 : 0)}%` }} />
+              <div className="w-full bg-light-400 rounded-full h-2">
+                <div className="bg-status-green h-2 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, kpis.totalOpenAmount > 0 ? (kpis.recoveredThisMonth / kpis.totalOpenAmount) * 100 : 0)}%` }} />
               </div>
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-gray-600 text-sm">Negociações/Total</span>
-                <span className="text-gray-900 text-sm md:text-base">{kpis.totalCustomers > 0 ? ((kpis.activeNegotiations / kpis.totalCustomers) * 100).toFixed(1) : 0}%</span>
+                <span className="text-text-secondary text-body-md">Negociações/Total</span>
+                <span className="text-text-primary text-body-md md:text-body-lg">{kpis.totalCustomers > 0 ? ((kpis.activeNegotiations / kpis.totalCustomers) * 100).toFixed(1) : 0}%</span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div className="bg-blue-500 h-2 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, kpis.totalCustomers > 0 ? (kpis.activeNegotiations / kpis.totalCustomers) * 100 : 0)}%` }} />
+              <div className="w-full bg-light-400 rounded-full h-2">
+                <div className="bg-brand h-2 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, kpis.totalCustomers > 0 ? (kpis.activeNegotiations / kpis.totalCustomers) * 100 : 0)}%` }} />
               </div>
             </div>
           </div>

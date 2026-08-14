@@ -54,18 +54,18 @@ export function Modal({
             {/* Modal */}
             <div
                 className={`
-          relative bg-white md:rounded-xl shadow-2xl w-full ${sizeClasses[size]}
+          relative bg-white md:rounded-sm shadow-2xl w-full ${sizeClasses[size]}
           h-full md:h-auto md:max-h-[90vh] flex flex-col
           animate-in fade-in zoom-in-95 duration-200
         `}
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="flex items-center justify-between px-4 md:px-6 py-4 border-b border-gray-200">
-                    <h2 className="text-gray-900 text-base md:text-lg">{title}</h2>
+                <div className="flex items-center justify-between px-4 md:px-6 py-4 border-b border-light-400">
+                    <h2 className="text-text-primary text-body-lg md:text-title-md">{title}</h2>
                     <button
                         onClick={onClose}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                        className="p-1.5 text-text-secondary hover:text-text-secondary hover:bg-light-200 rounded-sm transition-colors"
                     >
                         <X className="w-5 h-5" />
                     </button>
@@ -76,7 +76,7 @@ export function Modal({
                 </div>
                 {/* Footer */}
                 {footer && (
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 px-4 md:px-6 py-4 border-t border-gray-200 bg-gray-50">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 px-4 md:px-6 py-4 border-t border-light-400 bg-light-200">
                         {footer}
                     </div>
                 )}
