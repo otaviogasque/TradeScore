@@ -67,17 +67,48 @@ export function Guia({ currentUser }: { currentUser: User }) {
         refs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
+    /**
+     * O índice fica preso no topo (`sticky`) só enquanto couber inteiro na janela.
+     *
+     * Ele não tem rolagem própria — a única barra da tela é a da página. Em janela
+     * baixa, um índice preso teria o rodapé cortado e inalcançável, porque elemento
+     * sticky não anda com a rolagem. Nesse caso ele volta a ser um card comum, que
+     * rola junto com o conteúdo: o leitor alcança o fim da lista rolando a página.
+     */
+    const [indicePreso, setIndicePreso] = useState(true);
+    const indiceRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const medir = () => {
+            const el = indiceRef.current;
+            if (!el) return;
+            const folga = podeEditar ? 64 : 24; // o mesmo top-16 / top-6 do sticky
+            setIndicePreso(el.scrollHeight + folga + 16 <= window.innerHeight);
+        };
+        medir();
+        window.addEventListener('resize', medir);
+        return () => window.removeEventListener('resize', medir);
+        // ancoras: uma seção criada muda a altura do índice.
+    }, [podeEditar, ancoras]);
+
     return (
         <div className="min-h-screen bg-light-200 p-4 md:p-6 lg:p-8">
-            {/* Botão de edição, fixo no canto superior direito logo ABAIXO do sino
-                de notificações (que o layout ancora em top-1 right-4, z-50).
-                z-40 para passar por baixo do sino, não por cima dele.
+            {/* Ações de edição na MESMA faixa do sino de notificações, à esquerda
+                dele: o layout ancora o sino em top-1 right-4 e ele mede 36px, então
+                o cluster começa em right-[3.75rem] para não encostar.
+
+                Antes ficava em top-14, pendurado abaixo do sino: mesmo sendo fixo e
+                nunca mudando de coordenada, lia como um botão solto flutuando sobre o
+                texto. Na faixa do topo ele fica claramente ancorado.
+
+                z-40 (o sino é z-50): não se sobrepõem, mas manter abaixo garante que o
+                modal de edição, também z-50, cubra este botão.
 
                 Só aparece para ADMIN/DEV — mesmos papéis que PUT/DELETE
                 /guide/sections aceita. Esconder o botão é conveniência; a barreira
                 real é a rota. */}
             {podeEditar && (
-                <div className="fixed right-4 top-14 z-40 flex items-center gap-2">
+                <div className="fixed right-[3.75rem] top-1 z-40 flex items-center gap-2">
                     {modoEdicao && (
                         <Button
                             variant="outline"
@@ -222,23 +253,19 @@ export function Guia({ currentUser }: { currentUser: User }) {
                 {/* Índice — só a partir de xl. Abaixo disso, o conteúdo precisa da
                     largura inteira para as figuras e as tabelas de 5 colunas. */}
                 <aside className="hidden w-72 shrink-0 xl:block">
-                    {/* O deslocamento do sticky depende de haver botão fixo no canto:
-                        rolando, o índice sobe até este topo, e com top-6 ele passava
-                        POR BAIXO do botão de edição — que roubava o clique do primeiro
-                        item do índice. top-28 (112px) deixa o card começar abaixo do
-                        botão, que termina em 101px. Sem botão, top-6 como antes.
+                    {/* Card sem área de rolagem própria: a única barra da tela é a da
+                        página, igual ao card de conteúdo. Por isso não há `overflow` nem
+                        `max-height` aqui — o índice tem a altura do próprio conteúdo.
 
-                        scrollbar-hide: em janela baixa o índice não cabe e ganhava
-                        barra PRÓPRIA, ficando duas na tela. A rolagem continua
-                        funcionando (roda do mouse sobre o card, e o item ativo se
-                        aproxima sozinho — ver GuiaIndice), mas só a barra da página
-                        aparece. Tirar o overflow em vez de esconder a barra deixaria os
-                        últimos itens inalcançáveis, porque o card é sticky. */}
+                        O deslocamento do sticky depende de haver botão fixo no canto:
+                        rolando, o índice sobe até este topo, e com top-6 ele passava POR
+                        BAIXO do botão de edição, que roubava o clique do primeiro item.
+                        top-16 (64px) deixa o card começar abaixo do cluster do topo, que
+                        termina em 49px. */}
                     <div
-                        className={`scrollbar-hide sticky overflow-y-auto rounded-sm border-2 border-light-400 bg-white p-4 ${
-                            podeEditar
-                                ? 'top-28 max-h-[calc(100vh-8.5rem)]'
-                                : 'top-6 max-h-[calc(100vh-3rem)]'
+                        ref={indiceRef}
+                        className={`rounded-sm border-2 border-light-400 bg-white p-4 ${
+                            indicePreso ? (podeEditar ? 'sticky top-16' : 'sticky top-6') : ''
                         }`}
                     >
                         <GuiaIndice

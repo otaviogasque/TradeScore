@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import { GrupoIndice, SecaoGuia } from '../types/guia.types';
 
 interface GuiaIndiceProps {
@@ -20,9 +19,12 @@ export function GuiaIndice({ grupos, secoes, ativa, onIr }: GuiaIndiceProps) {
     const porId = new Map(secoes.map((s) => [s.id, s]));
 
     return (
-        <nav aria-label="Índice do guia" className="flex flex-col gap-4">
+        // gap-3 entre grupos e py-1 nos itens: o índice não tem rolagem própria (só a
+        // da página rola), então cada pixel economizado aqui é uma seção a mais que
+        // cabe na janela antes de o rodapé do índice sair da tela.
+        <nav aria-label="Índice do guia" className="flex flex-col gap-3">
             {grupos.map((grupo) => (
-                <div key={grupo.nome} className="flex flex-col gap-1">
+                <div key={grupo.nome} className="flex flex-col gap-0.5">
                     <p className="px-2 text-label uppercase tracking-wide text-text-secondary">
                         {grupo.nome}
                     </p>
@@ -35,7 +37,7 @@ export function GuiaIndice({ grupos, secoes, ativa, onIr }: GuiaIndiceProps) {
                                 key={id}
                                 onClick={() => onIr(id)}
                                 aria-current={estaAtiva ? 'true' : undefined}
-                                className={`flex items-start gap-2 rounded-sm px-2 py-1.5 text-left text-body-md transition-colors ${
+                                className={`flex items-start gap-2 rounded-sm px-2 py-1 text-left text-body-md transition-colors ${
                                     estaAtiva
                                         ? 'bg-brand/10 text-brand'
                                         : 'text-text-primary hover:bg-light-200'
