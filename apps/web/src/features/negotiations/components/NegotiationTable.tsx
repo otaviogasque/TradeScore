@@ -2,7 +2,12 @@
 
 import { Negotiation, Customer } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
-import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw, Check, X as XIcon } from 'lucide-react';
+import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw, Check, X as XIcon, Ban } from 'lucide-react';
+
+// Status (em minúsculas, como o frontend usa) que o backend aceita encerrar —
+// espelha CLOSEABLE_STATUSES de negotiation-status.ts. Negociação já concluída ou
+// cancelada não pode ser encerrada de novo.
+const CLOSEABLE_STATUSES = ['pendente', 'em_andamento', 'acordado'];
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 
@@ -20,6 +25,12 @@ interface NegotiationTableProps {
     // os dois ao mesmo tempo.
     onDelete?: (negotiation: Negotiation) => void;
     onRestore?: (negotiation: Negotiation) => void;
+    /**
+     * Encerrar a negociação com motivo (PUT /negotiations/:id/close). Só passado
+     * para ADMIN/DEV/MANAGER, e o botão só aparece em negociações que ainda não
+     * terminaram — o backend recusa as demais (ver CLOSEABLE_STATUSES).
+     */
+    onClose?: (negotiation: Negotiation) => void;
     // Só passados pela aba "Aguardando aprovação de desconto" (MANAGER/DEV/ADMIN) —
     // ver Negotiations.tsx. Os botões só aparecem quando discountApprovalStatus=PENDING.
     onApproveDiscount?: (negotiation: Negotiation) => void;
@@ -75,7 +86,10 @@ const NEGOTIATION_COLUMNS: TableColumn[] = [
     { label: 'Recuperado', width: '150px' },
     { label: 'Restante', width: '150px' },
     { label: 'Progresso', width: '160px' },
-    { label: 'Ações', width: '140px', className: 'text-center' },
+    // 210px (era 140): a célula pode empilhar até seis ícones na mesma linha (ver,
+    // links, encerrar, descartar, aprovar e rejeitar desconto) e o flex não quebra
+    // — a 140px eles vazavam para fora da coluna.
+    { label: 'Ações', width: '210px', className: 'text-center' },
 ];
 
 export function NegotiationTable({
@@ -89,6 +103,7 @@ export function NegotiationTable({
     onViewPaymentLinks,
     onDelete,
     onRestore,
+    onClose,
     onApproveDiscount,
     onRejectDiscount,
     filtersSlot,
@@ -197,6 +212,18 @@ export function NegotiationTable({
                                                             title="Ver Links"
                                                         >
                                                             <Link className="w-4 h-4" />
+                                                        </button>
+                                                    )}
+                                                    {/* Encerrar só faz sentido em negociação que ainda não
+                                                        terminou — o backend recusa CANCELLED/COMPLETED
+                                                        (ver CLOSEABLE_STATUSES). */}
+                                                    {onClose && CLOSEABLE_STATUSES.includes(negotiation.status) && (
+                                                        <button
+                                                            onClick={() => onClose(negotiation)}
+                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
+                                                            title="Encerrar negociação"
+                                                        >
+                                                            <Ban className="w-4 h-4" />
                                                         </button>
                                                     )}
                                                     {onDelete && (

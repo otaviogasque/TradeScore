@@ -16,6 +16,7 @@ import {
     LogOut,
     Settings,
     Megaphone,
+    FileCheck,
 } from 'lucide-react';
 
 
@@ -58,6 +59,12 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
         { id: 'negotiations', label: 'Gestão de Negociações', icon: <DollarSign className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'payments', label: 'Pagamentos', icon: <Calendar className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'commissions', label: 'Comissões', icon: <TrendingUp className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
+        // A tela /receipts existia desde sempre e não tinha entrada no menu nem
+        // nenhum botão que levasse até ela — só era alcançável digitando a URL.
+        // Resultado: ninguém tinha visão da fila de comprovantes pendentes, e a
+        // validação só acontecia por acaso, ao abrir a negociação certa por outro
+        // caminho. Adicionada em 14/08/2026.
+        { id: 'receipts', label: 'Comprovantes', icon: <FileCheck className="w-5 h-5 flex-shrink-0" />, module: 'receipts' },
         { id: 'payment-methods', label: 'Formas de Pagamento', icon: <CreditCard className="w-5 h-5 flex-shrink-0" />, module: 'payment_methods' },
         { id: 'campaigns', label: 'Campanhas', icon: <Megaphone className="w-5 h-5 flex-shrink-0" />, module: 'campaigns' },
         { id: 'users', label: 'Usuários', icon: <UserCog className="w-5 h-5 flex-shrink-0" />, module: 'users' },

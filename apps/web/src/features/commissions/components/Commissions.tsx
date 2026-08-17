@@ -36,6 +36,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const [userCommissions, setUserCommissions] = useState<UserCommission[]>([]);
   const [rules, setRules] = useState<CommissionRule[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   // Filtro por período = Mês + Ano. startDate/endDate (enviados à API) são
@@ -103,8 +104,15 @@ export function Commissions({ currentUser }: CommissionsProps) {
       ]);
       setUserCommissions(commissionsData);
       setRules(rulesData);
-    } catch {
-      // silently fail — show empty state
+      setLoadFailed(false);
+    } catch (err) {
+      // Não engolir: a falha caía no estado vazio ("Nenhuma comissão
+      // encontrada"), indistinguível de "não há comissão no período" — e numa
+      // tela sobre remuneração essa ambiguidade faz o usuário concluir que não
+      // ganhou nada. Antes era `catch {}` com o comentário "silently fail".
+      console.error('Falha ao carregar comissões:', err);
+      setUserCommissions([]);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -327,6 +335,15 @@ export function Commissions({ currentUser }: CommissionsProps) {
         {isLoading ? (
         <div className="flex items-center justify-center h-40">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand" />
+        </div>
+      ) : loadFailed ? (
+        // Falha de carga NÃO pode se disfarçar de "nenhuma comissão no período":
+        // as duas situações pedem ação diferente de quem está olhando.
+        <div className="flex items-center justify-between gap-3 p-4">
+          <p className="text-body-md text-text-primary">
+            Não foi possível carregar as comissões. Os valores abaixo não estão disponíveis.
+          </p>
+          <Button variant="outline" size="sm" onClick={fetchData}>Tentar novamente</Button>
         </div>
       ) : userCommissions.length === 0 ? (
         <EmptyState icon={Users} title="Nenhuma comissão encontrada" description="Não há comissões calculadas para o período e filtros selecionados." />

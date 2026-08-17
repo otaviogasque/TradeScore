@@ -16,8 +16,13 @@ export class AuditController {
     private readonly getAuditStatsUseCase: GetAuditStatsUseCase,
   ) {}
 
+  // Fechado para MANAGER em 14/08/2026: a tela de Auditoria nunca apareceu para
+  // gestor (PERMISSIONS.gestor.audit.canView = false no frontend), então o acesso
+  // aqui era um caminho aberto sem tela correspondente. Decidido manter a
+  // auditoria restrita a ADMIN/DEV e alinhar as duas pontas na regra mais
+  // restritiva. Reabrir aqui E no frontend, juntos, se isso mudar.
   @Get()
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @Roles('ADMIN', 'DEV')
   list(
     @Query('userId') userId?: string,
     // `module` pode vir com vários valores separados por vírgula — a tela
@@ -37,8 +42,10 @@ export class AuditController {
     return this.listAuditUseCase.execute({ userId, modules, action, search: s, startDate, endDate }, p, l);
   }
 
+  // Mesma regra do @Get() acima — os cards e as opções dos filtros da tela de
+  // Auditoria vêm daqui, então os dois têm de andar juntos.
   @Get('stats')
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @Roles('ADMIN', 'DEV')
   stats() {
     return this.getAuditStatsUseCase.execute();
   }

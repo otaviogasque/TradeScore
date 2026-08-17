@@ -30,6 +30,13 @@ interface CustomerNegotiationsProps {
     onArchiveNegotiation: (negotiationId: string) => void;
     lockedByOther?: boolean;
     lockedByName?: string | null;
+    /**
+     * Espelha a permissão `mark_adimplente` exigida por POST
+     * /negotiations/:id/manual-approval. Sem isso o botão "Aprovar Manualmente"
+     * aparecia para o operador, que não a tem: a linha piscava "concluído" e
+     * voltava, sem explicação nenhuma na tela.
+     */
+    canApproveManually?: boolean;
 }
 
 const ARCHIVABLE_STATUSES = ['concluido', 'cancelado'];
@@ -79,6 +86,7 @@ export function CustomerNegotiations({
     onArchiveNegotiation,
     lockedByOther,
     lockedByName,
+    canApproveManually = false,
 }: CustomerNegotiationsProps) {
     const [openNegotiationId, setOpenNegotiationId] = useState<string | undefined>(undefined);
 
@@ -231,7 +239,7 @@ export function CustomerNegotiations({
                                             <span className="text-status-green text-body-md inline-flex items-center gap-1">
                                                 <CheckCircle className="w-4 h-4" /> Concluída
                                             </span>
-                                        ) : (
+                                        ) : canApproveManually && (
                                             <button
                                                 className="inline-flex items-center gap-2 px-4 py-2 rounded-sm text-body-md text-black hover:bg-light-200 disabled:text-text-secondary disabled:hover:bg-transparent disabled:cursor-not-allowed"
                                                 onClick={() => onManualApproval(negotiation.id)}
@@ -241,7 +249,7 @@ export function CustomerNegotiations({
                                                 <CheckCircle className="w-4 h-4" /> Aprovar Manualmente
                                             </button>
                                         )}
-                                        {!isConcluded && !hasReceipt && (
+                                        {!isConcluded && !hasReceipt && canApproveManually && (
                                             <span className="text-text-secondary text-caption">
                                                 Anexe o comprovante para habilitar a aprovação manual
                                             </span>

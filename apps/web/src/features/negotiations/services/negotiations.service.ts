@@ -17,6 +17,15 @@ export const negotiationsService = {
     // aqui, só o id.
     manualApprove: (id: string) => api.post(`/negotiations/${id}/manual-approval`, {}),
 
+    // Encerra a negociação (status CANCELLED), devolve as parcelas cobertas ao
+    // estado anterior e registra o motivo nas observações. O backend só aceita para
+    // negociações que ainda não terminaram (pendente/em andamento/acordado) e
+    // notifica os gestores. Existia desde sempre no backend e não tinha nenhuma
+    // tela chamando — a equipe usava "Descartar", que é outra coisa (soft delete,
+    // reversível, sem motivo registrado e sem devolver as parcelas).
+    close: (id: string, reason?: string) =>
+        api.put(`/negotiations/${id}/close`, reason ? { reason } : {}),
+
     archive: (id: string) => api.put(`/negotiations/${id}/archive`, {}),
 
     reviewDiscountApproval: (id: string, decision: 'approved' | 'rejected') =>

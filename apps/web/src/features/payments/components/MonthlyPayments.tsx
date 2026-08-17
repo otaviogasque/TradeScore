@@ -7,6 +7,7 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { customersService } from '@/features/customers/services/customers.service';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatDate, getStatusLabel } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
 import { MultiSelect } from '@/components/ui/MultiSelect';
 import { MonthlyPaymentsTable, PaymentData } from './MonthlyPaymentsTable';
@@ -130,11 +131,44 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
             await paymentsService.update(payment.linkId, { status: 'pago', paidAt: new Date().toISOString() });
             fetchLinks();
             setReceiptModal({ negotiationId: payment.negotiationId, debtorName: payment.customerName });
-        } catch {
-            // silently ignore — user can retry
+        } catch (err) {
+            // Antes era `catch {}` com o comentário "silently ignore — user can
+            // retry": a linha não mudava, nenhuma mensagem aparecia, e o usuário
+            // clicava de novo achando que o clique não pegou. Confirmar
+            // recebimento é ação de dinheiro — a falha tem de ser visível.
+            toast.error(err instanceof Error ? err.message : 'Erro ao confirmar o pagamento. Tente novamente.');
         } finally {
             setConfirmingId(null);
         }
+    };
+
+    // Exportação real do mês exibido, respeitando o filtro de forma de pagamento.
+    // Antes este botão só disparava um toast "Exportar dados em desenvolvimento" —
+    // um botão que anuncia estar inacabado, visível em produção.
+    const handleExport = () => {
+        const rows = [
+            ['Status', 'Data de Vencimento', 'Aluno', 'Atendente', 'Valor', 'Forma de Pagamento'].join(';'),
+            ...monthlyPayments.map(p => [
+                getStatusLabel(p.status),
+                formatDate(p.dueDate),
+                p.customerName,
+                p.attendantName,
+                formatCurrencyBR(p.value),
+                p.paymentMethod ?? '',
+            ].join(';')),
+            '',
+            ['TOTAL', '', '', '', formatCurrencyBR(summary.totalValue), ''].join(';'),
+            ['RECEBIDO', '', '', '', formatCurrencyBR(summary.paidValue), ''].join(';'),
+        ].join('\n');
+
+        // BOM para o Excel abrir os acentos corretamente, igual às outras exportações.
+        const blob = new Blob(['﻿' + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `pagamentos_${MONTH_NAMES[selectedMonth].toLowerCase()}_${selectedYear}.csv`;
+        link.click();
+        window.URL.revokeObjectURL(url);
     };
 
     const [touchStart, setTouchStart] = useState<number | null>(null);
@@ -161,7 +195,8 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                     <Button
                         variant="outline"
                         icon={Download}
-                        onClick={() => toast.info('Exportar dados em desenvolvimento')}
+                        onClick={handleExport}
+                        disabled={monthlyPayments.length === 0}
                         className="w-full md:w-auto"
                     >
                         Exportar

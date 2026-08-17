@@ -116,7 +116,9 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
         email: '',
         role: 'operador' as UserRole,
         department: '',
-        ddi: '+55',
+        // Só dígitos, como no cadastro de inadimplente. Valores antigos gravados
+        // com "+" são normalizados ao abrir a edição (ver handleEdit).
+        ddi: '55',
         phone: '',
         isActive: true,
         permissions: {} as Record<string, boolean>,
@@ -139,7 +141,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
             email: user.email,
             role: user.role,
             department: user.department || '',
-            ddi: user.ddi || '+55',
+            ddi: (user.ddi || '55').replace(/\D/g, '').slice(0, 3),
             phone: user.phone || '',
             isActive: user.status !== 'INACTIVE',
             permissions: { ...(user.effectivePermissions ?? {}) },
@@ -419,18 +421,18 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                 </div>
 
                                 <div className="grid grid-cols-3 gap-4">
-                                    <FloatingLabelSelect
+                                    {/* Campo livre, só dígitos — era um select com cinco países
+                                        fixos (+55, +1, +351, +54, +56) num sistema que atende 194.
+                                        Quem estivesse fora dessa lista não tinha opção nenhuma.
+                                        Mesmo tratamento do DDI no cadastro de inadimplente
+                                        (ver CustomerFormModal: replace(/\D/g,'') e 3 dígitos). */}
+                                    <FloatingLabelInput
                                         label="DDI"
+                                        type="text"
                                         value={formData.ddi}
-                                        onChange={(e) => setFormData({ ...formData, ddi: e.target.value })}
-                                        required
-                                    >
-                                        <option value="+55">+55 (Brasil)</option>
-                                        <option value="+1">+1 (EUA/Canadá)</option>
-                                        <option value="+351">+351 (Portugal)</option>
-                                        <option value="+54">+54 (Argentina)</option>
-                                        <option value="+56">+56 (Chile)</option>
-                                    </FloatingLabelSelect>
+                                        onChange={(e) => setFormData({ ...formData, ddi: e.target.value.replace(/\D/g, '').slice(0, 3) })}
+                                        placeholder="55"
+                                    />
 
                                     <div className="col-span-2">
                                         <FloatingLabelInput

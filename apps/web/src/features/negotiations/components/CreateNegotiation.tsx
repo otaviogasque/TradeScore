@@ -867,7 +867,33 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             >
               {isSaving ? 'Salvando...' : savedNegotiationId ? 'Rascunho Salvo ✓' : 'Salvar como Rascunho'}
             </Button>
-            <Button variant="primary" icon={LinkIcon} onClick={handleGeneratePaymentLinks} disabled={isGeneratingLinks}>
+            {/* Desabilitado só quando NÃO HÁ NADA a fazer: sem parcela marcada, sem
+                forma de pagamento, ou com o desconto travado esperando aprovação.
+                Continua habilitado quando o único item que falta é salvar o
+                rascunho — é o clique nesse estado que dispara o aviso e destaca o
+                "Salvar como Rascunho", e desabilitar o botão apagaria essa
+                orientação. Antes ele ficava habilitado em todos os casos, inclusive
+                com a tela vazia. */}
+            <Button
+              variant="primary"
+              icon={LinkIcon}
+              onClick={handleGeneratePaymentLinks}
+              disabled={
+                isGeneratingLinks ||
+                selectedInstallmentIds.size === 0 ||
+                paymentSimulations.length === 0 ||
+                discountApprovalStatus === 'PENDING'
+              }
+              title={
+                discountApprovalStatus === 'PENDING'
+                  ? 'Aguardando a aprovação do desconto pelo líder de cobrança'
+                  : selectedInstallmentIds.size === 0
+                    ? 'Marque as parcelas que entram na negociação'
+                    : paymentSimulations.length === 0
+                      ? 'Adicione ao menos uma forma de pagamento'
+                      : undefined
+              }
+            >
               {isGeneratingLinks ? 'Gerando cobranças...' : 'Gerar Links de Pagamento'}
             </Button>
           </div>

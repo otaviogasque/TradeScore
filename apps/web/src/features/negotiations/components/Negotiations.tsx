@@ -9,6 +9,8 @@ import { canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatDate, formatCPFCNPJ, formatPhone } from '@/lib/utils/formatters';
 import { Download, Plus, Archive, ArrowLeft, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Modal, ModalFooter } from '@/components/ui/Modal';
+import { FloatingLabelTextarea } from '@/components/ui/FloatingLabelInput';
 import { NegotiationFilters, AdvancedFilters } from './NegotiationFilters';
 import { NegotiationTable } from './NegotiationTable';
 import { PageShell, PageBar } from '@/components/layout/PageShell';
@@ -93,6 +95,35 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
             fetchNegotiations();
         } catch {
             toast.error('Erro ao descartar negociação. Tente novamente.');
+        }
+    };
+
+    // Encerrar: pede o motivo num modal em vez de window.confirm, porque o motivo
+    // é registrado nas observações da negociação e vai para a notificação dos
+    // gestores — texto livre não cabe num confirm do navegador.
+    const [closingNegotiation, setClosingNegotiation] = useState<Negotiation | null>(null);
+    const [closeReason, setCloseReason] = useState('');
+    const [isClosing, setIsClosing] = useState(false);
+
+    const handleConfirmClose = async () => {
+        if (!closingNegotiation || isClosing) return;
+        setIsClosing(true);
+        try {
+            await negotiationsService.close(closingNegotiation.id, closeReason.trim() || undefined);
+            toast.success('Negociação encerrada.');
+            auditService.create({
+                action: 'Encerrar Negociação',
+                module: 'negociações',
+                entityId: closingNegotiation.id,
+                details: `Negociação #${closingNegotiation.id.slice(0, 8)} encerrada${closeReason.trim() ? `: ${closeReason.trim()}` : '.'}`,
+            });
+            setClosingNegotiation(null);
+            setCloseReason('');
+            fetchNegotiations();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : 'Erro ao encerrar a negociação. Tente novamente.');
+        } finally {
+            setIsClosing(false);
         }
     };
 
@@ -276,6 +307,8 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
     // /negotiations/:id/discount-approval — evita mostrar a aba/botões pra quem
     // vai receber 403 do backend.
     const canReviewDiscount = ['admin', 'dev', 'gestor'].includes(currentUser.role);
+    // Mesma checagem de @Roles('ADMIN','DEV','MANAGER') em PUT /negotiations/:id/close.
+    const canCloseNegotiation = ['admin', 'dev', 'gestor'].includes(currentUser.role);
 
     return (
         <PageShell className="p-8">
@@ -352,10 +385,44 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                 onViewPaymentLinks={viewMode === 'active' ? onViewPaymentLinks : undefined}
                 onDelete={viewMode === 'active' && canDeleteOrRestore ? handleDelete : undefined}
                 onRestore={viewMode === 'discarded' && canDeleteOrRestore ? handleRestore : undefined}
+                onClose={viewMode === 'active' && canCloseNegotiation ? setClosingNegotiation : undefined}
                 onApproveDiscount={canReviewDiscount ? (neg) => handleReviewDiscount(neg, 'approved') : undefined}
                 onRejectDiscount={canReviewDiscount ? (neg) => handleReviewDiscount(neg, 'rejected') : undefined}
             />
             </div>
+
+            <Modal
+                isOpen={closingNegotiation !== null}
+                onClose={() => { setClosingNegotiation(null); setCloseReason(''); }}
+                title="Encerrar Negociação"
+                footer={
+                    <ModalFooter>
+                        <Button variant="outline" onClick={() => { setClosingNegotiation(null); setCloseReason(''); }}>
+                            Cancelar
+                        </Button>
+                        <Button variant="danger" onClick={handleConfirmClose} disabled={isClosing}>
+                            {isClosing ? 'Encerrando…' : 'Encerrar Negociação'}
+                        </Button>
+                    </ModalFooter>
+                }
+            >
+                <div className="space-y-4">
+                    <p className="text-body-md text-text-primary">
+                        A negociação{closingNegotiation ? ` #${closingNegotiation.id.slice(0, 8)}` : ''} será
+                        marcada como <strong>cancelada</strong> e as parcelas que ela cobria voltam a ficar
+                        disponíveis para uma nova negociação. A liderança é notificada.
+                    </p>
+                    <FloatingLabelTextarea
+                        label="Motivo do encerramento (opcional)"
+                        value={closeReason}
+                        onChange={(e) => setCloseReason(e.target.value.slice(0, 500))}
+                    />
+                    <p className="text-caption text-text-secondary">
+                        O motivo fica registrado nas observações da negociação e acompanha o aviso enviado à
+                        liderança. Máximo de 500 caracteres.
+                    </p>
+                </div>
+            </Modal>
         </PageShell>
     );
 }

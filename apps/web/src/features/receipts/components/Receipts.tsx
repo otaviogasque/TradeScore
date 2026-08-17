@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { User } from '@/types';
+import { toast } from 'sonner';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
 import { formatDate } from '@/lib/utils/formatters';
 import { FileText, CheckCircle, XCircle, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -34,6 +35,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
     const [receipts, setReceipts] = useState<any[]>([]);
     const [total, setTotal] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage] = useState(25);
     const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -46,9 +48,15 @@ export function Receipts({ currentUser }: ReceiptsProps) {
             const res = await receiptsService.listPaged({ page: currentPage, limit: itemsPerPage });
             setReceipts(Array.isArray(res) ? res : (res?.data ?? []));
             setTotal(Array.isArray(res) ? res.length : (res?.total ?? 0));
-        } catch {
+            setLoadFailed(false);
+        } catch (err) {
+            // Não engolir: antes a falha caía no estado "Nenhum comprovante
+            // encontrado" — numa fila de validação, ler isso como "não há nada a
+            // validar" faz a liderança deixar de validar comprovante que existe.
+            console.error('Falha ao carregar comprovantes:', err);
             setReceipts([]);
             setTotal(0);
+            setLoadFailed(true);
         } finally {
             setIsLoading(false);
         }
@@ -64,6 +72,11 @@ export function Receipts({ currentUser }: ReceiptsProps) {
         try {
             await receiptsService.updateStatus(id, status);
             await fetchReceipts();
+        } catch (err) {
+            // Sem este catch a falha virava erro não tratado no console: a linha
+            // simplesmente não mudava de status e o usuário clicava de novo,
+            // achando que o primeiro clique não pegou.
+            toast.error(err instanceof Error ? err.message : 'Erro ao atualizar o comprovante. Tente novamente.');
         } finally {
             setUpdatingId(null);
         }
@@ -88,7 +101,16 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                 <span className="text-body-md text-text-secondary">({total} total)</span>
             </PageBar>
 
-            {total === 0 ? (
+            {loadFailed ? (
+                <PageScrollArea>
+                    <div className="flex items-center justify-between gap-3 rounded-sm border-2 border-status-red bg-white p-4">
+                        <p className="text-body-md text-text-primary">
+                            Não foi possível carregar os comprovantes. A fila de validação não está sendo exibida.
+                        </p>
+                        <Button variant="outline" size="sm" onClick={fetchReceipts}>Tentar novamente</Button>
+                    </div>
+                </PageScrollArea>
+            ) : total === 0 ? (
                 <PageScrollArea className="text-center py-16 text-text-secondary">
                     <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
                     <p>Nenhum comprovante encontrado</p>

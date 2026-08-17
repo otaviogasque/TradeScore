@@ -32,11 +32,18 @@ export function CustomerManualApprovalModal({ isOpen, onClose, onConfirm }: Cust
                         </p>
                     </div>
 
+                    {/* O texto dizia "sem a necessidade de comprovante", em contradição
+                        direta com o botão que abre este modal — desabilitado justamente
+                        até haver comprovante anexado ("Anexe o comprovante antes de
+                        aprovar manualmente", ver CustomerNegotiations). Corrigido em
+                        14/08/2026 para descrever a regra real. */}
                     <div className="bg-status-orange/10 border border-status-orange rounded-sm p-4 mb-6">
-                        <p className="text-status-orange text-body-md">
-                            ⚠️ Esta ação irá marcar a negociação como concluída e totalmente recuperada,
-                            sem a necessidade de comprovante. Certifique-se de que o pagamento foi
-                            realmente recebido antes de aprovar.
+                        <p className="text-black text-body-md">
+                            ⚠️ Esta ação irá marcar a negociação como <strong>concluída e totalmente
+                            recuperada</strong>, e vai lançar a comissão de quem negociou. O comprovante
+                            anexado não passa pela validação da liderança neste fluxo, então
+                            certifique-se de que o pagamento foi realmente recebido antes de aprovar.
+                            Esta ação não pode ser desfeita.
                         </p>
                     </div>
 

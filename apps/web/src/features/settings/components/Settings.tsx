@@ -57,7 +57,14 @@ const PREDEFINED_KEYS: { key: string; label: string; help?: string }[] = [
         label: 'Desconto Máximo Aprovado Automaticamente (%)',
         help: 'Descontos até este percentual são aprovados automaticamente. Acima dele, a negociação exige aprovação do líder do setor de Cobrança antes de gerar cobrança. Não é o teto do desconto (que pode chegar a 100%), e sim o limite da aprovação automática.',
     },
-    { key: 'default_payment_days', label: 'Prazo Padrão de Pagamento (dias)' },
+    // 'default_payment_days' saiu daqui em 14/08/2026: a chave não é lida em
+    // nenhum ponto do sistema (as únicas chaves de Setting realmente consumidas
+    // são max_discount_percent, late_payment_penalty_percent,
+    // late_payment_interest_rate_monthly e late_payment_interest_tiers). Um campo
+    // editável que não produz efeito nenhum é pior que campo ausente — o usuário
+    // ajusta o prazo, salva, e nada muda em lugar nenhum. Se um prazo padrão
+    // passar a ser aplicado de fato, reintroduzir aqui JUNTO com o consumo.
+    // Valores já gravados continuam no banco e aparecem em "Outras Configurações".
 ];
 
 // Usada em deriveCustomerSummary (via resolveLateFeeConfig) para acrescentar
@@ -249,6 +256,26 @@ const hasChanges = Object.keys(localValues).some(k => localValues[k] !== setting
                     </Button>
                 </div>
             </div>
+
+            {/* `customKeys` era calculado e nunca renderizado: qualquer configuração
+                gravada fora das chaves previstas ficava invisível e impossível de
+                editar pela tela. Agora aparece — só quando existe alguma. */}
+            {customKeys.length > 0 && (
+                <div className="bg-white rounded-sm border-2 border-light-400 p-6 space-y-5 mb-6">
+                    <h2 className="text-text-secondary text-label uppercase tracking-wide">Outras Configurações</h2>
+                    <p className="text-body-md text-text-secondary -mt-3">
+                        Configurações gravadas fora dos campos acima. Altere apenas se souber o efeito de cada uma.
+                    </p>
+                    {customKeys.map(key => (
+                        <FloatingLabelInput
+                            key={key}
+                            label={key}
+                            value={getValue(key)}
+                            onChange={e => handleChange(key, e.target.value)}
+                        />
+                    ))}
+                </div>
+            )}
 
             <div className="flex justify-end">
                 <Button onClick={handleSaveAll} disabled={!hasChanges || saving}>

@@ -45,6 +45,22 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
     // Alinhado com as roles exigidas pelo POST/PATCH /financial-titles no backend
     // (ver financial-titles.controller.ts) — evita mostrar um botão que vai dar 403.
     const canCreateFinancialTitle = ['admin', 'dev', 'gestor'].includes(currentUser.role);
+    // Editar o CADASTRO do aluno exige ADMIN/DEV/MANAGER (PUT /customers/:id) —
+    // checado por papel, e não por canEditInModule('customers'), porque essa mesma
+    // permissão libera o bloco de Endereços, que o operador PODE editar (as rotas
+    // /customers/:id/addresses não têm @Roles). Antes disso o botão "Editar"
+    // aparecia para o operador, que preenchia o formulário inteiro e só descobria
+    // o bloqueio ao salvar. Decidido em 14/08/2026 esconder o botão em vez de
+    // ampliar o acesso.
+    const canEditCustomer = ['admin', 'dev', 'gestor'].includes(currentUser.role);
+    // Aprovação manual exige a permissão `mark_adimplente` (POST
+    // /negotiations/:id/manual-approval). Lê effectivePermissions em vez de
+    // deduzir do papel: essa chave é ajustável por usuário (ver Usuários >
+    // Permissões do Perfil), então um operador pode tê-la liberada por exceção.
+    // Sem effectivePermissions carregado, cai no padrão do papel.
+    const canApproveManually = currentUser.effectivePermissions
+        ? currentUser.effectivePermissions.mark_adimplente
+        : ['admin', 'dev', 'gestor'].includes(currentUser.role);
     // DELETE/restore de título exige ADMIN/DEV no backend — mais restrito que criar/editar.
     const canDeleteFinancialTitle = ['admin', 'dev'].includes(currentUser.role);
 
@@ -118,7 +134,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                         <Button variant="outline" icon={FileText} onClick={() => setShowNotesModal(true)} className="flex-1 sm:flex-initial">
                             Notas
                         </Button>
-                        {canEditInModule(currentUser.role, 'customers') && (
+                        {canEditCustomer && (
                             <Button variant="outline" icon={Edit2} onClick={() => onEdit(customer)} className="flex-1 sm:flex-initial">
                                 Editar
                             </Button>
@@ -250,6 +266,7 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                 onArchiveNegotiation={handleArchiveNegotiation}
                 lockedByOther={lockedByOther}
                 lockedByName={lockedByName}
+                canApproveManually={canApproveManually}
             />
 
             <CustomerNotesModal

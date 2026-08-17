@@ -71,7 +71,13 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             .catch(() => {})
             .finally(() => setNegotiationsLoaded(true));
         negotiationsService.checkLock(customer.id).then(data => setLockInfo(data)).catch(() => {});
-        usersService.listAll().then(data => setUsersState(data)).catch(() => {});
+        // GET /users é 403 para o operador (permissão manage_users) — chamar era
+        // gastar uma requisição para receber uma recusa garantida. A lista só serve
+        // para resolver o nome de quem enviou cada comprovante; sem ela aparece
+        // "Usuário", que é o que já acontecia na prática na carteira do operador.
+        if (currentUser.role !== 'operador') {
+            usersService.listAll().then(data => setUsersState(data)).catch(() => {});
+        }
         customersService.listNotes(customer.id).then((data: ApiNote[]) => setApiNotes(data)).catch(() => {});
         financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {}).finally(() => setTitlesLoaded(true));
     }, [customer.id]);
@@ -205,10 +211,14 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 entityId: customer.id,
                 details: `Negociação aprovada manualmente para ${customer.name}`,
             });
-        } catch {
+        } catch (err) {
             // Reverte a atualização otimista — sem isso a tela ficava mostrando
             // "concluído" mesmo quando o backend rejeitou a aprovação.
             setNegotiations(prev => prev.map(n => n.id === negotiationId ? previous : n));
+            // E avisa: antes a reversão era silenciosa, então a linha piscava
+            // "concluído", voltava ao estado anterior e nada explicava o motivo —
+            // exatamente o que acontecia com o operador, que não tem essa permissão.
+            toast.error(err instanceof Error ? err.message : 'Não foi possível aprovar a negociação. Tente novamente.');
         } finally {
             setApprovingIds(prev => { const s = new Set(prev); s.delete(negotiationId); return s; });
         }
@@ -306,9 +316,26 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         }
     };
 
+    // A nota já traz o papel do autor (ApiNote.user.role) — antes isso era
+    // resolvido procurando o nome em `users`, que exige GET /users e é 403 para o
+    // operador. O efeito visível era toda nota antiga saindo com a cor de
+    // "operador" na carteira dele, independente de quem escreveu.
+    //
+    // O papel vem cru do banco, em maiúsculas (ADMIN/MANAGER/OPERATOR/DEV), então
+    // precisa ser traduzido para as chaves usadas em roleColors abaixo.
+    const roleByAuthor = useMemo(() => {
+        const FROM_DB: Record<string, string> = {
+            ADMIN: 'admin', MANAGER: 'gestor', OPERATOR: 'operador', DEV: 'dev',
+        };
+        const map = new Map<string, string>();
+        for (const note of apiNotes) {
+            map.set(note.user.name, FROM_DB[note.user.role] ?? note.user.role.toLowerCase());
+        }
+        return map;
+    }, [apiNotes]);
+
     const getRoleColor = (authorName: string) => {
-        const user = users.find(u => u.name === authorName);
-        const role = user?.role || 'operador';
+        const role = roleByAuthor.get(authorName) ?? users.find(u => u.name === authorName)?.role ?? 'operador';
         const roleColors: Record<string, { bg: string; text: string; border: string }> = {
             admin: { bg: '#FFFFFF', text: '#000000', border: '#2979ff' },
             gestor: { bg: '#FFFFFF', text: '#000000', border: '#d500f9' },
