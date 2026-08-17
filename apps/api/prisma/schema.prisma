@@ -178,12 +178,13 @@ model User {
   commissionRate Decimal? @db.Decimal(5, 2)
 
   negotiations              Negotiation[]
-  discountApprovalsReviewed Negotiation[]        @relation("DiscountApprovedBy")
+  discountApprovalsReviewed Negotiation[]          @relation("DiscountApprovedBy")
   activityLogs              ActivityLog[]
   notifications             Notification[]
-  customersCreated          Customer[]           @relation("CustomerCreatedBy")
-  customersBlacklisted      Customer[]           @relation("CustomerBlacklistedBy")
-  receiptsUploaded          Receipt[]            @relation("ReceiptUploadedBy")
+  customersCreated          Customer[]             @relation("CustomerCreatedBy")
+  customersBlacklisted      Customer[]             @relation("CustomerBlacklistedBy")
+  guideSectionsEdited       GuideSectionOverride[] @relation("GuideSectionEditedBy")
+  receiptsUploaded          Receipt[]              @relation("ReceiptUploadedBy")
   userRoles                 UserRoleAssignment[]
   reports                   Report[]
   commissions               Commission[]
@@ -888,6 +889,61 @@ model Setting {
   updatedAt DateTime @updatedAt
 
   @@map("settings")
+}
+
+/// Texto do guia de uso (/docs) editado pelo próprio sistema, uma linha por
+/// SEÇÃO editada.
+///
+/// O guia continua nascendo de `docs/_build/guia.template.html`, gerado em
+/// `apps/web/src/features/docs/content/guia.content.ts` — este modelo guarda
+/// apenas as seções que alguém corrigiu pela tela. A página usa a versão salva
+/// quando existe e a gerada quando não existe, seção por seção; assim uma
+/// correção pontual não congela o guia inteiro.
+///
+/// Por que uma tabela própria em vez de `Setting`: a resposta de GET /settings é
+/// carregada inteira pelo app, e o guia tem ~150 KB de conteúdo.
+///
+/// baseVersion registra sobre QUAL versão do guia a edição foi feita. Quando o
+/// arquivo gerado avança de versão, a tela avisa que aquela seção foi editada
+/// sobre uma base antiga — sem isso, uma edição salva mascararia silenciosamente
+/// um bloco novo vindo do template.
+model GuideSectionOverride {
+  id          String @id @default(uuid())
+  /// Âncora da seção. `s1`…`s14` = seção do template corrigida aqui.
+  /// `c1`, `c2`… = seção CRIADA no sistema, que não existe no template. Prefixo
+  /// diferente de propósito: se o template ganhar uma s15 amanhã, ela não colide
+  /// com nada criado pela tela.
+  sectionId   String @unique
+  /// Blocos da seção, no mesmo formato de `guia.types.ts`. Validado em
+  /// guide-content.rules.ts antes de gravar — conteúdo malformado aqui quebraria
+  /// a renderização da página.
+  blocks      Json
+  /// Versão do guia gerado sobre a qual esta edição foi feita (ex.: "1.3").
+  baseVersion String
+
+  /// Só para seção CRIADA no sistema. Numa correção de seção do template estes
+  /// campos ficam nulos: título, número e grupo continuam vindo do gerado, para
+  /// não duplicar a fonte de nada que o template já define.
+  createdInSystem Boolean @default(false)
+  title           String?
+  /// Número exibido no título e no índice (ex.: "15").
+  number          String?
+  /// Nome do grupo do índice em que a seção entra ("Consulta", "Administrar"…).
+  groupName       String?
+  /// Ordem entre as seções criadas do mesmo grupo. As criadas entram sempre
+  /// DEPOIS das que vêm do template, para o guia manter a sequência de leitura
+  /// que o template estabelece.
+  sortOrder       Int?
+
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation("GuideSectionEditedBy", fields: [updatedById], references: [id])
+
+  // Índice PARCIAL (WHERE createdInSystem) — vive só na migração, o Prisma não
+  // expressa índice com WHERE. Mesmo caso do índice de blacklist em Customer.
+  @@map("guide_section_overrides")
 }
 
 model CommissionRule {

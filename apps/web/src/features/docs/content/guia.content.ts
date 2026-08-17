@@ -16,7 +16,7 @@ import { Guia } from '../types/guia.types';
 export const GUIA: Guia = {
   "titulo": "Guia de uso do TradeScore",
   "abertura": "Como cobrar, negociar e dar baixa no dia a dia — na ordem em que o trabalho acontece, com a tela ao lado de cada passo.",
-  "versao": "1.2",
+  "versao": "1.3",
   "selos": [
     "Uso interno · TradeStars",
     "Operador · Gestor · Administrador · Dev",
@@ -849,7 +849,7 @@ export const GUIA: Guia = {
             },
             {
               "t": "texto",
-              "v": " abre uma janela com status, país, etiqueta, produto, cidade, estado, período de inadimplência e faixa de valor. Os resultados mudam a cada ajuste — "
+              "v": " abre uma janela com status, país, etiqueta, produto, cidade, estado, período de inadimplência, faixa de valor e blacklist. Os resultados mudam a cada ajuste — "
             },
             {
               "t": "forte",
@@ -1046,6 +1046,241 @@ export const GUIA: Guia = {
         },
         {
           "t": "subtitulo",
+          "texto": "Aluno na blacklist"
+        },
+        {
+          "t": "paragrafo",
+          "texto": [
+            {
+              "t": "forte",
+              "v": "Blacklist"
+            },
+            {
+              "t": "texto",
+              "v": " é a marca que diz \"a empresa decidiu parar de cobrar esta pessoa\" — falecimento, ação judicial, aluno representado por advogado, pedido formal de não-contato. Não é castigo por dívida antiga nem por aluno difícil."
+            }
+          ]
+        },
+        {
+          "t": "paragrafo",
+          "texto": [
+            {
+              "t": "texto",
+              "v": "Um aluno marcado aparece com a etiqueta "
+            },
+            {
+              "t": "etiqueta",
+              "v": "Blacklist",
+              "cor": "vermelha"
+            },
+            {
+              "t": "texto",
+              "v": " na lista e, no perfil, com uma faixa vermelha no topo trazendo o "
+            },
+            {
+              "t": "forte",
+              "v": "motivo"
+            },
+            {
+              "t": "texto",
+              "v": ", quem marcou e quando. O motivo está sempre na tela, à vista — é o que você precisa saber para explicar a situação a quem perguntar."
+            }
+          ]
+        },
+        {
+          "t": "nota",
+          "variante": "importante",
+          "rotulo": "O que fica bloqueado",
+          "corpo": [
+            {
+              "t": "paragrafo",
+              "texto": [
+                {
+                  "t": "texto",
+                  "v": "Enquanto a marca estiver ativa, o sistema "
+                },
+                {
+                  "t": "forte",
+                  "v": "recusa"
+                },
+                {
+                  "t": "texto",
+                  "v": ":"
+                }
+              ]
+            },
+            {
+              "t": "lista",
+              "ordenada": false,
+              "itens": [
+                [
+                  {
+                    "t": "texto",
+                    "v": "registrar negociação nova;"
+                  }
+                ],
+                [
+                  {
+                    "t": "texto",
+                    "v": "emitir cobrança, em qualquer forma de pagamento;"
+                  }
+                ],
+                [
+                  {
+                    "t": "texto",
+                    "v": "gerar link de pagamento;"
+                  }
+                ],
+                [
+                  {
+                    "t": "texto",
+                    "v": "cobrar as parcelas automáticas de cartão recorrente, que ficam suspensas."
+                  }
+                ]
+              ]
+            },
+            {
+              "t": "paragrafo",
+              "texto": [
+                {
+                  "t": "texto",
+                  "v": "O que já existe "
+                },
+                {
+                  "t": "forte",
+                  "v": "não"
+                },
+                {
+                  "t": "texto",
+                  "v": " é cancelado: negociações e cobranças anteriores continuam lá, e o aluno ainda consegue pagar um link que já recebeu. A blacklist impede "
+                },
+                {
+                  "t": "forte",
+                  "v": "nós"
+                },
+                {
+                  "t": "texto",
+                  "v": " cobrarmos, não ele pagar."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "nota",
+          "variante": "dica",
+          "rotulo": "Quem marca",
+          "corpo": [
+            {
+              "t": "paragrafo",
+              "texto": [
+                {
+                  "t": "texto",
+                  "v": "Só "
+                },
+                {
+                  "t": "forte",
+                  "v": "Gestor"
+                },
+                {
+                  "t": "texto",
+                  "v": ", "
+                },
+                {
+                  "t": "forte",
+                  "v": "Administrador"
+                },
+                {
+                  "t": "texto",
+                  "v": " e "
+                },
+                {
+                  "t": "forte",
+                  "v": "Dev"
+                },
+                {
+                  "t": "texto",
+                  "v": ", pelo botão "
+                },
+                {
+                  "t": "forte",
+                  "v": "Blacklist"
+                },
+                {
+                  "t": "texto",
+                  "v": " no perfil do aluno, e o motivo é obrigatório. O Operador vê a marca e o motivo, mas não marca nem desmarca — tirar um aluno da fila de cobrança é decisão de liderança."
+                }
+              ]
+            },
+            {
+              "t": "paragrafo",
+              "texto": [
+                {
+                  "t": "texto",
+                  "v": "Se você é Operador e precisa que um aluno entre ou saia da blacklist, fale com a liderança dizendo o motivo. Para desmarcar, o mesmo botão vira "
+                },
+                {
+                  "t": "forte",
+                  "v": "Remover da Blacklist"
+                },
+                {
+                  "t": "texto",
+                  "v": "; as parcelas de cartão recorrente que ficaram pendentes voltam a ser cobradas na execução seguinte."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "nota",
+          "variante": "dica",
+          "rotulo": "Achar ou esconder quem está na blacklist",
+          "corpo": [
+            {
+              "t": "paragrafo",
+              "texto": [
+                {
+                  "t": "texto",
+                  "v": "Em "
+                },
+                {
+                  "t": "forte",
+                  "v": "Filtros Avançados"
+                },
+                {
+                  "t": "texto",
+                  "v": ", o campo "
+                },
+                {
+                  "t": "forte",
+                  "v": "Blacklist"
+                },
+                {
+                  "t": "texto",
+                  "v": " tem três estados: mostrar todos (o padrão), "
+                },
+                {
+                  "t": "forte",
+                  "v": "ocultar"
+                },
+                {
+                  "t": "texto",
+                  "v": " quem está marcado — útil para trabalhar a fila do dia sem eles — ou listar "
+                },
+                {
+                  "t": "forte",
+                  "v": "somente"
+                },
+                {
+                  "t": "texto",
+                  "v": " os marcados, para revisar as marcas de tempo em tempo."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "subtitulo",
           "texto": "Entender de onde vem a dívida"
         },
         {
@@ -1062,6 +1297,47 @@ export const GUIA: Guia = {
             {
               "t": "texto",
               "v": ". As quatro linhas do fim separam o que já foi pago, o que está a vencer, o que está vencido, e o total em aberto."
+            }
+          ]
+        },
+        {
+          "t": "paragrafo",
+          "texto": [
+            {
+              "t": "texto",
+              "v": "No bloco "
+            },
+            {
+              "t": "forte",
+              "v": "Resumo de Títulos"
+            },
+            {
+              "t": "texto",
+              "v": ", acima, o campo "
+            },
+            {
+              "t": "forte",
+              "v": "Data Última Cobrança"
+            },
+            {
+              "t": "texto",
+              "v": " diz quando foi a última vez que uma cobrança foi emitida para este aluno — em qualquer forma de pagamento, inclusive uma que depois foi cancelada. Serve para não cobrar duas vezes na mesma semana e para achar quem está esquecido há meses. Se aparecer "
+            },
+            {
+              "t": "forte",
+              "v": "Nunca cobrado"
+            },
+            {
+              "t": "texto",
+              "v": ", ninguém emitiu cobrança para ele ainda. Não é registro de contato: ligação e mensagem ficam nas "
+            },
+            {
+              "t": "forte",
+              "v": "Notas"
+            },
+            {
+              "t": "texto",
+              "v": "."
             }
           ]
         },
@@ -1495,6 +1771,39 @@ export const GUIA: Guia = {
             {
               "t": "texto",
               "v": " — não a dívida inteira do aluno. É comum negociar só o vencido e deixar o resto no calendário original."
+            }
+          ]
+        },
+        {
+          "t": "nota",
+          "variante": "dica",
+          "rotulo": "Botão apagado",
+          "corpo": [
+            {
+              "t": "paragrafo",
+              "texto": [
+                {
+                  "t": "texto",
+                  "v": "Se "
+                },
+                {
+                  "t": "forte",
+                  "v": "Registrar Negociação"
+                },
+                {
+                  "t": "texto",
+                  "v": " estiver apagado, veja o aviso abaixo dele: pode ser a trava de carteira (outro operador negocia com esse aluno) ou a "
+                },
+                {
+                  "t": "etiqueta",
+                  "v": "Blacklist",
+                  "cor": "vermelha"
+                },
+                {
+                  "t": "texto",
+                  "v": " — nesse caso a cobrança dele está suspensa por decisão da empresa, e o motivo está na faixa vermelha do topo do perfil."
+                }
+              ]
             }
           ]
         },
@@ -2243,6 +2552,22 @@ export const GUIA: Guia = {
             {
               "t": "texto",
               "v": ". Cada uma tem seu próprio link."
+            }
+          ]
+        },
+        {
+          "t": "nota",
+          "variante": "dica",
+          "rotulo": "Aluno na blacklist",
+          "corpo": [
+            {
+              "t": "paragrafo",
+              "texto": [
+                {
+                  "t": "texto",
+                  "v": "As cobranças que já existem continuam nesta tela e podem ser pagas, mas emitir cobrança nova ou gerar link é recusado — inclusive para negociação criada antes da marca. A tela avisa antes de você tentar."
+                }
+              ]
             }
           ]
         },
@@ -3955,6 +4280,38 @@ export const GUIA: Guia = {
               [
                 {
                   "t": "texto",
+                  "v": "Blacklist — marcar e remover"
+                }
+              ],
+              [
+                {
+                  "t": "marca",
+                  "v": "X"
+                }
+              ],
+              [
+                {
+                  "t": "marca",
+                  "v": "C"
+                }
+              ],
+              [
+                {
+                  "t": "marca",
+                  "v": "C"
+                }
+              ],
+              [
+                {
+                  "t": "marca",
+                  "v": "C"
+                }
+              ]
+            ],
+            [
+              [
+                {
+                  "t": "texto",
                   "v": "Endereços do aluno"
                 }
               ],
@@ -5031,6 +5388,26 @@ export const GUIA: Guia = {
               [
                 {
                   "t": "texto",
+                  "v": "\"Não é possível registrar negociação: cliente na blacklist\""
+                }
+              ],
+              [
+                {
+                  "t": "texto",
+                  "v": "O aluno está na blacklist — a empresa decidiu parar de cobrar. A mensagem traz o motivo entre parênteses."
+                }
+              ],
+              [
+                {
+                  "t": "texto",
+                  "v": "Não insista nem tente por outro caminho: cobrança e link também estão bloqueados. Se acha que a marca não vale mais, peça revisão a um Gestor ou Administrador."
+                }
+              ]
+            ],
+            [
+              [
+                {
+                  "t": "texto",
                   "v": "\"Acesso negado: permissão insuficiente\""
                 }
               ],
@@ -5541,6 +5918,20 @@ export const GUIA: Guia = {
               [
                 {
                   "t": "forte",
+                  "v": "Blacklist"
+                }
+              ],
+              [
+                {
+                  "t": "texto",
+                  "v": "Marca que suspende a cobrança de um aluno por decisão da empresa (falecimento, ação judicial, pedido de não-contato). Bloqueia negociação, cobrança e link novos; não cancela o que já existe. Só Gestor, Administrador e Dev marcam, sempre com motivo."
+                }
+              ]
+            ],
+            [
+              [
+                {
+                  "t": "forte",
                   "v": "Carteira"
                 }
               ],
@@ -5590,6 +5981,20 @@ export const GUIA: Guia = {
                 {
                   "t": "texto",
                   "v": "Evidência do pagamento. Precisa ser validado antes de autorizar a baixa."
+                }
+              ]
+            ],
+            [
+              [
+                {
+                  "t": "forte",
+                  "v": "Data Última Cobrança"
+                }
+              ],
+              [
+                {
+                  "t": "texto",
+                  "v": "No perfil do aluno: quando foi emitida a cobrança mais recente para ele, em qualquer forma de pagamento, inclusive uma depois cancelada. Não é a data do último contato."
                 }
               ]
             ],
@@ -5802,7 +6207,7 @@ export const GUIA: Guia = {
       },
       {
         "t": "texto",
-        "v": " · versão 1.2 · uso interno da TradeStars. As telas deste guia foram capturadas com "
+        "v": " · versão 1.3 · uso interno da TradeStars. As telas deste guia foram capturadas com "
       },
       {
         "t": "forte",

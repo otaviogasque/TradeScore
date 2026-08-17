@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { GrupoIndice, SecaoGuia } from '../types/guia.types';
 
 interface GuiaIndiceProps {

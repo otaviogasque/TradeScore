@@ -14,8 +14,9 @@ import { Guia } from '@/features/docs/components/Guia';
  * só por endereço, como pedido. Para publicar, basta acrescentar a entrada em
  * `Sidebar.tsx` e tirar o aviso "Página ainda não divulgada" de `Guia.tsx`.
  *
- * Sem checagem de papel: o guia descreve o que cada perfil pode fazer e serve a
- * todos eles — o Operador é justamente o principal leitor.
+ * Sem checagem de papel para LER: o guia descreve o que cada perfil pode fazer e
+ * serve a todos eles — o Operador é justamente o principal leitor. Editar o texto
+ * é de ADMIN/DEV, checado na própria rota da API (ver guide.controller.ts).
  */
 export default function DocsPage() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -29,5 +30,5 @@ export default function DocsPage() {
 
     if (!currentUser) return null;
 
-    return <Guia />;
+    return <Guia currentUser={currentUser} />;
 }
