@@ -25,4 +25,9 @@ nest.log
 
 # documentação gerada localmente — não versionar
 DOCUMENTACAO.md
-docs/
+# Barra INICIAL obrigatória: `docs/` sem ela casa qualquer pasta chamada "docs" em
+# qualquer nível, e passou a esconder do git o código da rota /docs
+# (apps/web/src/features/docs e apps/web/app/(dashboard)/docs). Pior que não
+# versionar: o Tailwind respeita o .gitignore ao varrer classes, então as classes
+# usadas só ali não entravam no CSS e o layout quebrava sem erro nenhum.
+/docs/
