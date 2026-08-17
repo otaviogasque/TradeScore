@@ -5,6 +5,7 @@ import { User } from '@/types';
 import { useAuthContext } from '@/features/auth/contexts/AuthContext';
 import { AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
+import { traduzirErroDeLogin } from '@/features/auth/utils/login-errors';
 
 interface LoginProps {
     onLogin: (user: User) => void;
@@ -36,12 +37,12 @@ export function Login({ onLogin }: LoginProps) {
             const idToken = await result.user.getIdToken();
             const user = await sessionLogin(idToken);
             onLogin(user);
-        } catch (err: any) {
-            const code: string = err?.code ?? '';
-            if (code !== 'auth/popup-closed-by-user') {
-                const detail = err?.message ?? err?.toString() ?? '';
-                setError(detail || 'Falha ao entrar com Google. Tente novamente.');
-            }
+        } catch (err: unknown) {
+            // A tradução decide também o que NÃO merece aviso: fechar a janela de
+            // acesso no meio do caminho não é erro. Antes isso era um `if` solto aqui
+            // para um único código, e a mensagem exibida era a crua do provedor.
+            const mensagem = traduzirErroDeLogin(err);
+            if (mensagem) setError(mensagem);
         } finally {
             setIsLoading(false);
         }
