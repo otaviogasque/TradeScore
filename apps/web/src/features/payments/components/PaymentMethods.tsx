@@ -29,11 +29,17 @@ const GATEWAY_VARIANTS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', BadgeVariant> = {
 const PAYMENT_METHOD_COLUMNS: TableColumn[] = [
     { label: 'Habilitado', width: '140px' },
     { label: 'Nome' },
-    { label: 'Max. de Parcelas', width: '170px' },
-    { label: 'Valor Mínimo de Parcela', width: '210px' },
-    { label: 'Tipo', width: '130px' },
-    { label: 'Gateway', width: '140px' },
-    { label: 'Ações', width: '190px', className: 'text-right' },
+    { label: 'Max. de Parcelas', width: '130px' },
+    { label: 'Valor Mínimo de Parcela', width: '160px' },
+    { label: 'Tipo', width: '115px' },
+    // 165px: a etiqueta 'Sem gateway' cabe. Antes eram 140px com o texto
+    // 'Gateway não configurado', que media mais que a coluna e ia escrever por
+    // cima de EDITAR/REMOVER.
+    { label: 'Gateway', width: '190px' },
+        // 215px: 'EDITAR' e 'REMOVER' são botões de TEXTO e somam ~186px. A 165px eles
+    // não caíam na célula e, por estarem alinhados à direita, o excesso escorria
+    // para a ESQUERDA — a etiqueta de gateway ficava com 'EDITAR' escrito em cima.
+    { label: 'Ações', width: '215px', className: 'text-right' },
 ];
 
 const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
@@ -180,7 +186,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                 </div>
             </PageBar>
 
-            <TableFrame columns={PAYMENT_METHOD_COLUMNS}>
+            <TableFrame columns={PAYMENT_METHOD_COLUMNS} minWidth="1140px">
                         <tbody className="divide-y divide-light-400">
                             {currentItems.map(method => (
                                 <tr key={method.id} className="hover:bg-light-200">
@@ -203,7 +209,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                                     {GATEWAY_LABELS[method.gateway]}
                                                 </Badge>
                                             ) : (
-                                                <Badge variant="danger">Gateway não configurado</Badge>
+                                                <Badge variant="danger" title="Forma de cartão de crédito sem processador definido — não gera cobrança até que um seja escolhido em Editar.">Sem gateway</Badge>
                                             )
                                         ) : (
                                             <span className="text-text-secondary text-caption">—</span>

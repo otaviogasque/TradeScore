@@ -46,7 +46,12 @@ export function Badge({ variant = 'default', icon: Icon, title, className, child
         <span
             title={title}
             className={cn(
-                'inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg border px-5 text-body-md text-black',
+                // max-w-full + overflow-hidden: a etiqueta não pode ser mais larga que a célula
+// que a contém. Sem isso, "Desconto pendente" numa coluna de 180px ia escrever por
+// cima da coluna vizinha — e o mesmo acontecia com "Configurações" na Auditoria e
+// "Gateway não configurado" nas Formas de Pagamento. Agora corta com reticências
+// (o texto inteiro fica no title de quem passar um), em vez de invadir o vizinho.
+'inline-flex h-7 max-w-full items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-lg border px-5 text-body-md text-black',
                 variantClasses[variant],
                 className,
             )}

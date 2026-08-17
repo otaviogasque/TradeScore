@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 /**
@@ -97,6 +98,7 @@ export function TableFrame({
     footer,
     className,
     headCellClassName = 'px-6 py-3',
+    minWidth,
 }: {
     columns: TableColumn[];
     /** Conteúdo do <tbody>. */
@@ -117,7 +119,26 @@ export function TableFrame({
      * margens esquerdas diferentes (as colunas alinham pelo colgroup, o texto não).
      */
     headCellClassName?: string;
+    /**
+     * Largura mínima da tabela (ex.: '1220px'). Abaixo dela o card rola na
+     * horizontal em vez de comprimir as colunas.
+     *
+     * Existe porque `table-fixed` distribui o espaço que TEM, não o que a tabela
+     * precisa: quando a soma das larguras fixas passa do disponível, a coluna sem
+     * width vai a zero e some da tela. Numa listagem de cobrança isso apagava
+     * justamente a coluna do nome. Some as larguras fixas da tela + um mínimo
+     * confortável para a coluna elástica e passe aqui.
+     */
+    minWidth?: string;
 }) {
+    // O cabeçalho vive numa <table> separada do corpo (ver o comentário do
+    // componente). Com rolagem horizontal, os dois têm de andar juntos, senão os
+    // títulos ficam parados enquanto as células deslizam.
+    const cabecalhoRef = useRef<HTMLDivElement>(null);
+    const sincronizarRolagem = (e: React.UIEvent<HTMLDivElement>) => {
+        if (cabecalhoRef.current) cabecalhoRef.current.scrollLeft = e.currentTarget.scrollLeft;
+    };
+
     const colgroup = (
         <colgroup>
             {columns.map((c, i) => (
@@ -132,8 +153,8 @@ export function TableFrame({
             {/* Fundo e borda no contêiner, não nas células: a calha reservada pelo
                 scrollbar-gutter fica FORA da <table>, então pintar só o <th>
                 deixaria um vão branco na ponta direita da faixa de títulos. */}
-            <div className="shrink-0 overflow-hidden bg-light-200 border-b border-light-400 [scrollbar-gutter:stable]">
-                <table className="w-full table-fixed text-body-md">
+            <div ref={cabecalhoRef} className="shrink-0 overflow-hidden bg-light-200 border-b border-light-400 [scrollbar-gutter:stable]">
+                <table className="w-full table-fixed text-body-md" style={minWidth ? { minWidth } : undefined}>
                     {colgroup}
                     <thead>
                         <tr>
@@ -141,7 +162,14 @@ export function TableFrame({
                                 <th
                                     key={i}
                                     className={cn(
-                                        'th-static text-text-secondary text-label-bold uppercase tracking-wider',
+                                        // overflow-hidden: quando a soma das larguras fixas passa do
+                                        // espaço disponível (tela estreita, menu aberto), a coluna sem
+                                        // width vai a zero e o título dela transbordava POR CIMA do
+                                        // título vizinho — era o "NOME DO ALUNO" escrito sobre "EMAIL".
+                                        // Cortar é feio, sobrepor é ilegível. As larguras de cada tela
+                                        // é que precisam somar menos que o espaço real; isto aqui é a
+                                        // rede de proteção para quando não somarem.
+                                        'th-static overflow-hidden text-text-secondary text-label-bold uppercase tracking-wider',
                                         headCellClassName,
                                         c.className ?? 'text-left',
                                     )}
@@ -153,8 +181,8 @@ export function TableFrame({
                     </thead>
                 </table>
             </div>
-            <div className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]">
-                <table className="w-full table-fixed text-body-md">
+            <div className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]" onScroll={sincronizarRolagem}>
+                <table className="w-full table-fixed text-body-md" style={minWidth ? { minWidth } : undefined}>
                     {colgroup}
                     {children}
                 </table>

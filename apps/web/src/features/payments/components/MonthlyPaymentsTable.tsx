@@ -75,17 +75,21 @@ export function MonthlyPaymentsTable({
     // A coluna "Confirmar" só existe para quem pode gerenciar, então o array é
     // montado condicionalmente: com colgroup, uma coluna a mais ou a menos desloca
     // todas as outras se o array não bater com os <td> renderizados.
+    // Nove colunas fixas somavam 1305px — mais do que os ~1205px úteis de uma tela
+    // de 1600px com o menu aberto. A coluna "Aluno", que absorve a sobra, recebia
+    // largura NEGATIVA e sumia. Agora somam 1130px e o card rola na horizontal
+    // abaixo do mínimo (ver minWidth), em vez de esmagar a coluna do nome.
     const columns: TableColumn[] = [
-        { label: 'Status', width: '150px' },
-        { label: 'Data de Vencimento', width: '175px' },
+        { label: 'Status', width: '140px' },
+        { label: 'Vencimento', width: '130px' },
         { label: 'Aluno' },
-        { label: 'Atendente', width: '160px' },
-        { label: 'Valor', width: '130px' },
-        { label: 'Forma de Pagamento', width: '200px' },
-        { label: 'Negociação', width: '130px', className: 'text-center' },
-        { label: 'Link', width: '90px', className: 'text-center' },
+        { label: 'Atendente', width: '140px' },
+        { label: 'Valor', width: '120px' },
+        { label: 'Forma de Pagamento', width: '170px' },
+        { label: 'Negociação', width: '125px', className: 'text-center' },
+        { label: 'Link', width: '80px', className: 'text-center' },
         { label: 'Comprovante', width: '140px', className: 'text-center' },
-        ...(canManage ? [{ label: 'Confirmar', width: '130px', className: 'text-center' }] : []),
+        ...(canManage ? [{ label: 'Confirmar', width: '110px', className: 'text-center' }] : []),
     ];
 
     // Filtro + contagem + itens por página entram como `toolbar` do TableFrame, ou
@@ -164,7 +168,7 @@ export function MonthlyPaymentsTable({
     // `flex-1 min-h-0`. Só a tabela rola. Ver PageShell.
     return (
         <div className="h-full flex flex-col">
-            <TableFrame columns={columns} toolbar={toolbar}>
+            <TableFrame columns={columns} minWidth="1330px" toolbar={toolbar}>
                         <tbody className="divide-y divide-light-400">
                             {currentPayments.length === 0 ? (
                                 <tr>

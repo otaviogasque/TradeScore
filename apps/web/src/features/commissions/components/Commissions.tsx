@@ -30,7 +30,11 @@ const FIRST_YEAR = 2026;
 
 export function Commissions({ currentUser }: CommissionsProps) {
   const isOperator = currentUser.role === 'operador';
-  const isAdmin = currentUser.role === 'admin' || currentUser.role === 'gestor';
+  // 'dev' entrou em 14/08/2026: PUT /commissions/rules sempre aceitou
+  // @Roles('ADMIN','DEV','MANAGER'), mas esta checagem listava só admin e gestor —
+  // então o bloco "Regras por Método de Pagamento" simplesmente não aparecia para
+  // quem tem acesso total ao sistema, sem nenhuma mensagem explicando.
+  const podeGerenciarRegras = ['admin', 'gestor', 'dev'].includes(currentUser.role);
 
   const [users, setUsersState] = useState<User[]>([]);
   const [userCommissions, setUserCommissions] = useState<UserCommission[]>([]);
@@ -247,7 +251,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
       </div>
 
       {/* Regras de Comissão (admin/gestor) */}
-      {isAdmin && (
+      {podeGerenciarRegras && (
         <Card className="p-4 mb-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">

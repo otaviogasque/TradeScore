@@ -86,10 +86,12 @@ const ITEMS_PER_PAGE = 25;
 // de texto livre, e a única que já truncava.
 // Ação precisa dos ~240px por causa da badge mais larga ("Upload de Comprovante").
 const AUDIT_COLUMNS: TableColumn[] = [
-    { label: 'Data / Hora', width: '175px' },
-    { label: 'Usuário', width: '210px' },
-    { label: 'Ação', width: '245px' },
-    { label: 'Módulo', width: '195px' },
+    { label: 'Data / Hora', width: '150px' },
+    { label: 'Usuário', width: '190px' },
+    // 290px: a etiqueta mais larga é 'Criar Rascunho de Negociação' (~240px com o
+    // padding da etiqueta). A 245px ela transbordava por cima da coluna Módulo.
+    { label: 'Ação', width: '290px' },
+    { label: 'Módulo', width: '190px' },
     { label: 'Detalhes' },
 ];
 
@@ -254,6 +256,7 @@ export function Audit({ currentUser }: AuditProps) {
 
             <TableFrame
                 columns={AUDIT_COLUMNS}
+                minWidth="1120px"
                 headCellClassName="p-4"
                 /* Barra de filtros DENTRO do card da tabela — antes era um card
                    separado logo acima, roubando altura da lista numa tela de altura

@@ -118,6 +118,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
             ) : (
                 <TableFrame
                     columns={RECEIPT_COLUMNS}
+                    minWidth="950px"
                     headCellClassName="px-4 py-3"
                     footer={totalPages > 1 ? (
                         <div className="flex items-center justify-between p-4">

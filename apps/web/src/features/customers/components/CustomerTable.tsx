@@ -26,16 +26,29 @@ interface CustomerTableProps {
 
 // Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas para elas
 // alinharem. "Nome do Aluno" fica sem width e absorve a sobra.
+//
+// A soma das larguras fixas tem de deixar espaço para o nome. Antes somava 1255px,
+// e num monitor de 1600px sobram ~1220px para o conteúdo (1600 − 316 do menu −
+// paddings) — ou seja, sobra NEGATIVA: a coluna do nome ia a zero e o texto vazava
+// por cima da coluna de e-mail, exatamente o que se via no cabeçalho
+// ("NOME DO ALUNO" sobreposto a "EMAIL").
+//
+// Agora somam 1045px, deixando ~175px para o nome a 1600px de tela e ~475px a
+// 1920px. Status fica em 170px porque a etiqueta mais larga ("Em Negociação")
+// mede ~135px e ainda leva 48px de padding da célula.
 const CUSTOMER_COLUMNS: TableColumn[] = [
-    { label: 'Status Atual', width: '170px' },
-    { label: 'Nome do Aluno' },
-    { label: 'Email', width: '230px' },
-    { label: 'Telefone', width: '160px' },
-    { label: 'Valor Atualizado', width: '160px' },
-    { label: 'Vencido Há', width: '120px' },
-    { label: 'Última Atualização', width: '155px' },
-    { label: 'Criado por', width: '150px' },
-    { label: 'Ações', width: '110px', className: 'text-center' },
+    { label: 'Status Atual', width: '190px' },
+    // "Nome", não "Nome do Aluno": é a coluna que absorve a sobra de largura, e o
+    // título mais curto é o primeiro a caber quando a tela aperta. O contexto já
+    // vem do título da tela ("Gestão de Inadimplentes").
+    { label: 'Nome' },
+    { label: 'Email', width: '190px' },
+    { label: 'Telefone', width: '125px' },
+    { label: 'Valor Atualizado', width: '130px' },
+    { label: 'Vencido Há', width: '110px' },
+    { label: 'Última Atualização', width: '130px' },
+    { label: 'Criado por', width: '120px' },
+    { label: 'Ações', width: '95px', className: 'text-center' },
 ];
 
 export function CustomerTable({
@@ -84,7 +97,12 @@ export function CustomerTable({
     return (
         <div className="h-full flex flex-col">
             {/* Desktop Table */}
-            <TableFrame columns={CUSTOMER_COLUMNS} toolbar={toolbar} className="hidden lg:flex mb-4">
+            {/* minWidth = 1045px das colunas fixas + ~155px de mínimo para o nome.
+                Abaixo disso o card rola na horizontal, em vez de a coluna do nome ir
+                a zero (o que acontecia em telas de 1366px). 1200 e não 1220 para
+                caber exatamente numa tela de 1600px com o menu aberto, sem sobrar
+                uma barra de rolagem de 15px sem motivo. */}
+            <TableFrame columns={CUSTOMER_COLUMNS} toolbar={toolbar} minWidth="1250px" className="hidden lg:flex mb-4">
                         <tbody className="divide-y divide-light-400">
                             {customers.map(customer => (
                                 <tr key={customer.id} className="hover:bg-light-200">
@@ -94,7 +112,11 @@ export function CustomerTable({
                                         </Badge>
                                     </td>
                                     <td className="px-6 py-4 text-text-primary">{customer.name}</td>
-                                    <td className="px-6 py-4 text-text-secondary">{customer.email ?? '—'}</td>
+                                    {/* truncate: a coluna tem largura fixa (table-fixed) e e-mail não
+                                        quebra linha — sem corte, o texto transbordava por cima da
+                                        coluna Telefone ("...@exemplo.com.b(71) 92222-1111"). O valor
+                                        inteiro fica no title, para quem precisar ler. */}
+                                    <td className="px-6 py-4 text-text-secondary truncate" title={customer.email ?? undefined}>{customer.email ?? '—'}</td>
                                     <td className="px-6 py-4 text-text-secondary">{customer.phone ? formatPhone(customer.phone) : '—'}</td>
                                     <td className="px-6 py-4 text-text-primary">{formatCurrency(customer.openAmount)}</td>
                                     <td className="px-6 py-4 text-text-secondary">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</td>

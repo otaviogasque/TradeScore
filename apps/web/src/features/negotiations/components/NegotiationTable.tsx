@@ -3,13 +3,13 @@
 import { Negotiation, Customer } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw, Check, X as XIcon, Ban } from 'lucide-react';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
+import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 
 // Status (em minúsculas, como o frontend usa) que o backend aceita encerrar —
 // espelha CLOSEABLE_STATUSES de negotiation-status.ts. Negociação já concluída ou
 // cancelada não pode ser encerrada de novo.
 const CLOSEABLE_STATUSES = ['pendente', 'em_andamento', 'acordado'];
-import { Badge, BadgeVariant } from '@/components/ui/Badge';
-import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 
 interface NegotiationTableProps {
     negotiations: Negotiation[];
@@ -78,18 +78,25 @@ function calculateValues(negotiation: Negotiation) {
 // tem duas linhas (nome + e-mail) e é o texto que mais varia.
 // Status precisa de 150px porque a célula pode empilhar duas badges (o status e
 // "Desconto pendente").
+// A soma das larguras fixas tem de deixar espaço para "Cliente", que é a coluna
+// elástica. Somava 1170px e, com o menu aberto numa tela de 1600px (~1205px úteis),
+// sobravam 35px para o nome do cliente: o cabeçalho "Cliente" desaparecia e o nome
+// ia escrever POR CIMA da coluna de valor. Agora somam 965px, deixando ~240px em
+// 1600px — e abaixo disso o card rola na horizontal (ver minWidth no TableFrame).
 const NEGOTIATION_COLUMNS: TableColumn[] = [
-    { label: 'Status', width: '180px' },
-    { label: 'Data', width: '130px' },
+    // 180px: a célula pode empilhar duas etiquetas, e "Desconto pendente" é larga.
+    { label: 'Status', width: '215px' },
+    { label: 'Data', width: '105px' },
     { label: 'Cliente' },
-    { label: 'Valor da Negociação', width: '190px' },
-    { label: 'Recuperado', width: '150px' },
-    { label: 'Restante', width: '150px' },
-    { label: 'Progresso', width: '160px' },
-    // 210px (era 140): a célula pode empilhar até seis ícones na mesma linha (ver,
-    // links, encerrar, descartar, aprovar e rejeitar desconto) e o flex não quebra
-    // — a 140px eles vazavam para fora da coluna.
-    { label: 'Ações', width: '210px', className: 'text-center' },
+    { label: 'Valor da Negociação', width: '150px' },
+    { label: 'Recuperado', width: '125px' },
+    { label: 'Restante', width: '125px' },
+    { label: 'Progresso', width: '140px' },
+    // 140px com os ícones quebrando em duas linhas (flex-wrap na célula). Cheguei a
+    // pôr 210px para caber os seis ícones possíveis numa linha só — ver, links,
+    // encerrar, descartar, aprovar e rejeitar desconto —, mas nem 210 bastava (seis
+    // ícones medem ~232px) e a largura roubada matava a coluna Cliente.
+    { label: 'Ações', width: '170px', className: 'text-center' },
 ];
 
 export function NegotiationTable({
@@ -143,7 +150,8 @@ export function NegotiationTable({
     // `flex-1 min-h-0`. Busca, contagem e paginação ficam fixas; só a tabela rola.
     return (
         <div className="h-full flex flex-col">
-            <TableFrame columns={NEGOTIATION_COLUMNS} toolbar={toolbar} className="mb-4">
+            {/* minWidth = 965px das colunas fixas + ~215px de mínimo para Cliente. */}
+            <TableFrame columns={NEGOTIATION_COLUMNS} toolbar={toolbar} minWidth="1250px" className="mb-4">
                         <tbody className="divide-y divide-light-400">
                             {currentNegotiations.length === 0 ? (
                                 <tr>
@@ -167,9 +175,12 @@ export function NegotiationTable({
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 text-text-primary">{formatDate(negotiation.createdAt)}</td>
+                                            {/* truncate nas duas linhas: nome e e-mail não têm por que
+                                                transbordar para a coluna vizinha quando a tela aperta —
+                                                o valor inteiro fica no title. */}
                                             <td className="px-6 py-4">
-                                                <p className="text-text-primary">{customer?.name || 'N/A'}</p>
-                                                <p className="text-text-secondary text-caption">{customer?.email || ''}</p>
+                                                <p className="text-text-primary truncate" title={customer?.name || undefined}>{customer?.name || 'N/A'}</p>
+                                                <p className="text-text-secondary text-caption truncate" title={customer?.email || undefined}>{customer?.email || ''}</p>
                                             </td>
                                             <td className="px-6 py-4">
                                                 <p className="text-text-primary">{formatCurrency(values.valorNegociado)}</p>
@@ -196,11 +207,18 @@ export function NegotiationTable({
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center justify-center gap-2">
+                                            {/* px-3 e não px-6: com o padding cheio faltavam DOIS pixels
+                                                para os quatro ícones do caso comum (ver, links, encerrar,
+                                                descartar) caberem numa linha, e eles quebravam 2+2 — a
+                                                lixeira sozinha embaixo. */}
+                                            <td className="px-3 py-4">
+                                                {/* flex-wrap: no caso de desconto pendente são seis ícones,
+                                                    e eles quebram para a segunda linha em vez de vazar
+                                                    para fora da coluna. */}
+                                                <div className="flex flex-wrap items-center justify-center gap-1">
                                                     <button
                                                         onClick={() => onViewCustomer(negotiation.customerId)}
-                                                        className="p-2 text-brand hover:bg-brand/10 rounded-sm"
+                                                        className="p-1.5 text-brand hover:bg-brand/10 rounded-sm"
                                                         title="Ver Perfil"
                                                     >
                                                         <Eye className="w-4 h-4" />
@@ -208,7 +226,7 @@ export function NegotiationTable({
                                                     {onViewPaymentLinks && (
                                                         <button
                                                             onClick={() => onViewPaymentLinks(negotiation.customerId, negotiation.id)}
-                                                            className="p-2 text-brand hover:bg-brand/10 rounded-sm"
+                                                            className="p-1.5 text-brand hover:bg-brand/10 rounded-sm"
                                                             title="Ver Links"
                                                         >
                                                             <Link className="w-4 h-4" />
@@ -220,7 +238,7 @@ export function NegotiationTable({
                                                     {onClose && CLOSEABLE_STATUSES.includes(negotiation.status) && (
                                                         <button
                                                             onClick={() => onClose(negotiation)}
-                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
+                                                            className="p-1.5 text-black hover:bg-light-200 rounded-sm"
                                                             title="Encerrar negociação"
                                                         >
                                                             <Ban className="w-4 h-4" />
@@ -229,7 +247,7 @@ export function NegotiationTable({
                                                     {onDelete && (
                                                         <button
                                                             onClick={() => onDelete(negotiation)}
-                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
+                                                            className="p-1.5 text-black hover:bg-light-200 rounded-sm"
                                                             title="Descartar negociação"
                                                         >
                                                             <Trash2 className="w-4 h-4" />
@@ -238,7 +256,7 @@ export function NegotiationTable({
                                                     {onRestore && (
                                                         <button
                                                             onClick={() => onRestore(negotiation)}
-                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
+                                                            className="p-1.5 text-black hover:bg-light-200 rounded-sm"
                                                             title="Restaurar negociação"
                                                         >
                                                             <RotateCcw className="w-4 h-4" />
@@ -247,7 +265,7 @@ export function NegotiationTable({
                                                     {negotiation.discountApprovalStatus === 'PENDING' && onApproveDiscount && (
                                                         <button
                                                             onClick={() => onApproveDiscount(negotiation)}
-                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
+                                                            className="p-1.5 text-black hover:bg-light-200 rounded-sm"
                                                             title="Aprovar desconto"
                                                         >
                                                             <Check className="w-4 h-4" />
@@ -256,7 +274,7 @@ export function NegotiationTable({
                                                     {negotiation.discountApprovalStatus === 'PENDING' && onRejectDiscount && (
                                                         <button
                                                             onClick={() => onRejectDiscount(negotiation)}
-                                                            className="p-2 text-black hover:bg-light-200 rounded-sm"
+                                                            className="p-1.5 text-black hover:bg-light-200 rounded-sm"
                                                             title="Rejeitar desconto"
                                                         >
                                                             <XIcon className="w-4 h-4" />

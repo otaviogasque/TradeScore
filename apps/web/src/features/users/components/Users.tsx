@@ -17,13 +17,13 @@ import { PageShell, PageBar, TableFrame, TableColumn } from '@/components/layout
 // Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas para elas
 // alinharem. "E-mail" fica sem width e absorve a sobra.
 const USER_COLUMNS: TableColumn[] = [
-    { label: 'Nome', width: '220px' },
+    { label: 'Nome', width: '200px' },
     { label: 'E-mail' },
-    { label: 'Time', width: '150px' },
-    { label: 'Função', width: '150px' },
-    { label: 'Status', width: '130px' },
-    { label: 'Criado em', width: '140px' },
-    { label: 'Ações', width: '120px', className: 'text-right' },
+    { label: 'Time', width: '130px' },
+    { label: 'Função', width: '130px' },
+    { label: 'Status', width: '145px' },
+    { label: 'Criado em', width: '120px' },
+    { label: 'Ações', width: '100px', className: 'text-right' },
 ];
 
 interface UsersProps {
@@ -244,6 +244,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                 Esta tela não tem filtros avançados, então não precisa de modal. */}
             <TableFrame
                 columns={USER_COLUMNS}
+                minWidth="1030px"
                 toolbar={<>
                     <div className="p-4 relative max-w-sm">
                         <Search className="absolute left-7 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
@@ -332,7 +333,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                         {currentItems.map(user => (
                             <tr key={user.id} className="hover:bg-light-200">
                                 <td className="px-6 py-4 text-text-primary">{user.name}</td>
-                                <td className="px-6 py-4 text-text-primary">{user.email}</td>
+                                <td className="px-6 py-4 text-text-primary truncate" title={user.email}>{user.email}</td>
                                 <td className="px-6 py-4 text-text-primary">{user.department || '-'}</td>
                                 <td className="px-6 py-4 text-text-primary">{getRoleLabel(user.role)}</td>
                                 <td className="px-6 py-4">

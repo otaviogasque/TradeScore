@@ -22,7 +22,8 @@ const CAMPAIGN_COLUMNS: TableColumn[] = [
     { label: 'Nome' },
     { label: 'Período', width: '250px' },
     { label: 'Desconto Máximo', width: '200px', className: 'text-right' },
-    { label: 'Ações', width: '190px', className: 'text-right' },
+        // 215px pelo mesmo motivo das Formas de Pagamento: EDITAR + REMOVER em texto.
+    { label: 'Ações', width: '215px', className: 'text-right' },
 ];
 
 interface CampaignsProps {
@@ -119,7 +120,7 @@ export function Campaigns({ currentUser }: CampaignsProps) {
                     />
                 </PageScrollArea>
             ) : (
-                <TableFrame columns={CAMPAIGN_COLUMNS}>
+                <TableFrame columns={CAMPAIGN_COLUMNS} minWidth="1070px">
                             <tbody className="divide-y divide-light-400">
                                 {campaigns.map((campaign) => {
                                     const active = isCurrentlyActive(campaign);
