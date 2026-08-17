@@ -11,7 +11,10 @@ describe('GetCustomerUseCase', () => {
   const baseCustomer = { id: 'cst-1', name: 'Fulano', financialTitles: [] };
 
   beforeEach(() => {
-    customersRepository = { findByIdScoped: jest.fn() };
+    customersRepository = {
+      findByIdScoped: jest.fn(),
+      findLastChargeAt: jest.fn().mockResolvedValue(null),
+    };
     settingsRepository = { findAll: jest.fn().mockResolvedValue([]) };
     useCase = new GetCustomerUseCase(
       customersRepository as CustomersRepository,
@@ -39,5 +42,23 @@ describe('GetCustomerUseCase', () => {
 
     await expect(useCase.execute('cst-1', 'usr-1')).rejects.toThrow(NotFoundException);
     expect(customersRepository.findByIdScoped).toHaveBeenCalledWith('cst-1', 'usr-1');
+  });
+
+  it('expõe lastChargeAt (campo "Data Última Cobrança" do perfil)', async () => {
+    const emitidaEm = new Date('2026-08-10T12:00:00.000Z');
+    (customersRepository.findByIdScoped as jest.Mock).mockResolvedValue(baseCustomer);
+    (customersRepository.findLastChargeAt as jest.Mock).mockResolvedValue(emitidaEm);
+
+    const result = await useCase.execute('cst-1');
+
+    expect(result.lastChargeAt).toEqual(emitidaEm);
+  });
+
+  it('devolve lastChargeAt nulo para cliente que nunca foi cobrado', async () => {
+    (customersRepository.findByIdScoped as jest.Mock).mockResolvedValue(baseCustomer);
+
+    const result = await useCase.execute('cst-1');
+
+    expect(result.lastChargeAt).toBeNull();
   });
 });

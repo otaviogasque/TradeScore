@@ -66,7 +66,10 @@ export class CustomersRepository {
   findAllLite(search?: string, createdById?: string) {
     return this.prisma.customer.findMany({
       where: this.buildWhere(search, createdById),
-      select: { id: true, name: true, email: true, phone: true, cpfCnpj: true },
+      // blacklistedAt entra mesmo na versão leve (uma coluna booleana, custo
+      // desprezível): quem consome esta lista exibe cliente em tela, e sinalizar
+      // a marca é sempre mais útil que descobri-la ao levar 422 numa cobrança.
+      select: { id: true, name: true, email: true, phone: true, cpfCnpj: true, blacklistedAt: true },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -119,6 +122,7 @@ export class CustomersRepository {
     return this.prisma.customer.findFirst({
       where: { id, deletedAt: null },
       include: {
+        blacklistedBy: { select: { id: true, name: true } },
         financialTitles: {
           where: { deletedAt: null },
           include: { installments: { where: { deletedAt: null } } },
@@ -137,12 +141,33 @@ export class CustomersRepository {
     return this.prisma.customer.findFirst({
       where: { AND: [{ id }, ...AND] },
       include: {
+        blacklistedBy: { select: { id: true, name: true } },
         financialTitles: {
           where: { deletedAt: null },
           include: { installments: { where: { deletedAt: null } } },
         },
       },
     });
+  }
+
+  /**
+   * Data da cobrança mais recente emitida para o cliente — qualquer forma de
+   * pagamento, qualquer status, inclusive cancelada: a pergunta que o campo
+   * responde no perfil é "quando foi a última vez que cobramos esta pessoa?", e
+   * uma cobrança cancelada também foi uma cobrança emitida.
+   *
+   * Consulta separada, e não um include em findById: trazer payments->charges
+   * junto do financeiro inteiro do cliente multiplicaria o peso da resposta para
+   * derivar uma data. Vive aqui, no repositório de clientes, porque é projeção de
+   * leitura do cliente — mesmo papel de deriveCustomerSummary.
+   */
+  async findLastChargeAt(customerId: string): Promise<Date | null> {
+    const charge = await this.prisma.charge.findFirst({
+      where: { payment: { customerId } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    return charge?.createdAt ?? null;
   }
 
   create(data: any) {
@@ -174,6 +199,7 @@ export class CustomersRepository {
       where: { id },
       data,
       include: {
+        blacklistedBy: { select: { id: true, name: true } },
         financialTitles: {
           where: { deletedAt: null },
           include: { installments: { where: { deletedAt: null } } },

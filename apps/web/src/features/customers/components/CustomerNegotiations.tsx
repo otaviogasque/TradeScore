@@ -31,6 +31,13 @@ interface CustomerNegotiationsProps {
     lockedByOther?: boolean;
     lockedByName?: string | null;
     /**
+     * Cliente na blacklist: o backend recusa criar negociação (422), então os
+     * atalhos "Nova Negociação"/"Iniciar Primeira Negociação" deste bloco não
+     * podem aparecer clicáveis. O motivo já está na faixa vermelha do topo do
+     * perfil — aqui basta não oferecer o caminho.
+     */
+    blacklisted?: boolean;
+    /**
      * Espelha a permissão `mark_adimplente` exigida por POST
      * /negotiations/:id/manual-approval. Sem isso o botão "Aprovar Manualmente"
      * aparecia para o operador, que não a tem: a linha piscava "concluído" e
@@ -86,6 +93,7 @@ export function CustomerNegotiations({
     onArchiveNegotiation,
     lockedByOther,
     lockedByName,
+    blacklisted = false,
     canApproveManually = false,
 }: CustomerNegotiationsProps) {
     const [openNegotiationId, setOpenNegotiationId] = useState<string | undefined>(undefined);
@@ -94,7 +102,7 @@ export function CustomerNegotiations({
         <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
             <div className="p-6 border-b flex items-center justify-between">
                 <h2 className="text-text-primary">Negociações</h2>
-                {negotiations.length > 0 && (
+                {negotiations.length > 0 && !blacklisted && (
                     <Button variant="primary" icon={Plus} onClick={onCreateNegotiation}>
                         Nova Negociação
                     </Button>
@@ -103,7 +111,11 @@ export function CustomerNegotiations({
 
             {negotiations.length === 0 ? (
                 <div className="p-8 text-center text-text-secondary">
-                    {lockedByOther ? (
+                    {blacklisted ? (
+                        <p className="text-status-red">
+                            Aluno na blacklist — não é possível registrar negociação.
+                        </p>
+                    ) : lockedByOther ? (
                         <p className="text-status-red">
                             Em negociação por <strong>{lockedByName}</strong>
                         </p>

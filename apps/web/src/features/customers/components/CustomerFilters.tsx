@@ -10,7 +10,21 @@ import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { MultiSelect } from '@/components/ui/MultiSelect';
 import { Modal, ModalFooter } from '@/components/ui/Modal';
 
-const TAGS = ['A pagar', 'Recente', 'Blacklist'];
+// 'Blacklist' saiu daqui em 17/08/2026: virou campo próprio no cliente
+// (blacklistedAt/blacklistReason) com bloqueio de negociação e cobrança, e tem
+// controle dedicado no fim deste modal. Deixar as duas coisas com o mesmo nome
+// significaria dois filtros diferentes chamados "Blacklist", um deles inerte.
+// As duas etiquetas que sobraram comparam contra Customer.tag (texto livre), que
+// nenhuma tela do sistema escreve — permanecem sem efeito prático.
+const TAGS = ['A pagar', 'Recente'];
+
+// Filtro de blacklist: três estados, e o padrão é mostrar tudo para ninguém
+// perder cliente de vista sem ter pedido.
+const BLACKLIST_OPTIONS = [
+    { value: '', label: 'Todos (na blacklist ou não)' },
+    { value: 'ocultar', label: 'Ocultar quem está na blacklist' },
+    { value: 'somente', label: 'Somente quem está na blacklist' },
+];
 // 'acordado' deixou de existir no status derivado de Customer (agora vem só
 // do agregado FinancialTitle/Installment) — negociações "acordadas" são um
 // conceito de Negotiation.status, filtrado na tela de negociações.
@@ -38,6 +52,8 @@ export interface AdvancedFilters {
     dataFim: string;
     // Somente clientes com parcela vencida (oldestOverdueDueDate != null).
     somenteVencidos: boolean;
+    // '' (todos), 'ocultar' ou 'somente' — compara contra blacklistedAt.
+    blacklist: string;
 }
 
 interface CustomerFiltersProps {
@@ -179,8 +195,8 @@ export function CustomerFilters({
                             />
                         </div>
 
-                        {/* Row 1.5: Cidade, Estado */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Row 1.5: Cidade, Estado, Blacklist */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <MultiSelect
                                 label="Cidade"
                                 options={cityOptions}
@@ -197,6 +213,19 @@ export function CustomerFilters({
                                 placeholder="Todos os estados"
                                 searchable
                             />
+                            {/* Campo próprio, não etiqueta: blacklist é estado do cliente
+                                com efeito real (bloqueia negociação e cobrança), e a
+                                operação precisa tanto tirar esses alunos da fila de
+                                trabalho quanto listar só eles para revisar. */}
+                            <FloatingLabelSelect
+                                label="Blacklist"
+                                value={advancedFilters.blacklist}
+                                onChange={(e) => setFilter('blacklist', e.target.value)}
+                            >
+                                {BLACKLIST_OPTIONS.map(opt => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                            </FloatingLabelSelect>
                         </div>
 
                         {/* Row 2: Período de Inadimplência, Faixa de Valor — filtragem é

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 
@@ -47,6 +48,7 @@ export class CreateCieloRecurringChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${input.negotiationId} não encontrada`);
     }
+    assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     // Sem isso, um duplo clique em "Gerar Links de Pagamento" criava uma segunda
     // assinatura inteira (N novas Charges reais) — o cliente podia acabar sendo

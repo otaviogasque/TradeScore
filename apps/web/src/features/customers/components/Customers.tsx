@@ -50,6 +50,7 @@ const EMPTY_FILTERS: AdvancedFilters = {
     dataInicio: '',
     dataFim: '',
     somenteVencidos: false,
+    blacklist: '',
 };
 
 export function Customers({
@@ -175,9 +176,16 @@ export function Customers({
             // Vencido = tem parcela em atraso (o backend só popula oldestOverdueDueDate
             // quando há installment OVERDUE).
             const matchesVencidos = !advancedFilters.somenteVencidos || !!customer.oldestOverdueDueDate;
+            // Blacklist: padrão ('') mostra todos — ninguém deve perder cliente de
+            // vista sem ter pedido para ocultar.
+            const naBlacklist = !!customer.blacklistedAt;
+            const matchesBlacklist =
+                advancedFilters.blacklist === 'somente' ? naBlacklist
+                : advancedFilters.blacklist === 'ocultar' ? !naBlacklist
+                : true;
 
             return matchesSearch && matchesStatus && matchesTag && matchesCountry && matchesCity && matchesState && matchesProduct &&
-                matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos;
+                matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos && matchesBlacklist;
         });
     }, [customers, searchTerm, advancedFilters]);
 
@@ -232,7 +240,8 @@ export function Customers({
         !!advancedFilters.valorMax ||
         !!advancedFilters.dataInicio ||
         !!advancedFilters.dataFim ||
-        advancedFilters.somenteVencidos;
+        advancedFilters.somenteVencidos ||
+        !!advancedFilters.blacklist;
 
     const handleClearFilters = () => {
         setSearchTerm('');
@@ -301,6 +310,14 @@ export function Customers({
             setShowDetailView(true);
             if (onSelectCustomer) onSelectCustomer(selectedCustomer.id);
         }
+    };
+
+    // O detalhe alterou o cliente (hoje: blacklist). Atualiza o registro aberto na
+    // hora e recarrega a lista em segundo plano, pra linha e filtro não ficarem
+    // mostrando o estado anterior ao voltar.
+    const handleCustomerChanged = (updated: Customer) => {
+        setSelectedCustomer(updated);
+        refreshCustomers().catch(() => {});
     };
 
     const handleModalSuccess = async () => {
@@ -386,6 +403,7 @@ export function Customers({
                     onEdit={handleEditFromDetail}
                     onCreateNegotiation={handleCreateNegotiation}
                     onShowPaymentLinks={handleShowPaymentLinks}
+                    onCustomerChanged={handleCustomerChanged}
                 />
                 {customerFormModal}
             </>

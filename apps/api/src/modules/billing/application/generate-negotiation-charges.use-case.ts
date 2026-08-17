@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { ChargeMethod, PaymentGateway, Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import { NegotiationChargePlansRepository } from '../infra/negotiation-charge-plans.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
@@ -70,6 +71,9 @@ export class GenerateNegotiationChargesUseCase {
       throw new NotFoundException(`Negociação com ID ${negotiationId} não encontrada`);
     }
     assertDiscountApproved(negotiation);
+    // Antes do laço, de propósito: barrar aqui evita emitir metade dos itens do
+    // plano e falhar no meio, deixando cobrança órfã para um cliente bloqueado.
+    assertCustomerNotBlacklisted((negotiation as any).customer, 'gerar cobranças');
 
     const results = [];
 

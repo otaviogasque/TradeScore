@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Eye, Trash2, ChevronLeft, ChevronRight, Ban } from 'lucide-react';
 import { Customer } from '@/features/customers/types/customer.types';
 import { formatCurrency, formatDate, formatPhone, getStatusVariant, getStatusLabel } from '@/lib/utils/formatters';
 import { TableFrame, TableColumn } from '@/components/layout/PageShell';
@@ -111,7 +111,25 @@ export function CustomerTable({
                                             {getStatusLabel(customer.status)}
                                         </Badge>
                                     </td>
-                                    <td className="px-6 py-4 text-text-primary">{customer.name}</td>
+                                    {/* Ícone dentro da célula do nome, não coluna nova: esta é a
+                                        coluna que absorve a sobra de largura, então o marcador
+                                        entra sem mexer no orçamento das colunas fixas — e o nome
+                                        corta com reticências em vez de empurrar o vizinho. */}
+                                    <td className="px-6 py-4 text-text-primary">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            {/* O title vai no span: o ícone do lucide não aceita
+                                                essa prop, e sem ela o marcador não explicaria nada. */}
+                                            {customer.blacklistedAt && (
+                                                <span
+                                                    className="shrink-0 inline-flex"
+                                                    title={`Na blacklist${customer.blacklistReason ? `: ${customer.blacklistReason}` : ''}`}
+                                                >
+                                                    <Ban className="w-4 h-4 text-status-red" />
+                                                </span>
+                                            )}
+                                            <span className="truncate" title={customer.name}>{customer.name}</span>
+                                        </div>
+                                    </td>
                                     {/* truncate: a coluna tem largura fixa (table-fixed) e e-mail não
                                         quebra linha — sem corte, o texto transbordava por cima da
                                         coluna Telefone ("...@exemplo.com.b(71) 92222-1111"). O valor
@@ -157,9 +175,18 @@ export function CustomerTable({
                         <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
                                 <h3 className="text-body-md-semi text-text-primary mb-1">{customer.name}</h3>
-                                <Badge variant={getStatusVariant(customer.status)}>
-                                    {getStatusLabel(customer.status)}
-                                </Badge>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Badge variant={getStatusVariant(customer.status)}>
+                                        {getStatusLabel(customer.status)}
+                                    </Badge>
+                                    {/* No cartão há espaço para a etiqueta inteira — no celular
+                                        não existe hover para revelar o title de um ícone. */}
+                                    {customer.blacklistedAt && (
+                                        <Badge variant="danger" icon={Ban} title={customer.blacklistReason ?? undefined}>
+                                            Blacklist
+                                        </Badge>
+                                    )}
+                                </div>
                             </div>
                             <div className="flex items-center gap-1 ml-2">
                                 <button

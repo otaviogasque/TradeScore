@@ -17,6 +17,8 @@ import { DeleteCustomerNoteUseCase } from '../application/delete-customer-note.u
 import { CreateCustomerDto } from './create-customer.dto';
 import { UpdateCustomerDto } from './update-customer.dto';
 import { CreateCustomerNoteDto } from './create-customer-note.dto';
+import { SetCustomerBlacklistUseCase } from '../application/set-customer-blacklist.use-case';
+import { BlacklistCustomerDto } from './blacklist-customer.dto';
 
 @Controller('customers')
 export class CustomersController {
@@ -31,6 +33,7 @@ export class CustomersController {
     private readonly listCustomerNotesUseCase: ListCustomerNotesUseCase,
     private readonly deleteCustomerNoteUseCase: DeleteCustomerNoteUseCase,
     private readonly manageAddressesUseCase: ManageAddressesUseCase,
+    private readonly setCustomerBlacklistUseCase: SetCustomerBlacklistUseCase,
   ) {}
 
   @Get()
@@ -106,6 +109,31 @@ export class CustomersController {
     @CurrentUser() user: { id: string; role: string },
   ) {
     return this.deleteCustomerNoteUseCase.execute(noteId, user.id, user.role);
+  }
+
+  // ---- Blacklist ---------------------------------------------------------
+  // Rota própria, e não um campo no PUT /customers/:id, por dois motivos: o PUT
+  // é cadastro (nome, contato, endereço) e blacklist é decisão de operação; e
+  // marcar precisa registrar quem marcou, que vem do token e não do corpo.
+  //
+  // MANAGER/ADMIN/DEV: blacklist tira um cliente da fila de receita e bloqueia
+  // negociação e cobrança dele (ver assertCustomerNotBlacklisted). Se o operador
+  // pudesse marcar, poderia esvaziar a própria carteira de casos difíceis.
+
+  @Post(':id/blacklist')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  blacklist(
+    @Param('id') id: string,
+    @Body() dto: BlacklistCustomerDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.setCustomerBlacklistUseCase.add(id, dto.reason, user.id);
+  }
+
+  @Delete(':id/blacklist')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  removeFromBlacklist(@Param('id') id: string) {
+    return this.setCustomerBlacklistUseCase.remove(id);
   }
 
   // ---- Endereços ---------------------------------------------------------

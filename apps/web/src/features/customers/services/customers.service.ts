@@ -21,6 +21,13 @@ export const customersService = {
 
     remove: (id: string) => api.delete(`/customers/${id}`),
 
+    // Blacklist — rota própria (não é campo do update): o motivo é obrigatório e
+    // quem marcou vem do token, não do corpo. Ambas devolvem o cliente atualizado
+    // no formato do GET, então a tela não precisa recarregar.
+    addToBlacklist: (id: string, reason: string) => api.post(`/customers/${id}/blacklist`, { reason }),
+
+    removeFromBlacklist: (id: string) => api.delete(`/customers/${id}/blacklist`),
+
     listNotes: (id: string) => api.get(`/customers/${id}/notes`),
 
     createNote: (id: string, content: string) => api.post(`/customers/${id}/notes`, { content }),

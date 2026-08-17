@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { CieloAdapter } from '../infra/cielo.adapter';
@@ -22,6 +23,7 @@ export class CreateCieloCardChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
     }
+    assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     const idempotencyKey = createHash('sha256')
       .update(`${dto.negotiationId}:CIELO_CREDIT_CARD:${dto.amount}:${dto.installments ?? 1}`)

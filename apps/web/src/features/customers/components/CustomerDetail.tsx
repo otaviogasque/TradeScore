@@ -5,7 +5,7 @@ import { User } from '@/types';
 import { Customer, FinancialTitle } from '@/features/customers/types/customer.types';
 import { canEditInModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatPhone, formatCPFCNPJ, getStatusVariant, getStatusLabel } from '@/lib/utils/formatters';
-import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus, Receipt } from 'lucide-react';
+import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus, Receipt, Ban, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useCustomerDetail } from '@/features/customers/hooks/useCustomerDetail';
@@ -19,6 +19,7 @@ import { CustomerFinancialTitleModal } from '@/features/customers/components/Cus
 import { CustomerFinancialTitleEditModal } from '@/features/customers/components/CustomerFinancialTitleEditModal';
 import { CustomerFinancialTitles } from '@/features/customers/components/CustomerFinancialTitles';
 import { CustomerAddresses } from '@/features/customers/components/CustomerAddresses';
+import { CustomerBlacklistModal } from '@/features/customers/components/CustomerBlacklistModal';
 
 interface CustomerDetailProps {
     customer: Customer;
@@ -27,9 +28,17 @@ interface CustomerDetailProps {
     onEdit: (customer: Customer) => void;
     onCreateNegotiation?: (customer: Customer) => void;
     onShowPaymentLinks?: (customer: Customer, negotiationId?: string) => void;
+    onCustomerChanged?: (customer: Customer) => void;
 }
 
-export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks }: CustomerDetailProps) {
+// Data curta pt-BR sem passar por new Date().toLocaleDateString() sem locale (que
+// segue o do navegador e sairia em mm/dd/aaaa em máquina configurada em inglês).
+const formatarData = (iso: string) => {
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? '-' : d.toLocaleDateString('pt-BR');
+};
+
+export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks, onCustomerChanged }: CustomerDetailProps) {
     const {
         negotiations, titles, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt, statsLoading,
@@ -37,7 +46,9 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
         confirmUploadReceipt, handleViewReceipt, handleManualApproval, handleArchiveNegotiation,
         handleCreateFinancialTitle, handleUpdateFinancialTitle, handleDeleteFinancialTitle, handleRestoreFinancialTitle,
         getRoleColor,
-    } = useCustomerDetail(customer, currentUser, onBack);
+        blacklist, blacklistSaving, handleAddToBlacklist, handleRemoveFromBlacklist,
+        lastChargeAt, lastChargeLoaded,
+    } = useCustomerDetail(customer, currentUser, onBack, onCustomerChanged);
 
     const isOperator = currentUser.role === 'operador';
     const lockedByOther = isOperator && !!lockInfo.lockedById && lockInfo.lockedById !== currentUser.id;
@@ -63,8 +74,14 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
         : ['admin', 'dev', 'gestor'].includes(currentUser.role);
     // DELETE/restore de título exige ADMIN/DEV no backend — mais restrito que criar/editar.
     const canDeleteFinancialTitle = ['admin', 'dev'].includes(currentUser.role);
+    // POST/DELETE /customers/:id/blacklist exige ADMIN/DEV/MANAGER. O operador VÊ a
+    // marca e o motivo (precisa saber por que não consegue cobrar), mas não marca
+    // nem desmarca — blacklist tira um cliente da fila de receita.
+    const canManageBlacklist = ['admin', 'dev', 'gestor'].includes(currentUser.role);
+    const isBlacklisted = !!blacklist;
 
     const [showNotesModal, setShowNotesModal] = useState(false);
+    const [blacklistModalMode, setBlacklistModalMode] = useState<'adicionar' | 'remover' | null>(null);
     const [showDebtSection, setShowDebtSection] = useState(true);
     const [showFinancialTitleModal, setShowFinancialTitleModal] = useState(false);
     const [editingTitle, setEditingTitle] = useState<FinancialTitle | null>(null);
@@ -131,6 +148,11 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                         <Badge variant={getStatusVariant(customer.status)}>
                             Status: {getStatusLabel(customer.status)}
                         </Badge>
+                        {isBlacklisted && (
+                            <Badge variant="danger" icon={Ban} title="Negociação e cobrança bloqueadas para este aluno">
+                                Blacklist
+                            </Badge>
+                        )}
                         <Button variant="outline" icon={FileText} onClick={() => setShowNotesModal(true)} className="flex-1 sm:flex-initial">
                             Notas
                         </Button>
@@ -139,23 +161,62 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                                 Editar
                             </Button>
                         )}
+                        {canManageBlacklist && (
+                            <Button
+                                variant="outline"
+                                icon={isBlacklisted ? RotateCcw : Ban}
+                                onClick={() => setBlacklistModalMode(isBlacklisted ? 'remover' : 'adicionar')}
+                                className="flex-1 sm:flex-initial"
+                            >
+                                {isBlacklisted ? 'Remover da Blacklist' : 'Blacklist'}
+                            </Button>
+                        )}
                         <div className="flex flex-col items-end gap-1">
+                            {/* O botão fica desabilitado nos dois casos, mas a explicação
+                                vem SEMPRE junto: botão desabilitado não dispara hover, então
+                                tooltip em `title` nunca apareceria. */}
                             <Button
                                 variant="primary"
                                 icon={Plus}
                                 onClick={() => onCreateNegotiation?.(customer)}
                                 className="flex-1 sm:flex-initial w-full sm:w-auto"
-                                disabled={lockedByOther}
+                                disabled={lockedByOther || isBlacklisted}
                             >
                                 <span className="hidden sm:inline">Registrar Negociação</span>
                                 <span className="sm:hidden">Nova Negociação</span>
                             </Button>
-                            {lockedByOther && (
+                            {isBlacklisted ? (
+                                <p className="text-caption text-status-red">Bloqueado: aluno na blacklist</p>
+                            ) : lockedByOther ? (
                                 <p className="text-caption text-status-red">Em negociação por {lockedByName}</p>
-                            )}
+                            ) : null}
                         </div>
                     </div>
                 </div>
+
+                {/* Faixa de blacklist: o motivo tem de estar na tela, não escondido num
+                    tooltip. Quem topa no bloqueio é o operador, que não pode desmarcar —
+                    precisa saber o que dizer ao pedir revisão. */}
+                {isBlacklisted && (
+                    <div className="bg-status-red/10 border-2 border-status-red rounded-sm p-4 flex items-start gap-3">
+                        <Ban className="w-5 h-5 text-status-red shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                            <p className="text-black">
+                                Aluno na blacklist — negociação, cobrança e link de pagamento estão bloqueados.
+                            </p>
+                            {blacklist?.reason && (
+                                <p className="text-black text-body-md mt-1">
+                                    <span className="text-text-secondary">Motivo:</span> {blacklist.reason}
+                                </p>
+                            )}
+                            <p className="text-text-secondary text-caption mt-1">
+                                {blacklist?.byName ? `Marcado por ${blacklist.byName}` : 'Marcado'}
+                                {blacklist?.at ? ` em ${formatarData(blacklist.at)}` : ''}
+                                {canManageBlacklist ? '.' : '. Para reverter, fale com um gestor ou administrador.'}
+                            </p>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Stats Cards */}
@@ -230,6 +291,18 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                             <div><p className="text-text-secondary text-body-md">Títulos em Aberto</p><p className="text-text-primary">{customer.titlesCount}</p></div>
                             <div><p className="text-text-secondary text-body-md">Tempo de Inadimplência</p><p className="text-text-primary">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</p></div>
+                            {/* Cobrança mais recente emitida para o aluno, em qualquer forma
+                                de pagamento e qualquer status — inclusive cancelada, que
+                                também foi uma cobrança emitida. Não é "último contato": ligação
+                                e mensagem ficam nas Notas. */}
+                            <div>
+                                <p className="text-text-secondary text-body-md">Data Última Cobrança</p>
+                                {!lastChargeLoaded
+                                    ? <div className="h-6 w-24 bg-light-400 rounded-sm animate-pulse" />
+                                    : lastChargeAt
+                                        ? <p className="text-text-primary">{formatarData(lastChargeAt)}</p>
+                                        : <p className="text-text-secondary">Nunca cobrado</p>}
+                            </div>
                             <div><p className="text-text-secondary text-body-md">Parcelas Pendentes</p><p className="text-text-primary">{installmentStats.pendingCount + installmentStats.overdueCount}</p></div>
                             <div><p className="text-text-secondary text-body-md">Valor das Parcelas Pendentes</p><p className="text-text-primary">{formatCurrency(installmentStats.totalPending + installmentStats.totalOverdue)}</p></div>
                             <div><p className="text-text-secondary text-body-md">Valor Total da Dívida Atualizado</p><p className="text-status-red text-title-lg">{formatCurrency(currentDebt)}</p></div>
@@ -266,8 +339,25 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                 onArchiveNegotiation={handleArchiveNegotiation}
                 lockedByOther={lockedByOther}
                 lockedByName={lockedByName}
+                blacklisted={isBlacklisted}
                 canApproveManually={canApproveManually}
             />
+
+            {/* Renderizado só quando aberto: o desmonte limpa o motivo digitado. */}
+            {blacklistModalMode && (
+                <CustomerBlacklistModal
+                    mode={blacklistModalMode}
+                    customerName={customer.name}
+                    currentReason={blacklist?.reason}
+                    saving={blacklistSaving}
+                    onClose={() => setBlacklistModalMode(null)}
+                    onConfirm={(reason) =>
+                        blacklistModalMode === 'remover'
+                            ? handleRemoveFromBlacklist()
+                            : handleAddToBlacklist(reason)
+                    }
+                />
+            )}
 
             <CustomerNotesModal
                 isOpen={showNotesModal}

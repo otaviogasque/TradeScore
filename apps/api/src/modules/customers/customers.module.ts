@@ -15,6 +15,7 @@ import { ManageAddressesUseCase } from './application/manage-addresses.use-case'
 import { CustomerImportRepository } from './infra/customer-import.repository';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SettingsModule } from '../settings/settings.module';
+import { SetCustomerBlacklistUseCase } from './application/set-customer-blacklist.use-case';
 
 @Module({
   imports: [NotificationsModule, SettingsModule],
@@ -33,6 +34,7 @@ import { SettingsModule } from '../settings/settings.module';
     AddressesRepository,
     ManageAddressesUseCase,
     CustomerImportRepository,
+    SetCustomerBlacklistUseCase,
   ],
   exports: [CustomersRepository],
 })

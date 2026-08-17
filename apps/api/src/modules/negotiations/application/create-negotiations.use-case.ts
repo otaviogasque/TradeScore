@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 import { NotificationsService } from '../../notifications/application/notifications.service';
@@ -34,6 +35,7 @@ export class CreateNegotiationsUseCase {
     if (!customer) {
       throw new NotFoundException(`Cliente com ID ${dto.customerId} não encontrado`);
     }
+    assertCustomerNotBlacklisted(customer, 'registrar negociação');
 
     if (userRole === 'OPERATOR') {
       const active = await this.negotiationsRepository.findActiveByCustomer(dto.customerId) as any;

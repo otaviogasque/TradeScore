@@ -53,6 +53,20 @@ describe('CreatePixChargeUseCase', () => {
     expect(gateway.createPixCharge).not.toHaveBeenCalled();
   });
 
+  // Esta rota (POST /charges/pix) não passa pelo CreateChargeUseCase — o bloqueio
+  // precisa estar em cada caminho de gateway, senão a blacklist é contornável
+  // chamando a API direto.
+  it('recusa emitir cobrança para cliente na blacklist, sem chamar a Asaas', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      ...negotiation,
+      customer: { ...negotiation.customer, blacklistedAt: new Date('2026-08-01'), blacklistReason: 'falecimento' },
+    });
+
+    await expect(useCase.execute(dto as any)).rejects.toThrow(/blacklist/);
+    expect(gateway.createPixCharge).not.toHaveBeenCalled();
+    expect(paymentsRepository.createWithCharge).not.toHaveBeenCalled();
+  });
+
   it('retorna a cobrança ativa existente sem chamar a Asaas (idempotência)', async () => {
     (chargesRepository.findActiveByIdempotencyKey as jest.Mock).mockResolvedValue({
       id: 'charge-existing',

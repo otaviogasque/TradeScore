@@ -202,6 +202,30 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
                 </div>
             </div>
 
+            {/* Aluno na blacklist: as cobranças já existentes continuam aqui e o aluno
+                ainda consegue pagar um link enviado, mas emitir cobrança nova ou gerar
+                link é recusado pelo backend (422). O aviso vem antes do clique — a
+                negociação pode ter sido criada antes da marca. */}
+            {customer.blacklistedAt && (
+                <div className="bg-status-red/10 border-2 border-status-red rounded-sm p-4 mb-6 flex items-start gap-3">
+                    <Ban className="w-5 h-5 text-status-red shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                        <p className="text-black">
+                            Aluno na blacklist — não é possível emitir cobrança nem gerar link novo.
+                        </p>
+                        {customer.blacklistReason && (
+                            <p className="text-black text-body-md mt-1">
+                                <span className="text-text-secondary">Motivo:</span> {customer.blacklistReason}
+                            </p>
+                        )}
+                        <p className="text-text-secondary text-caption mt-1">
+                            As cobranças abaixo continuam válidas e podem ser pagas. Para liberar
+                            novas, fale com um gestor ou administrador.
+                        </p>
+                    </div>
+                </div>
+            )}
+
             {/* Summary Cards (baseados nos PaymentLinks legados, mesma métrica de hoje) */}
             <div className="grid grid-cols-4 gap-4 mb-6">
                 <div className="bg-white rounded-sm border-2 border-light-400 p-4">

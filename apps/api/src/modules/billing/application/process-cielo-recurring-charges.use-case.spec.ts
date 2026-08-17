@@ -37,7 +37,7 @@ describe('ProcessCieloRecurringChargesUseCase', () => {
     const result = await useCase.execute(new Date('2026-08-01'));
 
     expect(cielo.createTokenizedCardCharge).not.toHaveBeenCalled();
-    expect(result).toEqual({ processed: 0, succeeded: 0, failed: 0 });
+    expect(result).toEqual({ processed: 0, succeeded: 0, skipped: 0, failed: 0 });
   });
 
   it('cobra cada ciclo vencido usando o cardToken guardado na metadata', async () => {
@@ -66,7 +66,46 @@ describe('ProcessCieloRecurringChargesUseCase', () => {
 
     const result = await useCase.execute(new Date('2026-09-01'));
 
-    expect(result).toEqual({ processed: 2, succeeded: 1, failed: 1 });
+    expect(result).toEqual({ processed: 2, succeeded: 1, skipped: 0, failed: 1 });
+  });
+
+  // O caso que mais justifica a blacklist existir: alguém entra nela no meio de uma
+  // recorrência (falecimento, ação judicial) e o agendador continuaria passando o
+  // cartão todo mês, sem ninguém clicar em nada.
+  it('suspende o ciclo de cliente na blacklist sem tocar no cartão', async () => {
+    const bloqueado = dueCharge('charge-9');
+    (bloqueado.payment.customer as any).blacklistedAt = new Date('2026-08-15');
+    (chargesRepository.findDueCieloRecurringCharges as jest.Mock).mockResolvedValue([bloqueado]);
+
+    const result = await useCase.execute(new Date('2026-09-01'));
+
+    expect(cielo.createTokenizedCardCharge).not.toHaveBeenCalled();
+    expect(result).toEqual({ processed: 1, succeeded: 0, skipped: 1, failed: 0 });
+  });
+
+  it('deixa o ciclo suspenso como PENDING, não como FAILED — blacklist suspende, não cancela', async () => {
+    const bloqueado = dueCharge('charge-9');
+    (bloqueado.payment.customer as any).blacklistedAt = new Date('2026-08-15');
+    (chargesRepository.findDueCieloRecurringCharges as jest.Mock).mockResolvedValue([bloqueado]);
+
+    await useCase.execute(new Date('2026-09-01'));
+
+    expect(chargesRepository.applyStatusFromGateway).not.toHaveBeenCalled();
+    expect(chargesRepository.resolveWithGatewayResult).not.toHaveBeenCalled();
+  });
+
+  it('suspende só o ciclo bloqueado e segue cobrando os demais do lote', async () => {
+    const bloqueado = dueCharge('charge-9');
+    (bloqueado.payment.customer as any).blacklistedAt = new Date('2026-08-15');
+    (chargesRepository.findDueCieloRecurringCharges as jest.Mock).mockResolvedValue([
+      bloqueado,
+      dueCharge('charge-3'),
+    ]);
+
+    const result = await useCase.execute(new Date('2026-09-01'));
+
+    expect(chargesRepository.resolveWithGatewayResult).toHaveBeenCalledWith('charge-3', expect.anything());
+    expect(result).toEqual({ processed: 2, succeeded: 1, skipped: 1, failed: 0 });
   });
 
   it('marca a charge como FAILED e continua o lote quando a Cielo lança um erro', async () => {
@@ -86,6 +125,6 @@ describe('ProcessCieloRecurringChargesUseCase', () => {
       expect.objectContaining({ error: expect.stringContaining('cartão expirado') }),
     );
     expect(chargesRepository.resolveWithGatewayResult).toHaveBeenCalledWith('charge-3', expect.anything());
-    expect(result).toEqual({ processed: 2, succeeded: 1, failed: 1 });
+    expect(result).toEqual({ processed: 2, succeeded: 1, skipped: 0, failed: 1 });
   });
 });

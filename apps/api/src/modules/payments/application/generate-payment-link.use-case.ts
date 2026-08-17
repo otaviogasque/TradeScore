@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import { toPaymentResponse } from '../domain/payments.entity';
 import { calculateDefaultExpiration } from '../domain/payment-rules';
 import { GeneratePaymentLinkDto } from '../presentation/generate-payment-link.dto';
@@ -19,6 +20,7 @@ export class GeneratePaymentLinkUseCase {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
     }
     assertDiscountApproved(negotiation);
+    assertCustomerNotBlacklisted((negotiation as any).customer, 'gerar link de pagamento');
 
     const expiresAt = dto.expiresAt
       ? new Date(dto.expiresAt)

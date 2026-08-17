@@ -68,12 +68,24 @@ export interface Customer {
     updatedAt: string;
     deletedAt: string | null;
     createdBy?: { id: string; name: string } | null;
+    // Blacklist: quando blacklistedAt está preenchido, o backend recusa registrar
+    // negociação, emitir cobrança e gerar link para este cliente (422). Marcar e
+    // desmarcar é exclusivo de Gestor/Admin/Dev — ver POST/DELETE
+    // /customers/:id/blacklist.
+    blacklistedAt: string | null;
+    blacklistReason: string | null;
+    blacklistedById: string | null;
+    blacklistedBy?: { id: string; name: string } | null;
     // Agregado de leitura (read model) calculado no backend a partir de
     // FinancialTitle/Installment — não é atributo cadastral do cliente.
     openAmount: number;
     status: CustomerStatus;
     titlesCount: number;
     oldestOverdueDueDate: string | null;
+    // Data da cobrança mais recente emitida (qualquer forma de pagamento,
+    // qualquer status). Só vem no DETALHE (GET /customers/:id) — a listagem não
+    // carrega este campo.
+    lastChargeAt?: string | null;
     // "Produto" = FinancialTitle.description dos títulos do cliente (texto livre
     // vindo da origem, sem cadastro de produto dedicado — ver customer-summary.ts).
     productDescriptions: string[];

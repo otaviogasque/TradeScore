@@ -36,7 +36,14 @@ interface LocalReceipt {
     uploadedAt: string;
 }
 
-export function useCustomerDetail(customer: Customer, currentUser: User, onBack: () => void) {
+export function useCustomerDetail(
+    customer: Customer,
+    currentUser: User,
+    onBack: () => void,
+    // Avisa a tela de cima quando o cliente muda por aqui (hoje: blacklist), pra
+    // ela atualizar a linha da lista sem recarregar tudo.
+    onCustomerChanged?: (customer: Customer) => void,
+) {
     const [negotiations, setNegotiations] = useState<Negotiation[]>([]);
     const [titles, setTitles] = useState<FinancialTitle[]>([]);
     // Comprovantes enviados nesta sessão (ainda podem não ter voltado do backend)…
@@ -52,6 +59,12 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
     // ~0.5s depois, quando as chamadas assíncronas retornavam.
     const [titlesLoaded, setTitlesLoaded] = useState(false);
     const [negotiationsLoaded, setNegotiationsLoaded] = useState(false);
+    // O cliente chega desta tela pela LINHA DA LISTA, que não traz os campos
+    // calculados só no detalhe (lastChargeAt) nem o nome de quem marcou a
+    // blacklist. Buscar GET /customers/:id ao abrir resolve os dois e ainda
+    // atualiza o registro caso a lista esteja velha.
+    const [detail, setDetail] = useState<Customer | null>(null);
+    const [blacklistSaving, setBlacklistSaving] = useState(false);
 
     useEffect(() => {
         setTitlesLoaded(false);
@@ -78,6 +91,8 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         if (currentUser.role !== 'operador') {
             usersService.listAll().then(data => setUsersState(data)).catch(() => {});
         }
+        setDetail(null);
+        customersService.get(customer.id).then((data: Customer) => setDetail(data)).catch(() => {});
         customersService.listNotes(customer.id).then((data: ApiNote[]) => setApiNotes(data)).catch(() => {});
         financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {}).finally(() => setTitlesLoaded(true));
     }, [customer.id]);
@@ -136,6 +151,75 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
     // O valor em aberto já vem calculado do backend (agregado de leitura do
     // módulo customers) — não recalcular a partir das installments aqui.
     const currentDebt = customer.openAmount;
+
+    // Estado de blacklist exibido: o detalhe recém-buscado tem prioridade sobre a
+    // linha da lista, que pode estar velha.
+    const blacklist = useMemo(() => {
+        const fonte = detail ?? customer;
+        if (!fonte.blacklistedAt) return null;
+        return {
+            at: fonte.blacklistedAt,
+            reason: fonte.blacklistReason,
+            byName: fonte.blacklistedBy?.name ?? null,
+        };
+    }, [detail, customer]);
+
+    const lastChargeAt = detail?.lastChargeAt ?? null;
+    // Só depois do GET é que se sabe se não há cobrança ou se ainda está carregando —
+    // sem isso a tela mostrava "Nenhuma" por um instante para quem já foi cobrado.
+    const lastChargeLoaded = detail !== null;
+
+    const handleAddToBlacklist = async (reason: string) => {
+        setBlacklistSaving(true);
+        try {
+            const updated: Customer = await customersService.addToBlacklist(customer.id, reason);
+            // Mescla em cima do detalhe atual: a resposta da rota de blacklist é o
+            // cliente sem lastChargeAt (esse campo só o GET /customers/:id calcula).
+            // Substituir direto apagaria a "Data Última Cobrança" da tela.
+            setDetail(prev => (prev ? { ...prev, ...updated } : updated));
+            auditService.create({
+                action: 'Atualização',
+                module: 'devedores',
+                entityId: customer.id,
+                details: `${customer.name} adicionado à blacklist. Motivo: ${reason}`,
+            });
+            toast.success('Cliente adicionado à blacklist. Negociação e cobrança bloqueadas.');
+            onCustomerChanged?.(updated);
+            return true;
+        } catch (err: unknown) {
+            // Mensagem do backend quando existe (ex.: "Cliente já está na
+            // blacklist") — é mais precisa que um texto genérico.
+            toast.error(err instanceof Error ? err.message : 'Erro ao adicionar à blacklist. Tente novamente.');
+            return false;
+        } finally {
+            setBlacklistSaving(false);
+        }
+    };
+
+    const handleRemoveFromBlacklist = async () => {
+        setBlacklistSaving(true);
+        try {
+            const updated: Customer = await customersService.removeFromBlacklist(customer.id);
+            // Mescla em cima do detalhe atual: a resposta da rota de blacklist é o
+            // cliente sem lastChargeAt (esse campo só o GET /customers/:id calcula).
+            // Substituir direto apagaria a "Data Última Cobrança" da tela.
+            setDetail(prev => (prev ? { ...prev, ...updated } : updated));
+            auditService.create({
+                action: 'Atualização',
+                module: 'devedores',
+                entityId: customer.id,
+                details: `${customer.name} removido da blacklist`,
+            });
+            toast.success('Cliente removido da blacklist.');
+            onCustomerChanged?.(updated);
+            return true;
+        } catch (err: unknown) {
+            toast.error(err instanceof Error ? err.message : 'Erro ao remover da blacklist. Tente novamente.');
+            return false;
+        } finally {
+            setBlacklistSaving(false);
+        }
+    };
 
     const handleSaveNotes = async (newNote: string) => {
         try {
@@ -373,6 +457,12 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         currentDebt,
         statsLoading: !titlesLoaded || !negotiationsLoaded,
         approvingIds,
+        blacklist,
+        blacklistSaving,
+        handleAddToBlacklist,
+        handleRemoveFromBlacklist,
+        lastChargeAt,
+        lastChargeLoaded,
         getDaysOverdue,
         handleSaveNotes,
         handleDeleteNote,

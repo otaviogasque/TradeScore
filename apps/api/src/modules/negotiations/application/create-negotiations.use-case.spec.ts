@@ -105,6 +105,21 @@ describe('CreateNegotiationsUseCase', () => {
     expect(result.proposedAmount).toBe(1200);
   });
 
+  it('recusa registrar negociação para cliente na blacklist, antes de tocar nas parcelas', async () => {
+    (mockCustomersRepo.findById as jest.Mock).mockResolvedValue({
+      ...mockCustomer,
+      blacklistedAt: new Date('2026-08-01'),
+      blacklistReason: 'ação judicial em curso',
+    });
+
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN'))
+      .rejects.toThrow(/blacklist/);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    // A guarda vem antes de resolver as parcelas — nada de trabalho à toa nem de
+    // erro sobre parcela quando o problema real é o cliente estar bloqueado.
+    expect(mockFinancialTitlesRepo.findInstallmentsByIds).not.toHaveBeenCalled();
+  });
+
   it('converte status frontend para Prisma ao persistir', async () => {
     await useCase.execute({ ...baseDto, status: 'em_andamento' } as any, 'usr-001', 'ADMIN');
 
