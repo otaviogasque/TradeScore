@@ -271,6 +271,19 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const descontoAplicado = currentDebt - totalNegociado;
   const descontoPercentual = currentDebt > 0 ? (descontoAplicado / currentDebt) * 100 : 0;
 
+  // Proposta ACIMA da dívida é legítima — é o caso de parcelamento com juros, e a
+  // regra de negócio permite até 110% do valor original (ver validateProposedAmount).
+  // Mas aí não existe desconto: existe acréscimo. Antes o front mandava o desconto
+  // negativo e a requisição era recusada com o nome cru do campo em inglês
+  // ("discountAmount não pode ser menor que 0"), deixando a proposta impossível de
+  // salvar mesmo sendo permitida pela regra.
+  //
+  // Nada se perde ao enviar zero: o valor original e o proposto são ambos gravados,
+  // então o acréscimo continua derivável de um pelo outro.
+  const temAcrescimo = descontoAplicado < 0;
+  const descontoParaSalvar = Math.max(0, Math.round(descontoAplicado * 100) / 100);
+  const percentualParaSalvar = Math.max(0, Math.round(descontoPercentual * 100) / 100);
+
   // ── Conversão de moeda (só exibição + valor da cobrança PayPal) ──────────────
   // O valor "âncora" guardado em cada sim (minEntrance/totalValue/...) é SEMPRE
   // em R$. toDisplay converte R$→moeda pra mostrar; toBRL converte de volta
@@ -375,8 +388,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         customerId: customer.id,
         installmentIds: Array.from(selectedInstallmentIds),
         proposedAmount: totalNegociado,
-        discountPercent: descontoPercentual,
-        discountAmount: descontoAplicado,
+        discountPercent: percentualParaSalvar,
+        discountAmount: descontoParaSalvar,
         status: 'pendente',
         plannedInstallments: paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0),
         campaignId: selectedCampaignId || undefined,
@@ -616,11 +629,19 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Valor Total da Dívida</p>
             <p className="text-status-red text-title-lg">{formatMoney(toDisplay(currentDebt, summaryCurrency), summaryCurrency)}</p>
           </div>
+          {/* Desconto e acréscimo são coisas opostas e não podem usar o mesmo rótulo
+              nem a mesma cor: antes, propor acima da dívida mostrava
+              "Desconto Aplicado −R$ 655,56" em VERDE — número negativo na cor de
+              quem ganhou algo. */}
           <div>
-            <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Desconto Aplicado</p>
-            <p className="text-status-green text-title-lg">{formatMoney(toDisplay(descontoAplicado, summaryCurrency), summaryCurrency)}</p>
-            {descontoPercentual > 0 && (
-              <p className="text-text-secondary text-body-md">({descontoPercentual.toFixed(1)}%)</p>
+            <p className="text-text-secondary text-label uppercase tracking-wide mb-1">
+              {temAcrescimo ? 'Acréscimo Aplicado' : 'Desconto Aplicado'}
+            </p>
+            <p className={`text-title-lg ${temAcrescimo ? 'text-status-orange' : 'text-status-green'}`}>
+              {formatMoney(toDisplay(Math.abs(descontoAplicado), summaryCurrency), summaryCurrency)}
+            </p>
+            {Math.abs(descontoPercentual) > 0 && (
+              <p className="text-text-secondary text-body-md">({Math.abs(descontoPercentual).toFixed(1)}%)</p>
             )}
           </div>
           <div>
@@ -632,6 +653,16 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             <p className="text-text-primary text-title-lg">{paymentSimulations.reduce((sum, sim) => sum + sim.installments, 0)}</p>
           </div>
         </div>
+
+        {/* O teto de 110% é regra do sistema (validateProposedAmount), e antes o
+            operador só descobria que passou dele ao tentar salvar. Avisar aqui, com
+            o valor máximo em reais, evita a proposta refeita do zero. */}
+        {temAcrescimo && (
+          <p className="text-body-md text-status-orange mt-4">
+            O valor proposto está acima da dívida — permitido, mas no máximo{' '}
+            <strong>{formatMoney(toDisplay(currentDebt * 1.1, summaryCurrency), summaryCurrency)}</strong> (110% da dívida).
+          </p>
+        )}
       </div>
 
       {campaigns.length > 0 && (
@@ -898,9 +929,27 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             </Button>
           </div>
         </div>
-        {savedNegotiationId
-          ? <p className="text-status-green text-body-md text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>
-          : paymentSimulations.length > 0 && <p className="text-text-secondary text-body-md text-right mt-2">Salve o rascunho para habilitar a geração dos links de pagamento.</p>}
+        {/* A dica tem de apontar o PRÓXIMO passo possível, e só ele.
+            Antes era uma frase fixa — "Salve o rascunho para habilitar a geração
+            dos links" — exibida sempre que houvesse forma de pagamento. Mas sem
+            parcela marcada o botão de salvar rascunho TAMBÉM está desabilitado, e a
+            tela mandava o operador fazer justamente o que ele não podia: dois botões
+            apagados e uma instrução impossível, sem dizer o que faltava.
+            A dica no botão desabilitado não resolvia: navegador não dispara hover
+            em botão desabilitado, então o `title` nunca aparecia. */}
+        {savedNegotiationId ? (
+          <p className="text-status-green text-body-md text-right mt-2">✓ Negociação salva! ID: {savedNegotiationId}</p>
+        ) : (
+          <p className="text-text-secondary text-body-md text-right mt-2">
+            {openInstallments.length === 0
+              ? 'Este aluno não tem parcela em aberto, então não há o que negociar. Cadastre a dívida no perfil dele, em "Nova Dívida".'
+              : selectedInstallmentIds.size === 0
+                ? 'Marque em "Parcelas a Negociar" quais parcelas entram neste acordo.'
+                : paymentSimulations.length === 0
+                  ? 'Adicione ao menos uma forma de pagamento para continuar.'
+                  : 'Salve o rascunho para habilitar a geração dos links de pagamento.'}
+          </p>
+        )}
         {savedNegotiationId && discountApprovalStatus === 'PENDING' && (
           <div className="mt-3 rounded-sm bg-status-warning/10 border border-status-warning px-4 py-3 text-body-md text-black">
             ⏳ Desconto acima do limite <strong>aguardando aprovação do líder de cobrança</strong>. A geração dos links de pagamento fica bloqueada até a aprovação.

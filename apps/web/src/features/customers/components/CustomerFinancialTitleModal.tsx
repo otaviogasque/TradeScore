@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Receipt, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { CreateFinancialTitlePayload } from '@/features/customers/services/financial-titles.service';
 
@@ -127,11 +128,10 @@ export function CustomerFinancialTitleModal({ isOpen, onClose, onConfirm }: Cust
                             />
                         </div>
 
-                        <FloatingLabelInput
+                        <DatePicker
                             label="Vencimento da 1ª Parcela"
-                            type="date"
                             value={firstDueDate}
-                            onChange={(e) => setFirstDueDate(e.target.value)}
+                            onChange={(date) => setFirstDueDate(date)}
                             required
                             error={errors.firstDueDate}
                         />

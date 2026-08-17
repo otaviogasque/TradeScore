@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Save, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { FinancialTitle } from '@/features/customers/types/customer.types';
 import { formatCurrency } from '@/lib/utils/formatters';
@@ -116,13 +117,12 @@ export function CustomerFinancialTitleEditModal({ isOpen, title, onClose, onConf
                                 {editableInstallments.map(installment => (
                                     <div key={installment.id} className="grid grid-cols-[2rem_1fr_1fr] gap-3 items-start">
                                         <span className="text-text-secondary text-body-md mt-3">{installment.sequenceNumber}ª</span>
-                                        <FloatingLabelInput
-                                            label="Vencimento"
-                                            type="date"
-                                            value={installment.dueDate}
-                                            onChange={(e) => updateInstallment(installment.id, 'dueDate', e.target.value)}
-                                            required
-                                        />
+                                        <DatePicker
+                            label="Vencimento"
+                            value={installment.dueDate}
+                            onChange={(date) => updateInstallment(installment.id, 'dueDate', date)}
+                            required
+                        />
                                         <FloatingLabelCurrencyInput
                                             label="Valor"
                                             value={installment.amount}

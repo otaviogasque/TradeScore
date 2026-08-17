@@ -22,6 +22,29 @@ const FIELD_LABELS: Record<string, string> = {
     dueDate: 'Data de vencimento',
     password: 'Senha',
     role: 'Perfil',
+    // Faltavam estes, e o efeito era a tela mostrar o nome cru do campo em inglês
+    // para o operador: "discountAmount não pode ser menor que 0".
+    discountAmount: 'Valor do desconto',
+    discountPercent: 'Percentual de desconto',
+    plannedInstallments: 'Nº de parcelas planejadas',
+    installmentIds: 'Parcelas selecionadas',
+    campaignId: 'Campanha',
+    customerId: 'Cliente',
+    negotiationId: 'Negociação',
+    percentage: 'Percentual',
+    paymentMethod: 'Forma de pagamento',
+    maxInstallments: 'Máx. de parcelas',
+    minInstallmentValue: 'Valor mínimo de parcela',
+    maxDiscountPercent: 'Desconto máximo',
+    startDate: 'Data de início',
+    endDate: 'Data de término',
+    commissionRate: 'Taxa de comissão',
+    fileName: 'Nome do arquivo',
+    fileUrl: 'Arquivo',
+    reason: 'Motivo',
+    label: 'Identificação',
+    street: 'Logradouro',
+    district: 'Bairro',
 };
 
 const labelFor = (field: string): string => FIELD_LABELS[field] ?? field;

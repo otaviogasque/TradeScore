@@ -13,6 +13,7 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { COUNTRIES } from '@/lib/constants/countries';
 import { FloatingLabelInput, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { onlyLetters, onlyDigits } from '@/lib/utils/input-filters';
 
@@ -514,12 +515,16 @@ export function CustomerFormModal({
                                             {productSuggestions.map(p => <option key={p} value={p} />)}
                                         </datalist>
                                     </div>
-                                    <FloatingLabelInput
+                                    {/* Seletor próprio, não `<input type="date">`: o campo nativo
+                                        mostra a dica de formato conforme o idioma do NAVEGADOR, então
+                                        numa máquina em inglês aparecia "dd/mm/yyyy" no meio de um
+                                        formulário em português. Aqui é sempre dd/mm/aaaa, e a trava de
+                                        data máxima virou dia desabilitado no calendário. */}
+                                    <DatePicker
                                         label="Data de Início da Inadimplência"
-                                        type="date"
                                         value={delinquencyDate}
                                         max={todayISO}
-                                        onChange={(e) => { setDelinquencyDate(e.target.value); setDelinquencyErrors(prev => ({ ...prev, date: undefined })); }}
+                                        onChange={(date) => { setDelinquencyDate(date); setDelinquencyErrors(prev => ({ ...prev, date: undefined })); }}
                                         required
                                         error={delinquencyErrors.date}
                                     />

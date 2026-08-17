@@ -165,7 +165,12 @@ export function NegotiationTable({
                                     const statusInfo = getStatusInfo(negotiation.status);
                                     const values = calculateValues(negotiation);
                                     return (
-                                        <tr key={negotiation.id} className="hover:bg-light-200">
+                                        // [&>td]:align-top — a célula de Status pode empilhar DUAS etiquetas
+                                        // ("Pendente" + "Desconto pendente"), e com as células centralizadas
+                                        // verticalmente a data e os valores caíam no VÃO entre as duas,
+                                        // alinhados com nenhuma. Pelo topo, a primeira linha de cada célula
+                                        // alinha com a primeira etiqueta.
+                                        <tr key={negotiation.id} className="hover:bg-light-200 [&>td]:align-top">
                                             <td className="px-6 py-4">
                                                 <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
                                                 {negotiation.discountApprovalStatus === 'PENDING' && (

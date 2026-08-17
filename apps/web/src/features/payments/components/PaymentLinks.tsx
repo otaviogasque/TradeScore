@@ -278,7 +278,11 @@ function NegotiationSectionCard({
     const [receiptsModalOpen, setReceiptsModalOpen] = useState(false);
     const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
-    const canConfirmManual = currentUser.role === 'admin' || currentUser.role === 'gestor';
+    // 'dev' entrou em 14/08/2026: POST /billing/charges/:id/confirm-manual sempre
+    // aceitou @Roles('ADMIN','DEV','MANAGER'), mas esta checagem listava só admin e
+    // gestor — o botão de confirmar recebimento não aparecia para quem tem acesso
+    // total. Mesmo descuido que havia no bloco de regras da tela de Comissões.
+    const canConfirmManual = ['admin', 'gestor', 'dev'].includes(currentUser.role);
 
     const handleConfirmManual = async (charge: Charge) => {
         if (!window.confirm('Confirmar o recebimento manual desta cobrança? Essa ação não pode ser desfeita.')) return;

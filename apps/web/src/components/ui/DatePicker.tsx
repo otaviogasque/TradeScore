@@ -9,9 +9,35 @@ interface DatePickerProps {
   onChange: (date: string) => void;
   className?: string;
   placeholder?: string;
+  /**
+   * Rótulo flutuante, no mesmo padrão do FloatingLabelInput. Existe para este
+   * componente poder substituir o `<input type="date">` nativo nos formulários:
+   * o campo nativo mostra o formato conforme o idioma do NAVEGADOR, então em
+   * máquina configurada em inglês a dica aparece como "dd/mm/yyyy" em pleno
+   * formulário em português. Aqui o formato é sempre dd/mm/aaaa.
+   */
+  label?: string;
+  /** Data máxima selecionável (YYYY-MM-DD) — dias depois dela ficam desabilitados. */
+  max?: string;
+  /** Data mínima selecionável (YYYY-MM-DD). */
+  min?: string;
+  error?: string;
+  required?: boolean;
+  disabled?: boolean;
 }
 
-export function DatePicker({ value, onChange, className = '', placeholder = 'Selecione a data' }: DatePickerProps) {
+export function DatePicker({
+  value,
+  onChange,
+  className = '',
+  placeholder = 'dd/mm/aaaa',
+  label,
+  max,
+  min,
+  error,
+  required = false,
+  disabled = false,
+}: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [calendarPosition, setCalendarPosition] = useState({ top: 0, left: 0, width: 0 });
@@ -121,8 +147,18 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
   };
 
   const handleSelectDate = (date: Date) => {
+    if (isDisabledDate(date)) return;
     onChange(formatToISO(date));
     setIsOpen(false);
+  };
+
+  /** Fora da faixa min/max — o dia aparece apagado e não aceita clique. */
+  const isDisabledDate = (date: Date | null) => {
+    if (!date) return false;
+    const iso = formatToISO(date);
+    if (max && iso > max) return true;
+    if (min && iso < min) return true;
+    return false;
   };
 
   const isSelectedDate = (date: Date | null) => {
@@ -145,20 +181,39 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
 
   const days = getDaysInMonth(currentMonth);
 
+  // Com rótulo, o campo cresce para a altura dos demais do formulário (48px) e o
+  // rótulo pousa sobre a borda — mesmo padrão do FloatingLabelInput, para os campos
+  // de um formulário não ficarem de tamanhos diferentes lado a lado.
+  const comRotulo = !!label;
+
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       {/* Input */}
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-2 py-1 border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff] bg-white text-left flex items-center justify-between hover:border-light-400 transition-colors"
+        onClick={() => !disabled && setIsOpen(!isOpen)}
+        disabled={disabled}
+        className={`w-full rounded-sm focus:outline-none bg-white text-left flex items-center justify-between transition-colors
+          ${comRotulo ? 'h-12 px-4 border-2 text-body-lg' : 'px-2 py-1 border'}
+          ${error ? 'border-status-red' : isOpen ? 'border-[#0066ff]' : 'border-light-400'}
+          ${disabled ? 'bg-light-200 cursor-not-allowed' : 'cursor-pointer'}`}
       >
         <span className={selectedDate ? 'text-text-primary' : 'text-text-secondary'}>
           {selectedDate ? formatDisplayDate(selectedDate) : placeholder}
         </span>
         <Calendar className="w-4 h-4 text-text-secondary" />
       </button>
+
+      {/* Rótulo pousado sobre a borda — left-5 e fundo branco recortando a linha,
+          igual ao FloatingLabelInput. Fica sempre "flutuado": um seletor de data
+          nunca está visualmente vazio (mostra dd/mm/aaaa como dica). */}
+      {label && (
+        <label className="absolute left-5 -top-2 px-1 bg-white pointer-events-none z-10 text-caption text-text-secondary">
+          {label}{required && <span className="text-status-red"> *</span>}
+        </label>
+      )}
+      {error && <p className="mt-1 ml-1 text-caption text-status-red">{error}</p>}
 
       {/* Calendar Dropdown - Using Portal */}
       {isOpen && createPortal(
@@ -212,16 +267,20 @@ export function DatePicker({ value, onChange, className = '', placeholder = 'Sel
 
               const selected = isSelectedDate(date);
               const today = isToday(date);
+              const bloqueado = isDisabledDate(date);
 
               return (
                 <button
                   key={index}
                   type="button"
                   onClick={() => handleSelectDate(date)}
+                  disabled={bloqueado}
                   className={`
                     aspect-square flex items-center justify-center rounded-sm text-body-md-semi transition-colors
-                    ${selected 
-                      ? 'bg-black text-white' 
+                    ${bloqueado
+                      ? 'text-text-secondary opacity-30 cursor-not-allowed'
+                      : selected
+                      ? 'bg-black text-white'
                       : today
                       ? 'bg-brand/10 text-brand hover:bg-brand'
                       : 'text-text-primary hover:bg-light-200'
