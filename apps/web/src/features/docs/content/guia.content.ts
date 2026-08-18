@@ -1167,6 +1167,32 @@ export const GUIA: Guia = {
           ]
         },
         {
+          "t": "figura",
+          "arquivo": "fig-51.jpg",
+          "alt": "Perfil de aluno na blacklist, com o selo no cabeçalho e a faixa vermelha do motivo",
+          "numero": "08",
+          "legenda": [
+            {
+              "t": "forte",
+              "v": "Aluno na blacklist."
+            },
+            {
+              "t": "texto",
+              "v": " O selo fica no cabeçalho e a faixa traz o motivo; "
+            },
+            {
+              "t": "forte",
+              "v": "Registrar Negociação"
+            },
+            {
+              "t": "texto",
+              "v": " aparece bloqueado."
+            }
+          ],
+          "largura": 1600,
+          "altura": 900
+        },
+        {
           "t": "nota",
           "variante": "dica",
           "rotulo": "Quem marca",
@@ -1232,6 +1258,32 @@ export const GUIA: Guia = {
           ]
         },
         {
+          "t": "figura",
+          "arquivo": "fig-52.jpg",
+          "alt": "Modal Adicionar à Blacklist com o aviso do que passa a ser recusado e o campo de motivo",
+          "numero": "09",
+          "legenda": [
+            {
+              "t": "forte",
+              "v": "Marcar na blacklist."
+            },
+            {
+              "t": "texto",
+              "v": " O modal lista o que o sistema passa a recusar, e o "
+            },
+            {
+              "t": "forte",
+              "v": "motivo"
+            },
+            {
+              "t": "texto",
+              "v": " é obrigatório — fica registrado com seu nome e a data."
+            }
+          ],
+          "largura": 1024,
+          "altura": 1244
+        },
+        {
           "t": "nota",
           "variante": "dica",
           "rotulo": "Achar ou esconder quem está na blacklist",
@@ -1278,6 +1330,40 @@ export const GUIA: Guia = {
               ]
             }
           ]
+        },
+        {
+          "t": "figura",
+          "arquivo": "fig-53.jpg",
+          "alt": "Filtros Avançados com o campo Blacklist aberto mostrando as três opções",
+          "numero": "10",
+          "legenda": [
+            {
+              "t": "forte",
+              "v": "Filtro de blacklist."
+            },
+            {
+              "t": "texto",
+              "v": " Os três estados: mostrar todos (o padrão), "
+            },
+            {
+              "t": "forte",
+              "v": "ocultar"
+            },
+            {
+              "t": "texto",
+              "v": " quem está marcado, ou listar "
+            },
+            {
+              "t": "forte",
+              "v": "somente"
+            },
+            {
+              "t": "texto",
+              "v": " os marcados."
+            }
+          ],
+          "largura": 1600,
+          "altura": 561
         },
         {
           "t": "subtitulo",
@@ -1343,9 +1429,35 @@ export const GUIA: Guia = {
         },
         {
           "t": "figura",
+          "arquivo": "fig-54.jpg",
+          "alt": "Resumo de Títulos do perfil, com o campo Data Última Cobrança preenchido",
+          "numero": "11",
+          "legenda": [
+            {
+              "t": "forte",
+              "v": "Data Última Cobrança."
+            },
+            {
+              "t": "texto",
+              "v": " Quando saiu a cobrança mais recente para o aluno — em qualquer forma de pagamento, inclusive uma que depois foi cancelada. Sem nenhuma emitida, aparece "
+            },
+            {
+              "t": "forte",
+              "v": "Nunca cobrado"
+            },
+            {
+              "t": "texto",
+              "v": "."
+            }
+          ],
+          "largura": 1600,
+          "altura": 235
+        },
+        {
+          "t": "figura",
           "arquivo": "fig-13.jpg",
           "alt": "Histórico de parcelas expandido com as linhas de totais",
-          "numero": "08",
+          "numero": "12",
           "legenda": [
             {
               "t": "forte",
@@ -1402,7 +1514,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-11.jpg",
           "alt": "Bloco de endereços do aluno com o endereço principal destacado",
-          "numero": "09",
+          "numero": "13",
           "legenda": [
             {
               "t": "forte",
@@ -1583,7 +1695,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-09.jpg",
           "alt": "Janela Criar Inadimplente com os três blocos de campos",
-          "numero": "10",
+          "numero": "14",
           "legenda": [
             {
               "t": "forte",
@@ -1682,7 +1794,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-49.jpg",
           "alt": "Resultado da importação com os contadores de criados, ignorados e erros",
-          "numero": "11",
+          "numero": "15",
           "legenda": [
             {
               "t": "forte",
@@ -1902,7 +2014,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-18.jpg",
           "alt": "Bloco Parcelas a Negociar com parcelas marcadas e o resumo da dívida",
-          "numero": "12",
+          "numero": "16",
           "legenda": [
             {
               "t": "forte",
@@ -1928,7 +2040,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-19.jpg",
           "alt": "Bloco Formas de Pagamento com uma linha preenchida",
-          "numero": "13",
+          "numero": "17",
           "legenda": [
             {
               "t": "forte",
@@ -2119,7 +2231,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-44.jpg",
           "alt": "Aviso de desconto acima do limite exigindo aprovação",
-          "numero": "14",
+          "numero": "18",
           "legenda": [
             {
               "t": "forte",
@@ -2228,7 +2340,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-20.jpg",
           "alt": "Lista filtrada nas negociações aguardando aprovação de desconto",
-          "numero": "15",
+          "numero": "19",
           "legenda": [
             {
               "t": "forte",
@@ -2259,7 +2371,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-16.jpg",
           "alt": "Lista de negociações com status, valores, progresso e ações",
-          "numero": "16",
+          "numero": "20",
           "legenda": [
             {
               "t": "forte",
@@ -2495,7 +2607,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-23.jpg",
           "alt": "Janela Encerrar Negociação com o campo de motivo preenchido",
-          "numero": "17",
+          "numero": "21",
           "legenda": [
             {
               "t": "forte",
@@ -2700,7 +2812,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-24.jpg",
           "alt": "Tela de gestão de cobranças da negociação com cobranças de vários métodos",
-          "numero": "18",
+          "numero": "22",
           "legenda": [
             {
               "t": "forte",
@@ -2893,7 +3005,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-25.jpg",
           "alt": "Linha de cobrança manual com o texto aguardando comprovante",
-          "numero": "19",
+          "numero": "23",
           "legenda": [
             {
               "t": "forte",
@@ -3076,7 +3188,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-29.jpg",
           "alt": "Janela de comprovantes de uma negociação com arquivos em estados diferentes",
-          "numero": "20",
+          "numero": "24",
           "legenda": [
             {
               "t": "forte",
@@ -3131,7 +3243,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-30.jpg",
           "alt": "Fila de validação de comprovantes com os três estados",
-          "numero": "21",
+          "numero": "25",
           "legenda": [
             {
               "t": "forte",
@@ -3193,7 +3305,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-48.jpg",
           "alt": "Linha de cobrança manual com o botão de confirmar recebimento em foco",
-          "numero": "22",
+          "numero": "26",
           "legenda": [
             {
               "t": "forte",
@@ -3280,7 +3392,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-21.jpg",
           "alt": "Bloco de negociações no perfil do aluno, com uma negociação expandida",
-          "numero": "23",
+          "numero": "27",
           "legenda": [
             {
               "t": "forte",
@@ -3302,7 +3414,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-26.jpg",
           "alt": "Tela Pagamentos do Mês, vazia",
-          "numero": "24",
+          "numero": "28",
           "legenda": [
             {
               "t": "forte",
@@ -3392,7 +3504,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-31.jpg",
           "alt": "Tela de comissões com totais, regras por forma de pagamento e a tabela por usuário",
-          "numero": "25",
+          "numero": "29",
           "legenda": [
             {
               "t": "forte",
@@ -3482,7 +3594,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-32.jpg",
           "alt": "Janela Nova Regra de Comissão com o exemplo de cálculo",
-          "numero": "26",
+          "numero": "30",
           "legenda": [
             {
               "t": "forte",
@@ -3542,7 +3654,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-33.jpg",
           "alt": "Lista de campanhas com os três estados possíveis",
-          "numero": "27",
+          "numero": "31",
           "legenda": [
             {
               "t": "forte",
@@ -3587,7 +3699,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-34.jpg",
           "alt": "Janela Nova Campanha preenchida",
-          "numero": "28",
+          "numero": "32",
           "legenda": [
             {
               "t": "forte",
@@ -3622,7 +3734,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-27.jpg",
           "alt": "Catálogo de formas de pagamento",
-          "numero": "29",
+          "numero": "33",
           "legenda": [
             {
               "t": "forte",
@@ -3656,7 +3768,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-28.jpg",
           "alt": "Janela de cadastro de forma de pagamento",
-          "numero": "30",
+          "numero": "34",
           "legenda": [
             {
               "t": "forte",
@@ -3690,7 +3802,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-05.jpg",
           "alt": "Dashboard com os cinco indicadores da carteira",
-          "numero": "31",
+          "numero": "35",
           "legenda": [
             {
               "t": "forte",
@@ -3708,7 +3820,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-06.jpg",
           "alt": "Gráficos de evolução da inadimplência e distribuição por status",
-          "numero": "32",
+          "numero": "36",
           "legenda": [
             {
               "t": "forte",
@@ -3819,7 +3931,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-35.jpg",
           "alt": "Painel de notificações aberto com avisos não lidos",
-          "numero": "33",
+          "numero": "37",
           "legenda": [
             {
               "t": "forte",
@@ -3975,7 +4087,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-37.jpg",
           "alt": "Lista de usuários com funções e status",
-          "numero": "34",
+          "numero": "38",
           "legenda": [
             {
               "t": "forte",
@@ -3993,7 +4105,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-38.jpg",
           "alt": "Janela de edição de usuário com permissões e taxa de comissão",
-          "numero": "35",
+          "numero": "39",
           "legenda": [
             {
               "t": "forte",
@@ -5259,7 +5371,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-39.jpg",
           "alt": "Configurações: dados da empresa e limite de desconto",
-          "numero": "36",
+          "numero": "40",
           "legenda": [
             {
               "t": "forte",
@@ -5277,7 +5389,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-40.jpg",
           "alt": "Configurações: multa e faixas de juros por tempo de atraso",
-          "numero": "37",
+          "numero": "41",
           "legenda": [
             {
               "t": "forte",
@@ -5330,7 +5442,7 @@ export const GUIA: Guia = {
           "t": "figura",
           "arquivo": "fig-36.jpg",
           "alt": "Tela de auditoria com registros de ações de vários usuários",
-          "numero": "38",
+          "numero": "42",
           "legenda": [
             {
               "t": "forte",
