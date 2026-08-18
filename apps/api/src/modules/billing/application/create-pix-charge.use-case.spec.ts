@@ -67,6 +67,17 @@ describe('CreatePixChargeUseCase', () => {
     expect(paymentsRepository.createWithCharge).not.toHaveBeenCalled();
   });
 
+  it('recusa emitir cobrança com desconto pendente de aprovação, sem chamar a Asaas', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      ...negotiation,
+      discountApprovalStatus: 'PENDING',
+    });
+
+    await expect(useCase.execute(dto as any)).rejects.toThrow(/aguardando aprovação/);
+    expect(gateway.createPixCharge).not.toHaveBeenCalled();
+    expect(paymentsRepository.createWithCharge).not.toHaveBeenCalled();
+  });
+
   it('retorna a cobrança ativa existente sem chamar a Asaas (idempotência)', async () => {
     (chargesRepository.findActiveByIdempotencyKey as jest.Mock).mockResolvedValue({
       id: 'charge-existing',

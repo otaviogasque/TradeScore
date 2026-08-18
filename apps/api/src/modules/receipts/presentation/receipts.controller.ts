@@ -28,10 +28,10 @@ export class ReceiptsController {
   // que alimenta o modal de comprovantes da negociação, usado pelo operador no
   // fluxo normal (enviar e acompanhar o próprio comprovante).
   //
-  // PENDENTE: com o id de uma negociação alheia em mãos ainda é possível ler os
-  // comprovantes dela. O id é UUID e GET /negotiations/:id já é escopado, então
-  // não há como obtê-lo pela interface — mas o escopo por dono da negociação
-  // continua faltando aqui. Exige injetar a consulta de negociação neste módulo.
+  // Com negotiationId o OPERATOR fica restrito às negociações que ele criou —
+  // mesma regra de GET /negotiations/:id. Sem isso, o id de uma negociação alheia
+  // (UUID, não enumerável pela interface, mas ainda assim um id) devolvia os
+  // comprovantes dela com a URL do arquivo resolvida.
   @Get()
   list(
     @CurrentUser() user: { id: string; role: string },
@@ -45,7 +45,8 @@ export class ReceiptsController {
     }
     const p = Math.max(1, parseInt(page ?? '1', 10) || 1);
     const l = Math.min(100, Math.max(1, parseInt(limit ?? '25', 10) || 25));
-    return this.listReceiptsUseCase.execute(negotiationId, status, p, l);
+    const scopeToCreatedById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listReceiptsUseCase.execute(negotiationId, status, p, l, scopeToCreatedById);
   }
 
   @Post()

@@ -142,6 +142,17 @@ export class ChargesRepository {
 
   // Usado pelo checkout público (uma cobrança = um link) — precisa do nome do
   // cliente pra exibir na página, sem depender de uma consulta separada por negociação.
+  // Link público de checkout precisa do cliente (blacklist) E da negociação
+  // (aprovação de desconto) — as duas travas valem no momento de GERAR o link,
+  // não só no de criar a cobrança: o cliente pode ter entrado na blacklist ou o
+  // desconto ter voltado a PENDING depois que a Charge já existia.
+  findByIdWithPaymentContext(id: string) {
+    return this.prisma.charge.findUnique({
+      where: { id },
+      include: { payment: { include: { customer: true, negotiation: true } } },
+    });
+  }
+
   findByIdWithCustomer(id: string) {
     return this.prisma.charge.findUnique({
       where: { id },

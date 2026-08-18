@@ -5,6 +5,7 @@ import { PaymentsRepository } from '../infra/payments.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import {
   PAYMENT_GATEWAY_ADAPTER,
   PaymentGatewayAdapter,
@@ -27,6 +28,7 @@ export class CreateCardChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
     }
+    assertDiscountApproved(negotiation);
     assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     const idempotencyKey = createHash('sha256')

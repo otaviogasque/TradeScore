@@ -44,6 +44,29 @@ describe('CreateCieloRecurringChargeUseCase', () => {
     await expect(useCase.execute(input)).rejects.toThrow(NotFoundException);
   });
 
+  // Cada rota de gateway é chamável direto, sem passar pelo CreateChargeUseCase —
+  // as duas travas precisam existir em todas, senão a API contorna o que a tela
+  // respeita.
+  it('recusa emitir cobrança para cliente na blacklist, sem persistir nada', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      ...negotiation,
+      customer: { ...(negotiation as any).customer, name: 'Fulano', blacklistedAt: new Date('2026-08-01'), blacklistReason: 'falecimento' },
+    });
+
+    await expect(useCase.execute(input as any)).rejects.toThrow(/blacklist/);
+    expect(paymentsRepository.createWithCharges).not.toHaveBeenCalled();
+  });
+
+  it('recusa emitir cobrança com desconto pendente de aprovação, sem persistir nada', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      ...negotiation,
+      discountApprovalStatus: 'PENDING',
+    });
+
+    await expect(useCase.execute(input as any)).rejects.toThrow(/aguardando aprovação/);
+    expect(paymentsRepository.createWithCharges).not.toHaveBeenCalled();
+  });
+
   it('cria uma Charge por ciclo, gateway CIELO, sem cardToken nem externalChargeId', async () => {
     await useCase.execute(input);
 

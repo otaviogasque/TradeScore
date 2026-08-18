@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { PaypalSubscriptionsAdapter } from '../infra/paypal-subscriptions.adapter';
@@ -40,6 +41,7 @@ export class CreatePaypalSubscriptionChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${input.negotiationId} não encontrada`);
     }
+    assertDiscountApproved(negotiation);
     assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     const installmentAmount = Math.round((input.totalValue / input.installments) * 100) / 100;

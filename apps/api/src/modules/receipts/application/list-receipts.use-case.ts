@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ReceiptsRepository } from '../infra/receipts.repository';
 import { S3StorageProvider } from '../infra/s3-storage.provider';
 import { toReceiptResponse } from '../domain/receipts.entity';
@@ -10,7 +10,20 @@ export class ListReceiptsUseCase {
     private readonly s3: S3StorageProvider,
   ) {}
 
-  async execute(negotiationId?: string, status?: string, page = 1, limit = 25) {
+  // scopeToCreatedById: preenchido só para OPERATOR (ver ReceiptsController) —
+  // sem ele, o id de uma negociação alheia devolvia os comprovantes dela com a
+  // URL do arquivo já resolvida. Mesma regra de GetNegotiationUseCase, para as
+  // duas telas concordarem sobre o que o operador enxerga.
+  async execute(negotiationId?: string, status?: string, page = 1, limit = 25, scopeToCreatedById?: string) {
+    if (negotiationId && scopeToCreatedById) {
+      const ownerId = await this.receiptsRepository.findNegotiationOwnerId(negotiationId);
+      if (!ownerId) {
+        throw new NotFoundException(`Negociação com ID ${negotiationId} não encontrada`);
+      }
+      if (ownerId !== scopeToCreatedById) {
+        throw new ForbiddenException('Acesso negado: negociação de outro operador');
+      }
+    }
     const { data: receipts, total } = await this.receiptsRepository.findAll(negotiationId, status, page, limit);
     const withResolvedUrls = await Promise.all(
       receipts.map(async (receipt) => ({ ...receipt, fileUrl: await this.resolveFileUrl(receipt.fileUrl) })),

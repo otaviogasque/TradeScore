@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 
@@ -48,6 +49,7 @@ export class CreateCieloRecurringChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${input.negotiationId} não encontrada`);
     }
+    assertDiscountApproved(negotiation);
     assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     // Sem isso, um duplo clique em "Gerar Links de Pagamento" criava uma segunda

@@ -22,6 +22,18 @@ export class ReceiptsRepository {
     return this.prisma.receipt.findUnique({ where: { id } });
   }
 
+  // Dono da negociação, para escopar a listagem por negotiationId ao OPERATOR
+  // que a criou. Consulta direta ao Prisma em vez de injetar NegotiationsRepository:
+  // NegotiationsModule já importa ReceiptsModule, e o caminho inverso fecharia um
+  // ciclo de módulos. É um único campo, não vale um forwardRef.
+  async findNegotiationOwnerId(negotiationId: string): Promise<string | null> {
+    const negotiation = await this.prisma.negotiation.findFirst({
+      where: { id: negotiationId, deletedAt: null },
+      select: { createdById: true },
+    });
+    return negotiation?.createdById ?? null;
+  }
+
   // Só conta comprovantes VALIDATED (revisados por ADMIN/DEV/MANAGER) — um
   // comprovante PENDING (ainda não revisado) ou REJECTED não comprova nada.
   countValidatedByNegotiation(negotiationId: string): Promise<number> {

@@ -1,9 +1,11 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ListReceiptsUseCase } from './list-receipts.use-case';
 import { ReceiptsRepository } from '../infra/receipts.repository';
 import { S3StorageProvider } from '../infra/s3-storage.provider';
 
 const mockRepo: Partial<ReceiptsRepository> = {
   findAll: jest.fn(),
+  findNegotiationOwnerId: jest.fn(),
 };
 
 const mockS3: Partial<S3StorageProvider> = {
@@ -91,5 +93,47 @@ describe('ListReceiptsUseCase', () => {
     expect(result.page).toBe(2);
     expect(result.limit).toBe(25);
     expect(result.totalPages).toBe(6);
+  });
+
+  // Escopo por dono: sem ele, o id de uma negociação alheia devolvia os
+  // comprovantes dela com a URL do arquivo já resolvida (o modal do operador é o
+  // único consumidor de GET /receipts?negotiationId=X).
+  describe('escopo por dono da negociação (OPERATOR)', () => {
+    beforeEach(() => {
+      (mockRepo.findAll as jest.Mock).mockResolvedValue(paged([]));
+    });
+
+    it('lista quando a negociação é do próprio operador', async () => {
+      (mockRepo.findNegotiationOwnerId as jest.Mock).mockResolvedValue('user-1');
+
+      await useCase.execute('neg-1', undefined, 1, 25, 'user-1');
+
+      expect(mockRepo.findAll).toHaveBeenCalledWith('neg-1', undefined, 1, 25);
+    });
+
+    it('recusa quando a negociação é de outro operador, sem consultar comprovantes', async () => {
+      (mockRepo.findNegotiationOwnerId as jest.Mock).mockResolvedValue('user-2');
+
+      await expect(useCase.execute('neg-1', undefined, 1, 25, 'user-1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockRepo.findAll).not.toHaveBeenCalled();
+    });
+
+    it('lança NotFoundException quando a negociação não existe (ou foi descartada)', async () => {
+      (mockRepo.findNegotiationOwnerId as jest.Mock).mockResolvedValue(null);
+
+      await expect(useCase.execute('neg-1', undefined, 1, 25, 'user-1')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockRepo.findAll).not.toHaveBeenCalled();
+    });
+
+    it('não escopa ADMIN/DEV/MANAGER (chamam sem scopeToCreatedById)', async () => {
+      await useCase.execute('neg-1', undefined, 1, 25, undefined);
+
+      expect(mockRepo.findNegotiationOwnerId).not.toHaveBeenCalled();
+      expect(mockRepo.findAll).toHaveBeenCalledWith('neg-1', undefined, 1, 25);
+    });
   });
 });
