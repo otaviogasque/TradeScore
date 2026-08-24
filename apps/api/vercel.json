@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/financial-sync/cron",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/bigquery-writeback/flush",
+      "schedule": "*/15 * * * *"
+    }
+  ]
+}

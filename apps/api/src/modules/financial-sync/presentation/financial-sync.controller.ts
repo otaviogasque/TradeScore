@@ -1,5 +1,7 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { Public } from '../../../shared/decorators/public.decorator';
+import { CronAuthGuard } from '../../../shared/guards/cron-auth.guard';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { RunFinancialSyncUseCase } from '../application/run-financial-sync.use-case';
 import { GetSyncRunUseCase } from '../application/get-sync-run.use-case';
@@ -23,6 +25,26 @@ export class FinancialSyncController {
   @Roles('ADMIN', 'DEV')
   run(@Body() dto: TriggerSyncDto, @CurrentUser() user: { id: string }) {
     return this.runFinancialSyncUseCase.execute(dto.type ?? 'DAILY_INCREMENTAL', user.id);
+  }
+
+  /**
+   * Entrada do agendador da Vercel (ver vercel.json). Existe separada de
+   * `run` porque não há usuário logado numa chamada de cron — a autenticação é
+   * o segredo em CRON_SECRET, não o JWT.
+   *
+   * O @Cron do FinancialSyncScheduler não substitui isto: em ambiente
+   * serverless o processo não sobrevive entre requisições, então um agendador
+   * em memória não dispara.
+   *
+   * É GET apesar de disparar escrita porque o agendador da Vercel só emite GET.
+   * O que protege contra disparo acidental é o CronAuthGuard, não o verbo.
+   */
+  @Get('cron')
+  @Public()
+  @UseGuards(CronAuthGuard)
+  @HttpCode(200)
+  runFromCron() {
+    return this.runFinancialSyncUseCase.execute('DAILY_INCREMENTAL');
   }
 
   @Get('runs')

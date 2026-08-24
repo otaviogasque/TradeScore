@@ -4,6 +4,7 @@ import { CommissionsRepository } from '../../commissions/infra/commissions.repos
 import { DEFAULT_COMMISSION_PERCENTAGE } from '../../commissions/domain/commission.entity';
 import { UsersRepository } from '../../users/infra/users.repository';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
+import { EnqueueNegotiationStatusUseCase } from '../../bigquery-writeback/application/enqueue-negotiation-status.use-case';
 
 type CompletionEvent = 'acordado' | 'concluido';
 
@@ -26,9 +27,16 @@ export class NegotiationCompletionSideEffectsService {
     private readonly commissionsRepository: CommissionsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly negotiationsRepository: NegotiationsRepository,
+    private readonly enqueueBigQueryStatus: EnqueueNegotiationStatusUseCase,
   ) {}
 
   async handle(negotiation: any, event: CompletionEvent): Promise<void> {
+    // Devolve o resultado ao BigQuery. Só enfileira (não escreve lá agora), e o
+    // caso de uso nunca lança — mesma disciplina best-effort dos demais efeitos
+    // aqui. Cobre acordo fechado e negociação concluída; cancelamento e
+    // aprovação de desconto ainda não passam por este ponto.
+    await this.enqueueBigQueryStatus.execute(negotiation.id);
+
     const copy = EVENT_COPY[event];
     this.notificationsService.notifyManagers(
       'SUCCESS',

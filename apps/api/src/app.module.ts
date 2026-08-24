@@ -18,6 +18,7 @@ import { UsersModule } from './modules/users/users.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { FinancialTitlesModule } from './modules/financial-titles/financial-titles.module';
 import { FinancialSyncModule } from './modules/financial-sync/financial-sync.module';
+import { BigQueryWritebackModule } from './modules/bigquery-writeback/bigquery-writeback.module';
 import { NegotiationsModule } from './modules/negotiations/negotiations.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PaymentsModule } from './modules/payments/payments.module';
@@ -51,6 +52,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     CustomersModule,
     FinancialTitlesModule,
     FinancialSyncModule,
+    BigQueryWritebackModule,
     NegotiationsModule,
     DashboardModule,
     PaymentsModule,

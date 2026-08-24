@@ -784,6 +784,38 @@ model SyncLock {
   @@map("sync_locks")
 }
 
+enum BigQueryOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// Fila de saída da devolução TradeScore → BigQuery. Escrever no BigQuery no
+// mesmo request que muda a negociação acoplaria a operação à disponibilidade
+// de um sistema externo — uma indisponibilidade do BigQuery derrubaria o
+// fechamento de acordo. Aqui a mudança só enfileira (mesma transação do
+// domínio) e um job periódico empurra o lote.
+//
+// Uma negociação alterada N vezes entre dois flushes gera N linhas, de
+// propósito: o destino no BigQuery é append-only e a view lê a mais recente,
+// então as intermediárias viram histórico em vez de serem perdidas.
+model BigQueryOutbox {
+  id            String               @id @default(uuid())
+  negotiationId String
+  status        BigQueryOutboxStatus @default(PENDING)
+  // Snapshot do que será enviado, montado no momento do enfileiramento. Não
+  // relê a negociação no flush de propósito: o que se devolve ao BigQuery é o
+  // estado no instante do evento, não o estado atual.
+  payload       Json
+  attempts      Int                  @default(0)
+  lastError     String?
+  createdAt     DateTime             @default(now())
+  sentAt        DateTime?
+
+  @@index([status, createdAt])
+  @@map("bigquery_outbox")
+}
+
 // ─── Suporte / operação (inalterados) ───────────────────────────────────────
 
 model ActivityLog {

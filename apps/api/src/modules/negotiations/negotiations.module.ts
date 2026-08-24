@@ -24,9 +24,10 @@ import { UsersModule } from '../users/users.module';
 import { SettingsModule } from '../settings/settings.module';
 import { ReceiptsModule } from '../receipts/receipts.module';
 import { CampaignsModule } from '../campaigns/campaigns.module';
+import { BigQueryWritebackModule } from '../bigquery-writeback/bigquery-writeback.module';
 
 @Module({
-  imports: [NotificationsModule, CommissionsModule, CustomersModule, FinancialTitlesModule, UsersModule, SettingsModule, ReceiptsModule, CampaignsModule],
+  imports: [NotificationsModule, CommissionsModule, CustomersModule, FinancialTitlesModule, UsersModule, SettingsModule, ReceiptsModule, CampaignsModule, BigQueryWritebackModule],
   controllers: [NegotiationsController],
   providers: [
     CreateNegotiationsUseCase,
