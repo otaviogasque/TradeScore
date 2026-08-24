@@ -21,6 +21,11 @@ export interface SalePaymentMethod {
 // Negociação possui várias dessas ("Cobranças" na hierarquia Aluno -> Negociação -> Cobranças).
 export type PaymentPlanInstallmentStatus = 'PENDING' | 'PAID' | 'OVERDUE';
 
+// null/ausente = desconto dentro do limite, nunca precisou de aprovação.
+// PENDING bloqueia geração de link/cobrança no backend até um
+// MANAGER/DEV/ADMIN revisar (ver PUT /negotiations/:id/discount-approval).
+export type DiscountApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface PaymentPlanInstallment {
     id: string;
     negotiationId: string;
@@ -50,12 +55,18 @@ export interface Negotiation {
     updatedAt: string;
     // Independente de status — arquivar só tira da listagem padrão.
     archivedAt?: string | null;
+    discountApprovalStatus?: DiscountApprovalStatus | null;
+    discountApprovedById?: string | null;
+    discountApprovedAt?: string | null;
     // Só presente em GET /negotiations/:id (o backend inclui o customer completo aninhado nesse endpoint específico).
     customer?: Customer;
     // Simulação de proposta feita na criação (client-side, nunca persistida parcela-a-parcela).
     salePaymentMethods?: SalePaymentMethod[];
     // Cobranças (boletos/parcelas) geradas por essa negociação.
     paymentPlan?: PaymentPlanInstallment[];
+    // Forma(s) de pagamento do(s) título(s) originais cobertos por essa negociação
+    // (derivado no backend a partir de FinancialTitle.paymentMethod — ver toNegotiationResponse).
+    paymentMethods?: string[];
 }
 
 export interface NegotiationFilters {

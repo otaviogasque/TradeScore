@@ -1,92 +1,132 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Removido o bloco `.dark` (linhas 124-159): ~30 valores oklch fora de "01 —
+   Cores", e a classe `dark` nunca era aplicada em lugar nenhum do projeto. Tema
+   morto e fora da paleta. O @custom-variant que o habilitava saiu junto. */
 
 :root {
   --font-size: 16px;
-  --text-2xl: 22px;
-  --text-xl: 18px;
-  --text-lg: 16px;
-  --text-base: 14px;
-  --background: #ffffff;
-  --foreground: oklch(0.145 0 0);
-  --card: #ffffff;
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #0066ff;
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.95 0.0058 264.53);
-  --secondary-foreground: #030213;
+  /* Removidos daqui: --text-2xl/xl/lg/base. Estavam em :root, fora de
+     `@theme`, então o Tailwind nunca os leu — `text-sm` sempre valeu o
+     default 14px, não os 14px declarados aqui. Era código morto que dava
+     a impressão de que a escala do Tailwind estava customizada. A escala
+     real do design system está em @theme inline, mais abaixo. */
+  /* ---------------------------------------------------------------------
+     Paleta base (token set "01 — Cores"). Estes são os ÚNICOS valores
+     literais de cor permitidos no projeto: todo o resto abaixo referencia
+     um destes tokens. Regra do design system: "não usar nenhuma cor fora
+     das definidas neste token set".
+     --------------------------------------------------------------------- */
+  /* ESCUROS — sidebar e superfícies */
+  --ts-dark-900: #050505;
+  --ts-dark-700: #161616;
+  --ts-dark-500: #1f1f1f;
+  --ts-dark-300: #2e2e2e;
+  /* CLAROS — superfícies e fundos */
+  --ts-light-100: #ffffff;
+  --ts-light-200: #f5f5f5;
+  --ts-light-300: #fafbff;
+  --ts-light-400: #d9d9d9;
+  /* TEXTO */
+  --ts-text-primary: #000000;
+  --ts-text-secondary: #808080;
+
+  /* Cor de marca. Não faz parte de "01 — Cores" — o token set apenas a
+     referencia ("cor de marca reservada para destaque de ícones ativos e
+     elementos interativos de destaque"). Mantida como token próprio. */
   --ts-primary: #0066ff;
   --ts-primary-hover: #0052cc;
-  --ts-sidebar: #1a1a1a;
-  --muted: #ececf0;
-  --muted-foreground: #717182;
-  --accent: #e9ebef;
-  --accent-foreground: #030213;
-  --destructive: #d4183d;
-  --destructive-foreground: #ffffff;
-  --border: rgba(0, 0, 0, 0.1);
+
+  --background: var(--ts-light-100);
+  --foreground: var(--ts-text-primary);
+  --card: var(--ts-light-100);
+  --card-foreground: var(--ts-text-primary);
+  --popover: var(--ts-light-100);
+  --popover-foreground: var(--ts-text-primary);
+  --primary: var(--ts-primary);
+  --primary-foreground: var(--ts-light-100);
+  --secondary: var(--ts-light-200);
+  --secondary-foreground: var(--ts-text-primary);
+  /* Cores de status (token set "04 — Tags de Status"). NUNCA alterar: cada uma
+     carrega semântica de negócio. Servem para FUNDO, BORDA e ÍCONE — o texto por
+     cima é sempre PRETO, que é justamente o que dá contraste: preto sobre as seis
+     vai de 4.8:1 a 19.7:1, enquanto branco reprovaria em cinco delas.
+     As variantes `-on-light` (mesma matiz escurecida) foram removidas: escurecer
+     a cor é exatamente o que a regra proíbe. Onde elas eram usadas como texto
+     sobre branco, o elemento passou a usar o padrão da Badge — cor no fundo a
+     10% e na borda, texto preto por cima. */
+  --ts-status-gray: #b2b2b2;
+  --ts-status-green: #00e676;
+  --ts-status-orange: #ff9100;
+  --ts-status-red: #ff0000;
+  --ts-status-blue: #2979ff;
+  --ts-status-purple: #d500f9;
+  /* Aliases semânticos — mesmos valores, nomes de uso. */
+  --ts-status-neutral: var(--ts-status-gray);
+  --ts-status-success: var(--ts-status-green);
+  --ts-status-warning: var(--ts-status-orange);
+  --ts-status-danger: var(--ts-status-red);
+  --ts-status-info: var(--ts-status-blue);
+  /* Menu lateral (token set "05 — Menu Lateral"), agora derivado da paleta.
+     CONFLITO RESOLVIDO: "05 — Menu Lateral" especifica #111111 para o item
+     ativo, mas #111111 não existe em "01 — Cores" (os escuros são 050505 /
+     161616 / 1f1f1f / 2e2e2e) e a regra de "01" proíbe cor fora do set.
+     Decidido em 14/08/2026 manter Dark/700 (#161616), o vizinho mais próximo —
+     a paleta prevalece sobre o valor avulso do token set do menu. Não reabrir
+     sem que "05" seja corrigido no Figma. */
+  --ts-sidebar: var(--ts-dark-900); /* Background / Item Padrão */
+  --ts-sidebar-item-active: var(--ts-dark-700); /* Item Ativo  */
+  --ts-sidebar-item-hover: var(--ts-dark-500); /* Item Hover  */
+  --ts-sidebar-toggle: var(--ts-dark-700); /* Botão de recolher */
+  --muted: var(--ts-light-200);
+  --muted-foreground: var(--ts-text-secondary);
+  --accent: var(--ts-light-200);
+  --accent-foreground: var(--ts-text-primary);
+  /* Alinhado à paleta. O valor anterior era #d4183d, um vermelho que não existe
+     em nenhuma parte do design system. Nada no app consome este token hoje
+     (zero ocorrências de `destructive` em .tsx) — mantido apontando para a
+     paleta para que, se algum componente shadcn passar a usá-lo, já nasça certo. */
+  --destructive: var(--ts-status-red);
+  --destructive-foreground: var(--ts-light-100);
+  --border: var(--ts-light-400);
   --input: transparent;
-  --input-background: #f3f3f5;
-  --switch-background: #cbced4;
+  --input-background: var(--ts-light-200);
+  --switch-background: var(--ts-light-400);
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #030213;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --ring: var(--ts-primary);
+  /* Séries de gráfico: "01 — Cores" não define paleta categórica própria,
+     então as séries reusam as cores de status (única escala categórica do
+     sistema). Sem semântica de negócio aqui — é só ordem de série. */
+  --chart-1: var(--ts-status-blue);
+  --chart-2: var(--ts-status-green);
+  --chart-3: var(--ts-status-orange);
+  --chart-4: var(--ts-status-purple);
+  --chart-5: var(--ts-status-red);
+  /* Escala de raio (token set "03 — Raio de Borda"): 4 / 8 / 12 / 19 / 100px.
+     ATENÇÃO aos nomes — eles deslocaram em relação à versão anterior deste arquivo:
+     o que era `sm` (4px) virou `xs`, `md` (8px) virou `sm`, `lg` (12px) virou `md`
+     e o antigo `pill` (19px) virou `lg`. Quem ler uma classe `rounded-lg` antiga
+     no histórico está vendo 12px, não 19px. */
+  --ts-radius-xs: 0.25rem; /* 4px   — divisores e bordas muito sutis */
+  --ts-radius-sm: 0.5rem; /* 8px   — itens do menu lateral, botões de ação, chips, cards */
+  --ts-radius-md: 0.75rem; /* 12px  — sem uso: o token set marca "Usado em: —" */
+  --ts-radius-lg: 1.1875rem; /* 19px  — todas as tags e badges de status */
+  --ts-radius-full: 6.25rem; /* 100px — pills totalmente redondas e circulares */
+  /* Tokens `--sidebar-*` do shadcn. O Sidebar do projeto NÃO os consome (usa
+     --ts-sidebar-*); mantidos apontando para a paleta para que qualquer
+     componente shadcn que passe a usá-los já nasça dentro do sistema. */
+  --sidebar: var(--ts-dark-900);
+  --sidebar-foreground: var(--ts-light-100);
+  --sidebar-primary: var(--ts-primary);
+  --sidebar-primary-foreground: var(--ts-light-100);
+  --sidebar-accent: var(--ts-dark-500);
+  --sidebar-accent-foreground: var(--ts-light-100);
+  --sidebar-border: var(--ts-dark-300);
+  --sidebar-ring: var(--ts-primary);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-  --font-weight-medium: 500;
-  --font-weight-normal: 400;
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
-}
 
 @theme inline {
   --color-background: var(--background);
@@ -105,6 +145,32 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  /* Utilitários de status. Use `-on-light` sempre que a cor for TEXTO sobre
+     fundo branco; as variantes puras são para borda, fundo e ícone. */
+  /* Paleta base como utilitários: bg-dark-900, text-secondary, border-light-400… */
+  --color-dark-900: var(--ts-dark-900);
+  --color-dark-700: var(--ts-dark-700);
+  --color-dark-500: var(--ts-dark-500);
+  --color-dark-300: var(--ts-dark-300);
+  --color-light-100: var(--ts-light-100);
+  --color-light-200: var(--ts-light-200);
+  --color-light-300: var(--ts-light-300);
+  --color-light-400: var(--ts-light-400);
+  --color-text-primary: var(--ts-text-primary);
+  --color-text-secondary: var(--ts-text-secondary);
+  --color-brand: var(--ts-primary);
+  --color-brand-hover: var(--ts-primary-hover);
+  --color-status-gray: var(--ts-status-gray);
+  --color-status-green: var(--ts-status-green);
+  --color-status-orange: var(--ts-status-orange);
+  --color-status-red: var(--ts-status-red);
+  --color-status-blue: var(--ts-status-blue);
+  --color-status-neutral: var(--ts-status-neutral);
+  --color-status-success: var(--ts-status-success);
+  --color-status-warning: var(--ts-status-warning);
+  --color-status-danger: var(--ts-status-danger);
+  --color-status-info: var(--ts-status-info);
+  --color-status-purple: var(--ts-status-purple);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-input-background: var(--input-background);
@@ -115,10 +181,14 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* rounded-xs / -sm / -md / -lg. `rounded-full` fica com o valor do próprio
+     Tailwind (raio infinito) em vez dos 100px do token: para qualquer elemento
+     abaixo de 200px os dois são idênticos — o raio satura na metade do lado —
+     e o infinito continua correto se algum elemento passar disso. */
+  --radius-xs: var(--ts-radius-xs); /* 4px  */
+  --radius-sm: var(--ts-radius-sm); /* 8px  */
+  --radius-md: var(--ts-radius-md); /* 12px */
+  --radius-lg: var(--ts-radius-lg); /* 19px */
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -127,8 +197,84 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-montserrat);
   --font-mono: var(--font-geist-mono);
+
+  /* -----------------------------------------------------------------------
+     Escala tipográfica (token set "02 — Tipografia"). Montserrat, 10px→50px.
+     Cada token traz TAMANHO + PESO + LINE-HEIGHT juntos, de propósito: o
+     design system define pares fixos (14px só existe em Regular, Bold,
+     SemiBold e Light), então `text-body-md-bold` já sai com o peso certo e
+     não há como recombinar tamanho e peso fora da escala.
+     Line-height: 150% em body, `normal` (AUTO) em títulos e labels.
+     Uso: text-heading-xl, text-body-md, text-label-bold, …
+     ----------------------------------------------------------------------- */
+  --text-display-xl: 50px;
+  --text-display-xl--font-weight: 400;
+  --text-display-xl--line-height: normal;
+
+  --text-heading-xl: 36px;
+  --text-heading-xl--font-weight: 700;
+  --text-heading-xl--line-height: normal;
+
+  --text-title-lg: 20px;
+  --text-title-lg--font-weight: 400;
+  --text-title-lg--line-height: normal;
+
+  --text-title-md: 18px;
+  --text-title-md--font-weight: 400;
+  --text-title-md--line-height: normal;
+
+  --text-body-lg: 16px;
+  --text-body-lg--font-weight: 400;
+  --text-body-lg--line-height: 1.5;
+
+  --text-body-lg-light: 16px;
+  --text-body-lg-light--font-weight: 200;
+  --text-body-lg-light--line-height: 1.5;
+
+  --text-body-md: 14px;
+  --text-body-md--font-weight: 400;
+  --text-body-md--line-height: 1.5;
+
+  --text-body-md-bold: 14px;
+  --text-body-md-bold--font-weight: 700;
+  --text-body-md-bold--line-height: 1.5;
+
+  --text-body-md-semi: 14px;
+  --text-body-md-semi--font-weight: 600;
+  --text-body-md-semi--line-height: 1.5;
+
+  --text-body-md-light: 14px;
+  --text-body-md-light--font-weight: 300;
+  --text-body-md-light--line-height: 1.5;
+
+  --text-body-sm: 13px;
+  --text-body-sm--font-weight: 400;
+  --text-body-sm--line-height: 1.5;
+
+  /* CONFLITO: "02 — Tipografia" só define 13px em Regular, mas "10 — Botões"
+     exige "Regular 13px no Padrão e Bold 13px no Ativo. Não alterar". Este token
+     existe para atender o botão — a escala tipográfica é que está incompleta. */
+  --text-body-sm-bold: 13px;
+  --text-body-sm-bold--font-weight: 700;
+  --text-body-sm-bold--line-height: 1.5;
+
+  --text-caption: 12px;
+  --text-caption--font-weight: 400;
+  --text-caption--line-height: normal;
+
+  --text-caption-bold: 12px;
+  --text-caption-bold--font-weight: 700;
+  --text-caption-bold--line-height: normal;
+
+  --text-label: 10px;
+  --text-label--font-weight: 400;
+  --text-label--line-height: normal;
+
+  --text-label-bold: 10px;
+  --text-label-bold--font-weight: 700;
+  --text-label-bold--line-height: normal;
 }
 
 @layer base {
@@ -141,57 +287,12 @@
   }
 }
 
-@layer base {
-  :where(:not(:has([class*=' text-']), :not(:has([class^='text-'])))) {
-    h1 {
-      font-size: var(--text-2xl);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    h2 {
-      font-size: var(--text-xl);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    h3 {
-      font-size: var(--text-lg);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    h4 {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    p {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-normal);
-      line-height: 1.5;
-    }
-
-    label {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    button {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
-    input {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-normal);
-      line-height: 1.5;
-    }
-  }
-}
+/* Removido: um bloco @layer base com defaults de h1–h4/p/label/button/input.
+   O seletor era :where(:not(:has([class*=' text-']), :not(:has([class^='text-']))))
+   — sempre falso, porque a segunda alternativa do :not() casa com qualquer
+   elemento, então nenhuma das regras jamais chegou a aplicar. Era código morto:
+   toda a tipografia do app já vem de classes utilitárias nos componentes.
+   Ativá-lo mudaria o tamanho de todo título, parágrafo, botão e input de uma vez. */
 
 html {
   font-size: var(--font-size);
@@ -210,6 +311,29 @@ html {
 
 .animate-slide-in-right {
   animation: slide-in-right 0.3s ease-out;
+}
+
+/* Cabeçalho de tabela que fica fixo enquanto o corpo rola dentro do card.
+   Aplicar em cada <th>, NÃO no <thead>: com border-collapse (o padrão) o Chrome
+   não fixa thead nem tr, só as células. O fundo precisa ser opaco, senão as
+   linhas do corpo aparecem por baixo dos rótulos ao rolar.
+
+   Fundo Light/200 em vez de branco: dá o destaque leve que separa a faixa de
+   títulos do corpo da tabela, deixando claro que ela é estática. */
+@utility th-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--ts-light-200);
+  border-bottom: 1px solid var(--ts-light-400);
+}
+
+/* Cabeçalho que JÁ está fora da área de rolagem (ver TableFrame): não precisa de
+   sticky, e o fundo/borda ficam no CONTÊINER, não na célula — a calha reservada
+   pelo scrollbar-gutter fica fora da <table>, então um fundo aplicado só no <th>
+   deixaria um vão branco na ponta direita da faixa. */
+@utility th-static {
+  background-color: transparent;
 }
 
 .scrollbar-hide::-webkit-scrollbar {

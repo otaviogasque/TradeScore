@@ -12,12 +12,23 @@ export class GetCustomerUseCase {
     private readonly settingsRepository: SettingsRepository,
   ) {}
 
-  async execute(id: string) {
-    const [customer, settings] = await Promise.all([
-      this.customersRepository.findById(id),
+  // createdById: quando informado (OPERATOR), restringe a visibilidade à mesma
+  // regra do findAll — evita IDOR (acessar via UUID direto um cliente que só
+  // outro operador está negociando).
+  async execute(id: string, createdById?: string) {
+    // lastChargeAt vai em paralelo: é uma consulta independente do cliente (só
+    // precisa do id, que já veio na rota) e serve o campo "Data Última Cobrança"
+    // do perfil. Se o cliente não existir ou estiver fora do escopo do operador,
+    // o resultado é descartado junto com o 404 — nenhuma data escapa.
+    const [customer, settings, lastChargeAt] = await Promise.all([
+      this.customersRepository.findByIdScoped(id, createdById),
       this.settingsRepository.findAll(),
+      this.customersRepository.findLastChargeAt(id),
     ]);
     if (!customer) throw new NotFoundException('Cliente não encontrado');
-    return toCustomerResponse(customer, resolveLateFeeConfig(toSettingsMap(settings)));
+    return {
+      ...toCustomerResponse(customer, resolveLateFeeConfig(toSettingsMap(settings))),
+      lastChargeAt,
+    };
   }
 }

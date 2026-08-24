@@ -46,4 +46,19 @@ describe('RegisterPaymentAttemptUseCase', () => {
     });
     expect(result).toEqual({ charge: { id: 'charge-1', status: 'CONFIRMED' }, attempt: { id: 'attempt-1' } });
   });
+
+  it('bloqueia confirmar (SUCCEEDED) uma cobrança gateway=MANUAL por este endpoint', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({ id: 'charge-1', status: 'PENDING', gateway: 'MANUAL' });
+
+    await expect(useCase.execute('charge-1', { status: 'SUCCEEDED' } as any)).rejects.toThrow(ConflictException);
+    expect(chargesRepository.registerAttempt).not.toHaveBeenCalled();
+  });
+
+  it('permite registrar tentativa não-SUCCEEDED (ex.: ERROR) numa cobrança gateway=MANUAL', async () => {
+    (chargesRepository.findById as jest.Mock).mockResolvedValue({ id: 'charge-1', status: 'PENDING', gateway: 'MANUAL' });
+
+    await useCase.execute('charge-1', { status: 'ERROR' } as any);
+
+    expect(chargesRepository.registerAttempt).toHaveBeenCalled();
+  });
 });

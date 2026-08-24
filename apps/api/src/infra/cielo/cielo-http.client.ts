@@ -31,13 +31,13 @@ function toCamelCase(value: unknown): unknown {
 @Injectable()
 export class CieloHttpClient {
   private getConfig(): { merchantId: string; merchantKey: string; baseUrl: string } {
-    const merchantId = process.env.CIELO_MERCHANT_ID;
-    const merchantKey = process.env.CIELO_MERCHANT_KEY;
-    const baseUrl = process.env.CIELO_BASE_URL;
+    const merchantId = process.env.CIELO_MERCHANT_ID_SANDBOX;
+    const merchantKey = process.env.CIELO_MERCHANT_KEY_SANDBOX;
+    const baseUrl = process.env.CIELO_BASE_URL_SANDBOX;
 
     if (!merchantId || !merchantKey || !baseUrl) {
       throw new Error(
-        'Cielo não configurada — defina CIELO_MERCHANT_ID, CIELO_MERCHANT_KEY e CIELO_BASE_URL.',
+        'Cielo não configurada — defina CIELO_MERCHANT_ID_SANDBOX, CIELO_MERCHANT_KEY_SANDBOX e CIELO_BASE_URL_SANDBOX.',
       );
     }
 

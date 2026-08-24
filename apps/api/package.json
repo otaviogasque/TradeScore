@@ -13,7 +13,9 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "ts-node prisma/seed.ts",
     "sync:users": "ts-node -r tsconfig-paths/register src/scripts/sync-users.ts",
-    "sync:financial-initial-load": "ts-node -r tsconfig-paths/register src/scripts/run-financial-sync-initial-load.ts"
+    "sync:users:sector": "ts-node -r tsconfig-paths/register src/scripts/sync-users-sector.ts",
+    "sync:financial-initial-load": "ts-node -r tsconfig-paths/register src/scripts/run-financial-sync-initial-load.ts",
+    "import:inadimplentes": "ts-node -r tsconfig-paths/register src/scripts/import-inadimplentes-csv.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
@@ -37,6 +39,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
+    "dotenv": "^16.6.1",
     "firebase-admin": "^11.11.1",
     "helmet": "^8.2.0",
     "nest-winston": "^1.10.2",

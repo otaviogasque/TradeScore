@@ -4,11 +4,12 @@ import { Request, Response, NextFunction } from 'express';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function getAllowedOrigins(): string[] {
-  const fromEnv = process.env.FRONTEND_URL;
+  const fromEnv = process.env.FRONTEND_URL_SANDBOX;
   if (fromEnv) return fromEnv.split(',').map((o) => o.trim());
   return [
     'https://trade-score-web.vercel.app',
     'https://trade-score.vercel.app',
+    'https://trade-score-web-git-dev-di05-9695s-projects.vercel.app',
     'https://payment.tradestars.com.br',
     'http://localhost:3000',
     'http://localhost:6767',

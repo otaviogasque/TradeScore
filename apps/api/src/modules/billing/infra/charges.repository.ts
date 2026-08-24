@@ -14,6 +14,11 @@ interface PaymentConfirmationResult {
   negotiation?: any;
 }
 
+interface RefundReversalResult {
+  negotiationId: string;
+  amountRecovered: number;
+}
+
 @Injectable()
 export class ChargesRepository {
   constructor(
@@ -32,6 +37,15 @@ export class ChargesRepository {
     }
   }
 
+  // Mesma ideia de fireCompletionSideEffects, pro caminho inverso (estorno):
+  // reduz a comissão já lançada — best-effort, fora da transação do estorno em si.
+  private fireRefundReversalSideEffects(refundReversal?: RefundReversalResult): void {
+    if (!refundReversal) return;
+    this.negotiationCompletionSideEffects
+      .reverseForRefund(refundReversal.negotiationId, refundReversal.amountRecovered)
+      .catch(() => {});
+  }
+
   // Roda dentro da MESMA transação da Charge/Payment: nunca existe um estado onde
   // o pagamento está CONFIRMED mas a negociação/parcelas cobertas não refletem isso.
   private async registerNegotiationRecoveryTx(
@@ -48,6 +62,19 @@ export class ChargesRepository {
       await completeCoveredInstallmentsTx(tx, negotiationId);
     }
     return { justCompleted, negotiation };
+  }
+
+  // Inverso do acima — roda na MESMA transação quando um pagamento CONFIRMED é
+  // estornado (status=REFUNDED). Não reverte parcelas/títulos (ver
+  // NegotiationsRepository.reverseRecoveryTx) — só o saldo da negociação; a
+  // comissão é revertida fora da transação (best-effort, ver fireRefundReversal).
+  private async reverseNegotiationRecoveryTx(
+    tx: Prisma.TransactionClient,
+    negotiationId: string,
+    amount: Prisma.Decimal | number,
+  ): Promise<{ negotiationId: string; amountRecovered: number }> {
+    const { negotiation } = await this.negotiationsRepository.reverseRecoveryTx(tx, negotiationId, Number(amount));
+    return { negotiationId, amountRecovered: Number(negotiation.amountRecovered) };
   }
 
   findById(id: string) {
@@ -115,6 +142,17 @@ export class ChargesRepository {
 
   // Usado pelo checkout público (uma cobrança = um link) — precisa do nome do
   // cliente pra exibir na página, sem depender de uma consulta separada por negociação.
+  // Link público de checkout precisa do cliente (blacklist) E da negociação
+  // (aprovação de desconto) — as duas travas valem no momento de GERAR o link,
+  // não só no de criar a cobrança: o cliente pode ter entrado na blacklist ou o
+  // desconto ter voltado a PENDING depois que a Charge já existia.
+  findByIdWithPaymentContext(id: string) {
+    return this.prisma.charge.findUnique({
+      where: { id },
+      include: { payment: { include: { customer: true, negotiation: true } } },
+    });
+  }
+
   findByIdWithCustomer(id: string) {
     return this.prisma.charge.findUnique({
       where: { id },
@@ -139,11 +177,30 @@ export class ChargesRepository {
     });
   }
 
+  // Variante pro caso de LOTE (Cielo recorrente / PayPal Subscription / manual
+  // parcelado): cada Charge do lote tem seu PRÓPRIO idempotencyKey único
+  // (`${batchKey}:${índice}`, ver generateManualCharge/CreateCieloRecurring.../
+  // CreatePaypalSubscription...) — permite um índice @unique de verdade na
+  // coluna sem colidir entre as N Charges do mesmo lote. `startsWith` no
+  // batchKey (hash sha256 de tamanho fixo, sem risco de colisão de prefixo)
+  // localiza o lote inteiro já gerado, pra reexibir em vez de criar um segundo
+  // lote duplicado (double-clique, retry de rede).
+  findAllActiveByBatchKey(batchKey: string) {
+    return this.prisma.charge.findMany({
+      where: {
+        idempotencyKey: { startsWith: `${batchKey}:` },
+        status: { notIn: IDEMPOTENCY_ALLOWS_NEW_CHARGE_STATUSES },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   applyStatusFromGateway(chargeId: string, status: ChargeStatus, rawPayload: Prisma.InputJsonValue) {
     return this.prisma
       .$transaction((tx) => this.applyStatusFromGatewayTx(tx, chargeId, status, rawPayload))
-      .then(({ charge, ...result }) => {
+      .then(({ charge, refundReversal, ...result }) => {
         this.fireCompletionSideEffects(result);
+        this.fireRefundReversalSideEffects(refundReversal);
         return charge;
       });
   }
@@ -164,8 +221,9 @@ export class ChargesRepository {
         });
         return this.applyStatusFromGatewayTx(tx, chargeId, input.status, input.raw);
       })
-      .then(({ charge, ...result }) => {
+      .then(({ charge, refundReversal, ...result }) => {
         this.fireCompletionSideEffects(result);
+        this.fireRefundReversalSideEffects(refundReversal);
         return charge;
       });
   }
@@ -175,11 +233,15 @@ export class ChargesRepository {
     chargeId: string,
     status: ChargeStatus,
     rawPayload: Prisma.InputJsonValue,
-  ): Promise<{ charge: any } & PaymentConfirmationResult> {
+  ): Promise<{ charge: any; refundReversal?: RefundReversalResult } & PaymentConfirmationResult> {
+    // Status ANTERIOR à atualização — decide se um REFUNDED tem algo pra
+    // reverter (só faz sentido se essa Charge estava CONFIRMED antes).
+    const previous = await tx.charge.findUniqueOrThrow({ where: { id: chargeId } });
     const charge = await tx.charge.update({ where: { id: chargeId }, data: { status } });
 
     const events: PaymentEventType[] = ['WEBHOOK_RECEIVED'];
     let confirmationResult: PaymentConfirmationResult = { justCompleted: false };
+    let refundReversal: RefundReversalResult | undefined;
 
     if (status === 'CONFIRMED') {
       const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
@@ -204,7 +266,18 @@ export class ChargesRepository {
         await tx.payment.update({ where: { id: charge.paymentId }, data: { status: paymentStatus } });
       }
       if (status === 'CANCELLED') events.push('CHARGE_CANCELLED');
-      else if (status === 'REFUNDED') events.push('PAYMENT_REFUNDED');
+      else if (status === 'REFUNDED') {
+        events.push('PAYMENT_REFUNDED');
+        // Sem isso, um pagamento estornado continuava contando como "recuperado"
+        // na negociação (e o vendedor continuava recebendo comissão sobre
+        // dinheiro devolvido ao cliente) — só reverte se essa Charge realmente
+        // tinha sido CONFIRMED antes (refund de charge nunca confirmada não tem
+        // nada pra reverter).
+        if (previous.status === 'CONFIRMED') {
+          const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
+          refundReversal = await this.reverseNegotiationRecoveryTx(tx, payment.negotiationId, payment.totalAmount);
+        }
+      }
       else events.push('PAYMENT_ATTEMPT_FAILED');
     }
 
@@ -212,7 +285,7 @@ export class ChargesRepository {
       data: events.map((type) => ({ paymentId: charge.paymentId, chargeId, type, payload: rawPayload })),
     });
 
-    return { charge, ...confirmationResult };
+    return { charge, refundReversal, ...confirmationResult };
   }
 
   // Confirmação manual (botão "Confirmar recebimento" — cobrança gateway=MANUAL,

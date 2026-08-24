@@ -40,8 +40,17 @@ export interface Charge {
      * cycleIndex/totalCycles só existem em cobranças recorrentes (PayPal Subscriptions
      * ou Cielo recorrente — ver CreateCieloRecurringChargeUseCase); cardToken (Cielo)
      * nunca é exposto pelo backend (redactChargeMetadata), não faz parte deste tipo.
+     * manual só existe em Cielo recorrente MANUAL (gateway continua CIELO, mas exige
+     * comprovante + confirmação manual, igual a gateway=MANUAL — ver
+     * ConfirmManualChargeUseCase/isManuallyConfirmableCharge).
      */
-    metadata?: { description?: string; identificationField?: string; cycleIndex?: number; totalCycles?: number } | null;
+    metadata?: {
+        description?: string;
+        identificationField?: string;
+        cycleIndex?: number;
+        totalCycles?: number;
+        manual?: boolean;
+    } | null;
     createdAt: string;
 }
 
@@ -69,6 +78,14 @@ export interface NegotiationChargePlanItem {
      */
     recurring?: boolean;
     /**
+     * Só relevante quando method=CREDIT_CARD + gateway=CIELO + recurring=true.
+     * false/ausente = recorrente automático (cartão tokenizado no 1º ciclo, cobrado
+     * sozinho pelo scheduler). true = recorrente manual — mesmas N cobranças mensais,
+     * mas sem link/tokenização; cada ciclo exige comprovante validado e confirmação
+     * manual do operador, como gateway=MANUAL (ver ConfirmManualChargeUseCase).
+     */
+    manual?: boolean;
+    /**
      * Só relevante quando method=CREDIT_CARD + gateway=PAYPAL. Ausente/BRL preserva
      * o comportamento padrão — não há conversão automática, o valor de totalValue
      * é enviado ao PayPal já na moeda escolhida.
@@ -87,6 +104,7 @@ export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 
  */
 export interface NegotiationChargePlanRecord {
     id: string;
+    negotiationId: string;
     method: ChargeMethod;
     totalValue: number;
     installments: number;

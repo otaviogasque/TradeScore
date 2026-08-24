@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { toast } from 'sonner';
 import { Customer, FinancialTitle } from '@/features/customers/types/customer.types';
 import { User, Negotiation } from '@/types';
 import { usersService } from '@/features/users/services/users.service';
@@ -35,22 +36,83 @@ interface LocalReceipt {
     uploadedAt: string;
 }
 
-export function useCustomerDetail(customer: Customer, currentUser: User, onBack: () => void) {
+export function useCustomerDetail(
+    customer: Customer,
+    currentUser: User,
+    onBack: () => void,
+    // Avisa a tela de cima quando o cliente muda por aqui (hoje: blacklist), pra
+    // ela atualizar a linha da lista sem recarregar tudo.
+    onCustomerChanged?: (customer: Customer) => void,
+) {
     const [negotiations, setNegotiations] = useState<Negotiation[]>([]);
     const [titles, setTitles] = useState<FinancialTitle[]>([]);
-    const [localReceipts, setLocalReceipts] = useState<LocalReceipt[]>([]);
+    // Comprovantes enviados nesta sessão (ainda podem não ter voltado do backend)…
+    const [sessionReceipts, setSessionReceipts] = useState<LocalReceipt[]>([]);
+    // …e os já persistidos, carregados do backend ao abrir a tela.
+    const [apiReceipts, setApiReceipts] = useState<any[]>([]);
     const [users, setUsersState] = useState<User[]>([]);
     const [apiNotes, setApiNotes] = useState<ApiNote[]>([]);
     const [lockInfo, setLockInfo] = useState<{ lockedById: string | null; lockedByName: string | null }>({ lockedById: null, lockedByName: null });
     const [approvingIds, setApprovingIds] = useState<Set<string>>(new Set());
+    // Flags de carregamento: sem elas os cards de resumo renderizavam com valores
+    // provisórios (títulos vazios / fallback de negociação) e "corrigiam" sozinhos
+    // ~0.5s depois, quando as chamadas assíncronas retornavam.
+    const [titlesLoaded, setTitlesLoaded] = useState(false);
+    const [negotiationsLoaded, setNegotiationsLoaded] = useState(false);
+    // O cliente chega desta tela pela LINHA DA LISTA, que não traz os campos
+    // calculados só no detalhe (lastChargeAt) nem o nome de quem marcou a
+    // blacklist. Buscar GET /customers/:id ao abrir resolve os dois e ainda
+    // atualiza o registro caso a lista esteja velha.
+    const [detail, setDetail] = useState<Customer | null>(null);
+    const [blacklistSaving, setBlacklistSaving] = useState(false);
 
     useEffect(() => {
-        negotiationsService.list({ customerId: customer.id }).then((data: Negotiation[]) => setNegotiations(data)).catch(() => {});
+        setTitlesLoaded(false);
+        setNegotiationsLoaded(false);
+        setApiReceipts([]);
+        setSessionReceipts([]);
+        negotiationsService.list({ customerId: customer.id })
+            .then((data: Negotiation[]) => {
+                setNegotiations(data);
+                // Carrega os comprovantes já persistidos de cada negociação — sem
+                // isso a UI mostrava "Upload" mesmo com comprovante salvo e o
+                // botão de aprovação manual ficava indevidamente bloqueado.
+                Promise.all(
+                    data.map(n => receiptsService.list({ negotiationId: n.id }).catch(() => [])),
+                ).then(lists => setApiReceipts(lists.flat()));
+            })
+            .catch(() => {})
+            .finally(() => setNegotiationsLoaded(true));
         negotiationsService.checkLock(customer.id).then(data => setLockInfo(data)).catch(() => {});
-        usersService.listAll().then(data => setUsersState(data)).catch(() => {});
+        // GET /users é 403 para o operador (permissão manage_users) — chamar era
+        // gastar uma requisição para receber uma recusa garantida. A lista só serve
+        // para resolver o nome de quem enviou cada comprovante; sem ela aparece
+        // "Usuário", que é o que já acontecia na prática na carteira do operador.
+        if (currentUser.role !== 'operador') {
+            usersService.listAll().then(data => setUsersState(data)).catch(() => {});
+        }
+        setDetail(null);
+        customersService.get(customer.id).then((data: Customer) => setDetail(data)).catch(() => {});
         customersService.listNotes(customer.id).then((data: ApiNote[]) => setApiNotes(data)).catch(() => {});
-        financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {});
+        financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {}).finally(() => setTitlesLoaded(true));
     }, [customer.id]);
+
+    // Comprovantes exibidos = persistidos (backend) + enviados nesta sessão que
+    // ainda não apareceram na listagem do backend (dedupe por id).
+    const localReceipts = useMemo<LocalReceipt[]>(() => {
+        const fromApi: LocalReceipt[] = apiReceipts.map((r: any) => ({
+            id: r.id,
+            negotiationId: r.negotiationId,
+            fileName: r.fileName,
+            fileType: r.mimeType ?? '',
+            fileData: r.fileUrl,
+            uploadedBy: users.find(u => u.id === r.uploadedById)?.name ?? 'Usuário',
+            uploadedAt: r.uploadedAt,
+        }));
+        const apiIds = new Set(fromApi.map(r => r.id));
+        const sessionOnly = sessionReceipts.filter(r => !apiIds.has(r.id));
+        return [...fromApi, ...sessionOnly];
+    }, [apiReceipts, sessionReceipts, users]);
 
     const getDaysOverdue = (dueDate: string | null): number => {
         if (!dueDate) return 0;
@@ -90,6 +152,75 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
     // módulo customers) — não recalcular a partir das installments aqui.
     const currentDebt = customer.openAmount;
 
+    // Estado de blacklist exibido: o detalhe recém-buscado tem prioridade sobre a
+    // linha da lista, que pode estar velha.
+    const blacklist = useMemo(() => {
+        const fonte = detail ?? customer;
+        if (!fonte.blacklistedAt) return null;
+        return {
+            at: fonte.blacklistedAt,
+            reason: fonte.blacklistReason,
+            byName: fonte.blacklistedBy?.name ?? null,
+        };
+    }, [detail, customer]);
+
+    const lastChargeAt = detail?.lastChargeAt ?? null;
+    // Só depois do GET é que se sabe se não há cobrança ou se ainda está carregando —
+    // sem isso a tela mostrava "Nenhuma" por um instante para quem já foi cobrado.
+    const lastChargeLoaded = detail !== null;
+
+    const handleAddToBlacklist = async (reason: string) => {
+        setBlacklistSaving(true);
+        try {
+            const updated: Customer = await customersService.addToBlacklist(customer.id, reason);
+            // Mescla em cima do detalhe atual: a resposta da rota de blacklist é o
+            // cliente sem lastChargeAt (esse campo só o GET /customers/:id calcula).
+            // Substituir direto apagaria a "Data Última Cobrança" da tela.
+            setDetail(prev => (prev ? { ...prev, ...updated } : updated));
+            auditService.create({
+                action: 'Atualização',
+                module: 'devedores',
+                entityId: customer.id,
+                details: `${customer.name} adicionado à blacklist. Motivo: ${reason}`,
+            });
+            toast.success('Cliente adicionado à blacklist. Negociação e cobrança bloqueadas.');
+            onCustomerChanged?.(updated);
+            return true;
+        } catch (err: unknown) {
+            // Mensagem do backend quando existe (ex.: "Cliente já está na
+            // blacklist") — é mais precisa que um texto genérico.
+            toast.error(err instanceof Error ? err.message : 'Erro ao adicionar à blacklist. Tente novamente.');
+            return false;
+        } finally {
+            setBlacklistSaving(false);
+        }
+    };
+
+    const handleRemoveFromBlacklist = async () => {
+        setBlacklistSaving(true);
+        try {
+            const updated: Customer = await customersService.removeFromBlacklist(customer.id);
+            // Mescla em cima do detalhe atual: a resposta da rota de blacklist é o
+            // cliente sem lastChargeAt (esse campo só o GET /customers/:id calcula).
+            // Substituir direto apagaria a "Data Última Cobrança" da tela.
+            setDetail(prev => (prev ? { ...prev, ...updated } : updated));
+            auditService.create({
+                action: 'Atualização',
+                module: 'devedores',
+                entityId: customer.id,
+                details: `${customer.name} removido da blacklist`,
+            });
+            toast.success('Cliente removido da blacklist.');
+            onCustomerChanged?.(updated);
+            return true;
+        } catch (err: unknown) {
+            toast.error(err instanceof Error ? err.message : 'Erro ao remover da blacklist. Tente novamente.');
+            return false;
+        } finally {
+            setBlacklistSaving(false);
+        }
+    };
+
     const handleSaveNotes = async (newNote: string) => {
         try {
             const created: ApiNote = await customersService.createNote(customer.id, newNote);
@@ -101,7 +232,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 details: `Nota adicionada para: ${customer.name}`,
             });
         } catch {
-            alert('Erro ao salvar nota. Tente novamente.');
+            toast.error('Erro ao salvar nota. Tente novamente.');
         }
     };
 
@@ -123,9 +254,14 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 fileName: file.name,
             });
             if (apiReceipt?.id) localReceipt.id = apiReceipt.id;
-        } catch { /* mantém o id local se a API falhar */ }
+        } catch {
+            // Mantém o id local pra não sumir da UI nesta sessão, mas sem avisar o
+            // usuário o comprovante nunca chega no backend (nenhum registro criado,
+            // validação manual do comprovante fica permanentemente impossível).
+            toast.error('Erro ao enviar comprovante. Tente novamente.');
+        }
 
-        setLocalReceipts(prev => [...prev, localReceipt]);
+        setSessionReceipts(prev => [...prev, localReceipt]);
 
         auditService.create({
             action: 'Upload de Comprovante',
@@ -159,10 +295,14 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 entityId: customer.id,
                 details: `Negociação aprovada manualmente para ${customer.name}`,
             });
-        } catch {
+        } catch (err) {
             // Reverte a atualização otimista — sem isso a tela ficava mostrando
             // "concluído" mesmo quando o backend rejeitou a aprovação.
             setNegotiations(prev => prev.map(n => n.id === negotiationId ? previous : n));
+            // E avisa: antes a reversão era silenciosa, então a linha piscava
+            // "concluído", voltava ao estado anterior e nada explicava o motivo —
+            // exatamente o que acontecia com o operador, que não tem essa permissão.
+            toast.error(err instanceof Error ? err.message : 'Não foi possível aprovar a negociação. Tente novamente.');
         } finally {
             setApprovingIds(prev => { const s = new Set(prev); s.delete(negotiationId); return s; });
         }
@@ -187,7 +327,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         } catch {
             // reverte a remoção otimista se o backend rejeitar (ex: status não-terminal)
             setNegotiations(prev => [...prev, negotiation]);
-            alert('Não foi possível arquivar a negociação. Tente novamente.');
+            toast.error('Não foi possível arquivar a negociação. Tente novamente.');
         }
     };
 
@@ -202,8 +342,10 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 details: `Novo título financeiro criado para ${customer.name} (${payload.totalInstallments}x, total ${payload.totalAmount ?? '-'}).`,
             });
             return true;
-        } catch {
-            alert('Erro ao criar dívida. Tente novamente.');
+        } catch (err) {
+            // Toast (padrão do sistema) com a mensagem real já traduzida pelo
+            // interceptor — antes era um alert genérico que não explicava a causa.
+            toast.error(err instanceof Error ? err.message : 'Erro ao criar dívida. Tente novamente.');
             return false;
         }
     };
@@ -220,7 +362,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             });
             return true;
         } catch {
-            alert('Erro ao editar dívida. Tente novamente.');
+            toast.error('Erro ao editar dívida. Tente novamente.');
             return false;
         }
     };
@@ -237,7 +379,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
                 details: `Título financeiro #${id.slice(0, 8)} excluído para ${customer.name}.`,
             });
         } catch {
-            alert('Erro ao excluir dívida. Tente novamente.');
+            toast.error('Erro ao excluir dívida. Tente novamente.');
         }
     };
 
@@ -253,19 +395,36 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             });
             return true;
         } catch {
-            alert('Erro ao restaurar dívida. Tente novamente.');
+            toast.error('Erro ao restaurar dívida. Tente novamente.');
             return false;
         }
     };
 
+    // A nota já traz o papel do autor (ApiNote.user.role) — antes isso era
+    // resolvido procurando o nome em `users`, que exige GET /users e é 403 para o
+    // operador. O efeito visível era toda nota antiga saindo com a cor de
+    // "operador" na carteira dele, independente de quem escreveu.
+    //
+    // O papel vem cru do banco, em maiúsculas (ADMIN/MANAGER/OPERATOR/DEV), então
+    // precisa ser traduzido para as chaves usadas em roleColors abaixo.
+    const roleByAuthor = useMemo(() => {
+        const FROM_DB: Record<string, string> = {
+            ADMIN: 'admin', MANAGER: 'gestor', OPERATOR: 'operador', DEV: 'dev',
+        };
+        const map = new Map<string, string>();
+        for (const note of apiNotes) {
+            map.set(note.user.name, FROM_DB[note.user.role] ?? note.user.role.toLowerCase());
+        }
+        return map;
+    }, [apiNotes]);
+
     const getRoleColor = (authorName: string) => {
-        const user = users.find(u => u.name === authorName);
-        const role = user?.role || 'operador';
+        const role = roleByAuthor.get(authorName) ?? users.find(u => u.name === authorName)?.role ?? 'operador';
         const roleColors: Record<string, { bg: string; text: string; border: string }> = {
-            admin: { bg: '#FFFFFF', text: '#000000', border: '#3B82F6' },
-            gestor: { bg: '#FFFFFF', text: '#000000', border: '#A855F7' },
-            operador: { bg: '#FFFFFF', text: '#000000', border: '#EC4899' },
-            dev: { bg: '#FFFFFF', text: '#000000', border: '#8B5CF6' },
+            admin: { bg: '#FFFFFF', text: '#000000', border: '#2979ff' },
+            gestor: { bg: '#FFFFFF', text: '#000000', border: '#d500f9' },
+            operador: { bg: '#FFFFFF', text: '#000000', border: '#ff9100' },
+            dev: { bg: '#FFFFFF', text: '#000000', border: '#b2b2b2' },
         };
         return roleColors[role] || roleColors.operador;
     };
@@ -283,7 +442,7 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
             await customersService.deleteNote(customer.id, noteId);
             setApiNotes(prev => prev.filter(n => n.id !== noteId));
         } catch {
-            alert('Erro ao deletar nota. Tente novamente.');
+            toast.error('Erro ao deletar nota. Tente novamente.');
         }
     };
 
@@ -296,7 +455,14 @@ export function useCustomerDetail(customer: Customer, currentUser: User, onBack:
         installmentStats,
         minNegotiationValue,
         currentDebt,
+        statsLoading: !titlesLoaded || !negotiationsLoaded,
         approvingIds,
+        blacklist,
+        blacklistSaving,
+        handleAddToBlacklist,
+        handleRemoveFromBlacklist,
+        lastChargeAt,
+        lastChargeLoaded,
         getDaysOverdue,
         handleSaveNotes,
         handleDeleteNote,

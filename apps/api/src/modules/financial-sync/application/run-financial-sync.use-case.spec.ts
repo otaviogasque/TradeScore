@@ -150,6 +150,24 @@ describe('RunFinancialSyncUseCase', () => {
     expect(result.status).toBe('concluido');
   });
 
+  // "Produto" (FinancialTitle.description) é de preenchimento MANUAL — informado na
+  // criação do inadimplente. O sync não pode escrever nele: a origem manda nome de
+  // cliente em `descricao`, e persistir isso enchia o filtro "Produto" da listagem
+  // com milhares de nomes de pessoa (86% dos 9301 títulos eram o nome do cliente).
+  // Este teste existe para impedir que o mapeamento volte por descuido.
+  it('NÃO persiste description no título — Produto é manual, e a origem manda nome de cliente ali', async () => {
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([
+      makeRow({ id: 'r1', realId: 'mysql-1', installmentNumber: '1', description: 'João Silva' }),
+    ]);
+
+    await useCase.execute('INITIAL_LOAD');
+
+    const payload = (financialTitlesRepository.create as jest.Mock).mock.calls[0][0];
+    expect(payload.description).toBeUndefined();
+    // O que a origem tem de mais próximo de produto continua chegando.
+    expect(payload.costCenter).toBe('Vendas');
+  });
+
   it('reaproveita customer existente via findByIdentity em vez de criar duplicado', async () => {
     (customersRepository.findByIdentity as jest.Mock).mockResolvedValue({ id: 'cst-existente' });
     (adapter.fetchAll as jest.Mock).mockResolvedValue([makeRow({ id: 'r1' })]);

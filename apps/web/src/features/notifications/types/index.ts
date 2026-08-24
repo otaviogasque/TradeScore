@@ -4,6 +4,7 @@ export interface Notification {
     type: string;
     title: string;
     message: string;
+    link?: string | null;
     read: boolean;
     createdAt: string;
 }

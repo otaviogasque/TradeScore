@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { PaymentMethod } from '@/types';
 import { X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 
@@ -19,7 +20,7 @@ export function AddPaymentMethodModal({ isOpen, availablePaymentMethods, onClose
     if (!isOpen) return null;
 
     const handleAdd = () => {
-        if (!selectedId) { alert('Por favor, selecione uma forma de pagamento.'); return; }
+        if (!selectedId) { toast.error('Por favor, selecione uma forma de pagamento.'); return; }
         const method = availablePaymentMethods.find(pm => pm.id === selectedId);
         if (!method) return;
         onAdd(method);
@@ -33,8 +34,8 @@ export function AddPaymentMethodModal({ isOpen, availablePaymentMethods, onClose
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
-                <h2 className="text-gray-900 mb-6">Adicionar Forma de Pagamento</h2>
+            <div className="bg-white rounded-sm shadow-xl w-full max-w-md p-6">
+                <h2 className="text-text-primary mb-6">Adicionar Forma de Pagamento</h2>
                 <FloatingLabelSelect
                     label="Forma de Pagamento"
                     value={selectedId}

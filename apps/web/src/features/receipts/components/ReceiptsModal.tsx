@@ -6,6 +6,7 @@ import { receiptsService } from '@/features/receipts/services/receipts.service';
 import { formatDate } from '@/lib/utils/formatters';
 import { X, FileText, Upload, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { toast } from 'sonner';
 
 interface ReceiptsModalProps {
@@ -15,10 +16,10 @@ interface ReceiptsModalProps {
     onClose: () => void;
 }
 
-const STATUS_INFO: Record<string, { label: string; color: string; icon: any }> = {
-    pendente:  { label: 'Pendente',  color: 'bg-yellow-100 text-yellow-800', icon: Clock },
-    validado:  { label: 'Validado',  color: 'bg-green-100 text-green-800',  icon: CheckCircle },
-    rejeitado: { label: 'Rejeitado', color: 'bg-red-100 text-red-800',      icon: XCircle },
+const STATUS_INFO: Record<string, { label: string; variant: BadgeVariant; icon: any }> = {
+    pendente:  { label: 'Pendente',  variant: 'warning', icon: Clock },
+    validado:  { label: 'Validado',  variant: 'success', icon: CheckCircle },
+    rejeitado: { label: 'Rejeitado', variant: 'danger',  icon: XCircle },
 };
 
 export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose }: ReceiptsModalProps) {
@@ -81,14 +82,14 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[80vh] flex flex-col">
+            <div className="bg-white rounded-sm shadow-xl w-full max-w-2xl max-h-[80vh] flex flex-col">
                 {/* Header */}
                 <div className="flex items-center justify-between p-5 border-b">
                     <div className="flex items-center gap-2">
-                        <FileText className="w-5 h-5 text-blue-600" />
+                        <FileText className="w-5 h-5 text-brand" />
                         <div>
-                            <h2 className="text-gray-900 font-semibold">Comprovantes</h2>
-                            <p className="text-xs text-gray-500">{debtorName}</p>
+                            <h2 className="text-text-primary text-body-md-semi">Comprovantes</h2>
+                            <p className="text-caption text-text-secondary">{debtorName}</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -108,7 +109,7 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                             <Upload className="w-4 h-4 mr-1" />
                             {uploading ? 'Enviando…' : 'Upload'}
                         </Button>
-                        <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-500">
+                        <button onClick={onClose} className="p-1 rounded-sm hover:bg-light-200 text-text-secondary">
                             <X className="w-5 h-5" />
                         </button>
                     </div>
@@ -118,48 +119,46 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                 <div className="flex-1 overflow-y-auto p-5">
                     {isLoading ? (
                         <div className="flex items-center justify-center h-32">
-                            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600" />
+                            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-brand" />
                         </div>
                     ) : receipts.length === 0 ? (
-                        <div className="text-center py-12 text-gray-400">
+                        <div className="text-center py-12 text-text-secondary">
                             <FileText className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                            <p className="text-sm">Nenhum comprovante enviado</p>
-                            <p className="text-xs mt-1">Clique em Upload para adicionar</p>
+                            <p className="text-body-md">Nenhum comprovante enviado</p>
+                            <p className="text-caption mt-1">Clique em Upload para adicionar</p>
                         </div>
                     ) : (
-                        <table className="w-full text-sm">
+                        <table className="w-full text-body-md">
                             <thead>
-                                <tr className="border-b border-gray-100">
-                                    <th className="text-left pb-2 font-medium text-gray-600">Arquivo</th>
-                                    <th className="text-left pb-2 font-medium text-gray-600">Data</th>
-                                    <th className="text-left pb-2 font-medium text-gray-600">Status</th>
-                                    {canManage && <th className="text-right pb-2 font-medium text-gray-600">Ações</th>}
+                                <tr className="border-b border-light-400">
+                                    <th className="text-left pb-2 text-text-secondary text-label-bold uppercase tracking-wider">Arquivo</th>
+                                    <th className="text-left pb-2 text-text-secondary text-label-bold uppercase tracking-wider">Data</th>
+                                    <th className="text-left pb-2 text-text-secondary text-label-bold uppercase tracking-wider">Status</th>
+                                    {canManage && <th className="text-right pb-2 text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>}
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-50">
+                            <tbody className="divide-y divide-light-400">
                                 {receipts.map((receipt: any) => {
                                     const info = STATUS_INFO[receipt.status] ?? STATUS_INFO.pendente;
-                                    const StatusIcon = info.icon;
                                     return (
-                                        <tr key={receipt.id} className="hover:bg-gray-50">
+                                        <tr key={receipt.id} className="hover:bg-light-200">
                                             <td className="py-3 pr-4">
                                                 <a
                                                     href={receipt.fileUrl}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-blue-600 hover:underline font-medium truncate max-w-[180px] block"
+                                                    className="text-brand hover:underline truncate max-w-[180px] block"
                                                 >
                                                     {receipt.fileName}
                                                 </a>
                                             </td>
-                                            <td className="py-3 pr-4 text-gray-500 whitespace-nowrap">
+                                            <td className="py-3 pr-4 text-text-secondary whitespace-nowrap">
                                                 {formatDate(receipt.uploadedAt)}
                                             </td>
                                             <td className="py-3 pr-4">
-                                                <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${info.color}`}>
-                                                    <StatusIcon className="w-3 h-3" />
+                                                <Badge variant={info.variant} icon={info.icon}>
                                                     {info.label}
-                                                </span>
+                                                </Badge>
                                             </td>
                                             {canManage && (
                                                 <td className="py-3 text-right">
@@ -170,7 +169,7 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                                                                 variant="outline"
                                                                 disabled={updatingId === receipt.id}
                                                                 onClick={() => handleUpdateStatus(receipt.id, 'validado')}
-                                                                className="text-green-600 border-green-300 hover:bg-green-50"
+                                                                className="text-status-green border-status-green hover:bg-status-green/10"
                                                             >
                                                                 <CheckCircle className="w-3 h-3 mr-1" />
                                                                 Validar
@@ -180,7 +179,7 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                                                                 variant="outline"
                                                                 disabled={updatingId === receipt.id}
                                                                 onClick={() => handleUpdateStatus(receipt.id, 'rejeitado')}
-                                                                className="text-red-600 border-red-300 hover:bg-red-50"
+                                                                className="text-status-red border-status-red hover:bg-status-red/10"
                                                             >
                                                                 <XCircle className="w-3 h-3 mr-1" />
                                                                 Rejeitar

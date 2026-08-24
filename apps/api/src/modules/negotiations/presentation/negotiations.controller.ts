@@ -1,5 +1,6 @@
 ﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateNegotiationsUseCase } from '../application/create-negotiations.use-case';
 import { ListNegotiationsUseCase } from '../application/list-negotiations.use-case';
@@ -14,10 +15,12 @@ import { ListNegotiationNotesUseCase } from '../application/list-negotiation-not
 import { CreateNegotiationNoteUseCase } from '../application/create-negotiation-note.use-case';
 import { DeleteNegotiationNoteUseCase } from '../application/delete-negotiation-note.use-case';
 import { ManualApprovalNegotiationUseCase } from '../application/manual-approval-negotiation.use-case';
+import { ReviewNegotiationDiscountApprovalUseCase } from '../application/review-negotiation-discount-approval.use-case';
 import { CreateNegotiationDto } from './create-negotiation.dto';
 import { UpdateNegotiationDto } from './update-negotiation.dto';
 import { CloseNegotiationDto } from './close-negotiation.dto';
 import { CreateNegotiationNoteDto } from './create-negotiation-note.dto';
+import { ReviewDiscountApprovalDto } from './review-discount-approval.dto';
 
 @Controller('negotiations')
 export class NegotiationsController {
@@ -35,6 +38,7 @@ export class NegotiationsController {
     private readonly createNoteUseCase: CreateNegotiationNoteUseCase,
     private readonly deleteNoteUseCase: DeleteNegotiationNoteUseCase,
     private readonly manualApprovalNegotiationUseCase: ManualApprovalNegotiationUseCase,
+    private readonly reviewDiscountApprovalUseCase: ReviewNegotiationDiscountApprovalUseCase,
   ) {}
 
   @Get()
@@ -43,11 +47,18 @@ export class NegotiationsController {
     @Query('customerId') customerId?: string,
     @Query('status') status?: string,
     @Query('includeArchived') includeArchived?: string,
+    @Query('pendingDiscountApproval') pendingDiscountApproval?: string,
   ) {
     // OPERATORs are always scoped to their own negotiations — even when filtering by customerId.
     // To check whether a customer is locked by another operator, use GET /negotiations/lock?customerId=.
     const createdById = user.role === 'OPERATOR' ? user.id : undefined;
-    return this.listNegotiationsUseCase.execute(customerId, status, createdById, includeArchived === 'true');
+    return this.listNegotiationsUseCase.execute(
+      customerId,
+      status,
+      createdById,
+      includeArchived === 'true',
+      pendingDiscountApproval === 'true',
+    );
   }
 
   @Get('lock')
@@ -63,11 +74,13 @@ export class NegotiationsController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.getNegotiationUseCase.execute(id);
+  get(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.getNegotiationUseCase.execute(id, createdById);
   }
 
   @Post()
+  @RequirePermission('create_negotiation')
   create(@Body() dto: CreateNegotiationDto, @CurrentUser() user: { id: string; role: string }) {
     return this.createNegotiationsUseCase.execute(dto, user.id, user.role);
   }
@@ -85,10 +98,20 @@ export class NegotiationsController {
   }
 
   @Post(':id/manual-approval')
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('mark_adimplente')
   @HttpCode(HttpStatus.OK)
   manualApproval(@Param('id') id: string) {
     return this.manualApprovalNegotiationUseCase.execute(id);
+  }
+
+  @Put(':id/discount-approval')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  reviewDiscountApproval(
+    @Param('id') id: string,
+    @Body() dto: ReviewDiscountApprovalDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.reviewDiscountApprovalUseCase.execute(id, dto, user.id);
   }
 
   @Put(':id/archive')
@@ -98,7 +121,7 @@ export class NegotiationsController {
   }
 
   @Delete(':id')
-  @Roles('ADMIN', 'DEV')
+  @RequirePermission('delete_negotiation')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteNegotiationUseCase.execute(id);
@@ -111,17 +134,19 @@ export class NegotiationsController {
   }
 
   @Get(':id/notes')
-  listNotes(@Param('id') id: string) {
-    return this.listNotesUseCase.execute(id);
+  listNotes(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    const createdById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listNotesUseCase.execute(id, createdById);
   }
 
   @Post(':id/notes')
   createNote(
     @Param('id') id: string,
     @Body() dto: CreateNegotiationNoteDto,
-    @CurrentUser() user: { id: string },
+    @CurrentUser() user: { id: string; role: string },
   ) {
-    return this.createNoteUseCase.execute(id, user.id, dto.content);
+    const scopeToCreatedById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.createNoteUseCase.execute(id, user.id, dto.content, scopeToCreatedById);
   }
 
   @Delete(':id/notes/:noteId')

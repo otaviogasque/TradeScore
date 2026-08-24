@@ -1,6 +1,7 @@
 'use client';
 
-import { Clock, CheckCircle, XCircle, RotateCcw } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, RotateCcw, LucideIcon } from 'lucide-react';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { ChargeStatus } from '../types/charge.types';
 
 /**
@@ -9,23 +10,23 @@ import { ChargeStatus } from '../types/charge.types';
  * ("Estornado"): é dinheiro que já foi pago e depois devolvido, um evento
  * de negócio diferente de "cancelado" (nunca chegou a ser pago).
  */
-const CHARGE_STATUS_BADGES: Record<ChargeStatus, { icon: typeof Clock; className: string; label: string }> = {
-    PENDING: { icon: Clock, className: 'bg-yellow-100 text-yellow-800', label: 'Pendente' },
-    PROCESSING: { icon: Clock, className: 'bg-yellow-100 text-yellow-800', label: 'Pendente' },
-    CONFIRMED: { icon: CheckCircle, className: 'bg-green-100 text-green-800', label: 'Pago' },
-    EXPIRED: { icon: XCircle, className: 'bg-red-100 text-red-800', label: 'Expirado' },
-    CANCELLED: { icon: XCircle, className: 'bg-gray-100 text-gray-700', label: 'Cancelado' },
-    FAILED: { icon: XCircle, className: 'bg-gray-100 text-gray-700', label: 'Cancelado' },
-    REFUNDED: { icon: RotateCcw, className: 'bg-purple-100 text-purple-700', label: 'Estornado' },
+// Só o vocabulário do Charge vive aqui. A aparência (cor, borda, raio, altura,
+// cor do texto) é do <Badge> — ver token set "04 — Tags de Status".
+const CHARGE_STATUS_BADGES: Record<ChargeStatus, { icon: LucideIcon; variant: BadgeVariant; label: string }> = {
+    PENDING: { icon: Clock, variant: 'warning', label: 'Pendente' },
+    PROCESSING: { icon: Clock, variant: 'warning', label: 'Pendente' },
+    CONFIRMED: { icon: CheckCircle, variant: 'success', label: 'Pago' },
+    EXPIRED: { icon: XCircle, variant: 'danger', label: 'Expirado' },
+    CANCELLED: { icon: XCircle, variant: 'default', label: 'Cancelado' },
+    FAILED: { icon: XCircle, variant: 'default', label: 'Cancelado' },
+    REFUNDED: { icon: RotateCcw, variant: 'purple', label: 'Estornado' },
 };
 
 export function ChargeStatusBadge({ status }: { status: ChargeStatus }) {
     const badge = CHARGE_STATUS_BADGES[status];
-    const Icon = badge.icon;
     return (
-        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs ${badge.className}`}>
-            <Icon className="w-3 h-3" />
+        <Badge variant={badge.variant} icon={badge.icon}>
             {badge.label}
-        </span>
+        </Badge>
     );
 }

@@ -4,8 +4,8 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  url       = env("DATABASE_URL_SANDBOX")
+  directUrl = env("DIRECT_URL_SANDBOX")
 }
 
 // ─── Enums ───────────────────────────────────────────────────────────────────
@@ -46,6 +46,12 @@ enum NegotiationStatus {
   AGREED
   CANCELLED
   COMPLETED
+}
+
+enum DiscountApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum PaymentLinkStatus {
@@ -150,23 +156,47 @@ model User {
   phone            String?
   ddi              String?
   department       String?
+  // Marca o LÍDER do setor (department) — no sync, só a role de origem "Líder"
+  // vira true; "Co-líder" também é gestor (MANAGER) mas isSectorLead=false. Usado
+  // para rotear pedidos de aprovação (ex: desconto acima do limite) ao líder do
+  // setor, já que o papel MANAGER sozinho não distingue líder de co-líder.
+  isSectorLead     Boolean    @default(false)
   refreshTokenHash String?
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
   deletedAt        DateTime?
 
-  negotiations      Negotiation[]
-  activityLogs      ActivityLog[]
-  notifications     Notification[]
-  customersCreated  Customer[]           @relation("CustomerCreatedBy")
-  receiptsUploaded  Receipt[]            @relation("ReceiptUploadedBy")
-  userRoles         UserRoleAssignment[]
-  reports           Report[]
-  commissions       Commission[]
-  customerNotes     CustomerNote[]
-  negotiationNotes  NegotiationNote[]
-  syncRunsTriggered SyncRun[]
+  // Exceções por usuário às 6 ações granulares definidas em
+  // apps/api/src/modules/users/domain/user-permissions.ts — só sobrescreve as
+  // chaves presentes; null/ausente cai no padrão do papel. Só DEV pode editar
+  // (ver PUT /users/:id/permissions).
+  customPermissions Json?
 
+  // Taxa de comissão individual — null cai no DEFAULT_COMMISSION_PERCENTAGE
+  // (ver NegotiationCompletionSideEffectsService). Só DEV/ADMIN podem editar
+  // (mesma checagem de UpdateUserUseCase.canManage).
+  commissionRate Decimal? @db.Decimal(5, 2)
+
+  negotiations              Negotiation[]
+  discountApprovalsReviewed Negotiation[]          @relation("DiscountApprovedBy")
+  activityLogs              ActivityLog[]
+  notifications             Notification[]
+  customersCreated          Customer[]             @relation("CustomerCreatedBy")
+  customersBlacklisted      Customer[]             @relation("CustomerBlacklistedBy")
+  guideSectionsEdited       GuideSectionOverride[] @relation("GuideSectionEditedBy")
+  receiptsUploaded          Receipt[]              @relation("ReceiptUploadedBy")
+  userRoles                 UserRoleAssignment[]
+  reports                   Report[]
+  commissions               Commission[]
+  customerNotes             CustomerNote[]
+  negotiationNotes          NegotiationNote[]
+  syncRunsTriggered         SyncRun[]
+
+  // GIN/trgm pra busca por texto parcial (contains/ILIKE) em
+  // UsersRepository.findAll — sem isso é sequential scan a cada tecla.
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_name_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
+  @@index([department(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_department_trgm_idx")
   @@map("users")
 }
 
@@ -249,15 +279,79 @@ model Customer {
   // regra de negócio fora do adapter depende deste campo.
   gatewayCustomerId String? @unique
 
+  // Blacklist: cliente que a operação decidiu parar de cobrar (falecimento, ação
+  // judicial, representação por advogado, pedido de não-contato). Enquanto
+  // blacklistedAt estiver preenchido, criar negociação, cobrança ou link de
+  // pagamento é recusado no backend — ver assertCustomerNotBlacklisted.
+  //
+  // É um flag com motivo, não uma tabela de histórico: um cliente está ou não
+  // está na blacklist, e quem/quando/por quê ficam aqui, no próprio registro.
+  // Não reaproveita o campo `tag` (texto livre e único) porque marcar a blacklist
+  // apagaria a etiqueta existente e não teria onde guardar o motivo.
+  //
+  // O índice de blacklistedAt é PARCIAL (WHERE blacklistedAt IS NOT NULL) e vive
+  // só na migração — o Prisma não expressa índice com WHERE no schema. Mesmo caso
+  // de addresses_one_primary_per_customer.
+  blacklistedAt   DateTime?
+  blacklistReason String?
+  blacklistedById String?
+
   createdBy       User?            @relation("CustomerCreatedBy", fields: [createdById], references: [id])
+  blacklistedBy   User?            @relation("CustomerBlacklistedBy", fields: [blacklistedById], references: [id])
   financialTitles FinancialTitle[]
   negotiations    Negotiation[]
   customerNotes   CustomerNote[]
   payments        Payment[]
+  addresses       Address[]
 
   @@index([cpfCnpj])
   @@index([email])
+  // GIN/trgm pra busca por texto parcial (contains/ILIKE) em
+  // CustomersRepository.buildWhere — sem isso é sequential scan a cada tecla.
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_name_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_email_trgm_idx")
+  @@index([cpfCnpj(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_cpf_cnpj_trgm_idx")
   @@map("customers")
+}
+
+/// Endereço de um cliente. Um cliente pode ter vários (residencial, cobrança,
+/// comercial), com exatamente um marcado como principal.
+///
+/// Antes disso o endereço vivia em 5 campos soltos no próprio Customer, e só cabia
+/// UM. Pior: o formulário tinha "Número" e "Complemento" que não existiam no
+/// schema — eram concatenados dentro de `address` ("Rua X, 123, Apto 4"), então ao
+/// editar voltavam vazios e o número ficava preso no logradouro, sem como separar.
+/// Aqui cada parte tem sua coluna.
+///
+/// Os 5 campos originais em Customer NÃO foram removidos: continuam como espelho
+/// do endereço principal, escrito pelo backend a cada mudança de endereço. Isso
+/// mantém funcionando o filtro por Cidade/Estado, o export e a listagem, que leem
+/// de Customer. São read-model — nunca devem ser editados direto.
+model Address {
+  id         String  @id @default(uuid())
+  customerId String
+  /// Rótulo livre para o operador distinguir os endereços ("Residencial", "Cobrança").
+  label      String?
+  street     String?
+  number     String?
+  complement String?
+  district   String?
+  city       String?
+  state      String?
+  zipCode    String?
+  country    String?
+  /// Exatamente um por cliente. Garantido por índice único parcial na migração
+  /// (o Prisma não expressa unique-com-WHERE no schema).
+  isPrimary  Boolean @default(false)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("addresses")
 }
 
 model CustomerNote {
@@ -347,8 +441,23 @@ model Negotiation {
   // o resultado real da negociação (concluída, cancelada, etc.).
   archivedAt          DateTime?
 
+  // Ausente/null = desconto dentro do limite (max_discount_percent_without_approval
+  // em Settings, ver CreateNegotiationsUseCase), não precisou de aprovação. PENDING
+  // bloqueia geração de cobrança/link de pagamento (ver assertDiscountApproved em
+  // negotiation-rules.ts) até um MANAGER/DEV/ADMIN aprovar ou rejeitar.
+  discountApprovalStatus DiscountApprovalStatus?
+  discountApprovedById   String?
+  discountApprovedAt     DateTime?
+
+  // Campanha selecionada na criação, se houver — quando presente e válida
+  // (dentro do período, ativa), seu maxDiscountPercent substitui o teto global
+  // de Settings na decisão de aprovação automática (ver CreateNegotiationsUseCase).
+  campaignId String?
+
   customer            Customer                 @relation(fields: [customerId], references: [id])
   createdBy           User                     @relation(fields: [createdById], references: [id])
+  discountApprovedBy  User?                    @relation("DiscountApprovedBy", fields: [discountApprovedById], references: [id])
+  campaign            Campaign?                @relation(fields: [campaignId], references: [id])
   coveredInstallments NegotiationInstallment[]
   paymentPlan         PaymentPlanInstallment[]
   paymentLinks        PaymentLink[]
@@ -360,7 +469,31 @@ model Negotiation {
 
   @@index([customerId])
   @@index([status])
+  @@index([discountApprovalStatus])
+  @@index([campaignId])
   @@map("negotiations")
+}
+
+// Condições especiais de renegociação por período — hoje só controla o teto de
+// desconto sem aprovação (maxDiscountPercent), que substitui
+// Settings.max_discount_percent para negociações criadas com essa campanha
+// selecionada, dentro de [startDate, endDate] e com isActive=true.
+model Campaign {
+  id                 String    @id @default(uuid())
+  name               String
+  description        String?
+  startDate          DateTime
+  endDate            DateTime
+  maxDiscountPercent Decimal   @db.Decimal(5, 2)
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+
+  negotiations Negotiation[]
+
+  @@index([startDate, endDate])
+  @@map("campaigns")
 }
 
 // Quais parcelas originais (Installment) uma negociação está renegociando.
@@ -456,32 +589,38 @@ model Payment {
 }
 
 model Charge {
-  id               String         @id @default(uuid())
-  paymentId        String
-  status           ChargeStatus   @default(PENDING)
-  method           ChargeMethod
-  amount           Decimal        @db.Decimal(12, 2)
-  dueDate          DateTime
-  gateway          PaymentGateway @default(MANUAL)
-  externalChargeId String?
-  pixCopyPaste     String?
-  pixQrCode        String?
-  boletoUrl        String?
-  checkoutUrl      String?
-  metadata         Json?
-  // Chave da tentativa lógica (negotiationId+method+amount+dueDate). Não é única:
-  // várias Charges podem compartilhar a mesma chave ao longo do tempo (uma nova
-  // tentativa é permitida quando a anterior com essa chave está CANCELLED/EXPIRED/FAILED).
-  idempotencyKey   String?
+  id                      String         @id @default(uuid())
+  paymentId               String
+  status                  ChargeStatus   @default(PENDING)
+  method                  ChargeMethod
+  amount                  Decimal        @db.Decimal(12, 2)
+  dueDate                 DateTime
+  gateway                 PaymentGateway @default(MANUAL)
+  externalChargeId        String?
+  pixCopyPaste            String?
+  pixQrCode               String?
+  boletoUrl               String?
+  checkoutUrl             String?
+  metadata                Json?
+  // Chave da tentativa lógica (negotiationId+method+amount+dueDate). Não é única
+  // no schema do Prisma (não há suporte a índice único PARCIAL aqui), mas o banco
+  // tem um índice único parcial de verdade (ver migração
+  // 20260724000002_add_partial_unique_idempotency_key): só entre Charges com
+  // status ATIVO (fora de CANCELLED/EXPIRED/FAILED). Isso fecha a corrida onde
+  // duas requisições concorrentes passavam pela checagem de aplicação
+  // (findActiveByIdempotencyKey/findAllActiveByBatchKey) antes de qualquer uma
+  // commitar — e ainda permite reusar a mesma chave numa nova tentativa depois
+  // que a anterior falhou/expirou/foi cancelada (retry legítimo).
+  idempotencyKey          String?
   // Preenchido apenas quando a charge nasceu de um item configurado na
   // negociação (NegotiationChargePlan) — charges criadas fora desse fluxo
   // (ex.: CreateChargeUseCase manual) continuam sem plano associado.
   negotiationChargePlanId String?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
 
-  payment    Payment                 @relation(fields: [paymentId], references: [id])
-  chargePlan NegotiationChargePlan?  @relation(fields: [negotiationChargePlanId], references: [id])
+  payment    Payment                @relation(fields: [paymentId], references: [id])
+  chargePlan NegotiationChargePlan? @relation(fields: [negotiationChargePlanId], references: [id])
   attempts   PaymentAttempt[]
   events     PaymentEvent[]
 
@@ -645,6 +784,38 @@ model SyncLock {
   @@map("sync_locks")
 }
 
+enum BigQueryOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// Fila de saída da devolução TradeScore → BigQuery. Escrever no BigQuery no
+// mesmo request que muda a negociação acoplaria a operação à disponibilidade
+// de um sistema externo — uma indisponibilidade do BigQuery derrubaria o
+// fechamento de acordo. Aqui a mudança só enfileira (mesma transação do
+// domínio) e um job periódico empurra o lote.
+//
+// Uma negociação alterada N vezes entre dois flushes gera N linhas, de
+// propósito: o destino no BigQuery é append-only e a view lê a mais recente,
+// então as intermediárias viram histórico em vez de serem perdidas.
+model BigQueryOutbox {
+  id            String               @id @default(uuid())
+  negotiationId String
+  status        BigQueryOutboxStatus @default(PENDING)
+  // Snapshot do que será enviado, montado no momento do enfileiramento. Não
+  // relê a negociação no flush de propósito: o que se devolve ao BigQuery é o
+  // estado no instante do evento, não o estado atual.
+  payload       Json
+  attempts      Int                  @default(0)
+  lastError     String?
+  createdAt     DateTime             @default(now())
+  sentAt        DateTime?
+
+  @@index([status, createdAt])
+  @@map("bigquery_outbox")
+}
+
 // ─── Suporte / operação (inalterados) ───────────────────────────────────────
 
 model ActivityLog {
@@ -672,6 +843,8 @@ model Notification {
   type      String
   title     String
   message   String
+  // Rota interna de destino ao clicar (ex.: "/negotiations"). Null = sem navegação.
+  link      String?
   read      Boolean   @default(false)
   createdAt DateTime  @default(now())
   deletedAt DateTime?
@@ -699,14 +872,14 @@ model Report {
 }
 
 model PaymentMethod {
-  id                  String          @id @default(uuid())
+  id                  String               @id @default(uuid())
   name                String
-  enabled             Boolean         @default(true)
+  enabled             Boolean              @default(true)
   type                String
   method              String
-  isInstantPayment    Boolean         @default(false)
-  maxInstallments     Int             @default(1)
-  minInstallmentValue Decimal         @default(0) @db.Decimal(10, 2)
+  isInstantPayment    Boolean              @default(false)
+  maxInstallments     Int                  @default(1)
+  minInstallmentValue Decimal              @default(0) @db.Decimal(10, 2)
   // Só relevante quando method="cartao_credito" — decide para qual gateway a
   // cobrança vai quando o operador escolher esta forma de pagamento numa negociação
   // (ver CreateNegotiation.tsx). Nulo = comportamento padrão de sempre (Asaas).
@@ -720,16 +893,16 @@ model PaymentMethod {
   // ver ts-payment legado, tradestars-admin-input.builder.ts). Strings livres, não
   // enums: são rótulos configuráveis pelo próprio operador (contas/categorias
   // contábeis mudam com o tempo, sem exigir migration pra adicionar uma nova).
-  externalAccount      String?
-  externalSubCategory  String?
-  externalTypePayment  String?
+  externalAccount     String?
+  externalSubCategory String?
+  externalTypePayment String?
   // Só installmentDateRule é um enum de verdade — governa como a data de
   // competência/vencimento de cada parcela é calculada pro relatório contábil
   // (varia por gateway — ex.: Cielo recorrente usa uma regra diferente da Asaas).
   installmentDateRule InstallmentDateRule?
   createdById         String?
-  createdAt           DateTime        @default(now())
-  updatedAt           DateTime        @updatedAt
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   @@map("payment_methods")
 }
@@ -748,6 +921,61 @@ model Setting {
   updatedAt DateTime @updatedAt
 
   @@map("settings")
+}
+
+/// Texto do guia de uso (/docs) editado pelo próprio sistema, uma linha por
+/// SEÇÃO editada.
+///
+/// O guia continua nascendo de `docs/_build/guia.template.html`, gerado em
+/// `apps/web/src/features/docs/content/guia.content.ts` — este modelo guarda
+/// apenas as seções que alguém corrigiu pela tela. A página usa a versão salva
+/// quando existe e a gerada quando não existe, seção por seção; assim uma
+/// correção pontual não congela o guia inteiro.
+///
+/// Por que uma tabela própria em vez de `Setting`: a resposta de GET /settings é
+/// carregada inteira pelo app, e o guia tem ~150 KB de conteúdo.
+///
+/// baseVersion registra sobre QUAL versão do guia a edição foi feita. Quando o
+/// arquivo gerado avança de versão, a tela avisa que aquela seção foi editada
+/// sobre uma base antiga — sem isso, uma edição salva mascararia silenciosamente
+/// um bloco novo vindo do template.
+model GuideSectionOverride {
+  id          String @id @default(uuid())
+  /// Âncora da seção. `s1`…`s14` = seção do template corrigida aqui.
+  /// `c1`, `c2`… = seção CRIADA no sistema, que não existe no template. Prefixo
+  /// diferente de propósito: se o template ganhar uma s15 amanhã, ela não colide
+  /// com nada criado pela tela.
+  sectionId   String @unique
+  /// Blocos da seção, no mesmo formato de `guia.types.ts`. Validado em
+  /// guide-content.rules.ts antes de gravar — conteúdo malformado aqui quebraria
+  /// a renderização da página.
+  blocks      Json
+  /// Versão do guia gerado sobre a qual esta edição foi feita (ex.: "1.3").
+  baseVersion String
+
+  /// Só para seção CRIADA no sistema. Numa correção de seção do template estes
+  /// campos ficam nulos: título, número e grupo continuam vindo do gerado, para
+  /// não duplicar a fonte de nada que o template já define.
+  createdInSystem Boolean @default(false)
+  title           String?
+  /// Número exibido no título e no índice (ex.: "15").
+  number          String?
+  /// Nome do grupo do índice em que a seção entra ("Consulta", "Administrar"…).
+  groupName       String?
+  /// Ordem entre as seções criadas do mesmo grupo. As criadas entram sempre
+  /// DEPOIS das que vêm do template, para o guia manter a sequência de leitura
+  /// que o template estabelece.
+  sortOrder       Int?
+
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation("GuideSectionEditedBy", fields: [updatedById], references: [id])
+
+  // Índice PARCIAL (WHERE createdInSystem) — vive só na migração, o Prisma não
+  // expressa índice com WHERE. Mesmo caso do índice de blacklist em Customer.
+  @@map("guide_section_overrides")
 }
 
 model CommissionRule {

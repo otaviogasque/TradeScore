@@ -1,11 +1,23 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
+import { NotificationsService } from '../../notifications/application/notifications.service';
+import { CampaignsRepository } from '../../campaigns/infra/campaigns.repository';
+import { isCampaignApplicable } from '../../campaigns/domain/campaign-rules';
 import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
+import { toSettingsMap } from '../../settings/domain/settings.entity';
+import { calculateDiscount, validateInstallments, validateProposedAmount } from '../domain/negotiation-rules';
+import { resolveMaxDiscountPercent } from '../domain/discount-approval-config';
 
 const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
+
+// Setor responsável por aprovar descontos acima do limite. Casado por ILIKE
+// parcial contra User.department (ver NotificationsService.notifySectorLeads).
+const COLLECTIONS_SECTOR = 'Cobrança';
 
 @Injectable()
 export class CreateNegotiationsUseCase {
@@ -13,6 +25,9 @@ export class CreateNegotiationsUseCase {
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly customersRepository: CustomersRepository,
     private readonly financialTitlesRepository: FinancialTitlesRepository,
+    private readonly settingsRepository: SettingsRepository,
+    private readonly notificationsService: NotificationsService,
+    private readonly campaignsRepository: CampaignsRepository,
   ) {}
 
   async execute(dto: CreateNegotiationDto, createdById: string, userRole: string) {
@@ -20,6 +35,7 @@ export class CreateNegotiationsUseCase {
     if (!customer) {
       throw new NotFoundException(`Cliente com ID ${dto.customerId} não encontrado`);
     }
+    assertCustomerNotBlacklisted(customer, 'registrar negociação');
 
     if (userRole === 'OPERATOR') {
       const active = await this.negotiationsRepository.findActiveByCustomer(dto.customerId) as any;
@@ -57,6 +73,42 @@ export class CreateNegotiationsUseCase {
       throw new ConflictException(`Parcelas já cobertas por outra negociação ativa: ${alreadyCovered.join(', ')}`);
     }
 
+    // originalAmount recalculado aqui (mesma soma que createWithInstallments faz)
+    // porque a decisão de exigir aprovação não pode confiar no discountPercent
+    // que o cliente mandou — só no valor real das parcelas selecionadas.
+    const originalAmount = installments.reduce((sum, i) => sum + Number(i.amount), 0);
+
+    // Mesmas regras que a UI já aplica (NegotiationForm) — replicadas aqui porque
+    // a API pode ser chamada diretamente, sem passar pela validação do front.
+    const plannedInstallments = dto.plannedInstallments ?? 1;
+    const validationErrors = [
+      ...validateProposedAmount(originalAmount, dto.proposedAmount),
+      ...validateInstallments(plannedInstallments, dto.proposedAmount),
+    ];
+    if (validationErrors.length > 0) {
+      throw new BadRequestException(validationErrors.join('; '));
+    }
+
+    const { discountPercent } = calculateDiscount(originalAmount, dto.proposedAmount);
+
+    // Campanha com condição especial: quando informada e válida (dentro do
+    // período, ativa), seu teto substitui o global de Settings — uma campanha
+    // inválida/expirada/inexistente é erro explícito, não fallback silencioso,
+    // pra não aprovar automaticamente um desconto achando que uma campanha
+    // valeu quando na verdade já tinha expirado.
+    let maxDiscountPercent: number;
+    if (dto.campaignId) {
+      const campaign = await this.campaignsRepository.findById(dto.campaignId);
+      if (!campaign || !isCampaignApplicable(campaign)) {
+        throw new BadRequestException('Campanha inválida, expirada ou desativada');
+      }
+      maxDiscountPercent = Number(campaign.maxDiscountPercent);
+    } else {
+      const settings = await this.settingsRepository.findAll();
+      maxDiscountPercent = resolveMaxDiscountPercent(toSettingsMap(settings));
+    }
+    const needsApproval = discountPercent > maxDiscountPercent;
+
     const negotiation = await this.negotiationsRepository.createWithInstallments(
       {
         customerId: dto.customerId,
@@ -65,11 +117,30 @@ export class CreateNegotiationsUseCase {
         proposedAmount: dto.proposedAmount,
         discountAmount: dto.discountAmount,
         discountPercent: dto.discountPercent,
-        plannedInstallments: dto.plannedInstallments ?? 1,
+        plannedInstallments,
         notes: dto.notes,
+        discountApprovalStatus: needsApproval ? 'PENDING' : undefined,
+        campaignId: dto.campaignId,
       },
       installments.map((i) => ({ id: i.id, amount: i.amount, financialTitleId: i.financialTitleId })),
     );
+
+    if (needsApproval) {
+      const title = 'Desconto acima do limite aguardando aprovação';
+      const body = `${customer.name}: desconto de ${discountPercent.toFixed(2)}% acima do limite de ${maxDiscountPercent}%.`;
+      // Pedido de aprovação vai para o LÍDER do setor de Cobrança. Se não houver
+      // líder cadastrado nesse setor, cai no fallback de avisar os gestores/admins
+      // para a aprovação não ficar travada.
+      this.notificationsService
+        .notifySectorLeads('WARNING', title, body, COLLECTIONS_SECTOR, '/negotiations')
+        .then((notified) => {
+          if (notified === 0) {
+            return this.notificationsService.notifyManagers('WARNING', title, body, ['ADMIN', 'MANAGER', 'DEV'], '/negotiations');
+          }
+        })
+        .catch(() => {});
+    }
+
     return toNegotiationResponse(negotiation);
   }
 }

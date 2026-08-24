@@ -58,6 +58,22 @@ export class CustomersRepository {
     return { data, total };
   }
 
+  // Versão "leve" da base completa — pra telas que só precisam de nome/e-mail
+  // pra exibir/buscar (ex.: seletor de cliente numa negociação, nome numa
+  // lista de pagamentos), não do financeiro inteiro de cada cliente. Sem
+  // include de financialTitles/installments: é isso que evita o egress alto
+  // (cada linha aqui pesa uma fração do que pesa em findAllUnpaginated).
+  findAllLite(search?: string, createdById?: string) {
+    return this.prisma.customer.findMany({
+      where: this.buildWhere(search, createdById),
+      // blacklistedAt entra mesmo na versão leve (uma coluna booleana, custo
+      // desprezível): quem consome esta lista exibe cliente em tela, e sinalizar
+      // a marca é sempre mais útil que descobri-la ao levar 422 numa cobrança.
+      select: { id: true, name: true, email: true, phone: true, cpfCnpj: true, blacklistedAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   // Sem paginação, de propósito: usada pela tela de Gestão de Inadimplentes,
   // que faz busca/filtros avançados/paginação inteiramente client-side sobre
   // a base completa (os filtros dependem de status/openAmount derivados, que
@@ -106,12 +122,52 @@ export class CustomersRepository {
     return this.prisma.customer.findFirst({
       where: { id, deletedAt: null },
       include: {
+        blacklistedBy: { select: { id: true, name: true } },
         financialTitles: {
           where: { deletedAt: null },
           include: { installments: { where: { deletedAt: null } } },
         },
       },
     });
+  }
+
+  // Mesma regra de visibilidade do buildWhere usado em findAll — um OPERATOR só
+  // enxerga o cliente se: cadastrou, já negocia com ele, ou o cliente está livre
+  // (sem negociação ativa de ninguém). Evita que um OPERATOR acesse via UUID
+  // direto o detalhe de um cliente que só outro operador está negociando.
+  findByIdScoped(id: string, createdById?: string) {
+    if (!createdById) return this.findById(id);
+    const { AND } = this.buildWhere(undefined, createdById);
+    return this.prisma.customer.findFirst({
+      where: { AND: [{ id }, ...AND] },
+      include: {
+        blacklistedBy: { select: { id: true, name: true } },
+        financialTitles: {
+          where: { deletedAt: null },
+          include: { installments: { where: { deletedAt: null } } },
+        },
+      },
+    });
+  }
+
+  /**
+   * Data da cobrança mais recente emitida para o cliente — qualquer forma de
+   * pagamento, qualquer status, inclusive cancelada: a pergunta que o campo
+   * responde no perfil é "quando foi a última vez que cobramos esta pessoa?", e
+   * uma cobrança cancelada também foi uma cobrança emitida.
+   *
+   * Consulta separada, e não um include em findById: trazer payments->charges
+   * junto do financeiro inteiro do cliente multiplicaria o peso da resposta para
+   * derivar uma data. Vive aqui, no repositório de clientes, porque é projeção de
+   * leitura do cliente — mesmo papel de deriveCustomerSummary.
+   */
+  async findLastChargeAt(customerId: string): Promise<Date | null> {
+    const charge = await this.prisma.charge.findFirst({
+      where: { payment: { customerId } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    return charge?.createdAt ?? null;
   }
 
   create(data: any) {
@@ -143,6 +199,7 @@ export class CustomersRepository {
       where: { id },
       data,
       include: {
+        blacklistedBy: { select: { id: true, name: true } },
         financialTitles: {
           where: { deletedAt: null },
           include: { installments: { where: { deletedAt: null } } },

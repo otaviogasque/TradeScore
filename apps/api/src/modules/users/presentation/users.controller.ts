@@ -1,25 +1,27 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
-import { CreateUsersUseCase } from '../application/create-users.use-case';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Put, Query } from '@nestjs/common';
 import { ListUsersUseCase } from '../application/list-users.use-case';
 import { GetUserUseCase } from '../application/get-user.use-case';
 import { UpdateUserUseCase } from '../application/update-user.use-case';
 import { DeleteUserUseCase } from '../application/delete-user.use-case';
-import { CreateUserDto } from './create-user.dto';
 import { UpdateUserDto } from './update-user.dto';
+import { UpdateUserPermissionsDto } from './update-user-permissions.dto';
+import { UpdateUserPermissionsUseCase } from '../application/update-user-permissions.use-case';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
+import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 
 @Controller('users')
 export class UsersController {
   constructor(
-    private readonly createUsersUseCase: CreateUsersUseCase,
     private readonly listUsersUseCase: ListUsersUseCase,
     private readonly getUserUseCase: GetUserUseCase,
     private readonly updateUserUseCase: UpdateUserUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
+    private readonly updateUserPermissionsUseCase: UpdateUserPermissionsUseCase,
   ) {}
 
   @Get()
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('manage_users')
   list(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -32,21 +34,23 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('manage_users')
   get(@Param('id') id: string) {
     return this.getUserUseCase.execute(id);
   }
 
-  @Post()
-  @Roles('ADMIN', 'DEV', 'MANAGER')
-  create(@Body() dto: CreateUserDto) {
-    return this.createUsersUseCase.execute(dto);
-  }
-
+  // Sem @Roles aqui de propósito — Gestor/Operador editando a própria conta
+  // (ex.: setor TEI restaurando o próprio papel) precisa chegar até o use
+  // case pra passar pela checagem ao vivo no TradeSpot. A autorização real
+  // (DEV/ADMIN têm acesso total; qualquer outro só o próprio papel, só se
+  // for TEI) fica inteira em UpdateUserUseCase.execute().
   @Put(':id')
-  @Roles('ADMIN', 'DEV', 'MANAGER')
-  update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
-    return this.updateUserUseCase.execute(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserDto,
+    @CurrentUser() requester: { id: string; role: string },
+  ) {
+    return this.updateUserUseCase.execute(id, dto, requester);
   }
 
   @Delete(':id')
@@ -54,6 +58,16 @@ export class UsersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
     return this.deleteUserUseCase.execute(id);
+  }
+
+  // Só DEV/ADMIN — exceção por usuário às 6 ações granulares (ver
+  // apps/api/src/modules/users/domain/user-permissions.ts). Gestor/Operador
+  // continuam vendo o efeito (effectivePermissions em toUserResponse), mas
+  // não editam.
+  @Put(':id/permissions')
+  @Roles('ADMIN', 'DEV')
+  updatePermissions(@Param('id') id: string, @Body() dto: UpdateUserPermissionsDto) {
+    return this.updateUserPermissionsUseCase.execute(id, dto);
   }
 }
 

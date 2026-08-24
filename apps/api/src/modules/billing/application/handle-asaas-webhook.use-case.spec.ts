@@ -7,7 +7,7 @@ describe('HandleAsaasWebhookUseCase', () => {
   let useCase: HandleAsaasWebhookUseCase;
 
   beforeEach(() => {
-    process.env.ASAAS_WEBHOOK_TOKEN = 'super-secret-token';
+    process.env.ASAAS_WEBHOOK_TOKEN_SANDBOX = 'super-secret-token';
     chargesRepository = {
       findByExternalChargeId: jest.fn(),
       applyStatusFromGateway: jest.fn(),
@@ -16,15 +16,15 @@ describe('HandleAsaasWebhookUseCase', () => {
   });
 
   afterEach(() => {
-    delete process.env.ASAAS_WEBHOOK_TOKEN;
+    delete process.env.ASAAS_WEBHOOK_TOKEN_SANDBOX;
   });
 
-  it('lança erro se ASAAS_WEBHOOK_TOKEN não estiver configurado', async () => {
-    delete process.env.ASAAS_WEBHOOK_TOKEN;
+  it('lança erro se ASAAS_WEBHOOK_TOKEN_SANDBOX não estiver configurado', async () => {
+    delete process.env.ASAAS_WEBHOOK_TOKEN_SANDBOX;
 
     await expect(
       useCase.execute('qualquer-token', { event: 'PAYMENT_RECEIVED', payment: { id: 'pay_1', status: 'RECEIVED' } }),
-    ).rejects.toThrow('ASAAS_WEBHOOK_TOKEN');
+    ).rejects.toThrow('ASAAS_WEBHOOK_TOKEN_SANDBOX');
   });
 
   it('rejeita quando o token do header não confere', async () => {

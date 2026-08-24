@@ -1,4 +1,4 @@
-import { completeCoveredInstallmentsTx, revertCoveredInstallmentsTx } from './negotiation-installments';
+import { completeCoveredInstallmentsTx, revertCoveredInstallmentsTx, recoverInstallmentsTx } from './negotiation-installments';
 
 function buildTx(overrides: any = {}) {
   return {
@@ -179,5 +179,76 @@ describe('revertCoveredInstallmentsTx', () => {
     await revertCoveredInstallmentsTx(tx as any, 'neg-1');
 
     expect(tx.financialTitle.update).toHaveBeenCalledWith({ where: { id: 'title-1' }, data: { status: 'IN_NEGOTIATION' } });
+  });
+});
+
+describe('recoverInstallmentsTx', () => {
+  it('recobre (RENEGOTIATED) parcelas PENDING/OVERDUE cobertas pela negociação restaurada', async () => {
+    const tx = buildTx({
+      negotiationInstallment: {
+        findMany: jest.fn().mockResolvedValue([{ installmentId: 'inst-1' }, { installmentId: 'inst-2' }]),
+      },
+      installment: {
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce([
+            { id: 'inst-1', amount: 500, status: 'PENDING', financialTitleId: 'title-1' },
+            { id: 'inst-2', amount: 300, status: 'OVERDUE', financialTitleId: 'title-1' },
+          ])
+          .mockResolvedValueOnce([
+            { id: 'inst-1', amount: 500, status: 'RENEGOTIATED', financialTitleId: 'title-1' },
+            { id: 'inst-2', amount: 300, status: 'RENEGOTIATED', financialTitleId: 'title-1' },
+          ]),
+        update: jest.fn(),
+      },
+      financialTitle: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'title-1', status: 'OPEN' }),
+        update: jest.fn(),
+      },
+    });
+
+    await recoverInstallmentsTx(tx as any, 'neg-1');
+
+    expect(tx.installment.update).toHaveBeenCalledWith({ where: { id: 'inst-1' }, data: { status: 'RENEGOTIATED' } });
+    expect(tx.installment.update).toHaveBeenCalledWith({ where: { id: 'inst-2' }, data: { status: 'RENEGOTIATED' } });
+    expect(tx.financialTitle.update).toHaveBeenCalledWith({ where: { id: 'title-1' }, data: { status: 'IN_NEGOTIATION' } });
+  });
+
+  it('não mexe em parcelas já PAID nem em parcelas já cobertas por outra negociação (RENEGOTIATED)', async () => {
+    const tx = buildTx({
+      negotiationInstallment: {
+        findMany: jest.fn().mockResolvedValue([{ installmentId: 'inst-1' }, { installmentId: 'inst-2' }]),
+      },
+      installment: {
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce([
+            { id: 'inst-1', amount: 500, status: 'PAID', financialTitleId: 'title-1' },
+            { id: 'inst-2', amount: 300, status: 'RENEGOTIATED', financialTitleId: 'title-1' },
+          ])
+          .mockResolvedValueOnce([
+            { id: 'inst-1', amount: 500, status: 'PAID', financialTitleId: 'title-1' },
+            { id: 'inst-2', amount: 300, status: 'RENEGOTIATED', financialTitleId: 'title-1' },
+          ]),
+        update: jest.fn(),
+      },
+      financialTitle: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'title-1', status: 'IN_NEGOTIATION' }),
+        update: jest.fn(),
+      },
+    });
+
+    await recoverInstallmentsTx(tx as any, 'neg-1');
+
+    expect(tx.installment.update).not.toHaveBeenCalled();
+  });
+
+  it('não faz nada quando a negociação não cobre nenhuma parcela', async () => {
+    const tx = buildTx();
+
+    await recoverInstallmentsTx(tx as any, 'neg-1');
+
+    expect(tx.installment.update).not.toHaveBeenCalled();
+    expect(tx.financialTitle.update).not.toHaveBeenCalled();
   });
 });

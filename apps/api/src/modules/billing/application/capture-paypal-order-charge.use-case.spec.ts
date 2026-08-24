@@ -19,7 +19,7 @@ describe('CapturePaypalOrderChargeUseCase', () => {
   };
 
   beforeEach(() => {
-    process.env.CHECKOUT_LINK_SECRET = 'a'.repeat(64);
+    process.env.CHECKOUT_LINK_SECRET_SANDBOX = 'a'.repeat(64);
     chargesRepository = {
       findById: jest.fn().mockResolvedValue(pendingCharge),
       applyStatusFromGateway: jest.fn().mockResolvedValue({

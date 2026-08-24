@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthContext } from '@/features/auth/contexts/AuthContext';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { Menu } from 'lucide-react';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -33,7 +34,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (isLoading || !currentUser) return null;
 
     return (
-        <div className="flex h-screen bg-gray-50 overflow-hidden">
+        <div className="flex h-screen bg-[#f5f5f5] overflow-hidden">
             {/* Mobile backdrop */}
             {isMobileSidebarOpen && (
                 <div
@@ -65,9 +66,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 />
             </div>
 
-            <main className="flex-1 overflow-y-auto min-w-0">
-                {children}
-            </main>
+            {/* Sem topbar — sino de notificações flutua sobre o conteúdo, fixo no
+                canto superior direito, presente em todas as telas.
+                top-1 (era top-4): a 16px o sino ficava rente ao botão de ação
+                primária das telas de listagem ("Nova Forma de Pagamento" e
+                companhia), que começa em ~52px do topo. */}
+            <div className="fixed top-1 right-4 z-50">
+                <NotificationBell />
+            </div>
+
+            <div className="flex flex-col flex-1 min-w-0">
+                {/* pt-14 reserva espaço pro botão de menu fixo (top-4 left-4, z-50) no
+                    mobile — sem isso, ele fica sobreposto a qualquer botão/seta que a
+                    página coloque no canto superior esquerdo do próprio conteúdo (ex.:
+                    seta "Voltar" do Detalhe do Cliente), interceptando o clique. */}
+                <main className="flex-1 overflow-y-auto min-w-0 pt-14 lg:pt-0">
+                    {children}
+                </main>
+            </div>
         </div>
     );
 }

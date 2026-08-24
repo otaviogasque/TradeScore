@@ -31,11 +31,14 @@ describe('CreatePaypalSubscriptionChargeUseCase', () => {
   ];
 
   beforeEach(() => {
-    process.env.CHECKOUT_LINK_SECRET = 'a'.repeat(64);
-    process.env.CHECKOUT_PUBLIC_URL = 'https://payment.tradestars.com.br';
+    process.env.CHECKOUT_LINK_SECRET_SANDBOX = 'a'.repeat(64);
+    process.env.CHECKOUT_PUBLIC_URL_SANDBOX = 'https://payment.tradestars.com.br';
 
     negotiationsRepository = { findById: jest.fn().mockResolvedValue(negotiation) };
     chargesRepository = {
+      // Por padrão finge que não existe assinatura anterior — o teste de
+      // idempotência sobrescreve para simular um lote já criado.
+      findAllActiveByBatchKey: jest.fn().mockResolvedValue([]),
       applyStatusFromGateway: jest.fn(),
       linkSubscriptionCharges: jest.fn().mockResolvedValue({
         id: 'charge-1',
@@ -68,6 +71,29 @@ describe('CreatePaypalSubscriptionChargeUseCase', () => {
   it('lança NotFoundException quando a negociação não existe', async () => {
     (negotiationsRepository.findById as jest.Mock).mockResolvedValue(null);
     await expect(useCase.execute(input)).rejects.toThrow(NotFoundException);
+  });
+
+  // Cada rota de gateway é chamável direto, sem passar pelo CreateChargeUseCase —
+  // as duas travas precisam existir em todas, senão a API contorna o que a tela
+  // respeita.
+  it('recusa emitir cobrança para cliente na blacklist, sem persistir nada', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      ...negotiation,
+      customer: { ...(negotiation as any).customer, name: 'Fulano', blacklistedAt: new Date('2026-08-01'), blacklistReason: 'falecimento' },
+    });
+
+    await expect(useCase.execute(input as any)).rejects.toThrow(/blacklist/);
+    expect(paymentsRepository.createWithCharges).not.toHaveBeenCalled();
+  });
+
+  it('recusa emitir cobrança com desconto pendente de aprovação, sem persistir nada', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      ...negotiation,
+      discountApprovalStatus: 'PENDING',
+    });
+
+    await expect(useCase.execute(input as any)).rejects.toThrow(/aguardando aprovação/);
+    expect(paymentsRepository.createWithCharges).not.toHaveBeenCalled();
   });
 
   it('cria uma Charge por ciclo, com vencimento mensal sequencial', async () => {
@@ -123,5 +149,27 @@ describe('CreatePaypalSubscriptionChargeUseCase', () => {
     expect(chargesRepository.applyStatusFromGateway).toHaveBeenCalledWith('charge-2', 'FAILED', expect.anything());
     expect(chargesRepository.applyStatusFromGateway).toHaveBeenCalledWith('charge-3', 'FAILED', expect.anything());
     expect(chargesRepository.linkSubscriptionCharges).not.toHaveBeenCalled();
+  });
+
+  it('grava uma idempotencyKey ÚNICA por charge (prefixo = externalReference, sufixo por índice de ciclo)', async () => {
+    await useCase.execute(input);
+
+    const call = (paymentsRepository.createWithCharges as jest.Mock).mock.calls[0][0];
+    const keys = call.charges.map((c: any) => c.idempotencyKey);
+    // Únicas entre si — permite unique de verdade no banco (ver migração).
+    expect(new Set(keys).size).toBe(keys.length);
+    // Mesmo prefixo (externalReference) — é isso que agrupa o lote na busca por idempotência.
+    const prefixes = new Set(keys.map((k: string) => k.split(':')[0]));
+    expect(prefixes.size).toBe(1);
+  });
+
+  it('não cria uma segunda assinatura (idempotência) quando já existem charges ativas com a mesma chave — evita cobrar o cliente duas vezes por mês', async () => {
+    (chargesRepository.findAllActiveByBatchKey as jest.Mock).mockResolvedValue(createdCharges);
+
+    const result = await useCase.execute(input);
+
+    expect(paymentsRepository.createWithCharges).not.toHaveBeenCalled();
+    expect(paypalSubscriptions.createSubscription).not.toHaveBeenCalled();
+    expect(result.charges).toEqual(createdCharges);
   });
 });

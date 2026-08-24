@@ -6,16 +6,16 @@ describe('AsaasHttpClient', () => {
   let fetchMock: jest.Mock;
 
   beforeEach(() => {
-    process.env.ASAAS_API_KEY = 'test-api-key';
-    process.env.ASAAS_BASE_URL = 'https://sandbox.asaas.com/api/v3';
+    process.env.ASAAS_API_KEY_SANDBOX = 'test-api-key';
+    process.env.ASAAS_BASE_URL_SANDBOX = 'https://sandbox.asaas.com/api/v3';
     fetchMock = jest.fn();
     (global as any).fetch = fetchMock;
     client = new AsaasHttpClient();
   });
 
   afterEach(() => {
-    delete process.env.ASAAS_API_KEY;
-    delete process.env.ASAAS_BASE_URL;
+    delete process.env.ASAAS_API_KEY_SANDBOX;
+    delete process.env.ASAAS_BASE_URL_SANDBOX;
     jest.restoreAllMocks();
   });
 
@@ -27,8 +27,8 @@ describe('AsaasHttpClient', () => {
     };
   }
 
-  it('lança erro se ASAAS_API_KEY/ASAAS_BASE_URL não estiverem configurados', async () => {
-    delete process.env.ASAAS_API_KEY;
+  it('lança erro se ASAAS_API_KEY_SANDBOX/ASAAS_BASE_URL_SANDBOX não estiverem configurados', async () => {
+    delete process.env.ASAAS_API_KEY_SANDBOX;
     await expect(client.request('GET', '/payments/1')).rejects.toThrow(
       'Asaas não configurado',
     );

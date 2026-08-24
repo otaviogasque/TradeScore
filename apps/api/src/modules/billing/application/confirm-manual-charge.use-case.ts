@@ -2,11 +2,14 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { ChargesRepository } from '../infra/charges.repository';
 import { NegotiationChargePlansRepository } from '../infra/negotiation-charge-plans.repository';
 import { ReceiptsRepository } from '../../receipts/infra/receipts.repository';
+import { isManuallyConfirmableCharge } from '../domain/charge-rules';
 
 // Equivalente ao botão "Finalizar" do sistema antigo (ver sale-payment-table-finished.tsx
-// legado): confirma manualmente uma Charge gateway=MANUAL depois que o comprovante
-// (módulo receipts, upload feito na negociação) foi validado por um ADMIN/MANAGER — nunca
-// antes disso, senão a confirmação vira só a palavra de quem clicou, sem nenhuma evidência.
+// legado): confirma manualmente uma Charge gateway=MANUAL — ou uma Cielo recorrente
+// MANUAL (metadata.manual=true, ver CreateCieloRecurringChargeUseCase), que segue a
+// mesma regra mas preserva gateway=CIELO — depois que o comprovante (módulo receipts,
+// upload feito na negociação) foi validado por um ADMIN/MANAGER — nunca antes disso,
+// senão a confirmação vira só a palavra de quem clicou, sem nenhuma evidência.
 @Injectable()
 export class ConfirmManualChargeUseCase {
   constructor(
@@ -20,7 +23,7 @@ export class ConfirmManualChargeUseCase {
     if (!charge) {
       throw new NotFoundException(`Cobrança com ID ${chargeId} não encontrada`);
     }
-    if (charge.gateway !== 'MANUAL') {
+    if (!isManuallyConfirmableCharge(charge)) {
       throw new ConflictException('Esta cobrança não é manual — não pode ser confirmada por este fluxo.');
     }
     if (charge.status !== 'PENDING') {
@@ -35,8 +38,10 @@ export class ConfirmManualChargeUseCase {
       throw new ConflictException('Plano de negociação associado a esta cobrança não foi encontrado.');
     }
 
-    const validatedReceipts = await this.receiptsRepository.findAll(plan.negotiationId, 'validado');
-    if (validatedReceipts.length === 0) {
+    // findAll agora é paginado ({ data, total }); aqui só interessa se existe
+    // ao menos um comprovante validado — o total resolve isso sem baixar linhas.
+    const { total: validatedCount } = await this.receiptsRepository.findAll(plan.negotiationId, 'validado', 1, 1);
+    if (validatedCount === 0) {
       throw new ConflictException(
         'É necessário validar ao menos um comprovante desta negociação antes de confirmar o recebimento manual.',
       );

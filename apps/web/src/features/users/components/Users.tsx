@@ -6,21 +6,44 @@ import { usersService } from '@/features/users/services/users.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { validateUserForm, UserFormErrors } from '@/features/users/schemas/user-schema';
 import { toast } from 'sonner';
-import { canCreateInModule, canEditInModule } from '@/lib/utils/permissions';
+import { canEditInModule } from '@/lib/utils/permissions';
 import { getRoleLabel } from '@/lib/utils/formatters';
-import { Plus, X, ChevronLeft, ChevronRight, Copy, Check, RefreshCw, Shield, Search } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Shield, Search } from 'lucide-react';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { PageShell, PageBar, TableFrame, TableColumn } from '@/components/layout/PageShell';
+
+// Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas para elas
+// alinharem. "E-mail" fica sem width e absorve a sobra.
+const USER_COLUMNS: TableColumn[] = [
+    { label: 'Nome', width: '200px' },
+    { label: 'E-mail' },
+    { label: 'Time', width: '130px' },
+    { label: 'Função', width: '130px' },
+    { label: 'Status', width: '145px' },
+    { label: 'Criado em', width: '120px' },
+    { label: 'Ações', width: '100px', className: 'text-right' },
+];
 
 interface UsersProps {
     currentUser: User;
+    // Chamado quando o DEV edita a PRÓPRIA conta (ex.: trocar de papel pra
+    // testar outro perfil e depois voltar a ser dev) — sem isso, currentUser
+    // (lido do localStorage uma única vez no carregamento da página) fica
+    // desatualizado e telas como esta continuam achando que o usuário ainda
+    // tem o papel antigo até um novo login.
+    onSelfUpdate?: (user: User) => void;
 }
 
-const ROLE_PERMISSIONS: Record<string, string[]> = {
-    admin: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'manage_users', 'view_reports'],
-    dev: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'manage_users', 'view_reports'],
-    gestor: ['create_negotiation', 'generate_links', 'mark_adimplente', 'delete_negotiation', 'view_reports'],
-    operador: ['create_negotiation', 'generate_links', 'view_reports'],
+// Espelha EXATAMENTE apps/api/src/modules/users/domain/user-permissions.ts
+// (DEFAULT_PERMISSIONS) — nunca diverge daqui pra frente, porque agora é o que
+// o backend de fato aplica quando não existe exceção individual pro usuário.
+const DEFAULT_PERMISSIONS: Record<string, Record<string, boolean>> = {
+    admin: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
+    dev: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
+    gestor: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: false, manage_users: true, view_reports: true },
+    operador: { create_negotiation: true, generate_links: true, mark_adimplente: false, delete_negotiation: false, manage_users: false, view_reports: false },
 };
 
 const PERMISSION_LABELS: Record<string, string> = {
@@ -28,47 +51,36 @@ const PERMISSION_LABELS: Record<string, string> = {
     generate_links: 'Gerar Links de Pagamento',
     mark_adimplente: 'Marcar como Adimplente',
     delete_negotiation: 'Excluir Negociação',
-    manage_users: 'Gerenciar Usuários',
+    // Renomeado: essa chave só controla se a pessoa VÊ a lista de usuários —
+    // editar (papel, dados, permissões) é exclusivo de DEV/ADMIN por regra de
+    // negócio, não mais algo que essa exceção individual possa conceder.
+    manage_users: 'Visualizar Usuários',
     view_reports: 'Visualizar Relatórios',
 };
 
-function secureRandom(max: number): number {
-    const array = new Uint32Array(1);
-    crypto.getRandomValues(array);
-    return array[0] % max;
-}
-
-function generateTempPassword(): string {
-    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    const lower = 'abcdefghjkmnpqrstuvwxyz';
-    const digits = '23456789';
-    const symbols = '@#$!';
-    const all = upper + lower + digits + symbols;
-    const pick = (s: string) => s[secureRandom(s.length)];
-    const base = [pick(upper), pick(lower), pick(digits), pick(symbols)];
-    for (let i = 0; i < 6; i++) base.push(pick(all));
-    // Fisher-Yates com fonte segura
-    for (let i = base.length - 1; i > 0; i--) {
-        const j = secureRandom(i + 1);
-        [base[i], base[j]] = [base[j], base[i]];
-    }
-    return base.join('');
-}
-
-const ALLOWED_DEPARTMENTS = ['tei', 'cobrança', 'cobranca'];
+// A tela mostra SOMENTE os setores relevantes ao sistema de cobrança
+// (comparados sem acento/caixa) — nada de papel técnico/gestão fora desses setores.
+//
+// `tei` entrou porque é onde vivem os DEV e ADMIN: sem ele, quem administra o
+// sistema não se via na própria tela de Usuários. Sem isso o filtro deixava
+// passar 2 de 99 (só CEO e Cobrança).
+//
+// ATENÇÃO: 'administrativo' e 'financeiro' não correspondem a nenhum setor
+// existente no banco hoje — ficam na lista à espera desses setores, mas não
+// contribuem com ninguém. Setores fora daqui (Tribo, Perpétuos, Closer, Aldeia,
+// Presencial, Suporte, BI, Eventos, Desativado) seguem ocultos de propósito.
+const normalizeDept = (d?: string) =>
+    (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const ALLOWED_DEPARTMENTS = ['administrativo', 'ceo', 'cobranca', 'financeiro', 'tei'];
 const isVisible = (u: User) =>
-    ALLOWED_DEPARTMENTS.some(d => (u.department ?? '').toLowerCase() === d) ||
-    u.role === 'admin';
+    ALLOWED_DEPARTMENTS.includes(normalizeDept(u.department));
 
-export function Users({ currentUser }: UsersProps) {
+export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [users, setUsersState] = useState<User[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
     const [search, setSearch] = useState('');
     const [showModal, setShowModal] = useState(false);
-    const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
-    const [copied, setCopied] = useState(false);
-    const [isResettingPassword, setIsResettingPassword] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const fetchUsers = (q?: string) => {
@@ -102,85 +114,50 @@ export function Users({ currentUser }: UsersProps) {
     const [formData, setFormData] = useState({
         name: '',
         email: '',
-        password: '',
         role: 'operador' as UserRole,
         department: '',
-        ddi: '+55',
+        // Só dígitos, como no cadastro de inadimplente. Valores antigos gravados
+        // com "+" são normalizados ao abrir a edição (ver handleEdit).
+        ddi: '55',
         phone: '',
         isActive: true,
-        requirePasswordChange: false,
+        permissions: {} as Record<string, boolean>,
+        // string vazia = sem override (usa o percentual padrão do sistema).
+        // Só DEV/ADMIN editam — ver canEditPermissions.
+        commissionRate: '',
     });
+    // Só as chaves que o DEV de fato clicou aqui viram exceção salva — nunca
+    // um diff contra o snapshot de abertura, porque trocar a Função já reseta
+    // formData.permissions inteiro pro padrão do novo papel (ver o onChange de
+    // "Função" abaixo), e isso sozinho não deve gerar override nenhum. Resetado
+    // ao abrir o modal e a cada troca de Função.
+    const [touchedPermissions, setTouchedPermissions] = useState<Set<string>>(new Set());
     const [formErrors, setFormErrors] = useState<UserFormErrors>({});
-
-    const handleCreate = () => {
-        const tempPassword = generateTempPassword();
-        setEditingUser(null);
-        setRevealedPassword(null);
-        setFormData({
-            name: '',
-            email: '',
-            password: tempPassword,
-            role: 'operador',
-            department: '',
-            ddi: '+55',
-            phone: '',
-            isActive: true,
-            requirePasswordChange: false,
-        });
-        setFormErrors({});
-        setShowModal(true);
-    };
 
     const handleEdit = (user: User) => {
         setEditingUser(user);
-        setRevealedPassword(null);
         setFormData({
             name: user.name,
             email: user.email,
-            password: '',
             role: user.role,
             department: user.department || '',
-            ddi: user.ddi || '+55',
+            ddi: (user.ddi || '55').replace(/\D/g, '').slice(0, 3),
             phone: user.phone || '',
             isActive: user.status !== 'INACTIVE',
-            requirePasswordChange: false,
+            permissions: { ...(user.effectivePermissions ?? {}) },
+            commissionRate: user.commissionRate != null ? String(user.commissionRate) : '',
         });
+        setTouchedPermissions(new Set());
         setFormErrors({});
         setShowModal(true);
-    };
-
-    const handleCopyPassword = (pwd: string) => {
-        navigator.clipboard.writeText(pwd).catch(() => {});
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
-
-    const handleResetPassword = async () => {
-        if (!editingUser) return;
-        if (!confirm(`Resetar a senha de ${editingUser.name}? Uma nova senha temporária será gerada.`)) return;
-        const newPassword = generateTempPassword();
-        setIsResettingPassword(true);
-        try {
-            await usersService.update(editingUser.id, { password: newPassword });
-            setRevealedPassword(newPassword);
-            auditService.create({
-                action: 'Resetar Senha',
-                module: 'usuários',
-                entityId: editingUser.id,
-                details: `Senha resetada para: ${editingUser.name}`,
-            });
-        } catch {
-            toast.error('Erro ao resetar senha. Tente novamente.');
-        } finally {
-            setIsResettingPassword(false);
-        }
     };
 
     const handleSubmit = async (e: React.SyntheticEvent) => {
         e.preventDefault();
+        if (!editingUser) return;
 
-        const { isActive, requirePasswordChange, ...stringFields } = formData;
-        const errors = validateUserForm(stringFields as Record<string, string>, !!editingUser);
+        const { isActive, permissions, commissionRate, ...stringFields } = formData;
+        const errors = validateUserForm(stringFields as Record<string, string>);
         if (Object.keys(errors).length > 0) {
             setFormErrors(errors);
             return;
@@ -188,47 +165,49 @@ export function Users({ currentUser }: UsersProps) {
         setFormErrors({});
 
         try {
-            if (editingUser) {
-                const payload: any = {
-                    name: formData.name,
-                    email: formData.email,
-                    role: formData.role,
-                    department: formData.department || undefined,
-                    ddi: formData.ddi || undefined,
-                    phone: formData.phone || undefined,
-                    isActive: formData.isActive,
-                };
-                if (formData.password) payload.password = formData.password;
+            const payload: any = {
+                name: formData.name,
+                email: formData.email,
+                role: formData.role,
+                department: formData.department || undefined,
+                ddi: formData.ddi || undefined,
+                phone: formData.phone || undefined,
+                isActive: formData.isActive,
+            };
 
-                await usersService.update(editingUser.id, payload);
-                auditService.create({
-                    action: 'Editar',
-                    module: 'usuários',
-                    entityId: editingUser.id,
-                    details: `Editado usuário: ${formData.name}`,
-                });
-            } else {
-                const createdPassword = formData.password;
-                const newUser = await usersService.create({
-                    name: formData.name,
-                    email: formData.email,
-                    password: createdPassword,
-                    role: formData.role,
-                    department: formData.department || undefined,
-                    ddi: formData.ddi || undefined,
-                    phone: formData.phone || undefined,
-                });
-                auditService.create({
-                    action: 'Criar',
-                    module: 'usuários',
-                    entityId: newUser.id,
-                    details: `Criado novo usuário: ${newUser.name}`,
-                });
-                fetchUsers(search || undefined);
-                setRevealedPassword(createdPassword);
-                toast.success(`Usuário ${formData.name} criado`);
-                return;
+            // Só DEV/ADMIN editam a taxa individual — outros perfis nem veem o
+            // campo (ver seção "Comissão" abaixo), então nunca mandam essa chave.
+            if (canEditPermissions) {
+                payload.commissionRate = commissionRate.trim() === '' ? null : Number(commissionRate);
             }
+
+            const updatedUser = await usersService.update(editingUser.id, payload);
+
+            // Só DEV/ADMIN editam permissão individual, e só manda as chaves que
+            // de fato foram clicadas — ver touchedPermissions.
+            if (currentUser.role === 'dev' || currentUser.role === 'admin') {
+                const changed = Object.fromEntries(
+                    Object.entries(permissions).filter(([key]) => touchedPermissions.has(key)),
+                );
+                if (Object.keys(changed).length > 0) {
+                    await usersService.updatePermissions(editingUser.id, changed);
+                }
+            }
+
+            // Editando a própria conta (ex.: voltando de "gestor" pra "dev" após
+            // testar outro perfil) — sem isso currentUser.role fica preso ao valor
+            // lido no carregamento da página, e telas guardadas por papel (como as
+            // permissões abaixo) continuam se comportando como se nada tivesse mudado.
+            if (editingUser.id === currentUser.id) {
+                onSelfUpdate?.(updatedUser);
+            }
+
+            auditService.create({
+                action: 'Editar',
+                module: 'usuários',
+                entityId: editingUser.id,
+                details: `Editado usuário: ${formData.name}`,
+            });
 
             fetchUsers(search || undefined);
             toast.success(`Usuário ${formData.name} atualizado`);
@@ -246,50 +225,53 @@ export function Users({ currentUser }: UsersProps) {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const currentItems = users.slice(startIndex, startIndex + itemsPerPage);
 
+    // Contas só nascem no primeiro login via Google/SAML — aqui só se edita
+    // papel/dados/permissões de quem já existe. Só DEV/ADMIN editam a
+    // exceção individual de permissões.
+    const canEditPermissions = currentUser.role === 'dev' || currentUser.role === 'admin';
+
     return (
-        <div className="p-8 bg-gray-50 min-h-screen">
+        <PageShell className="p-8">
             {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-                <div>
-                    <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Usuários</h1>
-                    <p className="text-gray-600">Gestão de equipe e permissões</p>
-                </div>
+            <PageBar className="mb-6">
+                <h1 className="text-black text-heading-xl mb-2">Usuários</h1>
+                <p className="text-text-secondary">Gestão de equipe e permissões</p>
+            </PageBar>
 
-                {canCreateInModule(currentUser.role, 'users') && (
-                    <Button variant="primary" size="md" icon={Plus} onClick={handleCreate}>
-                        Novo Usuário
-                    </Button>
-                )}
-            </div>
+            {/* Busca, contagem e paginação entram como `toolbar` do TableFrame, ou
+                seja, DENTRO do card da tabela. Antes eram dois blocos separados acima
+                dela e, com a tela de altura travada, cada um roubava altura da lista.
+                Esta tela não tem filtros avançados, então não precisa de modal. */}
+            <TableFrame
+                columns={USER_COLUMNS}
+                minWidth="1030px"
+                toolbar={<>
+                    <div className="p-4 relative max-w-sm">
+                        <Search className="absolute left-7 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary pointer-events-none" />
+                        <input
+                            type="text"
+                            placeholder="Buscar por nome, e-mail ou time..."
+                            value={search}
+                            onChange={(e) => handleSearchChange(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2 border-2 border-light-400 rounded-sm bg-white text-body-md text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
+                        />
+                    </div>
 
-            {/* Search */}
-            <div className="mb-4 relative max-w-sm">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                <input
-                    type="text"
-                    placeholder="Buscar por nome, e-mail ou time..."
-                    value={search}
-                    onChange={(e) => handleSearchChange(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
-                />
-            </div>
-
-            {/* Pagination Info and Controls */}
-            <div className="mb-4 flex items-center justify-between">
-                <p className="text-gray-600">
-                    Exibindo <span className="font-semibold text-gray-900">{currentItems.length}</span> de <span className="font-semibold text-gray-900">{total}</span> resultado(s)
+                    <div className="flex items-center justify-between border-t border-light-400 px-4 py-3">
+                <p className="text-text-secondary">
+                    Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de <span className="text-body-md-semi text-text-primary">{total}</span> resultado(s)
                 </p>
 
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <label className="text-gray-600 text-sm">Itens por página:</label>
+                        <label className="text-text-secondary text-body-md">Itens por página:</label>
                         <select
                             value={itemsPerPage}
                             onChange={(e) => {
                                 setItemsPerPage(Number(e.target.value));
                                 setCurrentPage(1);
                             }}
-                            className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                            className="px-3 py-1.5 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >
                             <option value={10}>10</option>
                             <option value={25}>25</option>
@@ -303,7 +285,7 @@ export function Users({ currentUser }: UsersProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                                 disabled={currentPage === 1}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
@@ -324,9 +306,9 @@ export function Users({ currentUser }: UsersProps) {
                                     <button
                                         key={pageNum}
                                         onClick={() => setCurrentPage(pageNum)}
-                                        className={`px-4 py-2 border rounded-md ${currentPage === pageNum
-                                                ? 'bg-[#0066ff] text-white border-[#0066ff]'
-                                                : 'border-gray-300 hover:bg-gray-50 text-gray-700'
+                                        className={`px-4 py-2 border-2 rounded-sm ${currentPage === pageNum
+                                                ? 'bg-black text-white border-black'
+                                                : 'border-light-400 hover:bg-light-200 text-text-primary'
                                             }`}
                                     >
                                         {pageNum}
@@ -337,49 +319,39 @@ export function Users({ currentUser }: UsersProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
                                 disabled={currentPage === totalPages}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronRight className="w-5 h-5" />
                             </button>
                         </div>
                     )}
-                </div>
-            </div>
-
-            {/* Users Table */}
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-                <table className="w-full text-sm">
-                    <thead className="bg-white border-b border-gray-200">
-                        <tr>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Nome</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">E-mail</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Time</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Função</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Status</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Criado em</th>
-                            <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
+                    </div>
+                    </div>
+                </>}
+            >
+                    <tbody className="divide-y divide-light-400">
                         {currentItems.map(user => (
-                            <tr key={user.id} className="hover:bg-gray-50">
-                                <td className="px-6 py-4 text-gray-900">{user.name}</td>
-                                <td className="px-6 py-4 text-gray-900">{user.email}</td>
-                                <td className="px-6 py-4 text-gray-900">{user.department || '-'}</td>
-                                <td className="px-6 py-4 text-gray-900">{getRoleLabel(user.role)}</td>
+                            <tr key={user.id} className="hover:bg-light-200">
+                                <td className="px-6 py-4 text-text-primary">{user.name}</td>
+                                <td className="px-6 py-4 text-text-primary truncate" title={user.email}>{user.email}</td>
+                                <td className="px-6 py-4 text-text-primary">{user.department || '-'}</td>
+                                <td className="px-6 py-4 text-text-primary">{getRoleLabel(user.role)}</td>
                                 <td className="px-6 py-4">
-                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${user.status === 'INACTIVE' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                                    <Badge variant={user.status === 'INACTIVE' ? 'danger' : 'success'}>
                                         {user.status === 'INACTIVE' ? 'Inativo' : 'Ativo'}
-                                    </span>
+                                    </Badge>
                                 </td>
-                                <td className="px-6 py-4 text-gray-500 text-sm">
+                                <td className="px-6 py-4 text-text-secondary text-body-md">
                                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '-'}
                                 </td>
                                 <td className="px-6 py-4">
-                                    {canEditInModule(currentUser.role, 'users') && (
+                                    {/* Mesmo sem manage_users, a própria conta continua editável na
+                                        UI — o back-end é quem decide se a troca de papel vale (só
+                                        segue se for TEI no TradeSpot); aqui só destravamos o botão. */}
+                                    {(canEditInModule(currentUser.role, 'users') || user.id === currentUser.id) && (
                                         <button
                                             onClick={() => handleEdit(user)}
-                                            className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
+                                            className="px-3 py-2 text-brand hover:bg-brand/10 rounded-sm uppercase text-body-md transition-colors"
                                         >
                                             Editar
                                         </button>
@@ -388,19 +360,16 @@ export function Users({ currentUser }: UsersProps) {
                             </tr>
                         ))}
                     </tbody>
-                </table>
-            </div>
+            </TableFrame>
 
-            {/* Create/Edit Modal */}
-            {showModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) { setShowModal(false); setRevealedPassword(null); } }}>
-                    <div className="bg-white rounded-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            {/* Edit Modal */}
+            {showModal && editingUser && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowModal(false); }}>
+                    <div className="bg-white rounded-sm shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
                         <div className="p-8">
-                            <h2 className="text-gray-900 mb-6">
-                                {editingUser ? 'Editar Usuário' : 'Criar novo usuário'}
-                            </h2>
+                            <h2 className="text-text-primary mb-6">Editar Usuário</h2>
 
-                            <form onSubmit={handleSubmit} className="space-y-6">
+                            <form onSubmit={handleSubmit} className="space-y-6" noValidate>
                                 <div className="grid grid-cols-2 gap-4">
                                     <FloatingLabelInput
                                         label="Nome"
@@ -433,7 +402,15 @@ export function Users({ currentUser }: UsersProps) {
                                     <FloatingLabelSelect
                                         label="Função"
                                         value={formData.role}
-                                        onChange={(e) => { setFormData({ ...formData, role: e.target.value as UserRole }); setFormErrors(p => ({ ...p, role: undefined })); }}
+                                        onChange={(e) => {
+                                            const role = e.target.value as UserRole;
+                                            // Troca de Função reseta os checkboxes pro padrão desse papel —
+                                            // uma exceção configurada pro papel antigo não faz sentido
+                                            // continuar aplicada depois de mudar o papel do usuário.
+                                            setFormData({ ...formData, role, permissions: { ...DEFAULT_PERMISSIONS[role] } });
+                                            setTouchedPermissions(new Set());
+                                            setFormErrors(p => ({ ...p, role: undefined }));
+                                        }}
                                         required
                                         error={formErrors.role}
                                     >
@@ -445,18 +422,18 @@ export function Users({ currentUser }: UsersProps) {
                                 </div>
 
                                 <div className="grid grid-cols-3 gap-4">
-                                    <FloatingLabelSelect
+                                    {/* Campo livre, só dígitos — era um select com cinco países
+                                        fixos (+55, +1, +351, +54, +56) num sistema que atende 194.
+                                        Quem estivesse fora dessa lista não tinha opção nenhuma.
+                                        Mesmo tratamento do DDI no cadastro de inadimplente
+                                        (ver CustomerFormModal: replace(/\D/g,'') e 3 dígitos). */}
+                                    <FloatingLabelInput
                                         label="DDI"
+                                        type="text"
                                         value={formData.ddi}
-                                        onChange={(e) => setFormData({ ...formData, ddi: e.target.value })}
-                                        required
-                                    >
-                                        <option value="+55">+55 (Brasil)</option>
-                                        <option value="+1">+1 (EUA/Canadá)</option>
-                                        <option value="+351">+351 (Portugal)</option>
-                                        <option value="+54">+54 (Argentina)</option>
-                                        <option value="+56">+56 (Chile)</option>
-                                    </FloatingLabelSelect>
+                                        onChange={(e) => setFormData({ ...formData, ddi: e.target.value.replace(/\D/g, '').slice(0, 3) })}
+                                        placeholder="55"
+                                    />
 
                                     <div className="col-span-2">
                                         <FloatingLabelInput
@@ -470,18 +447,37 @@ export function Users({ currentUser }: UsersProps) {
                                 </div>
 
                                 {/* Permissions section */}
-                                <div className="border border-gray-200 rounded-lg p-4">
+                                <div className="border border-light-400 rounded-sm p-4">
                                     <div className="flex items-center gap-2 mb-3">
-                                        <Shield className="w-4 h-4 text-gray-500" />
-                                        <span className="text-sm font-medium text-gray-700">Permissões do Perfil</span>
-                                        <span className="text-xs text-gray-400">(definidas pelo perfil selecionado)</span>
+                                        <Shield className="w-4 h-4 text-text-secondary" />
+                                        <span className="text-body-md text-text-primary">Permissões do Perfil</span>
+                                        <span className="text-caption text-text-secondary">
+                                            {canEditPermissions
+                                                ? '(exceção individual — sobrescreve o padrão do perfil)'
+                                                : '(definidas pelo perfil selecionado)'}
+                                        </span>
                                     </div>
                                     <div className="grid grid-cols-2 gap-2">
                                         {Object.entries(PERMISSION_LABELS).map(([key, label]) => {
-                                            const checked = (ROLE_PERMISSIONS[formData.role] ?? []).includes(key);
+                                            // formData.permissions começa (e é resetada a cada troca de
+                                            // Função) igual ao padrão do papel — só passa a divergir se o
+                                            // DEV mexer manualmente num checkbox específico.
+                                            const checked = formData.permissions[key] ?? DEFAULT_PERMISSIONS[formData.role]?.[key] ?? false;
                                             return (
-                                                <label key={key} className="flex items-center gap-2 text-sm text-gray-600 cursor-default">
-                                                    <input type="checkbox" checked={checked} readOnly className="rounded text-[#0066ff] cursor-default" />
+                                                <label
+                                                    key={key}
+                                                    className={`flex items-center gap-2 text-body-md text-text-secondary ${canEditPermissions ? 'cursor-pointer' : 'cursor-default'}`}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={checked}
+                                                        readOnly={!canEditPermissions}
+                                                        onChange={canEditPermissions ? (e) => {
+                                                            setFormData(p => ({ ...p, permissions: { ...p.permissions, [key]: e.target.checked } }));
+                                                            setTouchedPermissions(prev => new Set(prev).add(key));
+                                                        } : undefined}
+                                                        className={`rounded-sm text-brand ${canEditPermissions ? '' : 'cursor-default'}`}
+                                                    />
                                                     {label}
                                                 </label>
                                             );
@@ -489,102 +485,59 @@ export function Users({ currentUser }: UsersProps) {
                                     </div>
                                 </div>
 
+                                {/* Commission rate section — só DEV/ADMIN, mesma checagem do backend */}
+                                {canEditPermissions && (
+                                    <div className="border border-light-400 rounded-sm p-4">
+                                        <FloatingLabelInput
+                                            label="Taxa de comissão individual (%)"
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            step="0.01"
+                                            value={formData.commissionRate}
+                                            onChange={(e) => setFormData({ ...formData, commissionRate: e.target.value })}
+                                            placeholder="Vazio = usa o percentual padrão do sistema"
+                                        />
+                                    </div>
+                                )}
+
                                 {/* Status section */}
-                                <div className="border border-gray-200 rounded-lg p-4 space-y-3">
-                                    <span className="text-sm font-medium text-gray-700">Status</span>
-                                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                                <div className="border border-light-400 rounded-sm p-4 space-y-3">
+                                    <span className="text-body-md text-text-primary">Status</span>
+                                    <label className="flex items-center gap-2 text-body-md text-text-primary cursor-pointer">
                                         <input
                                             type="checkbox"
                                             checked={formData.isActive}
                                             onChange={(e) => setFormData(p => ({ ...p, isActive: e.target.checked }))}
-                                            className="rounded text-[#0066ff]"
+                                            className="rounded-xs text-brand"
                                         />
                                         Usuário Ativo
                                     </label>
-                                    {!editingUser && (
-                                        <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                                            <input
-                                                type="checkbox"
-                                                checked={formData.requirePasswordChange}
-                                                onChange={(e) => setFormData(p => ({ ...p, requirePasswordChange: e.target.checked }))}
-                                                className="rounded text-[#0066ff]"
-                                            />
-                                            Exigir mudança de senha no primeiro login
-                                        </label>
-                                    )}
-                                    {editingUser && (
-                                        <div className="grid grid-cols-2 gap-4 pt-1">
-                                            <div>
-                                                <p className="text-xs text-gray-400">Data de Criação</p>
-                                                <p className="text-sm text-gray-700">{editingUser.createdAt ? new Date(editingUser.createdAt).toLocaleString('pt-BR') : '-'}</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-xs text-gray-400">Última Atualização</p>
-                                                <p className="text-sm text-gray-700">{editingUser.updatedAt ? new Date(editingUser.updatedAt).toLocaleString('pt-BR') : '-'}</p>
-                                            </div>
+                                    <div className="grid grid-cols-2 gap-4 pt-1">
+                                        <div>
+                                            <p className="text-caption text-text-secondary">Data de Criação</p>
+                                            <p className="text-body-md text-text-primary">{editingUser.createdAt ? new Date(editingUser.createdAt).toLocaleString('pt-BR') : '-'}</p>
                                         </div>
-                                    )}
+                                        <div>
+                                            <p className="text-caption text-text-secondary">Última Atualização</p>
+                                            <p className="text-body-md text-text-primary">{editingUser.updatedAt ? new Date(editingUser.updatedAt).toLocaleString('pt-BR') : '-'}</p>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                {!editingUser ? (
-                                    <div>
-                                        <label className="block text-xs text-gray-500 mb-1">
-                                            {revealedPassword ? 'Usuário criado! Senha temporária:' : 'Senha temporária (gerada automaticamente)'}
-                                        </label>
-                                        <div className="flex items-center gap-2 px-4 py-3 border-2 border-green-300 bg-green-50 rounded-md">
-                                            <span className="flex-1 font-mono text-sm text-gray-900 tracking-wider">{revealedPassword ?? formData.password}</span>
-                                            <button type="button" onClick={() => handleCopyPassword(revealedPassword ?? formData.password)} className="p-1 text-gray-500 hover:text-green-600 transition-colors" title="Copiar senha">
-                                                {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
-                                            </button>
-                                            {!revealedPassword && (
-                                                <button type="button" onClick={() => setFormData(p => ({ ...p, password: generateTempPassword() }))} className="p-1 text-gray-500 hover:text-blue-600 transition-colors" title="Gerar nova senha">
-                                                    <RefreshCw className="w-4 h-4" />
-                                                </button>
-                                            )}
-                                        </div>
-                                        <p className="text-xs text-amber-600 mt-1">
-                                            {revealedPassword
-                                                ? 'Copie esta senha agora — ela não será exibida novamente após fechar.'
-                                                : 'Copie esta senha antes de salvar — ela não será exibida novamente após fechar.'}
-                                        </p>
-                                        {formErrors.password && <p className="text-xs text-red-500 mt-1">{formErrors.password}</p>}
-                                    </div>
-                                ) : (
-                                    <div>
-                                        {revealedPassword ? (
-                                            <div>
-                                                <label className="block text-xs text-gray-500 mb-1">Nova senha temporária</label>
-                                                <div className="flex items-center gap-2 px-4 py-3 border-2 border-green-300 bg-green-50 rounded-md">
-                                                    <span className="flex-1 font-mono text-sm text-gray-900 tracking-wider">{revealedPassword}</span>
-                                                    <button type="button" onClick={() => handleCopyPassword(revealedPassword)} className="p-1 text-gray-500 hover:text-green-600 transition-colors" title="Copiar senha">
-                                                        {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
-                                                    </button>
-                                                </div>
-                                                <p className="text-xs text-amber-600 mt-1">Copie esta senha agora — ela não será exibida novamente.</p>
-                                            </div>
-                                        ) : (
-                                            <Button type="button" variant="outline" icon={RefreshCw} onClick={handleResetPassword} disabled={isResettingPassword}>
-                                                {isResettingPassword ? 'Resetando...' : 'Resetar Senha'}
-                                            </Button>
-                                        )}
-                                    </div>
-                                )}
-
                                 <div className="flex gap-3 justify-end pt-4 border-t">
-                                    <Button type="button" variant="outline" icon={X} onClick={() => { setShowModal(false); setRevealedPassword(null); }}>
-                                        {revealedPassword ? 'Fechar' : 'Cancelar'}
+                                    <Button type="button" variant="outline" icon={X} onClick={() => setShowModal(false)}>
+                                        Cancelar
                                     </Button>
-                                    {(!revealedPassword || !!editingUser) && (
-                                        <Button type="submit" variant="primary" icon={Plus}>
-                                            {editingUser ? 'Salvar' : 'Criar'}
-                                        </Button>
-                                    )}
+                                    <Button type="submit" variant="primary">
+                                        Salvar
+                                    </Button>
                                 </div>
                             </form>
                         </div>
                     </div>
                 </div>
             )}
-        </div>
+        </PageShell>
     );
 }

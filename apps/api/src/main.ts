@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { WinstonModule } from 'nest-winston';
@@ -22,12 +23,13 @@ const logger = WinstonModule.createLogger({
 // Credentials: true é obrigatório para que o browser envie cookies HTTP-Only cross-origin.
 // Em produção os domínios devem usar HTTPS (requisito de sameSite: 'none').
 function getAllowedOrigins(): string[] {
-  const fromEnv = process.env.FRONTEND_URL;
+  const fromEnv = process.env.FRONTEND_URL_SANDBOX;
   if (fromEnv) return fromEnv.split(',').map((o) => o.trim());
   // Fallback inclui URLs de produção conhecidas e localhost para desenvolvimento
   return [
     'https://trade-score-web.vercel.app',
     'https://trade-score.vercel.app',
+    'https://trade-score-web-git-dev-di05-9695s-projects.vercel.app',
     'https://payment.tradestars.com.br',
     'http://localhost:3000',
     'http://localhost:6767',
@@ -41,7 +43,7 @@ function getAllowedOrigins(): string[] {
 // travar a aplicação inteira por causa de uma integração de webhook seria pior que
 // o problema original (quebraria ambientes de dev sem essas chaves configuradas).
 function warnAboutMissingWebhookSecrets(): void {
-  const required = ['ASAAS_WEBHOOK_TOKEN', 'PAYPAL_WEBHOOK_ID'];
+  const required = ['ASAAS_WEBHOOK_TOKEN_SANDBOX', 'PAYPAL_WEBHOOK_ID'];
   const missing = required.filter((key) => !process.env[key]);
   if (missing.length > 0) {
     logger.warn(
@@ -50,7 +52,29 @@ function warnAboutMissingWebhookSecrets(): void {
   }
 }
 
+// Diagnóstico temporário — loga só host/porta/usuário/nome do banco (nunca a
+// senha) das duas connection strings que o processo realmente enxerga em
+// runtime. Existe só pra confirmar se a Vercel está de fato injetando o valor
+// esperado; remover depois de resolvido o problema de conexão do ambiente dev.
+function logRedactedDbTarget(varName: string): void {
+  const raw = process.env[varName];
+  if (!raw) {
+    logger.warn(`[DIAG] ${varName} não está definida`);
+    return;
+  }
+  try {
+    const url = new URL(raw);
+    logger.warn(
+      `[DIAG] ${varName} -> host=${url.hostname} port=${url.port} user=${url.username} db=${url.pathname} passwordLength=${url.password.length}`,
+    );
+  } catch (err) {
+    logger.warn(`[DIAG] ${varName} não é uma URL parseável: ${(err as Error).message}`);
+  }
+}
+
 async function bootstrap() {
+  logRedactedDbTarget('DATABASE_URL_SANDBOX');
+  logRedactedDbTarget('DIRECT_URL_SANDBOX');
   warnAboutMissingWebhookSecrets();
   const app = await NestFactory.create(AppModule, { logger });
 

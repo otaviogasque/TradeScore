@@ -21,7 +21,16 @@ export class ListCustomersUseCase {
     return resolveLateFeeConfig(toSettingsMap(settings));
   }
 
-  async execute(search?: string, createdById?: string, page = 1, limit = 25, all = false) {
+  async execute(search?: string, createdById?: string, page = 1, limit = 25, all = false, light = false) {
+    if (all && light) {
+      // Sem financeiro nenhum — não precisa de lateFeeConfig nem de
+      // deriveCustomerSummary, só a base crua já é a resposta.
+      return this.cache.getOrSet(`customers-lite:${search ?? ''}:${createdById ?? 'all'}`, ALL_CACHE_TTL_MS, async () => {
+        const data = await this.customersRepository.findAllLite(search, createdById);
+        return { data, total: data.length, page: 1, limit: data.length, totalPages: 1 };
+      });
+    }
+
     if (all) {
       // A tela de Gestão de Inadimplentes precisa da base inteira (busca/filtros
       // avançados/paginação são client-side) — cacheado porque essa consulta

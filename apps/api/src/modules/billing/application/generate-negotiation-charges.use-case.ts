@@ -2,6 +2,8 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { ChargeMethod, PaymentGateway, Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import { NegotiationChargePlansRepository } from '../infra/negotiation-charge-plans.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
@@ -32,6 +34,14 @@ interface NegotiationChargePlanItemInput {
   // cobranças reais, uma por ciclo mensal, cobradas automaticamente via token —
   // ver CreateCieloRecurringChargeUseCase). Ignorado por qualquer outra combinação.
   recurring?: boolean;
+  // Só relevante quando method=CREDIT_CARD + gateway=CIELO + recurring=true — decide
+  // entre recorrente automático (ausente/false — cartão tokenizado no 1º ciclo,
+  // cobrado sozinho pelo scheduler) e recorrente manual (true — mesmas N cobranças
+  // mensais, mas sem link/tokenização; cada ciclo exige comprovante validado e
+  // confirmação manual do operador, como o gateway=MANUAL — ver
+  // generateCieloRecurringCharge/ConfirmManualChargeUseCase). Ignorado nas demais
+  // combinações.
+  manual?: boolean;
   // Só relevante quando method=CREDIT_CARD + gateway=PAYPAL — ausente preserva o
   // comportamento atual (BRL). Ignorado por qualquer outra combinação.
   currency?: PaypalCurrency;
@@ -60,6 +70,10 @@ export class GenerateNegotiationChargesUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${negotiationId} não encontrada`);
     }
+    assertDiscountApproved(negotiation);
+    // Antes do laço, de propósito: barrar aqui evita emitir metade dos itens do
+    // plano e falhar no meio, deixando cobrança órfã para um cliente bloqueado.
+    assertCustomerNotBlacklisted((negotiation as any).customer, 'gerar cobranças');
 
     const results = [];
 
@@ -117,6 +131,20 @@ export class GenerateNegotiationChargesUseCase {
     item: NegotiationChargePlanItemInput,
     planId: string,
   ) {
+    // Sem idempotencyKey, um duplo clique em "Gerar Links de Pagamento" criava
+    // Payment/Charges MANUAL duplicados a cada chamada (diferente de PIX/Boleto/
+    // Cartão, que já checavam antes de criar) — mesmo padrão usado em
+    // CreatePixChargeUseCase, adaptado pro lote de N parcelas.
+    const batchKey = createHash('sha256')
+      .update(`${negotiation.id}:MANUAL:${item.method}:${item.totalValue}:${item.installments}:${item.firstDueDate}`)
+      .digest('hex');
+
+    const existingCharges = await this.chargesRepository.findAllActiveByBatchKey(batchKey);
+    if (existingCharges.length > 0) {
+      const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
+      return { plan: generated, charges: existingCharges };
+    }
+
     const installmentAmount = Math.round((item.totalValue / item.installments) * 100) / 100;
     const firstDueDate = new Date(item.firstDueDate);
     const chargesInput = Array.from({ length: item.installments }, (_, i) => {
@@ -131,6 +159,9 @@ export class GenerateNegotiationChargesUseCase {
         dueDate,
         gateway: 'MANUAL' as const,
         negotiationChargePlanId: planId,
+        // Único por Charge (índice do ciclo) — permite unique de verdade no
+        // banco (ver migração) sem colidir entre as N parcelas do mesmo lote.
+        idempotencyKey: `${batchKey}:${i}`,
       };
     });
 
@@ -166,6 +197,8 @@ export class GenerateNegotiationChargesUseCase {
   // CreateCieloRecurringChargeUseCase). Diferente de generatePendingCieloCharge
   // (parcelado, uma única Charge): aqui não faz linkToPlan porque as N Charges já
   // nascem vinculadas ao plano na criação, mesmo padrão do PayPal Subscriptions.
+  // item.manual decide automático (token + scheduler) vs. manual (comprovante +
+  // confirmação do operador, gateway continua CIELO).
   private async generateCieloRecurringCharge(
     negotiation: { id: string; customerId: string },
     item: NegotiationChargePlanItemInput,
@@ -177,6 +210,7 @@ export class GenerateNegotiationChargesUseCase {
       installments: item.installments,
       firstDueDate: item.firstDueDate,
       negotiationChargePlanId: planId,
+      manual: item.manual,
     });
 
     const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');

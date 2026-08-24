@@ -24,13 +24,13 @@ export class PaypalHttpClient {
   private cachedToken: CachedToken | null = null;
 
   private getConfig(): { clientId: string; clientSecret: string; baseUrl: string } {
-    const clientId = process.env.PAYPAL_CLIENT_ID;
-    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
-    const baseUrl = process.env.PAYPAL_BASE_URL;
+    const clientId = process.env.PAYPAL_CLIENT_ID_SANDBOX;
+    const clientSecret = process.env.PAYPAL_CLIENT_SECRET_SANDBOX;
+    const baseUrl = process.env.PAYPAL_BASE_URL_SANDBOX;
 
     if (!clientId || !clientSecret || !baseUrl) {
       throw new Error(
-        'PayPal não configurado — defina PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET e PAYPAL_BASE_URL.',
+        'PayPal não configurado — defina PAYPAL_CLIENT_ID_SANDBOX, PAYPAL_CLIENT_SECRET_SANDBOX e PAYPAL_BASE_URL_SANDBOX.',
       );
     }
 

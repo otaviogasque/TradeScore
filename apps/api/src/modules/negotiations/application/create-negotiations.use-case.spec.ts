@@ -1,8 +1,11 @@
-import { NotFoundException, ConflictException } from '@nestjs/common';
+import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { CreateNegotiationsUseCase } from './create-negotiations.use-case';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
+import { SettingsRepository } from '../../settings/infra/settings.repository';
+import { NotificationsService } from '../../notifications/application/notifications.service';
+import { CampaignsRepository } from '../../campaigns/infra/campaigns.repository';
 
 const mockCustomer = { id: 'cst-001', name: 'João Silva' };
 
@@ -43,6 +46,25 @@ const mockFinancialTitlesRepo: Partial<FinancialTitlesRepository> = {
   findInstallmentsByIds: jest.fn().mockResolvedValue(mockInstallments),
 };
 
+const mockSettingsRepo: Partial<SettingsRepository> = {
+  findAll: jest.fn().mockResolvedValue([]),
+};
+
+const mockNotificationsService: Partial<NotificationsService> = {
+  // Por padrão finge que existe 1 líder de Cobrança notificado — o teste de
+  // fallback sobrescreve para 0.
+  notifySectorLeads: jest.fn().mockResolvedValue(1),
+  notifyManagers: jest.fn().mockResolvedValue(undefined),
+};
+
+const mockCampaignsRepo: Partial<CampaignsRepository> = {
+  findById: jest.fn().mockResolvedValue(null),
+};
+
+// A notificação é fire-and-forget (não é await no use case) — flush de microtasks
+// para o encadeamento .then(fallback) rodar antes das asserções.
+const flushMicrotasks = () => new Promise((resolve) => setImmediate(resolve));
+
 describe('CreateNegotiationsUseCase', () => {
   let useCase: CreateNegotiationsUseCase;
 
@@ -58,10 +80,14 @@ describe('CreateNegotiationsUseCase', () => {
     (mockFinancialTitlesRepo.findInstallmentsByIds as jest.Mock).mockResolvedValue(mockInstallments);
     (mockRepo.findActiveNegotiationInstallmentIds as jest.Mock).mockResolvedValue([]);
     (mockRepo.findActiveByCustomer as jest.Mock).mockResolvedValue(null);
+    (mockSettingsRepo.findAll as jest.Mock).mockResolvedValue([]);
     useCase = new CreateNegotiationsUseCase(
       mockRepo as NegotiationsRepository,
       mockCustomersRepo as CustomersRepository,
       mockFinancialTitlesRepo as FinancialTitlesRepository,
+      mockSettingsRepo as SettingsRepository,
+      mockNotificationsService as NotificationsService,
+      mockCampaignsRepo as CampaignsRepository,
     );
   });
 
@@ -77,6 +103,21 @@ describe('CreateNegotiationsUseCase', () => {
     );
     expect(result.status).toBe('pendente');
     expect(result.proposedAmount).toBe(1200);
+  });
+
+  it('recusa registrar negociação para cliente na blacklist, antes de tocar nas parcelas', async () => {
+    (mockCustomersRepo.findById as jest.Mock).mockResolvedValue({
+      ...mockCustomer,
+      blacklistedAt: new Date('2026-08-01'),
+      blacklistReason: 'ação judicial em curso',
+    });
+
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN'))
+      .rejects.toThrow(/blacklist/);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    // A guarda vem antes de resolver as parcelas — nada de trabalho à toa nem de
+    // erro sobre parcela quando o problema real é o cliente estar bloqueado.
+    expect(mockFinancialTitlesRepo.findInstallmentsByIds).not.toHaveBeenCalled();
   });
 
   it('converte status frontend para Prisma ao persistir', async () => {
@@ -146,5 +187,172 @@ describe('CreateNegotiationsUseCase', () => {
 
     await expect(useCase.execute(baseDto as any, 'usr-001', 'ADMIN')).rejects.toThrow(ConflictException);
     expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+  });
+
+  describe('validação de valor proposto e parcelas', () => {
+    it('lança BadRequestException quando proposedAmount excede 110% do originalAmount', async () => {
+      // originalAmount = 1500; 110% = 1650.
+      await expect(
+        useCase.execute({ ...baseDto, proposedAmount: 1700 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
+
+    it('lança BadRequestException quando proposedAmount é zero ou negativo', async () => {
+      await expect(
+        useCase.execute({ ...baseDto, proposedAmount: 0 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
+
+    it('lança BadRequestException quando plannedInstallments excede 60', async () => {
+      await expect(
+        useCase.execute({ ...baseDto, plannedInstallments: 61 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
+
+    it('lança BadRequestException quando o valor por parcela fica abaixo de R$ 10,00', async () => {
+      await expect(
+        useCase.execute({ ...baseDto, proposedAmount: 100, plannedInstallments: 20 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('aprovação de desconto acima do limite', () => {
+    // originalAmount = 1000 + 500 = 1500; proposedAmount = 1200 => desconto de 20%.
+    it('marca discountApprovalStatus=PENDING e notifica o líder do setor de Cobrança quando o desconto excede o teto padrão (15%)', async () => {
+      await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
+      await flushMicrotasks();
+
+      expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ discountApprovalStatus: 'PENDING' }),
+        expect.anything(),
+      );
+      expect(mockNotificationsService.notifySectorLeads).toHaveBeenCalledWith(
+        'WARNING',
+        expect.any(String),
+        expect.any(String),
+        'Cobrança',
+        '/negotiations',
+      );
+      // Havendo líder de Cobrança, não cai no fallback de gestores.
+      expect(mockNotificationsService.notifyManagers).not.toHaveBeenCalled();
+    });
+
+    it('cai no fallback e notifica os gestores quando o setor de Cobrança não tem líder', async () => {
+      (mockNotificationsService.notifySectorLeads as jest.Mock).mockResolvedValueOnce(0);
+
+      await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
+      await flushMicrotasks();
+
+      expect(mockNotificationsService.notifySectorLeads).toHaveBeenCalledWith(
+        'WARNING',
+        expect.any(String),
+        expect.any(String),
+        'Cobrança',
+        '/negotiations',
+      );
+      expect(mockNotificationsService.notifyManagers).toHaveBeenCalledWith(
+        'WARNING',
+        expect.any(String),
+        expect.any(String),
+        ['ADMIN', 'MANAGER', 'DEV'],
+        '/negotiations',
+      );
+    });
+
+    it('não marca aprovação nem notifica quando o desconto está dentro do teto configurado em Settings', async () => {
+      (mockSettingsRepo.findAll as jest.Mock).mockResolvedValue([
+        { key: 'max_discount_percent', value: '25' },
+      ]);
+
+      await useCase.execute(baseDto as any, 'usr-001', 'ADMIN');
+      await flushMicrotasks();
+
+      expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ discountApprovalStatus: undefined }),
+        expect.anything(),
+      );
+      expect(mockNotificationsService.notifySectorLeads).not.toHaveBeenCalled();
+      expect(mockNotificationsService.notifyManagers).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('campanha com condição especial de desconto', () => {
+    // originalAmount = 1500; proposedAmount = 1200 => desconto de 20%.
+    const dtoWithCampaign = { ...baseDto, campaignId: 'camp-001' };
+
+    it('usa o teto da campanha (mais permissivo) em vez do teto de Settings, ignorando Settings', async () => {
+      (mockCampaignsRepo.findById as jest.Mock).mockResolvedValue({
+        id: 'camp-001',
+        maxDiscountPercent: '25.00',
+        isActive: true,
+        deletedAt: null,
+        startDate: new Date(Date.now() - 86400000),
+        endDate: new Date(Date.now() + 86400000),
+      });
+
+      await useCase.execute(dtoWithCampaign as any, 'usr-001', 'ADMIN');
+      await flushMicrotasks();
+
+      expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ discountApprovalStatus: undefined, campaignId: 'camp-001' }),
+        expect.anything(),
+      );
+      expect(mockSettingsRepo.findAll).not.toHaveBeenCalled();
+    });
+
+    it('marca PENDING quando o desconto excede o teto da campanha (mais restritivo que o padrão)', async () => {
+      (mockCampaignsRepo.findById as jest.Mock).mockResolvedValue({
+        id: 'camp-001',
+        maxDiscountPercent: '5.00',
+        isActive: true,
+        deletedAt: null,
+        startDate: new Date(Date.now() - 86400000),
+        endDate: new Date(Date.now() + 86400000),
+      });
+
+      await useCase.execute(dtoWithCampaign as any, 'usr-001', 'ADMIN');
+      await flushMicrotasks();
+
+      expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ discountApprovalStatus: 'PENDING' }),
+        expect.anything(),
+      );
+    });
+
+    it('lança BadRequestException quando a campanha não existe', async () => {
+      (mockCampaignsRepo.findById as jest.Mock).mockResolvedValue(null);
+
+      await expect(useCase.execute(dtoWithCampaign as any, 'usr-001', 'ADMIN')).rejects.toThrow(BadRequestException);
+    });
+
+    it('lança BadRequestException quando a campanha já expirou', async () => {
+      (mockCampaignsRepo.findById as jest.Mock).mockResolvedValue({
+        id: 'camp-001',
+        maxDiscountPercent: '25.00',
+        isActive: true,
+        deletedAt: null,
+        startDate: new Date(Date.now() - 2 * 86400000),
+        endDate: new Date(Date.now() - 86400000),
+      });
+
+      await expect(useCase.execute(dtoWithCampaign as any, 'usr-001', 'ADMIN')).rejects.toThrow(BadRequestException);
+    });
+
+    it('lança BadRequestException quando a campanha está desativada', async () => {
+      (mockCampaignsRepo.findById as jest.Mock).mockResolvedValue({
+        id: 'camp-001',
+        maxDiscountPercent: '25.00',
+        isActive: false,
+        deletedAt: null,
+        startDate: new Date(Date.now() - 86400000),
+        endDate: new Date(Date.now() + 86400000),
+      });
+
+      await expect(useCase.execute(dtoWithCampaign as any, 'usr-001', 'ADMIN')).rejects.toThrow(BadRequestException);
+    });
   });
 });

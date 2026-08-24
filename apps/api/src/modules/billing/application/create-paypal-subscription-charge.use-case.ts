@@ -2,6 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { PaypalSubscriptionsAdapter } from '../infra/paypal-subscriptions.adapter';
@@ -39,11 +41,20 @@ export class CreatePaypalSubscriptionChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${input.negotiationId} não encontrada`);
     }
+    assertDiscountApproved(negotiation);
+    assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     const installmentAmount = Math.round((input.totalValue / input.installments) * 100) / 100;
     const externalReference = createHash('sha256')
       .update(`${input.negotiationId}:PAYPAL_SUBSCRIPTION:${input.totalValue}:${input.installments}:${input.firstDueDate}`)
       .digest('hex');
+
+    // O hash já era enviado ao PayPal como externalReference, mas nunca era
+    // gravado/checado como idempotencyKey local — um duplo clique em "Gerar
+    // Links de Pagamento" criava uma segunda assinatura real, cobrando o
+    // cliente duas vezes por mês. Reaproveita o mesmo hash como idempotencyKey.
+    const existingCharges = await this.chargesRepository.findAllActiveByBatchKey(externalReference);
+    if (existingCharges.length > 0) return { charges: existingCharges };
 
     // Usa getUTC*/Date.UTC, não getMonth/setMonth (baseados no fuso LOCAL do
     // processo) — misturar os dois faria a data de vencimento variar um dia pra
@@ -62,6 +73,9 @@ export class CreatePaypalSubscriptionChargeUseCase {
         gateway: 'PAYPAL' as const,
         metadata: { cycleIndex: i + 1, totalCycles: input.installments } as Prisma.InputJsonValue,
         negotiationChargePlanId: input.negotiationChargePlanId,
+        // Único por Charge (índice do ciclo) — permite unique de verdade no
+        // banco (ver migração) sem colidir entre os N ciclos do mesmo lote.
+        idempotencyKey: `${externalReference}:${i}`,
       };
     });
 
@@ -75,7 +89,7 @@ export class CreatePaypalSubscriptionChargeUseCase {
     });
 
     const { token } = generateCheckoutLinkToken(charges[0].id);
-    const baseUrl = process.env.CHECKOUT_PUBLIC_URL ?? 'http://localhost:3002';
+    const baseUrl = process.env.CHECKOUT_PUBLIC_URL_SANDBOX ?? 'http://localhost:3002';
 
     let result;
     try {

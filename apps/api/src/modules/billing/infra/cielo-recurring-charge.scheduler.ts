@@ -23,7 +23,7 @@ export class CieloRecurringChargeScheduler {
     try {
       const result = await this.processCieloRecurringChargesUseCase.execute();
       this.logger.log(
-        `Recorrência Cielo: ${result.processed} ciclo(s) processado(s), ${result.succeeded} confirmado(s), ${result.failed} falhado(s).`,
+        `Recorrência Cielo: ${result.processed} ciclo(s) processado(s), ${result.succeeded} confirmado(s), ${result.skipped} suspenso(s) por blacklist, ${result.failed} falhado(s).`,
       );
     } catch (error: any) {
       this.logger.error(`Recorrência Cielo diária falhou: ${error?.message}`, error?.stack);

@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { DeleteUserUseCase } from './delete-user.use-case';
 import { UsersRepository } from '../infra/users.repository';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 const mockExisting = {
   id: 'usr-001',
@@ -20,7 +21,7 @@ describe('DeleteUserUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new DeleteUserUseCase(mockRepo as UsersRepository);
+    useCase = new DeleteUserUseCase(mockRepo as UsersRepository, new TtlCacheService());
     (mockRepo.findById as jest.Mock).mockResolvedValue(mockExisting);
   });
 

@@ -10,9 +10,12 @@ import { ListCustomerNotesUseCase } from './application/list-customer-notes.use-
 import { DeleteCustomerNoteUseCase } from './application/delete-customer-note.use-case';
 import { ImportCustomersUseCase } from './application/import-customers.use-case';
 import { CustomersRepository } from './infra/customers.repository';
+import { AddressesRepository } from './infra/addresses.repository';
+import { ManageAddressesUseCase } from './application/manage-addresses.use-case';
 import { CustomerImportRepository } from './infra/customer-import.repository';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SettingsModule } from '../settings/settings.module';
+import { SetCustomerBlacklistUseCase } from './application/set-customer-blacklist.use-case';
 
 @Module({
   imports: [NotificationsModule, SettingsModule],
@@ -28,7 +31,10 @@ import { SettingsModule } from '../settings/settings.module';
     ListCustomerNotesUseCase,
     DeleteCustomerNoteUseCase,
     CustomersRepository,
+    AddressesRepository,
+    ManageAddressesUseCase,
     CustomerImportRepository,
+    SetCustomerBlacklistUseCase,
   ],
   exports: [CustomersRepository],
 })

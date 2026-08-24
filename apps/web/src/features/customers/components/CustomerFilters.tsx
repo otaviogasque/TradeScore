@@ -1,40 +1,29 @@
 'use client';
 
 import { Filter, FilterX } from 'lucide-react';
+import { IconButton } from '@/components/ui/IconButton';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { COUNTRIES } from '@/lib/constants/countries';
+import { FloatingLabelSelect, FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { MultiSelect } from '@/components/ui/MultiSelect';
+import { Modal, ModalFooter } from '@/components/ui/Modal';
 
-const TAGS = ['A pagar', 'Recente', 'Blacklist'];
-const COUNTRIES = [
-    'Brasil',
-    'Afeganistão', 'África do Sul', 'Albânia', 'Alemanha', 'Andorra', 'Angola', 'Antígua e Barbuda',
-    'Arábia Saudita', 'Argélia', 'Argentina', 'Armênia', 'Austrália', 'Áustria', 'Azerbaijão',
-    'Bahamas', 'Bangladesh', 'Barbados', 'Barein', 'Bélgica', 'Belize', 'Benin', 'Bielorrússia',
-    'Bolívia', 'Bósnia e Herzegovina', 'Botsuana', 'Brunei', 'Bulgária', 'Burquina Fasso',
-    'Burundi', 'Butão', 'Cabo Verde', 'Camarões', 'Camboja', 'Canadá', 'Catar', 'Cazaquistão',
-    'Chade', 'Chile', 'China', 'Chipre', 'Colômbia', 'Comores', 'Congo', 'Coreia do Norte',
-    'Coreia do Sul', 'Costa do Marfim', 'Costa Rica', 'Croácia', 'Cuba', 'Dinamarca', 'Djibuti',
-    'Dominica', 'Egito', 'El Salvador', 'Emirados Árabes Unidos', 'Equador', 'Eritreia', 'Eslováquia',
-    'Eslovênia', 'Espanha', 'Estados Unidos', 'Estônia', 'Etiópia', 'Fiji', 'Filipinas', 'Finlândia',
-    'França', 'Gabão', 'Gâmbia', 'Gana', 'Geórgia', 'Granada', 'Grécia', 'Guatemala', 'Guiana',
-    'Guiné', 'Guiné-Bissau', 'Guiné Equatorial', 'Haiti', 'Honduras', 'Hungria', 'Iêmen', 'Índia',
-    'Indonésia', 'Irã', 'Iraque', 'Irlanda', 'Islândia', 'Israel', 'Itália', 'Jamaica', 'Japão',
-    'Jordânia', 'Kênia', 'Kiribati', 'Kosovo', 'Kuwait', 'Laos', 'Lesoto', 'Letônia', 'Líbano',
-    'Libéria', 'Líbia', 'Liechtenstein', 'Lituânia', 'Luxemburgo', 'Macedônia do Norte', 'Madagascar',
-    'Malásia', 'Malawi', 'Maldivas', 'Mali', 'Malta', 'Marrocos', 'Maurício', 'Mauritânia', 'México',
-    'Micronésia', 'Moçambique', 'Moldávia', 'Mônaco', 'Mongólia', 'Montenegro', 'Myanmar', 'Namíbia',
-    'Nauru', 'Nepal', 'Nicarágua', 'Níger', 'Nigéria', 'Noruega', 'Nova Zelândia', 'Omã', 'Países Baixos',
-    'Palau', 'Palestina', 'Panamá', 'Papua Nova Guiné', 'Paquistão', 'Paraguai', 'Peru', 'Polônia',
-    'Portugal', 'Quênia', 'Quirguistão', 'Reino Unido', 'República Centro-Africana',
-    'República Democrática do Congo', 'República Dominicana', 'República Tcheca', 'Romênia', 'Ruanda',
-    'Rússia', 'Salomão', 'Samoa', 'San Marino', 'Santa Lúcia', 'São Cristóvão e Névis',
-    'São Tomé e Príncipe', 'São Vicente e Granadinas', 'Senegal', 'Serra Leoa', 'Sérvia', 'Seychelles',
-    'Singapura', 'Síria', 'Somália', 'Sri Lanka', 'Sudão', 'Sudão do Sul', 'Suécia', 'Suíça',
-    'Suriname', 'Tailândia', 'Tanzânia', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad e Tobago', 'Tunísia',
-    'Turcomenistão', 'Turquia', 'Tuvalu', 'Ucrânia', 'Uganda', 'Uruguai', 'Uzbequistão', 'Vanuatu',
-    'Vaticano', 'Venezuela', 'Vietnã', 'Zâmbia', 'Zimbábue',
+// 'Blacklist' saiu daqui em 17/08/2026: virou campo próprio no cliente
+// (blacklistedAt/blacklistReason) com bloqueio de negociação e cobrança, e tem
+// controle dedicado no fim deste modal. Deixar as duas coisas com o mesmo nome
+// significaria dois filtros diferentes chamados "Blacklist", um deles inerte.
+// As duas etiquetas que sobraram comparam contra Customer.tag (texto livre), que
+// nenhuma tela do sistema escreve — permanecem sem efeito prático.
+const TAGS = ['A pagar', 'Recente'];
+
+// Filtro de blacklist: três estados, e o padrão é mostrar tudo para ninguém
+// perder cliente de vista sem ter pedido.
+const BLACKLIST_OPTIONS = [
+    { value: '', label: 'Todos (na blacklist ou não)' },
+    { value: 'ocultar', label: 'Ocultar quem está na blacklist' },
+    { value: 'somente', label: 'Somente quem está na blacklist' },
 ];
 // 'acordado' deixou de existir no status derivado de Customer (agora vem só
 // do agregado FinancialTitle/Installment) — negociações "acordadas" são um
@@ -49,11 +38,22 @@ export interface AdvancedFilters {
     status: string[];
     tags: string[];
     countries: string[];
+    cities: string[];
+    states: string[];
+    // Texto livre: casa por trecho contra qualquer produto do cliente (ver Customers.tsx).
+    product: string;
+    // NÃO é filtro: ordena a lista por oldestOverdueDueDate ("recente"/"antigo").
+    // O filtro por período são dataInicio/dataFim abaixo.
     periodoInadimplencia: string;
     valorMin: string;
     valorMax: string;
+    // Período de inadimplência: intervalo comparado contra oldestOverdueDueDate.
     dataInicio: string;
     dataFim: string;
+    // Somente clientes com parcela vencida (oldestOverdueDueDate != null).
+    somenteVencidos: boolean;
+    // '' (todos), 'ocultar' ou 'somente' — compara contra blacklistedAt.
+    blacklist: string;
 }
 
 interface CustomerFiltersProps {
@@ -65,6 +65,8 @@ interface CustomerFiltersProps {
     onToggleAdvancedFilters: () => void;
     onClearFilters: () => void;
     hasActiveFilters: boolean;
+    cityOptions: string[];
+    stateOptions: string[];
 }
 
 export function CustomerFilters({
@@ -76,19 +78,25 @@ export function CustomerFilters({
     onToggleAdvancedFilters,
     onClearFilters,
     hasActiveFilters,
+    cityOptions,
+    stateOptions,
 }: CustomerFiltersProps) {
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
     };
 
+    // Sem card próprio: este bloco é entregue como `toolbar` do TableFrame, dentro
+    // do MESMO card da tabela. Com a tela de altura travada, um card separado aqui
+    // roubaria altura da lista — e o painel de filtros, quando expandia inline,
+    // esmagava a tabela até sobrar quase nada. Por isso os avançados agora abrem
+    // num <Modal>: a tela continua fixa e quem se mexe é o modal.
     return (
-        <div className="bg-white rounded-lg shadow mb-6">
-            {/* Search Bar */}
-            <div className="p-4 md:p-6">
+        <>
+            <div className="p-4">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <div className="flex-1">
                         <div className="relative">
-                            <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
                             <input
@@ -96,7 +104,7 @@ export function CustomerFilters({
                                 value={searchTerm}
                                 onChange={(e) => onSearchChange(e.target.value)}
                                 placeholder="Buscar por nome, e-mail, telefone ou CPF..."
-                                className="w-full h-12 pl-12 pr-4 border-2 border-gray-300 rounded-md bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0066ff] transition-colors"
+                                className="w-full h-12 pl-12 pr-4 border-2 border-light-400 rounded-sm bg-white text-text-primary placeholder-text-secondary focus:outline-none focus:border-[#0066ff] transition-colors"
                             />
                         </div>
                     </div>
@@ -109,25 +117,38 @@ export function CustomerFilters({
                         <span className="hidden sm:inline">Filtros Avançados</span>
                         <span className="sm:hidden">Filtros</span>
                     </Button>
-                    <button
-                        onClick={onClearFilters}
+                    {/* Ativo = há filtro para limpar (token set "07"): fundo preto, ícone branco. */}
+                    <IconButton
+                        icon={FilterX}
+                        active={hasActiveFilters}
                         disabled={!hasActiveFilters}
-                        className="p-2.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-gray-600"
-                        title="Limpar Filtros"
-                    >
-                        <FilterX className="w-5 h-5" />
-                    </button>
+                        onClick={onClearFilters}
+                        label="Limpar Filtros"
+                    />
                 </div>
             </div>
 
-            {/* Advanced Filters - Collapsible */}
-            {showAdvancedFilters && (
-                <div className="px-6 pb-6 border-t border-gray-200 pt-6">
-                    <h3 className="text-gray-900 mb-4">Filtros Avançados</h3>
-
-                    <div className="space-y-4">
-                        {/* Row 1: Status, País, Etiqueta */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Modal
+                isOpen={showAdvancedFilters}
+                onClose={onToggleAdvancedFilters}
+                title="Filtros Avançados"
+                size="xl"
+                footer={
+                    <ModalFooter>
+                        <Button variant="outline" onClick={onClearFilters} disabled={!hasActiveFilters}>
+                            Limpar Filtros
+                        </Button>
+                        <Button variant="primary" onClick={onToggleAdvancedFilters}>
+                            Ver Resultados
+                        </Button>
+                    </ModalFooter>
+                }
+            >
+                {/* A filtragem continua reativa a cada mudança — não há "Aplicar".
+                    "Ver Resultados" só fecha o modal. */}
+                <div className="space-y-4">
+                        {/* Row 1: Status, País, Etiqueta, Produto */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <MultiSelect
                                 label="Status"
                                 options={STATUS_OPTIONS.map(s => s.label)}
@@ -159,20 +180,82 @@ export function CustomerFilters({
                                 onChange={(values) => setFilter('tags', values)}
                                 placeholder="Todas as etiquetas"
                             />
+                            {/* Campo digitado, não lista de opções. Produto é texto livre
+                                preenchido na criação do inadimplente, então não existe
+                                catálogo para listar — e listar todos os valores existentes
+                                trazia os 8864 nomes de cliente que o sync gravou nesse
+                                campo antes da correção. Digitando, casa por trecho: os
+                                produtos preenchidos de verdade aparecem, o lixo histórico
+                                nunca é oferecido. */}
+                            <FloatingLabelInput
+                                label="Produto"
+                                value={advancedFilters.product}
+                                onChange={(e) => setFilter('product', e.target.value)}
+                                placeholder="Digite parte do nome do produto"
+                            />
                         </div>
 
-                        {/* Row 2: Período de Inadimplência, Faixa de Valor, Aplicar */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {/* Row 1.5: Cidade, Estado, Blacklist */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <MultiSelect
+                                label="Cidade"
+                                options={cityOptions}
+                                selectedValues={advancedFilters.cities}
+                                onChange={(values) => setFilter('cities', values)}
+                                placeholder="Todas as cidades"
+                                searchable
+                            />
+                            <MultiSelect
+                                label="Estado"
+                                options={stateOptions}
+                                selectedValues={advancedFilters.states}
+                                onChange={(values) => setFilter('states', values)}
+                                placeholder="Todos os estados"
+                                searchable
+                            />
+                            {/* Campo próprio, não etiqueta: blacklist é estado do cliente
+                                com efeito real (bloqueia negociação e cobrança), e a
+                                operação precisa tanto tirar esses alunos da fila de
+                                trabalho quanto listar só eles para revisar. */}
                             <FloatingLabelSelect
+                                label="Blacklist"
+                                value={advancedFilters.blacklist}
+                                onChange={(e) => setFilter('blacklist', e.target.value)}
+                            >
+                                {BLACKLIST_OPTIONS.map(opt => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                            </FloatingLabelSelect>
+                        </div>
+
+                        {/* Row 2: Período de Inadimplência, Faixa de Valor — filtragem é
+                            automática a cada mudança de estado, sem botão "Aplicar" (ver
+                            onAdvancedFiltersChange no componente pai). */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* Calendário de período, ligado a dataInicio/dataFim. Esses dois
+                                campos JÁ eram usados na filtragem (comparam contra
+                                oldestOverdueDueDate em Customers.tsx) mas nunca tiveram
+                                interface — ficavam sempre vazios, então o filtro por data
+                                era inalcançável.
+                                Antes, este slot tinha um <select> rotulado "Período de
+                                Inadimplência" que na verdade só ORDENAVA a lista. Esse
+                                controle continua existindo ao lado, agora com o nome certo. */}
+                            <DateRangePicker
                                 label="Período de Inadimplência"
+                                startDate={advancedFilters.dataInicio}
+                                endDate={advancedFilters.dataFim}
+                                onStartDateChange={(date) => setFilter('dataInicio', date)}
+                                onEndDateChange={(date) => setFilter('dataFim', date)}
+                            />
+
+                            <FloatingLabelSelect
+                                label="Ordenar por Vencimento"
                                 value={advancedFilters.periodoInadimplencia}
                                 onChange={(e) => setFilter('periodoInadimplencia', e.target.value)}
                             >
-                                <option value="">Todos</option>
-                                <option value="30">1 mês</option>
-                                <option value="90">3 meses</option>
-                                <option value="180">6 meses</option>
-                                <option value="365">1 ano</option>
+                                <option value="">Padrão</option>
+                                <option value="recente">Mais recente ao mais antigo</option>
+                                <option value="antigo">Mais antigo ao mais recente</option>
                             </FloatingLabelSelect>
 
                             <div className="grid grid-cols-2 gap-2">
@@ -187,21 +270,20 @@ export function CustomerFilters({
                                     onChange={(value) => setFilter('valorMax', value)}
                                 />
                             </div>
-
-                            <div className="flex items-end">
-                                <Button
-                                    variant="primary"
-                                    icon={Filter}
-                                    onClick={() => {/* parent re-filters on state change */}}
-                                    className="w-full h-12"
-                                >
-                                    Aplicar Filtros
-                                </Button>
-                            </div>
                         </div>
-                    </div>
+
+                        {/* Row 3: toggles */}
+                        <label className="flex items-center gap-2 cursor-pointer w-fit">
+                            <input
+                                type="checkbox"
+                                checked={advancedFilters.somenteVencidos}
+                                onChange={(e) => setFilter('somenteVencidos', e.target.checked)}
+                                className="w-4 h-4 accent-[#0066ff] cursor-pointer"
+                            />
+                            <span className="text-body-md text-text-primary">Somente vencidos (com parcela em atraso)</span>
+                        </label>
                 </div>
-            )}
-        </div>
+            </Modal>
+        </>
     );
 }

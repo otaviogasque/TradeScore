@@ -12,7 +12,12 @@ export const usersService = {
         return Array.isArray(res) ? res : (res?.data ?? []);
     },
 
-    create: (data: any) => api.post('/users', data),
-
+    // Contas só nascem no primeiro login via Google/SAML — não existe criação
+    // manual de usuário aqui.
     update: (id: string, data: any) => api.put(`/users/${id}`, data),
+
+    // Só DEV/ADMIN conseguem chamar isso de verdade (backend rejeita qualquer
+    // outro papel com 403) — ver PermissionKey em user.types.ts pelas 6 chaves válidas.
+    updatePermissions: (id: string, permissions: Partial<Record<string, boolean>>) =>
+        api.put(`/users/${id}/permissions`, permissions),
 };

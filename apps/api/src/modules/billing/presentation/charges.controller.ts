@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateChargeUseCase } from '../application/create-charge.use-case';
 import { CancelChargeUseCase } from '../application/cancel-charge.use-case';
@@ -29,25 +30,25 @@ export class ChargesController {
   ) {}
 
   @Post()
-  @Roles('ADMIN', 'DEV')
+  @RequirePermission('generate_links')
   create(@Body() dto: CreateChargeDto) {
     return this.createChargeUseCase.execute(dto);
   }
 
   @Post('pix')
-  @Roles('ADMIN', 'DEV')
+  @RequirePermission('generate_links')
   createPix(@Body() dto: CreateGatewayChargeDto) {
     return this.createPixChargeUseCase.execute(dto);
   }
 
   @Post('boleto')
-  @Roles('ADMIN', 'DEV')
+  @RequirePermission('generate_links')
   createBoleto(@Body() dto: CreateGatewayChargeDto) {
     return this.createBoletoChargeUseCase.execute(dto);
   }
 
   @Post('card')
-  @Roles('ADMIN', 'DEV')
+  @RequirePermission('generate_links')
   createCard(@Body() dto: CreateGatewayChargeDto) {
     return this.createCardChargeUseCase.execute(dto);
   }

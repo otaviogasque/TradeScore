@@ -18,6 +18,7 @@ import { UsersModule } from './modules/users/users.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { FinancialTitlesModule } from './modules/financial-titles/financial-titles.module';
 import { FinancialSyncModule } from './modules/financial-sync/financial-sync.module';
+import { BigQueryWritebackModule } from './modules/bigquery-writeback/bigquery-writeback.module';
 import { NegotiationsModule } from './modules/negotiations/negotiations.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PaymentsModule } from './modules/payments/payments.module';
@@ -27,7 +28,10 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { GuideModule } from './modules/guide/guide.module';
+import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { RolesGuard } from './shared/guards/roles.guard';
+import { PermissionsGuard } from './shared/guards/permissions.guard';
 import { SharedModule } from './shared/shared.module';
 import { GlobalExceptionFilter } from './shared/filters/global-exception.filter';
 
@@ -48,6 +52,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     CustomersModule,
     FinancialTitlesModule,
     FinancialSyncModule,
+    BigQueryWritebackModule,
     NegotiationsModule,
     DashboardModule,
     PaymentsModule,
@@ -57,6 +62,8 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     NotificationsModule,
     AuditModule,
     SettingsModule,
+    GuideModule,
+    CampaignsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
@@ -64,6 +71,7 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],

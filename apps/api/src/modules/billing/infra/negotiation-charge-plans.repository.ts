@@ -38,4 +38,14 @@ export class NegotiationChargePlansRepository {
       orderBy: { createdAt: 'asc' },
     });
   }
+
+  // Mesma coisa, pra todas as negociações de um cliente numa consulta só —
+  // usada por GetCustomerPaymentsOverviewUseCase (ver payments.repository.ts
+  // findManyWithHistoryByCustomerId pro mesmo motivo).
+  findAllByCustomerId(customerId: string) {
+    return this.prisma.negotiationChargePlan.findMany({
+      where: { negotiation: { customerId } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
 }

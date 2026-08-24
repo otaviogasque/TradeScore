@@ -2,7 +2,6 @@
 
 import { User } from '@/types';
 import { canViewModule } from '@/lib/utils/permissions';
-import { NotificationsPopover } from '@/features/notifications/components/NotificationsPopover';
 import {
     Users,
     CreditCard,
@@ -12,11 +11,12 @@ import {
     LayoutDashboard,
     DollarSign,
     Calendar,
-    Bell,
     ClipboardList,
     TrendingUp,
     LogOut,
     Settings,
+    Megaphone,
+    FileCheck,
 } from 'lucide-react';
 
 
@@ -29,8 +29,12 @@ interface SidebarProps {
     onLogout: () => void;
 }
 
+// 200×35 (era 148×26). A proporção do viewBox é 1251/218 ≈ 5.74, então 200 de
+// largura pede 35 de altura — esticar um dos eixos deformaria a marca.
+// Cabe folgado: a sidebar tem 316px e o contêiner reserva 16px de padding de cada
+// lado, sobrando 284px.
 const LogoFull = () => (
-    <svg width="148" height="26" viewBox="0 0 1251 218" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg width="200" height="35" viewBox="0 0 1251 218" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M676.276 64.9946C676.67 65.7525 680.738 66.5472 682.082 67.1523C687.173 69.4568 689.959 73.4423 691.765 78.5219C692.215 79.7933 691.968 80.9547 693.244 82H694.039C696.492 80.8753 696.406 77.6233 697.688 75.1294C699.297 71.9997 701.848 69.3773 704.949 67.6841C707.377 66.3638 709.923 66.1926 712 64.585V63.7904C711.051 61.3942 708.123 61.6204 705.867 60.5751C701.547 58.5701 698.391 54.6458 696.646 50.3242C695.993 48.6921 696.418 46.0881 694.218 46.0025C691.58 45.9047 692.122 48.6921 691.327 50.6053C689.651 54.6458 686.717 58.3012 682.748 60.3C680.596 61.382 674.642 61.816 676.282 64.9823L676.276 64.9946Z" fill="white" />
         <path d="M702.681 124.122C693.824 120.113 683.585 117.598 671.97 116.577L659.772 115.481C652.508 114.902 647.283 112.928 644.091 109.573C640.893 106.217 639.3 102.351 639.3 97.9737C639.3 94.3316 640.168 91.0132 641.915 88.0185C643.657 85.0301 646.31 82.6954 649.867 81.0207C653.425 79.3459 657.82 78.5054 663.045 78.5054C668.561 78.5054 673.185 78.9537 677.096 80.4603C677.697 80.6907 678.18 80.865 678.626 80.9709C678.323 79.956 678.137 79.2338 677.796 78.2626C676.079 73.3691 673.426 69.5339 668.592 67.3113C667.315 66.726 663.447 65.9603 663.076 65.2318C661.52 62.1812 667.179 61.764 669.224 60.7243C672.999 58.8005 675.317 55.7249 677.158 51.9458C677.635 50.9621 677.938 49.1629 678.248 48.0858C673.228 48.0858 672.546 47.8928 663.045 48.0858C651.262 48.3224 640.824 50.0905 632.116 54.1C623.402 58.1157 616.615 63.8372 611.749 71.2772C606.884 78.7171 604.454 87.6139 604.454 97.9675C604.454 112.119 609.171 123.456 618.611 131.992C628.05 140.528 640.682 145.521 656.512 146.978L668.493 147.855C678.217 148.733 685.265 150.663 689.622 153.652C693.979 156.64 696.155 160.693 696.155 165.792C696.155 169.876 694.989 173.487 692.671 176.625C690.347 179.763 686.932 182.204 682.432 183.953C677.926 185.703 672.342 186.58 665.66 186.58C658.253 186.58 652.229 185.522 647.58 183.411C642.932 181.301 639.479 178.487 637.23 174.988C634.98 171.489 633.852 167.697 633.852 163.613H599C599 173.973 601.578 183.125 606.735 191.069C611.886 199.02 619.404 205.326 629.278 209.996C639.151 214.659 651.274 217 665.654 217C679.159 217 690.775 214.883 700.506 210.656C710.23 206.428 717.749 200.445 723.048 192.713C728.347 184.987 731 176.015 731 165.798C731 155.582 728.496 147.457 723.488 140.528C718.474 133.598 711.544 128.132 702.687 124.116L702.681 124.122Z" fill="white" />
         <path d="M0 66.0298H50.1455V210H66.8545V66.0298H117V51H0V66.0298Z" fill="white" />
@@ -55,8 +59,14 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
         { id: 'negotiations', label: 'Gestão de Negociações', icon: <DollarSign className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'payments', label: 'Pagamentos', icon: <Calendar className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'commissions', label: 'Comissões', icon: <TrendingUp className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
+        // A tela /receipts existia desde sempre e não tinha entrada no menu nem
+        // nenhum botão que levasse até ela — só era alcançável digitando a URL.
+        // Resultado: ninguém tinha visão da fila de comprovantes pendentes, e a
+        // validação só acontecia por acaso, ao abrir a negociação certa por outro
+        // caminho. Adicionada em 14/08/2026.
+        { id: 'receipts', label: 'Comprovantes', icon: <FileCheck className="w-5 h-5 flex-shrink-0" />, module: 'receipts' },
         { id: 'payment-methods', label: 'Formas de Pagamento', icon: <CreditCard className="w-5 h-5 flex-shrink-0" />, module: 'payment_methods' },
-        { id: 'notifications', label: 'Notificações', icon: <Bell className="w-5 h-5 flex-shrink-0" />, module: 'notifications' },
+        { id: 'campaigns', label: 'Campanhas', icon: <Megaphone className="w-5 h-5 flex-shrink-0" />, module: 'campaigns' },
         { id: 'users', label: 'Usuários', icon: <UserCog className="w-5 h-5 flex-shrink-0" />, module: 'users' },
         { id: 'audit', label: 'Auditoria', icon: <ClipboardList className="w-5 h-5 flex-shrink-0" />, module: 'audit' },
         { id: 'settings', label: 'Configurações', icon: <Settings className="w-5 h-5 flex-shrink-0" />, module: 'settings' },
@@ -66,52 +76,73 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
         canViewModule(currentUser.role, item.module as any)
     );
 
+    // Fundo #050505 (token set "05 — Menu Lateral"). Antes era `bg-black` (#000000),
+    // que não é a cor do design system.
+    // Larguras do design system: 316px expandido / 113px recolhido. Os itens têm
+    // largura fixa (239px / 40px) e são centralizados, em vez de esticarem até as
+    // bordas — a folga lateral resultante é o respiro do spec.
     return (
-        <div className={`bg-black text-white flex flex-col h-full transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-56'}`}>
+        <div className={`bg-[var(--ts-sidebar)] text-white flex flex-col h-full transition-all duration-300 ${isCollapsed ? 'w-[113px]' : 'w-[316px]'}`}>
             {/* Logo */}
-            <div className="border-b border-white/10 flex items-center justify-center px-4 py-4">
+            {/* Sem borda inferior: o token set "05 — Menu Lateral" não prevê divisor
+                aqui, e num fundo #050505 uma linha branca a 10% só polui. */}
+            <div className="flex items-center justify-center px-4 py-5">
                 {isCollapsed ? <LogoStar /> : <LogoFull />}
             </div>
 
             {/* Nav items */}
-            <nav className="flex-1 overflow-y-auto scrollbar-hide pt-[16px] pr-[12px] pb-[12px] pl-[12px]">
+            <nav className="flex-1 overflow-y-auto scrollbar-hide pt-[16px] pb-[12px]">
+                {/* Texto de navegação: Montserrat Regular 16px (text-body-lg), branco —
+                    regra explícita de "02 — Tipografia". Era 14px.
+                    ATENÇÃO: a 16px o label mais longo ("Gestão de Negociações") mede
+                    ~185px e sobram ~187px dentro do item de 239px (24px de padding +
+                    20px de ícone + 8px de gap). É folga de milímetros: se o Figma
+                    mudar o padding do item, quebra. Ver nota no topo do componente.
+                    ATENÇÃO 2: o design system ("05 — Menu Lateral") especifica o item padrão com
+                    texto e ícone a 40% de opacidade, e só o ativo a 100%. NÃO aplicado, por
+                    decisão de 14/08/2026: branco a 40% sobre #050505 dá 3.71:1, e o mínimo do
+                    WCAG AA para texto normal é 4.5:1 — os 16px Regular daqui não se qualificam
+                    como "texto grande" (que exigiria 18.66px em negrito ou 24px). Seria trocar
+                    conformidade de acessibilidade por fidelidade visual num menu de navegação
+                    usado o dia inteiro. Reabrir só se o design system subir esse patamar. */}
                 {visibleMenuItems.map(item => (
-                    item.id === 'notifications' ? (
-                        <NotificationsPopover key={item.id} isCollapsed={isCollapsed} />
-                    ) : (
-                        <button
-                            key={item.id}
-                            onClick={() => onNavigate(item.id)}
-                            className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition ${isCollapsed ? 'justify-center' : ''
-                                } ${currentPage === item.id
-                                    ? 'bg-[#111111] text-white'
-                                    : 'text-slate-400 hover:bg-[#101828] hover:text-white'
-                                }`}
-                            title={isCollapsed ? item.label : ''}
-                        >
-                            {item.icon}
-                            {!isCollapsed && <span className="text-sm font-semibold whitespace-nowrap text-[13px]">{item.label}</span>}
-                        </button>
-                    )
+                    <button
+                        key={item.id}
+                        onClick={() => onNavigate(item.id)}
+                        className={`mx-auto flex items-center gap-2 h-[44px] rounded-sm mb-1 transition text-white text-left ${isCollapsed ? 'w-10 justify-center' : 'w-[239px] px-3'
+                            } ${currentPage === item.id
+                                ? 'bg-[var(--ts-sidebar-item-active)]'
+                                : 'hover:bg-[var(--ts-sidebar-item-hover)]'
+                            }`}
+                        title={isCollapsed ? item.label : ''}
+                    >
+                        {item.icon}
+                        {/* whitespace-nowrap: nos 239px do item o label mais longo
+                            ("Gestão de Negociações") cabe numa linha só, então a altura
+                            fixa de 44px do spec é respeitada sem quebra. */}
+                        {!isCollapsed && <span className="text-body-lg whitespace-nowrap">{item.label}</span>}
+                    </button>
                 ))}
             </nav>
 
             {/* Bottom actions */}
-            <div className="p-3 border-t border-white/10 flex flex-col gap-1">
+            {/* Sem borda superior, mesmo motivo do topo. A separação do bloco de
+                ações já vem do espaçamento e do fim da lista. */}
+            <div className="py-3 flex flex-col gap-1">
                 {/* Logout */}
                 <button
                     onClick={onLogout}
-                    className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition text-slate-400 hover:bg-[#101828] hover:text-white ${isCollapsed ? 'justify-center' : ''}`}
+                    className={`mx-auto flex items-center gap-2 h-[44px] rounded-sm transition text-white hover:bg-[var(--ts-sidebar-item-hover)] ${isCollapsed ? 'w-10 justify-center' : 'w-[239px] px-3'}`}
                     title="Sair"
                 >
                     <LogOut className="w-5 h-5 flex-shrink-0" />
-                    {!isCollapsed && <span className="text-sm font-semibold text-[13px]">Sair</span>}
+                    {!isCollapsed && <span className="text-body-lg">Sair</span>}
                 </button>
 
                 {/* Collapse toggle — desktop only */}
                 <button
                     onClick={onToggleCollapse}
-                    className={`hidden lg:flex w-full items-center justify-center px-3 py-3 text-slate-400 hover:bg-[#101828] hover:text-white rounded-lg transition`}
+                    className={`hidden lg:flex mx-auto items-center justify-center h-[44px] text-white hover:bg-[var(--ts-sidebar-item-hover)] rounded-sm transition ${isCollapsed ? 'w-10' : 'w-[239px]'}`}
                     title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
                 >
                     {isCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}

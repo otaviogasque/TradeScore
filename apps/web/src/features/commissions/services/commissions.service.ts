@@ -8,6 +8,13 @@ export const commissionsService = {
 
     listRules: () => api.get('/commissions/rules'),
 
+    /**
+     * Formas de pagamento que existem nos títulos financeiros, deduplicadas por
+     * grafia. É contra elas que a regra de comissão é casada — não contra o catálogo
+     * de formas de pagamento, que é outra coisa.
+     */
+    listPaymentMethodsInUse: (): Promise<string[]> => api.get('/commissions/rules/payment-methods'),
+
     upsertRule: (paymentMethod: string, percentage: number) =>
         api.put('/commissions/rules', { paymentMethod, percentage }),
 };

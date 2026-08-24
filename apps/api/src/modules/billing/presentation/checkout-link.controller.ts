@@ -1,5 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
-import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { GenerateCheckoutLinkUseCase } from '../application/generate-checkout-link.use-case';
 
 // Endpoint interno (protegido) usado pelo operador para obter o link público de
@@ -10,7 +10,7 @@ export class CheckoutLinkController {
   constructor(private readonly generateCheckoutLinkUseCase: GenerateCheckoutLinkUseCase) {}
 
   @Get()
-  @Roles('ADMIN', 'DEV', 'MANAGER')
+  @RequirePermission('generate_links')
   generate(@Param('chargeId') chargeId: string) {
     return this.generateCheckoutLinkUseCase.execute(chargeId);
   }

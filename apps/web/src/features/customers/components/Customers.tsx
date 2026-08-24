@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { User } from '@/features/users/types/user.types';
 import { Customer } from '@/features/customers/types/customer.types';
 import { auditService } from '@/features/audit/services/audit.service';
@@ -9,10 +9,12 @@ import { useCustomers } from '@/features/customers/hooks/useCustomers';
 import { canCreateInModule, canDeleteInModule, canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { Users, Plus, Download, Upload, DollarSign, AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
 import { CustomerFilters, AdvancedFilters } from '@/features/customers/components/CustomerFilters';
 import { CustomerTable } from '@/features/customers/components/CustomerTable';
+import { PageShell, PageBar } from '@/components/layout/PageShell';
 import { CustomerFormModal } from '@/features/customers/components/CustomerFormModal';
 import { CustomerDetail } from '@/features/customers/components/CustomerDetail';
 import { CustomerImportModal } from '@/features/customers/components/CustomerImportModal';
@@ -31,15 +33,24 @@ interface CustomersProps {
     onClearSelection?: () => void;
 }
 
+// Busca de produto: sem acento, sem caixa, trecho livre.
+const normalizeText = (s: string) =>
+    (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
 const EMPTY_FILTERS: AdvancedFilters = {
     status: [],
     tags: [],
     countries: [],
+    cities: [],
+    states: [],
+    product: '',
     periodoInadimplencia: '',
     valorMin: '',
     valorMax: '',
     dataInicio: '',
     dataFim: '',
+    somenteVencidos: false,
+    blacklist: '',
 };
 
 export function Customers({
@@ -79,11 +90,24 @@ export function Customers({
     const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
     const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilters>(EMPTY_FILTERS);
 
-    // Auto-open customer detail if selectedCustomerId is provided
+    // Auto-open customer detail if selectedCustomerId is provided. Guardado por
+    // lastAutoOpenedIdRef pra só abrir uma vez por id — sem isso, fechar o
+    // detalhe (handleBackFromDetail) chama refreshCustomers() e limpa a URL ao
+    // mesmo tempo; se a lista recarregar antes da URL atualizar, este efeito via
+    // a dependência `customers` reabria a tela na hora, fazendo a seta "Voltar"
+    // parecer não fazer nada.
+    const lastAutoOpenedIdRef = useRef<string | null>(null);
     useEffect(() => {
-        if (selectedCustomerId) {
-            const customer = customers.find(c => c.id === selectedCustomerId);
-            if (customer) { setSelectedCustomer(customer); setShowDetailView(true); }
+        if (!selectedCustomerId) {
+            lastAutoOpenedIdRef.current = null;
+            return;
+        }
+        if (lastAutoOpenedIdRef.current === selectedCustomerId) return;
+        const customer = customers.find(c => c.id === selectedCustomerId);
+        if (customer) {
+            setSelectedCustomer(customer);
+            setShowDetailView(true);
+            lastAutoOpenedIdRef.current = selectedCustomerId;
         }
     }, [selectedCustomerId, customers]);
 
@@ -95,11 +119,22 @@ export function Customers({
         }
     }, [openPaymentLinksForCustomer, paymentLinksNegotiationId, customers]);
 
-    // Auto-open create negotiation
+    // Auto-open create negotiation. Mesmo guard da ref acima — handleBackFromNegotiation
+    // também chama refreshCustomers() + onClearSelection() juntos, sujeito à mesma
+    // corrida (lista recarrega antes da URL, este efeito reabre a tela na hora).
+    const lastAutoOpenedNegotiationIdRef = useRef<string | null>(null);
     useEffect(() => {
-        if (createNegotiationForCustomer) {
-            const customer = customers.find(c => c.id === createNegotiationForCustomer);
-            if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setShowCreateNegotiation(true); }
+        if (!createNegotiationForCustomer) {
+            lastAutoOpenedNegotiationIdRef.current = null;
+            return;
+        }
+        if (lastAutoOpenedNegotiationIdRef.current === createNegotiationForCustomer) return;
+        const customer = customers.find(c => c.id === createNegotiationForCustomer);
+        if (customer) {
+            setSelectedCustomer(customer);
+            setShowDetailView(false);
+            setShowCreateNegotiation(true);
+            lastAutoOpenedNegotiationIdRef.current = createNegotiationForCustomer;
         }
     }, [createNegotiationForCustomer, customers]);
 
@@ -123,11 +158,14 @@ export function Customers({
             const matchesStatus = advancedFilters.status.length === 0 || advancedFilters.status.includes(customer.status);
             const matchesTag = advancedFilters.tags.length === 0 || (customer.tag && advancedFilters.tags.includes(customer.tag));
             const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
-
-            let matchesPeriodo = true;
-            if (advancedFilters.periodoInadimplencia) {
-                matchesPeriodo = getDaysOverdue(customer.oldestOverdueDueDate) >= parseInt(advancedFilters.periodoInadimplencia);
-            }
+            const matchesCity = advancedFilters.cities.length === 0 || (customer.city && advancedFilters.cities.includes(customer.city));
+            const matchesState = advancedFilters.states.length === 0 || (customer.state && advancedFilters.states.includes(customer.state));
+            // Produto é busca por trecho, sem acento e sem caixa: o campo é texto
+            // livre digitado no cadastro, então casar exato exigiria o operador
+            // lembrar a grafia inteira.
+            const productTerm = normalizeText(advancedFilters.product);
+            const matchesProduct = !productTerm ||
+                customer.productDescriptions.some(p => normalizeText(p).includes(productTerm));
 
             const matchesValorMin = !advancedFilters.valorMin || customer.openAmount >= parseFloat(advancedFilters.valorMin);
             const matchesValorMax = !advancedFilters.valorMax || customer.openAmount <= parseFloat(advancedFilters.valorMax);
@@ -135,28 +173,75 @@ export function Customers({
                 new Date(customer.oldestOverdueDueDate) >= new Date(advancedFilters.dataInicio);
             const matchesDataFim = !advancedFilters.dataFim || !customer.oldestOverdueDueDate ||
                 new Date(customer.oldestOverdueDueDate) <= new Date(advancedFilters.dataFim);
+            // Vencido = tem parcela em atraso (o backend só popula oldestOverdueDueDate
+            // quando há installment OVERDUE).
+            const matchesVencidos = !advancedFilters.somenteVencidos || !!customer.oldestOverdueDueDate;
+            // Blacklist: padrão ('') mostra todos — ninguém deve perder cliente de
+            // vista sem ter pedido para ocultar.
+            const naBlacklist = !!customer.blacklistedAt;
+            const matchesBlacklist =
+                advancedFilters.blacklist === 'somente' ? naBlacklist
+                : advancedFilters.blacklist === 'ocultar' ? !naBlacklist
+                : true;
 
-            return matchesSearch && matchesStatus && matchesTag && matchesCountry &&
-                matchesPeriodo && matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim;
+            return matchesSearch && matchesStatus && matchesTag && matchesCountry && matchesCity && matchesState && matchesProduct &&
+                matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos && matchesBlacklist;
         });
     }, [customers, searchTerm, advancedFilters]);
 
-    const totalPages = Math.ceil(filteredCustomers.length / itemsPerPage);
+    // productOptions removido: o filtro de Produto virou campo digitado, então não
+    // há mais lista de opções para montar. Era ele que expunha os 8864 valores de
+    // FinancialTitle.description — em sua maioria nomes de cliente gravados pelo sync.
+
+    const cityOptions = useMemo(() => {
+        const values = new Set<string>();
+        customers.forEach(c => { if (c.city) values.add(c.city); });
+        return Array.from(values).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    }, [customers]);
+
+    const stateOptions = useMemo(() => {
+        const values = new Set<string>();
+        customers.forEach(c => { if (c.state) values.add(c.state); });
+        return Array.from(values).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    }, [customers]);
+
+    // "Período de Inadimplência" ordena pela data de vencimento mais antiga em
+    // aberto (oldestOverdueDueDate); clientes sem parcela vencida vão para o final.
+    const sortedCustomers = useMemo(() => {
+        const direction = advancedFilters.periodoInadimplencia;
+        if (direction !== 'recente' && direction !== 'antigo') return filteredCustomers;
+
+        return [...filteredCustomers].sort((a, b) => {
+            const dateA = a.oldestOverdueDueDate ? new Date(a.oldestOverdueDueDate).getTime() : null;
+            const dateB = b.oldestOverdueDueDate ? new Date(b.oldestOverdueDueDate).getTime() : null;
+            if (dateA === null && dateB === null) return 0;
+            if (dateA === null) return 1;
+            if (dateB === null) return -1;
+            return direction === 'recente' ? dateB - dateA : dateA - dateB;
+        });
+    }, [filteredCustomers, advancedFilters.periodoInadimplencia]);
+
+    const totalPages = Math.ceil(sortedCustomers.length / itemsPerPage);
     const paginatedCustomers = useMemo(() => {
         const start = (currentPage - 1) * itemsPerPage;
-        return filteredCustomers.slice(start, start + itemsPerPage);
-    }, [filteredCustomers, currentPage, itemsPerPage]);
+        return sortedCustomers.slice(start, start + itemsPerPage);
+    }, [sortedCustomers, currentPage, itemsPerPage]);
 
     const hasActiveFilters =
         !!searchTerm ||
         advancedFilters.status.length > 0 ||
         advancedFilters.tags.length > 0 ||
         advancedFilters.countries.length > 0 ||
+        advancedFilters.cities.length > 0 ||
+        advancedFilters.states.length > 0 ||
+        !!advancedFilters.product ||
         !!advancedFilters.periodoInadimplencia ||
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
         !!advancedFilters.dataInicio ||
-        !!advancedFilters.dataFim;
+        !!advancedFilters.dataFim ||
+        advancedFilters.somenteVencidos ||
+        !!advancedFilters.blacklist;
 
     const handleClearFilters = () => {
         setSearchTerm('');
@@ -189,7 +274,9 @@ export function Customers({
     };
 
     const handleEditFromDetail = (customer: Customer) => {
-        setShowDetailView(false);
+        // Mantém a tela de detalhe montada — o modal de edição abre POR CIMA dela.
+        // Antes isso setava showDetailView=false, o que fazia a lista "Gestão de
+        // Inadimplentes" aparecer no fundo em vez do aluno sendo editado.
         setEditingCustomer(customer);
         setEditingFromDetail(true);
         setShowModal(true);
@@ -225,6 +312,14 @@ export function Customers({
         }
     };
 
+    // O detalhe alterou o cliente (hoje: blacklist). Atualiza o registro aberto na
+    // hora e recarrega a lista em segundo plano, pra linha e filtro não ficarem
+    // mostrando o estado anterior ao voltar.
+    const handleCustomerChanged = (updated: Customer) => {
+        setSelectedCustomer(updated);
+        refreshCustomers().catch(() => {});
+    };
+
     const handleModalSuccess = async () => {
         await refreshCustomers();
         if (editingFromDetail && editingCustomer) {
@@ -240,6 +335,7 @@ export function Customers({
     const handleModalClose = () => {
         setShowModal(false);
         setEditingCustomer(null);
+        setEditingFromDetail(false);
     };
 
     const handleBackToDetail = () => {
@@ -278,21 +374,39 @@ export function Customers({
             }
             await refreshCustomers();
         } catch {
-            alert('Erro ao remover o cliente. Tente novamente.');
+            toast.error('Erro ao remover o cliente. Tente novamente.');
         }
     };
+
+    // Modal de edição/criação — extraído para poder ser exibido tanto sobre a
+    // lista quanto sobre a tela de detalhe do aluno (edição a partir do detalhe).
+    const customerFormModal = showModal ? (
+        <CustomerFormModal
+            editingCustomer={editingCustomer}
+            sellers={sellers}
+            existingCustomers={customers}
+            editingFromDetail={editingFromDetail}
+            onClose={handleModalClose}
+            onSuccess={handleModalSuccess}
+            onBackToDetail={handleBackToDetail}
+        />
+    ) : null;
 
     // Sub-page renders
     if (showDetailView && selectedCustomer) {
         return (
-            <CustomerDetail
-                customer={selectedCustomer}
-                currentUser={currentUser}
-                onBack={handleBackFromDetail}
-                onEdit={handleEditFromDetail}
-                onCreateNegotiation={handleCreateNegotiation}
-                onShowPaymentLinks={handleShowPaymentLinks}
-            />
+            <>
+                <CustomerDetail
+                    customer={selectedCustomer}
+                    currentUser={currentUser}
+                    onBack={handleBackFromDetail}
+                    onEdit={handleEditFromDetail}
+                    onCreateNegotiation={handleCreateNegotiation}
+                    onShowPaymentLinks={handleShowPaymentLinks}
+                    onCustomerChanged={handleCustomerChanged}
+                />
+                {customerFormModal}
+            </>
         );
     }
 
@@ -324,13 +438,13 @@ export function Customers({
     }
 
     return (
-        <div className="p-4 md:p-6 lg:p-8 bg-gray-50 min-h-screen">
+        <PageShell>
             {/* Header */}
-            <div className="mb-6 md:mb-8">
+            <PageBar className="mb-6 md:mb-8">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Gestão de Inadimplentes</h1>
-                        <p className="text-gray-600 text-sm md:text-base">Listagem e busca de alunos inadimplentes</p>
+                        <h1 className="text-black text-heading-xl mb-2">Gestão de Inadimplentes</h1>
+                        <p className="text-text-secondary text-body-md md:text-body-lg">Listagem e busca de alunos inadimplentes</p>
                     </div>
                     <div className="flex gap-3">
                         {canExportFromModule(currentUser.role, 'customers') && (
@@ -378,20 +492,29 @@ export function Customers({
                         description="Média geral"
                     />
                 </div>
-            </div>
+            </PageBar>
 
-            <CustomerFilters
-                searchTerm={searchTerm}
-                onSearchChange={(term) => { setSearchTerm(term); setCurrentPage(1); }}
-                advancedFilters={advancedFilters}
-                onAdvancedFiltersChange={(filters) => { setAdvancedFilters(filters); setCurrentPage(1); }}
-                showAdvancedFilters={showAdvancedFilters}
-                onToggleAdvancedFilters={() => setShowAdvancedFilters(prev => !prev)}
-                onClearFilters={handleClearFilters}
-                hasActiveFilters={hasActiveFilters}
-            />
-
+            {/* flex-1 min-h-0: dá altura definida ao CustomerTable, que internamente
+                fixa a barra de resultados e a paginação e rola só a tabela.
+                Os filtros entram como slot DENTRO do card da tabela — antes eram um
+                card separado logo acima, e ao expandir os avançados a lista era
+                esmagada. Agora os avançados abrem em modal. */}
+            <div className="flex-1 min-h-0">
             <CustomerTable
+                filtersSlot={
+                    <CustomerFilters
+                        searchTerm={searchTerm}
+                        onSearchChange={(term) => { setSearchTerm(term); setCurrentPage(1); }}
+                        advancedFilters={advancedFilters}
+                        onAdvancedFiltersChange={(filters) => { setAdvancedFilters(filters); setCurrentPage(1); }}
+                        showAdvancedFilters={showAdvancedFilters}
+                        onToggleAdvancedFilters={() => setShowAdvancedFilters(prev => !prev)}
+                        onClearFilters={handleClearFilters}
+                        hasActiveFilters={hasActiveFilters}
+                        cityOptions={cityOptions}
+                        stateOptions={stateOptions}
+                    />
+                }
                 customers={paginatedCustomers}
                 totalCount={filteredCustomers.length}
                 currentPage={currentPage}
@@ -403,18 +526,9 @@ export function Customers({
                 getDaysOverdue={getDaysOverdue}
                 onDelete={canDeleteInModule(currentUser.role, 'customers') ? handleDelete : undefined}
             />
+            </div>
 
-            {showModal && (
-                <CustomerFormModal
-                    editingCustomer={editingCustomer}
-                    sellers={sellers}
-                    existingCustomers={customers}
-                    editingFromDetail={editingFromDetail}
-                    onClose={handleModalClose}
-                    onSuccess={handleModalSuccess}
-                    onBackToDetail={handleBackToDetail}
-                />
-            )}
+            {customerFormModal}
 
             {showImportModal && (
                 <CustomerImportModal
@@ -422,6 +536,6 @@ export function Customers({
                     onSuccess={refreshCustomers}
                 />
             )}
-        </div>
+        </PageShell>
     );
 }

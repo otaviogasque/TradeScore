@@ -1,6 +1,7 @@
-﻿import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+﻿import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateReceiptsUseCase } from '../application/create-receipts.use-case';
 import { ListReceiptsUseCase } from '../application/list-receipts.use-case';
 import { UpdateReceiptStatusUseCase } from '../application/update-receipt-status.use-case';
@@ -16,9 +17,36 @@ export class ReceiptsController {
     private readonly updateReceiptStatusUseCase: UpdateReceiptStatusUseCase,
   ) {}
 
+  // A listagem SEM negotiationId varre os comprovantes de TODA a base — é a fila
+  // de validação, e cada item volta com a URL resolvida do arquivo (comprovante
+  // tem nome, valor e, com frequência, dado bancário). Não havia restrição
+  // nenhuma: qualquer usuário autenticado, inclusive um operador escopado à
+  // própria carteira, listava tudo. Fechado em 14/08/2026 para quem de fato valida
+  // (ADMIN/DEV/MANAGER), alinhado com a tela, que só tem ações de validar/rejeitar.
+  //
+  // Com negotiationId a chamada segue aberta a qualquer autenticado, porque é ela
+  // que alimenta o modal de comprovantes da negociação, usado pelo operador no
+  // fluxo normal (enviar e acompanhar o próprio comprovante).
+  //
+  // Com negotiationId o OPERATOR fica restrito às negociações que ele criou —
+  // mesma regra de GET /negotiations/:id. Sem isso, o id de uma negociação alheia
+  // (UUID, não enumerável pela interface, mas ainda assim um id) devolvia os
+  // comprovantes dela com a URL do arquivo resolvida.
   @Get()
-  list(@Query('negotiationId') negotiationId?: string, @Query('status') status?: string) {
-    return this.listReceiptsUseCase.execute(negotiationId, status);
+  list(
+    @CurrentUser() user: { id: string; role: string },
+    @Query('negotiationId') negotiationId?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    if (!negotiationId && !['ADMIN', 'DEV', 'MANAGER'].includes(user.role)) {
+      throw new ForbiddenException('Acesso negado: permissão insuficiente');
+    }
+    const p = Math.max(1, parseInt(page ?? '1', 10) || 1);
+    const l = Math.min(100, Math.max(1, parseInt(limit ?? '25', 10) || 25));
+    const scopeToCreatedById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.listReceiptsUseCase.execute(negotiationId, status, p, l, scopeToCreatedById);
   }
 
   @Post()

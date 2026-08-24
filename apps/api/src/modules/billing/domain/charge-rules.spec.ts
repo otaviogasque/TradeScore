@@ -3,6 +3,7 @@ import {
   canRegisterAttempt,
   chargeStatusForAttempt,
   isChargeIdempotencyReusable,
+  isManuallyConfirmableCharge,
   redactChargeMetadata,
 } from './charge-rules';
 
@@ -62,6 +63,28 @@ describe('redactChargeMetadata', () => {
 
   it.each([null, undefined])('devolve %s sem lançar erro', (value) => {
     expect(redactChargeMetadata(value)).toBe(value);
+  });
+});
+
+describe('isManuallyConfirmableCharge', () => {
+  it('retorna true para gateway=MANUAL', () => {
+    expect(isManuallyConfirmableCharge({ gateway: 'MANUAL', metadata: null })).toBe(true);
+  });
+
+  it('retorna true para gateway=CIELO com metadata.manual=true (recorrente manual)', () => {
+    expect(
+      isManuallyConfirmableCharge({ gateway: 'CIELO', metadata: { cycleIndex: 1, totalCycles: 3, manual: true } }),
+    ).toBe(true);
+  });
+
+  it('retorna false para gateway=CIELO sem metadata.manual (recorrente automático/parcelado)', () => {
+    expect(isManuallyConfirmableCharge({ gateway: 'CIELO', metadata: { cycleIndex: 1, totalCycles: 3 } })).toBe(false);
+    expect(isManuallyConfirmableCharge({ gateway: 'CIELO', metadata: null })).toBe(false);
+  });
+
+  it('retorna false para outros gateways (ASAAS, PAYPAL)', () => {
+    expect(isManuallyConfirmableCharge({ gateway: 'ASAAS', metadata: null })).toBe(false);
+    expect(isManuallyConfirmableCharge({ gateway: 'PAYPAL', metadata: null })).toBe(false);
   });
 });
 

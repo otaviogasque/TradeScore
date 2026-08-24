@@ -14,12 +14,12 @@ function sleep(ms: number): Promise<void> {
 @Injectable()
 export class AsaasHttpClient {
   private getConfig(): { apiKey: string; baseUrl: string } {
-    const apiKey = process.env.ASAAS_API_KEY;
-    const baseUrl = process.env.ASAAS_BASE_URL;
+    const apiKey = process.env.ASAAS_API_KEY_SANDBOX;
+    const baseUrl = process.env.ASAAS_BASE_URL_SANDBOX;
 
     if (!apiKey || !baseUrl) {
       throw new Error(
-        'Asaas não configurado — defina ASAAS_API_KEY e ASAAS_BASE_URL.',
+        'Asaas não configurado — defina ASAAS_API_KEY_SANDBOX e ASAAS_BASE_URL_SANDBOX.',
       );
     }
 

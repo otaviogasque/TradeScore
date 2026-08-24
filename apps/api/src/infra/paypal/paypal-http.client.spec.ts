@@ -6,18 +6,18 @@ describe('PaypalHttpClient', () => {
   let fetchMock: jest.Mock;
 
   beforeEach(() => {
-    process.env.PAYPAL_CLIENT_ID = 'test-client-id';
-    process.env.PAYPAL_CLIENT_SECRET = 'test-client-secret';
-    process.env.PAYPAL_BASE_URL = 'https://api-m.sandbox.paypal.com';
+    process.env.PAYPAL_CLIENT_ID_SANDBOX = 'test-client-id';
+    process.env.PAYPAL_CLIENT_SECRET_SANDBOX = 'test-client-secret';
+    process.env.PAYPAL_BASE_URL_SANDBOX = 'https://api-m.sandbox.paypal.com';
     fetchMock = jest.fn();
     (global as any).fetch = fetchMock;
     client = new PaypalHttpClient();
   });
 
   afterEach(() => {
-    delete process.env.PAYPAL_CLIENT_ID;
-    delete process.env.PAYPAL_CLIENT_SECRET;
-    delete process.env.PAYPAL_BASE_URL;
+    delete process.env.PAYPAL_CLIENT_ID_SANDBOX;
+    delete process.env.PAYPAL_CLIENT_SECRET_SANDBOX;
+    delete process.env.PAYPAL_BASE_URL_SANDBOX;
     jest.restoreAllMocks();
   });
 
@@ -34,7 +34,7 @@ describe('PaypalHttpClient', () => {
   }
 
   it('lança erro se as credenciais/URL não estiverem configuradas', async () => {
-    delete process.env.PAYPAL_CLIENT_ID;
+    delete process.env.PAYPAL_CLIENT_ID_SANDBOX;
     await expect(client.request('GET', '/v2/checkout/orders/1')).rejects.toThrow(
       'PayPal não configurado',
     );

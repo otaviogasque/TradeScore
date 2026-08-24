@@ -3,6 +3,7 @@
 import { Calendar, DollarSign, FileText, Link as LinkIcon, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Badge } from '@/components/ui/Badge';
+import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 
 export interface PaymentData {
     id: string;
@@ -15,6 +16,7 @@ export interface PaymentData {
     linkId: string;
     hasReceipt: boolean;
     customerId: string;
+    paymentMethod: string | null;
 }
 
 interface MonthlyPaymentsTableProps {
@@ -30,6 +32,8 @@ interface MonthlyPaymentsTableProps {
     onViewLink: (linkId: string) => void;
     onViewReceipt: (negotiationId: string, customerName: string) => void;
     onConfirmPayment: (payment: PaymentData) => void;
+    /** Filtro renderizado dentro do card da tabela, acima da barra de resultados. */
+    filtersSlot?: React.ReactNode;
 }
 
 function getStatusBadge(status: string) {
@@ -58,26 +62,53 @@ export function MonthlyPaymentsTable({
     onViewLink,
     onViewReceipt,
     onConfirmPayment,
+    filtersSlot,
 }: MonthlyPaymentsTableProps) {
     const totalPages = Math.ceil(payments.length / itemsPerPage);
     const indexOfLastItem = currentPage * itemsPerPage;
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
     const currentPayments = payments.slice(indexOfFirstItem, indexOfLastItem);
 
-    return (
+    // Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas (cabeçalho
+    // e corpo) para elas alinharem. "Aluno" fica sem width e absorve a sobra — é o
+    // campo de texto mais longo e o que mais varia.
+    // A coluna "Confirmar" só existe para quem pode gerenciar, então o array é
+    // montado condicionalmente: com colgroup, uma coluna a mais ou a menos desloca
+    // todas as outras se o array não bater com os <td> renderizados.
+    // Nove colunas fixas somavam 1305px — mais do que os ~1205px úteis de uma tela
+    // de 1600px com o menu aberto. A coluna "Aluno", que absorve a sobra, recebia
+    // largura NEGATIVA e sumia. Agora somam 1130px e o card rola na horizontal
+    // abaixo do mínimo (ver minWidth), em vez de esmagar a coluna do nome.
+    const columns: TableColumn[] = [
+        { label: 'Status', width: '140px' },
+        { label: 'Vencimento', width: '130px' },
+        { label: 'Aluno' },
+        { label: 'Atendente', width: '140px' },
+        { label: 'Valor', width: '120px' },
+        { label: 'Forma de Pagamento', width: '170px' },
+        { label: 'Negociação', width: '125px', className: 'text-center' },
+        { label: 'Link', width: '80px', className: 'text-center' },
+        { label: 'Comprovante', width: '140px', className: 'text-center' },
+        ...(canManage ? [{ label: 'Confirmar', width: '110px', className: 'text-center' }] : []),
+    ];
+
+    // Filtro + contagem + itens por página entram como `toolbar` do TableFrame, ou
+    // seja, DENTRO do mesmo card da tabela. Ver PageShell.
+    const toolbar = (
         <>
-            <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <p className="text-gray-600 text-sm">
-                    Exibindo <span className="font-semibold text-gray-900">{currentPayments.length}</span> de{' '}
-                    <span className="font-semibold text-gray-900">{payments.length}</span> resultado(s)
+            {filtersSlot}
+            <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 py-3 ${filtersSlot ? 'border-t border-light-400' : ''}`}>
+                <p className="text-text-secondary text-body-md">
+                    Exibindo <span className="text-body-md-semi text-text-primary">{currentPayments.length}</span> de{' '}
+                    <span className="text-body-md-semi text-text-primary">{payments.length}</span> resultado(s)
                 </p>
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full sm:w-auto">
                     <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <label className="text-gray-600 text-sm whitespace-nowrap">Itens por página:</label>
+                        <label className="text-text-secondary text-body-md whitespace-nowrap">Itens por página:</label>
                         <select
                             value={itemsPerPage}
                             onChange={(e) => { onItemsPerPageChange(Number(e.target.value)); onPageChange(1); }}
-                            className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent text-sm"
+                            className="px-3 py-1.5 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent text-body-md"
                         >
                             <option value={10}>10</option>
                             <option value={25}>25</option>
@@ -90,7 +121,7 @@ export function MonthlyPaymentsTable({
                             <button
                                 onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                                 disabled={currentPage === 1}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronLeft className="w-4 h-4 md:w-5 md:h-5" />
                             </button>
@@ -109,10 +140,10 @@ export function MonthlyPaymentsTable({
                                     <button
                                         key={pageNum}
                                         onClick={() => onPageChange(pageNum)}
-                                        className={`px-3 py-1.5 md:px-4 md:py-2 border rounded-md text-sm ${
+                                        className={`px-3 py-1.5 md:px-4 md:py-2 border rounded-sm text-body-md ${
                                             currentPage === pageNum
-                                                ? 'bg-[#0066ff] text-white border-[#0066ff]'
-                                                : 'border-gray-300 hover:bg-gray-50 text-gray-700'
+                                                ? 'bg-black text-white border-black'
+                                                : 'border-light-400 hover:bg-light-200 text-text-primary'
                                         }`}
                                     >
                                         {pageNum}
@@ -122,7 +153,7 @@ export function MonthlyPaymentsTable({
                             <button
                                 onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
                                 disabled={currentPage === totalPages}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
                             </button>
@@ -130,48 +161,40 @@ export function MonthlyPaymentsTable({
                     )}
                 </div>
             </div>
+        </>
+    );
 
-            <div className="bg-white rounded-lg shadow">
-                <div className="overflow-x-auto">
-                    <table className="w-full">
-                        <thead className="bg-white border-b border-gray-200">
-                            <tr>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Data de Vencimento</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Aluno</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Atendente</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider">Valor</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Negociação</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Link</th>
-                                <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Comprovante</th>
-                                {canManage && <th className="px-6 py-3 text-center text-gray-700 text-xs uppercase tracking-wider">Confirmar</th>}
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200">
+    // h-full flex flex-col: o pai entrega este componente num flex item
+    // `flex-1 min-h-0`. Só a tabela rola. Ver PageShell.
+    return (
+        <div className="h-full flex flex-col">
+            <TableFrame columns={columns} minWidth="1330px" toolbar={toolbar}>
+                        <tbody className="divide-y divide-light-400">
                             {currentPayments.length === 0 ? (
                                 <tr>
-                                    <td colSpan={canManage ? 9 : 8} className="px-6 py-12 text-center text-gray-500">
-                                        <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                                    <td colSpan={canManage ? 10 : 9} className="px-6 py-12 text-center text-text-secondary">
+                                        <Calendar className="w-12 h-12 text-text-secondary mx-auto mb-3" />
                                         <p>Nenhum pagamento encontrado para {emptyStateLabel}</p>
-                                        <p className="text-sm mt-2">Selecione outro mês ou crie novos links de pagamento</p>
+                                        <p className="text-body-md mt-2">Selecione outro mês ou crie novos links de pagamento</p>
                                     </td>
                                 </tr>
                             ) : (
                                 currentPayments.map((payment) => {
                                     const statusBadge = getStatusBadge(payment.status);
                                     return (
-                                        <tr key={payment.id} className="hover:bg-gray-50 transition-colors">
+                                        <tr key={payment.id} className="hover:bg-light-200 transition-colors">
                                             <td className="px-6 py-4">
                                                 <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
                                             </td>
-                                            <td className="px-6 py-4 text-gray-900">{formatDate(payment.dueDate)}</td>
-                                            <td className="px-6 py-4 text-gray-900">{payment.customerName}</td>
-                                            <td className="px-6 py-4 text-gray-600">{payment.attendantName}</td>
-                                            <td className="px-6 py-4 text-gray-900 font-semibold">{formatCurrency(payment.value)}</td>
+                                            <td className="px-6 py-4 text-text-primary">{formatDate(payment.dueDate)}</td>
+                                            <td className="px-6 py-4 text-text-primary">{payment.customerName}</td>
+                                            <td className="px-6 py-4 text-text-secondary">{payment.attendantName}</td>
+                                            <td className="px-6 py-4 text-text-primary text-body-md-semi">{formatCurrency(payment.value)}</td>
+                                            <td className="px-6 py-4 text-text-secondary">{payment.paymentMethod || '—'}</td>
                                             <td className="px-6 py-4 text-center">
                                                 <button
                                                     onClick={() => onViewNegotiation(payment.customerId)}
-                                                    className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors inline-flex items-center justify-center"
+                                                    className="p-2 text-brand hover:bg-brand/10 rounded-sm transition-colors inline-flex items-center justify-center"
                                                     title="Ver negociação"
                                                 >
                                                     <DollarSign className="w-4 h-4" />
@@ -180,7 +203,7 @@ export function MonthlyPaymentsTable({
                                             <td className="px-6 py-4 text-center">
                                                 <button
                                                     onClick={() => onViewLink(payment.linkId)}
-                                                    className="p-2 text-[#0066ff] hover:bg-blue-50 rounded-lg transition-colors inline-flex items-center justify-center"
+                                                    className="p-2 text-brand hover:bg-brand/10 rounded-sm transition-colors inline-flex items-center justify-center"
                                                     title="Abrir link de pagamento"
                                                 >
                                                     <LinkIcon className="w-4 h-4" />
@@ -189,10 +212,10 @@ export function MonthlyPaymentsTable({
                                             <td className="px-6 py-4 text-center">
                                                 <button
                                                     onClick={() => onViewReceipt(payment.negotiationId, payment.customerName)}
-                                                    className={`p-2 rounded-lg transition-colors inline-flex items-center justify-center ${
+                                                    className={`p-2 rounded-sm transition-colors inline-flex items-center justify-center ${
                                                         payment.hasReceipt
-                                                            ? 'text-green-600 hover:bg-green-50'
-                                                            : 'text-[#0066ff] hover:bg-blue-50'
+                                                            ? 'text-black hover:bg-light-200'
+                                                            : 'text-brand hover:bg-brand/10'
                                                     }`}
                                                     title={payment.hasReceipt ? 'Ver/gerenciar comprovantes' : 'Enviar comprovante'}
                                                 >
@@ -205,13 +228,13 @@ export function MonthlyPaymentsTable({
                                                         <button
                                                             onClick={() => onConfirmPayment(payment)}
                                                             disabled={confirmingId === payment.id}
-                                                            className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                                                            className="p-2 text-black hover:bg-light-200 rounded-sm transition-colors inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                                                             title="Confirmar pagamento recebido"
                                                         >
                                                             <CheckCircle2 className="w-4 h-4" />
                                                         </button>
                                                     ) : (
-                                                        <span className="text-emerald-600 inline-flex items-center justify-center p-2" title="Pagamento confirmado">
+                                                        <span className="text-status-green inline-flex items-center justify-center p-2" title="Pagamento confirmado">
                                                             <CheckCircle2 className="w-4 h-4" />
                                                         </span>
                                                     )}
@@ -222,9 +245,7 @@ export function MonthlyPaymentsTable({
                                 })
                             )}
                         </tbody>
-                    </table>
-                </div>
-            </div>
-        </>
+            </TableFrame>
+        </div>
     );
 }

@@ -16,6 +16,7 @@ describe('deriveCustomerSummary', () => {
       status: 'inativo',
       titlesCount: 0,
       oldestOverdueDueDate: null,
+      productDescriptions: [],
     });
   });
 
@@ -127,6 +128,32 @@ describe('deriveCustomerSummary', () => {
       );
       // multa: 1000*0.02 = 20; juros: 1000*0.01/30*31 = 10.33...
       expect(result.openAmount).toBeCloseTo(1000 + 20 + (1000 * 0.01 * 31) / 30, 2);
+    });
+
+    it('aplica juros escalonados por faixa de dias em atraso quando interestTiers está configurado', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [installment({ status: 'OVERDUE', amount: 3000, dueDate: new Date('2026-01-01') })] })],
+        {
+          penaltyPercent: 0,
+          monthlyInterestRate: 99, // ignorado — interestTiers tem prioridade
+          interestTiers: [
+            { maxDays: 15, monthlyRate: 1 },
+            { maxDays: null, monthlyRate: 2 },
+          ],
+        },
+        today,
+      );
+      // 31 dias de atraso: 15 dias a 1%/mês (3000*0.01/30*15=15) + 16 dias a 2%/mês (3000*0.02/30*16=32)
+      expect(result.openAmount).toBeCloseTo(3000 + 15 + 32, 2);
+    });
+
+    it('interestTiers vazio cai de volta para monthlyInterestRate (taxa única)', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [installment({ status: 'OVERDUE', amount: 3000, dueDate: new Date('2026-01-01') })] })],
+        { penaltyPercent: 0, monthlyInterestRate: 3, interestTiers: [] },
+        today,
+      );
+      expect(result.openAmount).toBeCloseTo(3093, 2);
     });
   });
 });

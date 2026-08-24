@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { ListNotificationsUseCase } from '../application/list-notifications.use-case';
 import { CreateNotificationsUseCase } from '../application/create-notifications.use-case';
@@ -24,8 +25,8 @@ export class NotificationsController {
   }
 
   @Patch(':id/read')
-  markAsRead(@Param('id') id: string) {
-    return this.markNotificationReadUseCase.markOne(id);
+  markAsRead(@Param('id') id: string, @CurrentUser() user: { id: string }) {
+    return this.markNotificationReadUseCase.markOne(id, user.id);
   }
 
   @Patch('read-all')
@@ -33,7 +34,12 @@ export class NotificationsController {
     return this.markNotificationReadUseCase.markAll(user.id);
   }
 
+  // Não usado por nenhum fluxo do app hoje (notificações internas são criadas
+  // via NotificationsService, direto no backend) — restrito a ADMIN/DEV porque,
+  // sem isso, qualquer usuário autenticado podia forjar notificação (título/
+  // mensagem livres) para qualquer outro usuário do sistema.
   @Post()
+  @Roles('ADMIN', 'DEV')
   create(@Body() dto: CreateNotificationDto) {
     return this.createNotificationsUseCase.execute(dto);
   }

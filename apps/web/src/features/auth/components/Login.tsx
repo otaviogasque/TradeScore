@@ -5,6 +5,7 @@ import { User } from '@/types';
 import { useAuthContext } from '@/features/auth/contexts/AuthContext';
 import { AlertCircle } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
+import { traduzirErroDeLogin } from '@/features/auth/utils/login-errors';
 
 interface LoginProps {
     onLogin: (user: User) => void;
@@ -36,29 +37,31 @@ export function Login({ onLogin }: LoginProps) {
             const idToken = await result.user.getIdToken();
             const user = await sessionLogin(idToken);
             onLogin(user);
-        } catch (err: any) {
-            const code: string = err?.code ?? '';
-            if (code !== 'auth/popup-closed-by-user') {
-                const detail = err?.message ?? err?.toString() ?? '';
-                setError(detail || 'Falha ao entrar com Google. Tente novamente.');
-            }
+        } catch (err: unknown) {
+            // A tradução decide também o que NÃO merece aviso: fechar a janela de
+            // acesso no meio do caminho não é erro. Antes isso era um `if` solto aqui
+            // para um único código, e a mensagem exibida era a crua do provedor.
+            const mensagem = traduzirErroDeLogin(err);
+            if (mensagem) setError(mensagem);
         } finally {
             setIsLoading(false);
         }
     };
 
     return (
-        <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-            <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
+        <div className="min-h-screen bg-[#f5f5f5] flex items-center justify-center p-4">
+            <div className="bg-white rounded-sm shadow-xl p-8 w-full max-w-md">
                 <div className="flex flex-col items-center mb-10">
-                    <Logo textColor="#1a1a1a" size="medium" className="mb-4" />
-                    <p className="text-gray-600">Sistema de Gestão de Cobrança</p>
+                    <Logo textColor="#000000" size="medium" className="mb-4" />
+                    <p className="text-text-secondary">Sistema de Gestão de Cobrança</p>
                 </div>
 
                 {error && (
-                    <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-2 mb-6">
-                        <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
-                        <p className="text-red-700">{error}</p>
+                    <div className="bg-[#ff0000]/10 border border-[#ff0000] rounded-sm p-4 flex items-center gap-2 mb-6">
+                        {/* Ícone mantém a cor cheia (grafismo exige só 3:1); o texto vai a preto.
+                            Vermelho sobre o próprio fundo a 10% dá 3.81:1 e reprova AA. */}
+                        <AlertCircle className="w-5 h-5 text-status-danger shrink-0" />
+                        <p className="text-black">{error}</p>
                     </div>
                 )}
 
@@ -66,10 +69,10 @@ export function Login({ onLogin }: LoginProps) {
                     type="button"
                     disabled={isLoading}
                     onClick={handleGoogleLogin}
-                    className="w-full border border-gray-300 text-gray-700 py-3 rounded-md hover:bg-gray-50 transition flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full border-2 border-light-400 text-text-primary py-3 rounded-sm hover:bg-light-200 hover:border-light-400 transition flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                     {isLoading ? (
-                        <svg className="animate-spin h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <svg className="animate-spin h-5 w-5 text-text-secondary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                         </svg>
@@ -81,7 +84,7 @@ export function Login({ onLogin }: LoginProps) {
                             <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
                         </svg>
                     )}
-                    <span className="font-medium">{isLoading ? 'Aguarde...' : 'Entrar com Google'}</span>
+                    <span className="">{isLoading ? 'Aguarde...' : 'Entrar com Google'}</span>
                 </button>
             </div>
         </div>

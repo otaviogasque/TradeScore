@@ -6,18 +6,41 @@ import { paymentMethodsService } from '@/features/payments/services/payment-meth
 import { canCreateInModule, canDeleteInModule, canEditInModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { Plus, CheckCircle, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
+import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { PaymentMethodModal, PaymentMethodPayload } from './PaymentMethodModal';
+import { PageShell, PageBar, TableFrame, TableColumn } from '@/components/layout/PageShell';
 
 interface PaymentMethodsProps {
     currentUser: User;
 }
 
-const GATEWAY_BADGE_STYLES: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
-    ASAAS: 'bg-sky-100 text-sky-700',
-    CIELO: 'bg-orange-100 text-orange-700',
-    PAYPAL: 'bg-indigo-100 text-indigo-700',
+// Mesma tag de status, só com cores da paleta do design system
+// (ver "01 — Cores"): ASAAS=azul, CIELO=laranja, PAYPAL=roxo.
+const GATEWAY_VARIANTS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', BadgeVariant> = {
+    ASAAS: 'info',
+    CIELO: 'warning',
+    PAYPAL: 'purple',
 };
+
+// Larguras explícitas porque o TableFrame usa table-fixed nas duas tabelas
+// (cabeçalho e corpo) para elas alinharem. "Nome" fica sem width e absorve a sobra.
+const PAYMENT_METHOD_COLUMNS: TableColumn[] = [
+    { label: 'Habilitado', width: '140px' },
+    { label: 'Nome' },
+    { label: 'Max. de Parcelas', width: '130px' },
+    { label: 'Valor Mínimo de Parcela', width: '160px' },
+    { label: 'Tipo', width: '115px' },
+    // 165px: a etiqueta 'Sem gateway' cabe. Antes eram 140px com o texto
+    // 'Gateway não configurado', que media mais que a coluna e ia escrever por
+    // cima de EDITAR/REMOVER.
+    { label: 'Gateway', width: '190px' },
+        // 215px: 'EDITAR' e 'REMOVER' são botões de TEXTO e somam ~186px. A 165px eles
+    // não caíam na célula e, por estarem alinhados à direita, o excesso escorria
+    // para a ESQUERDA — a etiqueta de gateway ficava com 'EDITAR' escrito em cima.
+    { label: 'Ações', width: '215px', className: 'text-right' },
+];
 
 const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
     ASAAS: 'Asaas',
@@ -68,7 +91,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
             const updated: PaymentMethod[] = await paymentMethodsService.list();
             setPaymentMethodsState(updated);
         } catch {
-            alert('Erro ao remover a forma de pagamento. Tente novamente.');
+            toast.error('Erro ao remover a forma de pagamento. Tente novamente.');
         }
     };
 
@@ -77,38 +100,39 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const currentItems = paymentMethods.slice(indexOfFirstItem, indexOfLastItem);
     const totalPages = Math.ceil(paymentMethods.length / itemsPerPage);
 
+    // Altura travada no viewport, scroll só dentro do card — ver PageShell.
     return (
-        <div className="p-8 bg-gray-50 min-h-screen">
-            <div className="flex items-center justify-between mb-6">
+        <PageShell>
+            <PageBar className="flex items-center justify-between mb-6">
                 <div>
-                    <h1 className="text-gray-900 text-[24px] font-semibold mb-2">Formas de Pagamento</h1>
-                    <p className="text-gray-600">Geração de links e métodos de pagamento</p>
+                    <h1 className="text-black text-heading-xl mb-2">Formas de Pagamento</h1>
+                    <p className="text-text-secondary">Geração de links e métodos de pagamento</p>
                 </div>
                 {canCreateInModule(currentUser.role, 'payment_methods') && (
                     <Button variant="primary" size="md" icon={Plus} onClick={handleCreate}>
                         Nova Forma de Pagamento
                     </Button>
                 )}
-            </div>
+            </PageBar>
 
             {loadError && (
-                <div className="mb-4 px-4 py-3 rounded-md bg-red-50 text-red-700 text-sm">
+                <PageBar className="mb-4 px-4 py-3 rounded-sm bg-status-danger/10 border border-status-danger text-black text-body-md">
                     Não foi possível carregar as formas de pagamento. Recarregue a página e tente novamente.
-                </div>
+                </PageBar>
             )}
 
-            <div className="mb-4 flex items-center justify-between">
-                <p className="text-gray-600">
-                    Exibindo <span className="font-semibold text-gray-900">{currentItems.length}</span> de{' '}
-                    <span className="font-semibold text-gray-900">{paymentMethods.length}</span> resultado(s)
+            <PageBar className="mb-4 flex items-center justify-between">
+                <p className="text-text-secondary">
+                    Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de{' '}
+                    <span className="text-body-md-semi text-text-primary">{paymentMethods.length}</span> resultado(s)
                 </p>
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <label className="text-gray-600 text-sm">Itens por página:</label>
+                        <label className="text-text-secondary text-body-md">Itens por página:</label>
                         <select
                             value={itemsPerPage}
                             onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                            className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
+                            className="px-3 py-1.5 border-2 border-light-400 rounded-sm bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-[#0066ff] focus:border-transparent"
                         >
                             <option value={10}>10</option>
                             <option value={25}>25</option>
@@ -121,7 +145,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                                 disabled={currentPage === 1}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
@@ -140,10 +164,10 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     <button
                                         key={pageNum}
                                         onClick={() => setCurrentPage(pageNum)}
-                                        className={`px-4 py-2 border rounded-md ${
+                                        className={`px-4 py-2 border-2 rounded-sm ${
                                             currentPage === pageNum
-                                                ? 'bg-[#0066ff] text-white border-[#0066ff]'
-                                                : 'border-gray-300 hover:bg-gray-50 text-gray-700'
+                                                ? 'bg-black text-white border-black'
+                                                : 'border-light-400 hover:bg-light-200 text-text-primary'
                                         }`}
                                     >
                                         {pageNum}
@@ -153,58 +177,42 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                             <button
                                 onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
                                 disabled={currentPage === totalPages}
-                                className="p-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-2 border-2 border-light-400 rounded-sm hover:bg-light-200 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <ChevronRight className="w-5 h-5" />
                             </button>
                         </div>
                     )}
                 </div>
-            </div>
+            </PageBar>
 
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead className="bg-white border-b border-gray-200">
-                            <tr>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Habilitado</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Nome</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Max. de Parcelas</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Valor Mínimo de Parcela</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Tipo</th>
-                                <th className="px-6 py-3 text-left text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap">Gateway</th>
-                                <th className="px-6 py-3 text-right text-gray-700 text-xs uppercase tracking-wider whitespace-nowrap w-px">Ações</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200">
+            <TableFrame columns={PAYMENT_METHOD_COLUMNS} minWidth="1140px">
+                        <tbody className="divide-y divide-light-400">
                             {currentItems.map(method => (
-                                <tr key={method.id} className="hover:bg-gray-50">
+                                <tr key={method.id} className="hover:bg-light-200">
                                     <td className="px-6 py-4">
-                                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm ${method.enabled ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
-                                            {method.enabled ? (
-                                                <><CheckCircle className="w-3.5 h-3.5" />Sim</>
-                                            ) : (
-                                                <><XCircle className="w-3.5 h-3.5" />Não</>
-                                            )}
-                                        </span>
+                                        <Badge
+                                            variant={method.enabled ? 'success' : 'default'}
+                                            icon={method.enabled ? CheckCircle : XCircle}
+                                        >
+                                            {method.enabled ? 'Sim' : 'Não'}
+                                        </Badge>
                                     </td>
-                                    <td className="px-6 py-4 text-gray-900">{method.name}</td>
-                                    <td className="px-6 py-4 text-gray-900">{method.maxInstallments}</td>
-                                    <td className="px-6 py-4 text-gray-900">{formatCurrency(method.minInstallmentValue)}</td>
-                                    <td className="px-6 py-4 text-gray-900">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
+                                    <td className="px-6 py-4 text-text-primary">{method.name}</td>
+                                    <td className="px-6 py-4 text-text-primary">{method.maxInstallments}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatCurrency(method.minInstallmentValue)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{method.type === 'manual' ? 'Manual' : 'Automático'}</td>
                                     <td className="px-6 py-4">
                                         {method.method === 'cartao_credito' ? (
-                                            method.gateway && GATEWAY_BADGE_STYLES[method.gateway] ? (
-                                                <span className={`px-2 py-1 rounded-md text-xs font-medium ${GATEWAY_BADGE_STYLES[method.gateway]}`}>
+                                            method.gateway && GATEWAY_VARIANTS[method.gateway] ? (
+                                                <Badge variant={GATEWAY_VARIANTS[method.gateway]}>
                                                     {GATEWAY_LABELS[method.gateway]}
-                                                </span>
+                                                </Badge>
                                             ) : (
-                                                <span className="px-2 py-1 rounded-md text-xs font-medium bg-red-100 text-red-700">
-                                                    Gateway não configurado
-                                                </span>
+                                                <Badge variant="danger" title="Forma de cartão de crédito sem processador definido — não gera cobrança até que um seja escolhido em Editar.">Sem gateway</Badge>
                                             )
                                         ) : (
-                                            <span className="text-gray-400 text-xs">—</span>
+                                            <span className="text-text-secondary text-caption">—</span>
                                         )}
                                     </td>
                                     <td className="px-6 py-4">
@@ -212,7 +220,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                             {canEditInModule(currentUser.role, 'payment_methods') && (
                                                 <button
                                                     onClick={() => handleEdit(method)}
-                                                    className="px-3 py-2 text-[#0066ff] hover:bg-blue-50 rounded-lg uppercase text-sm transition-colors"
+                                                    className="px-3 py-2 text-brand hover:bg-brand/10 rounded-sm uppercase text-body-md transition-colors"
                                                 >
                                                     Editar
                                                 </button>
@@ -220,7 +228,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                             {canDeleteInModule(currentUser.role, 'payment_methods') && (
                                                 <button
                                                     onClick={() => handleRemove(method)}
-                                                    className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-lg uppercase text-sm transition-colors"
+                                                    className="px-3 py-2 text-black hover:bg-light-200 rounded-sm uppercase text-body-md transition-colors"
                                                 >
                                                     Remover
                                                 </button>
@@ -230,9 +238,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
-                </div>
-            </div>
+            </TableFrame>
 
             <PaymentMethodModal
                 isOpen={showModal}
@@ -240,6 +246,6 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                 onClose={() => setShowModal(false)}
                 onSave={handleSave}
             />
-        </div>
+        </PageShell>
     );
 }

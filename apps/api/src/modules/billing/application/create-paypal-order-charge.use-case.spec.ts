@@ -20,8 +20,8 @@ describe('CreatePaypalOrderChargeUseCase', () => {
   const dto = { negotiationId: 'neg-1', amount: 100, dueDate: '2026-08-01' };
 
   beforeEach(() => {
-    process.env.CHECKOUT_LINK_SECRET = 'a'.repeat(64);
-    process.env.CHECKOUT_PUBLIC_URL = 'https://payment.tradestars.com.br';
+    process.env.CHECKOUT_LINK_SECRET_SANDBOX = 'a'.repeat(64);
+    process.env.CHECKOUT_PUBLIC_URL_SANDBOX = 'https://payment.tradestars.com.br';
 
     negotiationsRepository = { findById: jest.fn().mockResolvedValue(negotiation) };
     chargesRepository = {
@@ -53,6 +53,29 @@ describe('CreatePaypalOrderChargeUseCase', () => {
   it('lança NotFoundException quando a negociação não existe', async () => {
     (negotiationsRepository.findById as jest.Mock).mockResolvedValue(null);
     await expect(useCase.execute(dto)).rejects.toThrow(NotFoundException);
+  });
+
+  // Cada rota de gateway é chamável direto, sem passar pelo CreateChargeUseCase —
+  // as duas travas precisam existir em todas, senão a API contorna o que a tela
+  // respeita.
+  it('recusa emitir cobrança para cliente na blacklist, sem persistir nada', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      ...negotiation,
+      customer: { ...(negotiation as any).customer, name: 'Fulano', blacklistedAt: new Date('2026-08-01'), blacklistReason: 'falecimento' },
+    });
+
+    await expect(useCase.execute(dto as any)).rejects.toThrow(/blacklist/);
+    expect(paymentsRepository.createWithCharge).not.toHaveBeenCalled();
+  });
+
+  it('recusa emitir cobrança com desconto pendente de aprovação, sem persistir nada', async () => {
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({
+      ...negotiation,
+      discountApprovalStatus: 'PENDING',
+    });
+
+    await expect(useCase.execute(dto as any)).rejects.toThrow(/aguardando aprovação/);
+    expect(paymentsRepository.createWithCharge).not.toHaveBeenCalled();
   });
 
   it('retorna a cobrança ativa existente sem chamar o PayPal', async () => {

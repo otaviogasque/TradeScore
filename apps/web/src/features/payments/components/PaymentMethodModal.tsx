@@ -3,8 +3,11 @@
 import { useState, useEffect } from 'react';
 import { PaymentMethod, PaymentMethodType, PaymentMethodMethod, PaymentMethodGateway, PaymentMethodInstallmentDateRule } from '@/types';
 import { Download, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
-import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelInput, FloatingLabelSelect, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
+import { COUNTRIES } from '@/lib/constants/countries';
+import { onlyLetters } from '@/lib/utils/input-filters';
 import {
     FINANCIAL_SYSTEM_ACCOUNTS,
     FINANCIAL_SYSTEM_SUBCATEGORIES,
@@ -72,6 +75,10 @@ const DEFAULT_FORM: FormState = {
     installmentDateRule: '',
 };
 
+// Os 4 países que o campo oferecia antes de virar combobox — mantidos no topo
+// da lista como atalho para os mercados de fato usados hoje.
+const PRIORITY_COUNTRIES = ['Brasil', 'Portugal', 'Angola', 'Moçambique'];
+
 interface PaymentMethodModalProps {
     isOpen: boolean;
     editingMethod: PaymentMethod | null;
@@ -113,7 +120,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (formData.method === 'cartao_credito' && !formData.gateway) {
-            alert('Selecione um gateway para o método Cartão de Crédito.');
+            toast.error('Selecione um gateway para o método Cartão de Crédito.');
             return;
         }
         setIsSubmitting(true);
@@ -132,7 +139,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                 installmentDateRule: formData.installmentDateRule || undefined,
             });
         } catch {
-            alert('Erro ao salvar forma de pagamento. Tente novamente.');
+            toast.error('Erro ao salvar forma de pagamento. Tente novamente.');
         } finally {
             setIsSubmitting(false);
         }
@@ -140,13 +147,13 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-sm shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6">
-                    <h2 className="text-gray-900 mb-6">
+                    <h2 className="text-text-primary mb-6">
                         {editingMethod ? 'Editar forma de pagamento' : 'Criar forma de pagamento'}
                     </h2>
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                         <div className="grid grid-cols-2 gap-4">
                             <FloatingLabelSelect
                                 label="Tipo"
@@ -206,7 +213,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                 label="Valor Mínimo de Parcela"
                                 type="number"
                                 value={formData.minInstallmentValue}
-                                onChange={(e) => setFormData({ ...formData, minInstallmentValue: Math.max(0, parseFloat(e.target.value) || 0) })}
+                                onChange={(e) => setFormData({ ...formData, minInstallmentValue: Math.min(100_000, Math.max(0, parseFloat(e.target.value) || 0)) })}
                                 required
                             />
                         </div>
@@ -220,9 +227,9 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                         onChange={(e) => setFormData({ ...formData, enabled: e.target.checked })}
                                         className="sr-only peer"
                                     />
-                                    <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0066ff]"></div>
+                                    <div className="w-11 h-6 bg-light-400 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-brand rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
                                 </div>
-                                <span className="text-gray-700 text-sm">Habilitado?</span>
+                                <span className="text-text-primary text-body-md">Habilitado?</span>
                             </label>
 
                             <label className="flex items-center gap-3 cursor-pointer">
@@ -233,26 +240,28 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                         onChange={(e) => setFormData({ ...formData, isInstantPayment: e.target.checked })}
                                         className="sr-only peer"
                                     />
-                                    <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0066ff]"></div>
+                                    <div className="w-11 h-6 bg-light-400 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-brand rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
                                 </div>
-                                <span className="text-gray-700 text-sm">À vista?</span>
+                                <span className="text-text-primary text-body-md">À vista?</span>
                             </label>
                         </div>
 
-                        <FloatingLabelSelect
+                        {/* Combobox digitável com a lista completa, igual ao campo País do
+                            cadastro de cliente. Era um select fechado com 4 países: como o
+                            cliente pode ser cadastrado em qualquer um dos 194, não havia
+                            como restringir um método a um país que o cliente realmente tem.
+                            Os 4 antigos seguem no topo como atalho. */}
+                        <FloatingLabelCombobox
                             label="Exclusivo para este País"
                             value={formData.exclusiveToCountry}
-                            onChange={(e) => setFormData({ ...formData, exclusiveToCountry: e.target.value })}
-                        >
-                            <option value="" disabled hidden></option>
-                            <option value="Angola">Angola</option>
-                            <option value="Brasil">Brasil</option>
-                            <option value="Portugal">Portugal</option>
-                            <option value="Moçambique">Moçambique</option>
-                        </FloatingLabelSelect>
+                            onChange={(value) => setFormData({ ...formData, exclusiveToCountry: value })}
+                            sanitize={onlyLetters}
+                            options={COUNTRIES}
+                            priorityOptions={PRIORITY_COUNTRIES}
+                        />
 
                         <div className="pt-2 border-t">
-                            <p className="text-gray-500 text-xs uppercase tracking-wide mb-3">Dados Sistema Financeiro</p>
+                            <p className="text-text-secondary text-label uppercase tracking-wide mb-3">Dados Sistema Financeiro</p>
                         </div>
 
                         <FloatingLabelSelect
@@ -300,7 +309,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                         </FloatingLabelSelect>
 
                         <div className="pt-2 border-t">
-                            <p className="text-gray-500 text-xs uppercase tracking-wide mb-3">Dados Bancários</p>
+                            <p className="text-text-secondary text-label uppercase tracking-wide mb-3">Dados Bancários</p>
                         </div>
 
                         <FloatingLabelInput

@@ -17,26 +17,33 @@ export function CustomerManualApprovalModal({ isOpen, onClose, onConfirm }: Cust
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl max-w-lg w-full">
+            <div className="bg-white rounded-sm shadow-xl max-w-lg w-full">
                 <div className="p-6">
                     <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-gray-900">Aprovar Pagamento Manualmente</h2>
-                        <button onClick={onClose} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Fechar">
+                        <h2 className="text-text-primary">Aprovar Pagamento Manualmente</h2>
+                        <button onClick={onClose} className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors" title="Fechar">
                             <X className="w-5 h-5" />
                         </button>
                     </div>
 
                     <div className="mb-6">
-                        <p className="text-gray-700 mb-4">
+                        <p className="text-text-primary mb-4">
                             Você está prestes a aprovar manualmente o pagamento integral desta negociação.
                         </p>
                     </div>
 
-                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-                        <p className="text-yellow-800 text-sm">
-                            ⚠️ Esta ação irá marcar a negociação como concluída e totalmente recuperada,
-                            sem a necessidade de comprovante. Certifique-se de que o pagamento foi
-                            realmente recebido antes de aprovar.
+                    {/* O texto dizia "sem a necessidade de comprovante", em contradição
+                        direta com o botão que abre este modal — desabilitado justamente
+                        até haver comprovante anexado ("Anexe o comprovante antes de
+                        aprovar manualmente", ver CustomerNegotiations). Corrigido em
+                        14/08/2026 para descrever a regra real. */}
+                    <div className="bg-status-orange/10 border border-status-orange rounded-sm p-4 mb-6">
+                        <p className="text-black text-body-md">
+                            ⚠️ Esta ação irá marcar a negociação como <strong>concluída e totalmente
+                            recuperada</strong>, e vai lançar a comissão de quem negociou. O comprovante
+                            anexado não passa pela validação da liderança neste fluxo, então
+                            certifique-se de que o pagamento foi realmente recebido antes de aprovar.
+                            Esta ação não pode ser desfeita.
                         </p>
                     </div>
 

@@ -2,6 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
+import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
+import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
 import { PaypalOrdersAdapter } from '../infra/paypal-orders.adapter';
@@ -31,6 +33,8 @@ export class CreatePaypalOrderChargeUseCase {
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
     }
+    assertDiscountApproved(negotiation);
+    assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     const idempotencyKey = createHash('sha256')
       .update(`${dto.negotiationId}:PAYPAL_ORDER:${dto.amount}:${dto.dueDate}`)
@@ -57,7 +61,7 @@ export class CreatePaypalOrderChargeUseCase {
     });
 
     const { token } = generateCheckoutLinkToken(charge.id);
-    const baseUrl = process.env.CHECKOUT_PUBLIC_URL ?? 'http://localhost:3002';
+    const baseUrl = process.env.CHECKOUT_PUBLIC_URL_SANDBOX ?? 'http://localhost:3002';
 
     let result;
     try {

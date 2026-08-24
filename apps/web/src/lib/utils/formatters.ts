@@ -48,28 +48,42 @@ export const formatPercentage = (value: number): string => {
 // PaymentLink e Receipt — cada domínio usa só um subconjunto destas chaves,
 // então valores em comum (ex.: "pendente", "cancelado") têm o mesmo
 // significado/rótulo em todos os domínios que os usam.
-export const getStatusColor = (status: string): string => {
-    const colors: Record<string, string> = {
+/**
+ * Variante da <Badge> para cada status de negócio.
+ *
+ * Substitui o antigo `getStatusColor`, que devolvia classes Tailwind soltas e
+ * montava um pill à mão em paralelo ao componente <Badge> — duas aparências
+ * diferentes para a mesma coisa. Pior: ele pintava o TEXTO com a cor de status
+ * (`text-[#ff0000]`), quando a regra do token set "04" é texto sempre preto, e
+ * usava rounded-full + py-1 em vez do raio de 19px e da altura de 28px do spec.
+ *
+ * Devolver só a variante mantém cor, borda, raio, altura e cor do texto num
+ * lugar só: o componente <Badge>.
+ */
+export type StatusVariant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'purple';
+
+export const getStatusVariant = (status: string): StatusVariant => {
+    const variants: Record<string, StatusVariant> = {
         // Customer (derivado de FinancialTitle/Installment)
-        ativo: 'bg-red-100 text-red-700',
-        em_negociacao: 'bg-yellow-100 text-yellow-700',
-        quitado: 'bg-green-100 text-green-700',
-        inativo: 'bg-gray-100 text-gray-700',
+        ativo: 'danger',
+        em_negociacao: 'warning',
+        quitado: 'success',
+        inativo: 'default',
         // Negotiation
-        em_andamento: 'bg-yellow-100 text-yellow-700',
-        acordado: 'bg-blue-100 text-blue-700',
-        concluido: 'bg-green-100 text-green-700',
+        em_andamento: 'warning',
+        acordado: 'info',
+        concluido: 'success',
         // PaymentLink
-        pago: 'bg-green-100 text-green-700',
-        expirado: 'bg-gray-100 text-gray-700',
-        cancelado: 'bg-red-100 text-red-700',
+        pago: 'success',
+        expirado: 'default',
+        cancelado: 'danger',
         // Receipt
-        validado: 'bg-green-100 text-green-700',
-        rejeitado: 'bg-red-100 text-red-700',
+        validado: 'success',
+        rejeitado: 'danger',
         // Compartilhado (Negotiation/PaymentLink/Receipt)
-        pendente: 'bg-blue-100 text-blue-700',
+        pendente: 'warning',
     };
-    return colors[status] || 'bg-gray-100 text-gray-700';
+    return variants[status] ?? 'default';
 };
 
 export const getStatusLabel = (status: string): string => {
@@ -106,12 +120,14 @@ export const getRoleLabel = (role: string): string => {
     return labels[role] || role;
 };
 
+// Mesmo estilo de pill das tags de status (fundo 10%, borda + texto na cor),
+// mas usando só cores da paleta do design system — ver "04 — Tags de Status".
 export const getRoleBadgeColor = (role: string): string => {
     const colors: Record<string, string> = {
-        operador: 'bg-blue-100 text-blue-700',
-        gestor: 'bg-purple-100 text-purple-700',
-        admin: 'bg-red-100 text-red-700',
-        dev: 'bg-emerald-100 text-emerald-700',
+        operador: 'bg-[#2979ff]/10 text-[#2979ff] border border-[#2979ff]',
+        gestor: 'bg-[#d500f9]/10 text-[#d500f9] border border-[#d500f9]',
+        admin: 'bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]',
+        dev: 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]',
     };
-    return colors[role] || 'bg-gray-100 text-gray-700';
+    return colors[role] || 'bg-[#b2b2b2]/10 text-[#b2b2b2] border border-[#b2b2b2]';
 };

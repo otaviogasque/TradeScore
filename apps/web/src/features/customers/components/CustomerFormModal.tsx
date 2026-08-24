@@ -1,44 +1,22 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { Customer } from '@/features/customers/types/customer.types';
 import { User } from '@/features/users/types/user.types';
 import { customersService } from '@/features/customers/services/customers.service';
+import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
+import { formatCurrency } from '@/lib/utils/formatters';
 import { auditService } from '@/features/audit/services/audit.service';
 import { validateCustomerForm, CustomerFormErrors } from '@/features/customers/schemas/customer-schema';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { COUNTRIES } from '@/lib/constants/countries';
 import { FloatingLabelInput, FloatingLabelCombobox } from '@/components/ui/FloatingLabelInput';
+import { DatePicker } from '@/components/ui/DatePicker';
+import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
+import { onlyLetters, onlyDigits } from '@/lib/utils/input-filters';
 
-const COUNTRIES = [
-    'Afeganistão', 'África do Sul', 'Albânia', 'Alemanha', 'Andorra', 'Angola', 'Antígua e Barbuda',
-    'Arábia Saudita', 'Argélia', 'Argentina', 'Armênia', 'Austrália', 'Áustria', 'Azerbaijão',
-    'Bahamas', 'Bangladesh', 'Barbados', 'Barein', 'Bélgica', 'Belize', 'Benin', 'Bielorrússia',
-    'Bolívia', 'Bósnia e Herzegovina', 'Botsuana', 'Brasil', 'Brunei', 'Bulgária', 'Burquina Fasso',
-    'Burundi', 'Butão', 'Cabo Verde', 'Camarões', 'Camboja', 'Canadá', 'Catar', 'Cazaquistão',
-    'Chade', 'Chile', 'China', 'Chipre', 'Colômbia', 'Comores', 'Congo', 'Coreia do Norte',
-    'Coreia do Sul', 'Costa do Marfim', 'Costa Rica', 'Croácia', 'Cuba', 'Dinamarca', 'Djibuti',
-    'Dominica', 'Egito', 'El Salvador', 'Emirados Árabes Unidos', 'Equador', 'Eritreia', 'Eslováquia',
-    'Eslovênia', 'Espanha', 'Estados Unidos', 'Estônia', 'Etiópia', 'Fiji', 'Filipinas', 'Finlândia',
-    'França', 'Gabão', 'Gâmbia', 'Gana', 'Geórgia', 'Granada', 'Grécia', 'Guatemala', 'Guiana',
-    'Guiné', 'Guiné-Bissau', 'Guiné Equatorial', 'Haiti', 'Honduras', 'Hungria', 'Iêmen', 'Índia',
-    'Indonésia', 'Irã', 'Iraque', 'Irlanda', 'Islândia', 'Israel', 'Itália', 'Jamaica', 'Japão',
-    'Jordânia', 'Kênia', 'Kiribati', 'Kosovo', 'Kuwait', 'Laos', 'Lesoto', 'Letônia', 'Líbano',
-    'Libéria', 'Líbia', 'Liechtenstein', 'Lituânia', 'Luxemburgo', 'Macedônia do Norte', 'Madagascar',
-    'Malásia', 'Malawi', 'Maldivas', 'Mali', 'Malta', 'Marrocos', 'Maurício', 'Mauritânia', 'México',
-    'Micronésia', 'Moçambique', 'Moldávia', 'Mônaco', 'Mongólia', 'Montenegro', 'Myanmar', 'Namíbia',
-    'Nauru', 'Nepal', 'Nicarágua', 'Níger', 'Nigéria', 'Noruega', 'Nova Zelândia', 'Omã', 'Países Baixos',
-    'Palau', 'Palestina', 'Panamá', 'Papua Nova Guiné', 'Paquistão', 'Paraguai', 'Peru', 'Polônia',
-    'Portugal', 'Quênia', 'Quirguistão', 'Reino Unido', 'República Centro-Africana',
-    'República Democrática do Congo', 'República Dominicana', 'República Tcheca', 'Romênia', 'Ruanda',
-    'Rússia', 'Salomão', 'Samoa', 'San Marino', 'Santa Lúcia', 'São Cristóvão e Névis',
-    'São Tomé e Príncipe', 'São Vicente e Granadinas', 'Senegal', 'Serra Leoa', 'Sérvia', 'Seychelles',
-    'Singapura', 'Síria', 'Somália', 'Sri Lanka', 'Sudão', 'Sudão do Sul', 'Suécia', 'Suíça',
-    'Suriname', 'Tailândia', 'Tanzânia', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad e Tobago', 'Tunísia',
-    'Turcomenistão', 'Turquia', 'Tuvalu', 'Ucrânia', 'Uganda', 'Uruguai', 'Uzbequistão', 'Vanuatu',
-    'Vaticano', 'Venezuela', 'Vietnã', 'Zâmbia', 'Zimbábue',
-];
 
 const COUNTRY_CODES: Record<string, string> = {
     'Afeganistão': 'af', 'África do Sul': 'za', 'Albânia': 'al', 'Alemanha': 'de',
@@ -160,6 +138,10 @@ function initFormData(customer: Customer | null) {
 
 const FALLBACK_FOUR = ['Portugal', 'Angola', 'Estados Unidos', 'Japão'];
 
+// Mesmo teto de sanidade usado em CustomerFinancialTitleModal — evita "valor
+// infinito" no cadastro da dívida inicial de inadimplência.
+const MAX_INITIAL_OPEN_AMOUNT = 100_000;
+
 function getTopCountries(customers: Customer[]): string[] {
     const freq: Record<string, number> = {};
     for (const c of customers) {
@@ -187,6 +169,37 @@ export function CustomerFormModal({
     const [formData, setFormData] = useState(initFormData(editingCustomer));
     const [formErrors, setFormErrors] = useState<CustomerFormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // Não existe inadimplência futura — a parcela só é "vencida" se a data já
+    // passou (ver CreateFinancialTitleUseCase, que decide OVERDUE/PENDING pela
+    // data). Trava o calendário no dia de hoje e reforça no submit.
+    const todayISO = new Date().toISOString().slice(0, 10);
+    // Só na criação: um aluno só é inadimplente se tiver ao menos uma parcela
+    // vencida, então capturamos a data de início da inadimplência + o valor em
+    // aberto e criamos um título com uma parcela vencida nessa data.
+    const isCreating = !editingCustomer;
+    const [delinquencyDate, setDelinquencyDate] = useState('');
+    const [initialOpenAmount, setInitialOpenAmount] = useState('');
+    // "Produto" é o FinancialTitle.description (ver customer-summary.ts): é o que
+    // alimenta productDescriptions e o filtro por Produto na listagem. Antes ia
+    // fixo como 'Inadimplência inicial', então todo cliente criado por este
+    // formulário nascia com o mesmo "produto" e o filtro era inútil.
+    const [initialProduct, setInitialProduct] = useState('');
+    const [delinquencyErrors, setDelinquencyErrors] = useState<{ date?: string; amount?: string; product?: string }>({});
+
+    // SEM sugestões por enquanto. O campo Produto grava FinancialTitle.description,
+    // e é lá que o sync do BigQuery despeja NOME DE CLIENTE: dos 8864 valores
+    // distintos hoje, ~99% são o nome do próprio cliente (86% idênticos, 14% nome
+    // + anotação) e nenhum é produto de verdade. Sugerir a partir desse campo
+    // ofereceria milhares de nomes de pessoa como produto.
+    //
+    // Tentei filtrar o ruído comparando com Customer.name: derrubava 8864 para 59,
+    // mas os 59 restantes ainda eram nomes (grafia divergente entre as duas
+    // tabelas) e zero produtos — a heurística só dava falsa sensação de limpeza.
+    //
+    // Quando a origem for corrigida e existirem produtos digitados de verdade,
+    // reativar: montar o Set a partir de c.productDescriptions e passar em
+    // `list={...}` no campo, como estava antes.
+    const productSuggestions: string[] = [];
     const [cepLoading, setCepLoading] = useState(false);
     const [cepError, setCepError] = useState('');
     const [cepNote, setCepNote] = useState('');
@@ -203,7 +216,8 @@ export function CustomerFormModal({
     const handleCepChange = async (raw: string) => {
         const isBrazil = !formData.country || formData.country === 'Brasil';
         if (!isBrazil) {
-            setField('zipCode', raw);
+            // Codigo postal estrangeiro tambem e so digito (ver comentario do campo).
+            setField('zipCode', onlyDigits(raw));
             setCepError('');
             setCepNote('');
             setAddressLockedByCep(false);
@@ -285,6 +299,9 @@ export function CustomerFormModal({
         }
     };
 
+    // O filtro do País NÃO fica aqui: o combobox guarda o texto digitado em estado
+    // interno, então filtrar no pai não limpa o que está na tela. Vai na prop
+    // `sanitize` do próprio componente (ver FloatingLabelCombobox).
     const handleCountryChange = (val: string) => {
         setFormData(prev => ({ ...prev, country: val, zipCode: '', address: '', city: '', state: '' }));
         setFormErrors(prev => ({ ...prev, country: undefined, zipCode: undefined, address: undefined, city: undefined, state: undefined }));
@@ -302,7 +319,25 @@ export function CustomerFormModal({
             setFormErrors(errors);
             return;
         }
+
+        // Dados da inadimplência são obrigatórios na criação (não na edição).
+        const parsedAmount = parseFloat(initialOpenAmount);
+        if (isCreating) {
+            const dErrors: { date?: string; amount?: string; product?: string } = {};
+            if (!initialProduct.trim()) dErrors.product = 'Informe o produto';
+            if (!delinquencyDate) dErrors.date = 'Informe a data de início da inadimplência';
+            // `max` no input só trava o calendário — reforça aqui pro caso de
+            // digitação manual da data (não existe inadimplência futura).
+            else if (delinquencyDate > todayISO) dErrors.date = 'A data não pode ser no futuro';
+            if (!initialOpenAmount || isNaN(parsedAmount) || parsedAmount <= 0) dErrors.amount = 'Informe o valor em aberto';
+            else if (parsedAmount > MAX_INITIAL_OPEN_AMOUNT) dErrors.amount = 'Valor máximo: R$ 100.000,00';
+            if (Object.keys(dErrors).length > 0) {
+                setDelinquencyErrors(dErrors);
+                return;
+            }
+        }
         setFormErrors({});
+        setDelinquencyErrors({});
         setIsSubmitting(true);
 
         const payload = {
@@ -336,11 +371,25 @@ export function CustomerFormModal({
                 toast.success(`Inadimplente ${formData.name} atualizado com sucesso`);
             } else {
                 const newCustomer = await customersService.create(payload);
+                // Cria a dívida inicial: um título com uma parcela vencida na data
+                // de início da inadimplência — é o que faz o cliente aparecer como
+                // inadimplente (openAmount/parcela vencida no read model).
+                try {
+                    await financialTitlesService.create({
+                        customerId: newCustomer.id,
+                        description: initialProduct.trim(),
+                        totalInstallments: 1,
+                        totalAmount: parsedAmount,
+                        installments: [{ sequenceNumber: 1, dueDate: delinquencyDate, amount: parsedAmount }],
+                    });
+                } catch {
+                    toast.error('Inadimplente criado, mas não foi possível registrar a dívida inicial. Adicione depois em "Nova Dívida".');
+                }
                 auditService.create({
                     action: 'Criar',
                     module: 'devedores',
                     entityId: newCustomer.id,
-                    details: `Criado novo inadimplente: ${newCustomer.name}`,
+                    details: `Criado novo inadimplente: ${newCustomer.name} (produto ${initialProduct.trim()}, início ${delinquencyDate}, ${formatCurrency(parsedAmount)})`,
                 });
                 toast.success(`Inadimplente ${newCustomer.name} criado com sucesso`);
             }
@@ -369,23 +418,26 @@ export function CustomerFormModal({
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="bg-white rounded-lg shadow-xl max-w-5xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-sm shadow-xl max-w-5xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6">
-                    <h2 className="text-gray-900 mb-6">
+                    <h2 className="text-text-primary mb-6">
                         {editingCustomer ? 'Editar Inadimplente' : 'Criar Inadimplente'}
                     </h2>
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    {/* noValidate: a validação já é feita a dedo (validateCustomerForm/formErrors)
+                        com mensagens em pt-BR — sem isso o navegador mostra seu próprio balão
+                        de erro nativo (em inglês/genérico) antes do nosso, pro campo Email. */}
+                    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
 
                         {/* Seção 1: Dados Pessoais */}
                         <div>
-                            <h3 className="text-gray-700 mb-4">Dados Pessoais</h3>
+                            <h3 className="text-text-primary mb-4">Dados Pessoais</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 <FloatingLabelInput
                                     label="Nome Completo"
                                     type="text"
                                     value={formData.name}
-                                    onChange={(e) => setField('name', e.target.value)}
+                                    onChange={(e) => setField('name', onlyLetters(e.target.value))}
                                     required
                                     error={formErrors.name}
                                 />
@@ -394,6 +446,7 @@ export function CustomerFormModal({
                                     type="email"
                                     value={formData.email}
                                     onChange={(e) => setField('email', e.target.value)}
+                                    required
                                     error={formErrors.email}
                                 />
                             </div>
@@ -441,9 +494,58 @@ export function CustomerFormModal({
                             </div>
                         </div>
 
+                        {/* Seção Inadimplência — só na criação (um aluno só é
+                            inadimplente se tiver ao menos uma parcela vencida). */}
+                        {isCreating && (
+                            <div>
+                                <h3 className="text-text-primary mb-4">Dados da Inadimplência</h3>
+                                <div className="grid grid-cols-2 gap-4">
+                                    {/* Produto ocupa a linha inteira: nomes de curso/produto são
+                                        longos e cortariam em meia coluna. */}
+                                    <div className="col-span-2">
+                                        <FloatingLabelInput
+                                            label="Produto"
+                                            value={initialProduct}
+                                            onChange={(e) => { setInitialProduct(e.target.value); setDelinquencyErrors(prev => ({ ...prev, product: undefined })); }}
+                                            required
+                                            list="produtos-existentes"
+                                            error={delinquencyErrors.product}
+                                        />
+                                        <datalist id="produtos-existentes">
+                                            {productSuggestions.map(p => <option key={p} value={p} />)}
+                                        </datalist>
+                                    </div>
+                                    {/* Seletor próprio, não `<input type="date">`: o campo nativo
+                                        mostra a dica de formato conforme o idioma do NAVEGADOR, então
+                                        numa máquina em inglês aparecia "dd/mm/yyyy" no meio de um
+                                        formulário em português. Aqui é sempre dd/mm/aaaa, e a trava de
+                                        data máxima virou dia desabilitado no calendário. */}
+                                    <DatePicker
+                                        label="Data de Início da Inadimplência"
+                                        value={delinquencyDate}
+                                        max={todayISO}
+                                        onChange={(date) => { setDelinquencyDate(date); setDelinquencyErrors(prev => ({ ...prev, date: undefined })); }}
+                                        required
+                                        error={delinquencyErrors.date}
+                                    />
+                                    <FloatingLabelCurrencyInput
+                                        label="Valor em Aberto"
+                                        value={initialOpenAmount}
+                                        onChange={(value) => { setInitialOpenAmount(value); setDelinquencyErrors(prev => ({ ...prev, amount: undefined })); }}
+                                        required
+                                        max={MAX_INITIAL_OPEN_AMOUNT}
+                                        error={delinquencyErrors.amount}
+                                    />
+                                </div>
+                                <p className="text-caption text-text-secondary mt-2">
+                                    Cria uma dívida inicial com uma parcela vencida nessa data. Você pode detalhar/parcelar depois em &quot;Nova Dívida&quot;.
+                                </p>
+                            </div>
+                        )}
+
                         {/* Seção 2: Endereço */}
                         <div>
-                            <h3 className="text-gray-700 mb-4">Endereço</h3>
+                            <h3 className="text-text-primary mb-4">Endereço</h3>
                             {/* CEP primeiro — auto-preenche os demais campos via ViaCEP */}
                             <div className="grid grid-cols-3 gap-4">
                                 <div className="col-span-2">
@@ -451,6 +553,7 @@ export function CustomerFormModal({
                                         label="País"
                                         value={formData.country}
                                         onChange={handleCountryChange}
+                                        sanitize={onlyLetters}
                                         options={COUNTRIES}
                                         priorityOptions={priorityCountries}
                                     />
@@ -466,13 +569,13 @@ export function CustomerFormModal({
                                         placeholder={!formData.country || formData.country === 'Brasil' ? '00000-000' : ''}
                                     />
                                     {cepLoading && (
-                                        <p className="text-xs text-blue-500 mt-1 ml-1">Buscando endereço…</p>
+                                        <p className="text-caption text-brand mt-1 ml-1">Buscando endereço…</p>
                                     )}
                                     {cepError && !cepLoading && (
-                                        <p className="text-xs text-red-500 mt-1 ml-1">{cepError}</p>
+                                        <p className="text-caption text-status-red mt-1 ml-1">{cepError}</p>
                                     )}
                                     {cepNote && !cepLoading && !cepError && (
-                                        <p className="text-xs text-gray-400 mt-1 ml-1">{cepNote}</p>
+                                        <p className="text-caption text-text-secondary mt-1 ml-1">{cepNote}</p>
                                     )}
                                 </div>
                             </div>
@@ -493,7 +596,7 @@ export function CustomerFormModal({
                                     label="Número"
                                     type="text"
                                     value={formData.number}
-                                    onChange={(e) => setField('number', e.target.value)}
+                                    onChange={(e) => setField('number', onlyDigits(e.target.value))}
                                 />
                                 <div className="col-span-2">
                                     <FloatingLabelInput
@@ -510,14 +613,14 @@ export function CustomerFormModal({
                                     label="Cidade"
                                     type="text"
                                     value={formData.city}
-                                    onChange={(e) => setField('city', e.target.value)}
+                                    onChange={(e) => setField('city', onlyLetters(e.target.value))}
                                     error={formErrors.city}
                                 />
                                 <FloatingLabelInput
                                     label="Estado"
                                     type="text"
                                     value={formData.state}
-                                    onChange={(e) => setField('state', e.target.value)}
+                                    onChange={(e) => setField('state', onlyLetters(e.target.value))}
                                     error={formErrors.state}
                                 />
                             </div>

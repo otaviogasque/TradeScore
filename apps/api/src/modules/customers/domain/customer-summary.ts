@@ -7,6 +7,10 @@ export interface CustomerSummary {
   status: CustomerDerivedStatus;
   titlesCount: number;
   oldestOverdueDueDate: Date | null;
+  // "Produto" no domínio TradeStars = FinancialTitle.description (texto livre
+  // vindo da origem, geralmente o nome do curso/produto que gerou a dívida).
+  // Não existe um cadastro de produtos separado — usamos o valor já existente.
+  productDescriptions: string[];
 }
 
 interface InstallmentLike {
@@ -18,12 +22,33 @@ interface InstallmentLike {
 interface FinancialTitleLike {
   status: string;
   isWrittenOff: boolean;
+  description?: string | null;
   installments?: InstallmentLike[];
 }
 
 const OPEN_INSTALLMENT_STATUSES = new Set(['PENDING', 'OVERDUE']);
 const ACTIVE_TITLE_STATUSES = new Set(['OPEN', 'PARTIALLY_PAID']);
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
+
+/**
+ * Juros pro-rata por dia corrido de atraso, escalonado por faixas de dias
+ * (ex.: 1%/mês até 30 dias, 2%/mês de 31 a 60, 3%/mês daí em diante) — cada
+ * faixa cobra sua própria taxa só sobre os dias que caem dentro dela, sem
+ * compor entre faixas.
+ */
+function calculateTieredInterest(amount: number, daysOverdue: number, tiers: LateFeeConfig['interestTiers']): number {
+  let daysConsumed = 0;
+  let total = 0;
+  for (const tier of tiers ?? []) {
+    const upperBound = tier.maxDays ?? Infinity;
+    const daysInTier = Math.min(upperBound, daysOverdue) - daysConsumed;
+    if (daysInTier <= 0) continue;
+    total += amount * (tier.monthlyRate / 100 / 30) * daysInTier;
+    daysConsumed += daysInTier;
+    if (daysConsumed >= daysOverdue) break;
+  }
+  return total;
+}
 
 /**
  * Multa fixa (uma vez, ao entrar em atraso) + juros simples ao mês, pro-rata
@@ -34,8 +59,9 @@ function calculateLateFee(amount: number, dueDate: Date, today: Date, config: La
   const daysOverdue = Math.floor((today.getTime() - dueDate.getTime()) / MS_PER_DAY);
   if (daysOverdue <= 0) return 0;
   const penalty = amount * (config.penaltyPercent / 100);
-  const dailyInterestRate = config.monthlyInterestRate / 100 / 30;
-  const interest = amount * dailyInterestRate * daysOverdue;
+  const interest = config.interestTiers?.length
+    ? calculateTieredInterest(amount, daysOverdue, config.interestTiers)
+    : amount * (config.monthlyInterestRate / 100 / 30) * daysOverdue;
   return penalty + interest;
 }
 
@@ -55,9 +81,11 @@ export function deriveCustomerSummary(
   let hasInNegotiation = false;
   let hasActive = false;
   let hasAnyTitle = false;
+  const productDescriptions = new Set<string>();
 
   for (const title of financialTitles) {
     hasAnyTitle = true;
+    if (title.description) productDescriptions.add(title.description);
     if (title.status === 'IN_NEGOTIATION') hasInNegotiation = true;
     else if (ACTIVE_TITLE_STATUSES.has(title.status)) hasActive = true;
 
@@ -81,5 +109,11 @@ export function deriveCustomerSummary(
   else if (hasAnyTitle) status = 'quitado';
   else status = 'inativo';
 
-  return { openAmount, status, titlesCount: financialTitles.length, oldestOverdueDueDate };
+  return {
+    openAmount,
+    status,
+    titlesCount: financialTitles.length,
+    oldestOverdueDueDate,
+    productDescriptions: [...productDescriptions],
+  };
 }
