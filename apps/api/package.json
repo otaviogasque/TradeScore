@@ -14,7 +14,8 @@
     "prisma:seed": "ts-node prisma/seed.ts",
     "sync:users": "ts-node -r tsconfig-paths/register src/scripts/sync-users.ts",
     "sync:users:sector": "ts-node -r tsconfig-paths/register src/scripts/sync-users-sector.ts",
-    "sync:financial-initial-load": "ts-node -r tsconfig-paths/register src/scripts/run-financial-sync-initial-load.ts"
+    "sync:financial-initial-load": "ts-node -r tsconfig-paths/register src/scripts/run-financial-sync-initial-load.ts",
+    "import:inadimplentes": "ts-node -r tsconfig-paths/register src/scripts/import-inadimplentes-csv.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
