@@ -3,6 +3,9 @@ name: Atualizar cópia pessoal
 on:
   push:
     branches: [main]
+  # Permite disparar manualmente pela aba Actions — para testar a configuração
+  # e para repetir um sync que falhou, sem precisar de um commit novo na main.
+  workflow_dispatch:
 
 permissions:
   contents: read
