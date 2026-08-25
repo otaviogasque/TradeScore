@@ -5,12 +5,14 @@ import { CommissionsRepository } from '../../commissions/infra/commissions.repos
 import { DEFAULT_COMMISSION_PERCENTAGE } from '../../commissions/domain/commission.entity';
 import { UsersRepository } from '../../users/infra/users.repository';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
+import { EnqueueNegotiationStatusUseCase } from '../../bigquery-writeback/application/enqueue-negotiation-status.use-case';
 
 describe('NegotiationCompletionSideEffectsService', () => {
   let notificationsService: Partial<NotificationsService>;
   let commissionsRepository: Partial<CommissionsRepository>;
   let usersRepository: Partial<UsersRepository>;
   let negotiationsRepository: Partial<NegotiationsRepository>;
+  let enqueueBigQueryStatus: Partial<EnqueueNegotiationStatusUseCase>;
   let service: NegotiationCompletionSideEffectsService;
 
   beforeEach(() => {
@@ -26,12 +28,32 @@ describe('NegotiationCompletionSideEffectsService', () => {
     negotiationsRepository = {
       findPaymentMethods: jest.fn().mockResolvedValue([]),
     };
+    enqueueBigQueryStatus = { execute: jest.fn().mockResolvedValue(undefined) };
     service = new NegotiationCompletionSideEffectsService(
       notificationsService as NotificationsService,
       commissionsRepository as CommissionsRepository,
       usersRepository as UsersRepository,
       negotiationsRepository as NegotiationsRepository,
+      enqueueBigQueryStatus as EnqueueNegotiationStatusUseCase,
     );
+  });
+
+  it('enfileira a devolução do status para o BigQuery', async () => {
+    await service.handle({ id: 'neg-1', createdById: 'usr-1', proposedAmount: 1000, customer: { name: 'Fulano' } }, 'acordado');
+
+    expect(enqueueBigQueryStatus.execute).toHaveBeenCalledWith('neg-1');
+  });
+
+  it('conclui os demais efeitos mesmo se o enfileiramento para o BigQuery falhar', async () => {
+    // O enqueue é best-effort: uma falha na devolução não pode impedir a
+    // notificação nem o lançamento da comissão.
+    (enqueueBigQueryStatus.execute as jest.Mock).mockRejectedValue(new Error('BigQuery fora'));
+
+    await expect(
+      service.handle({ id: 'neg-1', createdById: 'usr-1', proposedAmount: 1000, customer: { name: 'Fulano' } }, 'acordado'),
+    ).resolves.toBeUndefined();
+
+    expect(commissionsRepository.createCommission).toHaveBeenCalled();
   });
 
   it('notifica gestores com o texto de acordo fechado quando event=acordado', async () => {

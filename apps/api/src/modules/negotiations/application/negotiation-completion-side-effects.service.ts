@@ -31,11 +31,16 @@ export class NegotiationCompletionSideEffectsService {
   ) {}
 
   async handle(negotiation: any, event: CompletionEvent): Promise<void> {
-    // Devolve o resultado ao BigQuery. Só enfileira (não escreve lá agora), e o
-    // caso de uso nunca lança — mesma disciplina best-effort dos demais efeitos
-    // aqui. Cobre acordo fechado e negociação concluída; cancelamento e
-    // aprovação de desconto ainda não passam por este ponto.
-    await this.enqueueBigQueryStatus.execute(negotiation.id);
+    // Devolve o resultado ao BigQuery. Só enfileira, não escreve lá agora.
+    // O .catch é redundante com o try/catch interno do caso de uso — e fica
+    // mesmo assim: notificação e comissão não podem depender de um colaborador
+    // continuar sendo à prova de exceção. Cobre acordo fechado e negociação
+    // concluída; cancelamento e aprovação de desconto não passam por aqui.
+    await this.enqueueBigQueryStatus.execute(negotiation.id).catch((error: any) =>
+      this.logger.error(
+        `Falha ao enfileirar devolução ao BigQuery da negociação ${negotiation.id}: ${error?.message}`,
+      ),
+    );
 
     const copy = EVENT_COPY[event];
     this.notificationsService.notifyManagers(
