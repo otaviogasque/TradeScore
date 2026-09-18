@@ -1,11 +1,13 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
+import { ExpressAdapter } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
 import cookieParser = require('cookie-parser');
 import helmet from 'helmet';
 import { json, urlencoded } from 'express';
+import express = require('express');
 import { AppModule } from './app.module';
 
 const logger = WinstonModule.createLogger({
@@ -72,11 +74,25 @@ function logRedactedDbTarget(varName: string): void {
   }
 }
 
-async function bootstrap() {
+// A Vercel executa esta aplicação como função serverless: cada request entra por
+// um handler exportado, não por um processo que fica escutando numa porta. Sem o
+// export abaixo o runtime derruba a instância logo depois do boot do Nest
+// ("No exports found in module ... Did you forget to export a function or a
+// server?") e todo /api/* responde 500. Fora da Vercel (dev local, container)
+// o comportamento de servidor persistente é mantido via app.listen().
+const isServerless = Boolean(process.env.VERCEL);
+
+// Instância Express compartilhada: o Nest é montado sobre ela via ExpressAdapter
+// para que o mesmo objeto sirva tanto o listen() local quanto o handler serverless.
+const expressApp = express();
+
+async function createApp() {
   logRedactedDbTarget('DATABASE_URL_SANDBOX');
   logRedactedDbTarget('DIRECT_URL_SANDBOX');
   warnAboutMissingWebhookSecrets();
-  const app = await NestFactory.create(AppModule, { logger });
+  const app = await NestFactory.create(AppModule, new ExpressAdapter(expressApp), {
+    logger,
+  });
 
   app.enableCors({
     origin: getAllowedOrigins(),
@@ -102,6 +118,40 @@ async function bootstrap() {
     }),
   );
 
-  await app.listen(process.env.PORT ?? 3001);
+  return app;
 }
-bootstrap();
+
+// Guardamos a promise (não o app pronto) para que invocações concorrentes num
+// mesmo cold start esperem a MESMA inicialização em vez de subir o Nest duas vezes.
+let initialization: Promise<void> | null = null;
+
+function ensureInitialized(): Promise<void> {
+  if (!initialization) {
+    initialization = createApp()
+      .then((app) => app.init())
+      .then(() => undefined)
+      .catch((err) => {
+        // Zera o cache para que a próxima invocação tente de novo em vez de
+        // ficar presa numa promise rejeitada pelo resto da vida da instância.
+        initialization = null;
+        throw err;
+      });
+  }
+  return initialization;
+}
+
+if (isServerless) {
+  // Aquece a instância já no carregamento do módulo, aproveitando o tempo de
+  // cold start que a Vercel gasta antes de encaminhar o primeiro request.
+  void ensureInitialized().catch(() => {});
+} else {
+  void createApp().then((app) => app.listen(process.env.PORT ?? 3001));
+}
+
+export default async function handler(
+  req: express.Request,
+  res: express.Response,
+) {
+  await ensureInitialized();
+  return expressApp(req, res);
+}
