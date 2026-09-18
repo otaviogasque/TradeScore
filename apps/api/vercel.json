@@ -6,7 +6,6 @@
       "schedule": "0 6 * * *"
     },
     {
-      "_comment": "O plano Hobby da Vercel só aceita crons diários: qualquer expressão que rode mais de uma vez por dia faz a VALIDAÇÃO DO DEPLOYMENT INTEIRO falhar, não só o cron. O valor anterior aqui era */15 * * * *, o que travou todos os deploys deste projeto entre 24/08 e hoje. Para voltar ao flush de 15 em 15 minutos é preciso plano Pro ou um agendador externo chamando este endpoint com o CRON_SECRET.",
       "path": "/api/bigquery-writeback/flush",
       "schedule": "30 6 * * *"
     }
