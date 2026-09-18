@@ -130,7 +130,14 @@ function ensureInitialized(): Promise<void> {
     initialization = createApp()
       .then((app) => app.init())
       .then(() => undefined)
-      .catch((err) => {
+      .catch((err: Error) => {
+        // Sem este log a falha de inicialização some: a Vercel responde
+        // FUNCTION_INVOCATION_FAILED (texto puro, sem corpo útil) e não sobra
+        // nenhum rastro do motivo real nos Runtime Logs.
+        logger.error(
+          `[BOOT] Falha ao inicializar a aplicação: ${err?.message}`,
+          err?.stack,
+        );
         // Zera o cache para que a próxima invocação tente de novo em vez de
         // ficar presa numa promise rejeitada pelo resto da vida da instância.
         initialization = null;
@@ -143,7 +150,9 @@ function ensureInitialized(): Promise<void> {
 if (isServerless) {
   // Aquece a instância já no carregamento do módulo, aproveitando o tempo de
   // cold start que a Vercel gasta antes de encaminhar o primeiro request.
-  void ensureInitialized().catch(() => {});
+  // O erro já foi logado dentro de ensureInitialized; aqui só evitamos derrubar
+  // o processo por unhandled rejection antes do primeiro request chegar.
+  void ensureInitialized().catch(() => undefined);
 } else {
   void createApp().then((app) => app.listen(process.env.PORT ?? 3001));
 }
@@ -152,6 +161,24 @@ export default async function handler(
   req: express.Request,
   res: express.Response,
 ) {
-  await ensureInitialized();
+  try {
+    await ensureInitialized();
+  } catch (err) {
+    // Responder 503 em vez de deixar a promise rejeitar: uma rejeição aqui vira
+    // FUNCTION_INVOCATION_FAILED, que não diz nada a quem está depurando.
+    // A mensagem interna só é exposta sob EXPOSE_BOOT_ERROR — detalhe de stack
+    // em endpoint público é vazamento de informação.
+    const detail =
+      process.env.EXPOSE_BOOT_ERROR === 'true'
+        ? (err as Error)?.message
+        : undefined;
+    res.status(503).json({
+      statusCode: 503,
+      error: 'ServiceUnavailable',
+      message: 'Aplicação indisponível: falha na inicialização.',
+      ...(detail ? { detail } : {}),
+    });
+    return;
+  }
   return expressApp(req, res);
 }
