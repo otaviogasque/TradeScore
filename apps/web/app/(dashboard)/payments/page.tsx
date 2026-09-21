@@ -1,20 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { User } from '@/types';
-import { getCurrentUser } from '@/lib/utils/storage';
-import { MonthlyPayments } from '@/features/payments/components/MonthlyPayments';
 import { useRouter } from 'next/navigation';
+import { MonthlyPayments } from '@/features/payments/components/MonthlyPayments';
+import { useAuthorizedUser } from '@/features/auth/hooks/useAuthorizedUser';
 
 export default function PaymentsPage() {
-    const [currentUser, setCurrentUser] = useState<User | null>(null);
     const router = useRouter();
-
-    useEffect(() => {
-        const user = getCurrentUser();
-        if (!user) router.push('/login');
-        else setCurrentUser(user);
-    }, []);
+    const currentUser = useAuthorizedUser('negotiations');
 
     if (!currentUser) return null;
 

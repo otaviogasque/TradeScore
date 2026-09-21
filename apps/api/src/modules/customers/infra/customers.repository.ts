@@ -96,9 +96,18 @@ export class CustomersRepository {
   // Sem paginação, de propósito: usada pelo dashboard para agregar contagens/
   // somas sobre a base inteira de clientes, não uma página. Só traz os campos
   // necessários para derivar CustomerSummary (ver deriveCustomerSummary).
+  /**
+   * Usa buildWhere, o MESMO filtro da listagem — antes aplicava apenas
+   * `createdById`, e o resultado era um dashboard que contradizia a tela ao
+   * lado: o operador via 9.695 inadimplentes na listagem e "0 total de
+   * inadimplentes" no KPI logo acima (medido em 21/09/2026).
+   *
+   * A regra da listagem tem tres partes (proprios + em negociacao + carteira
+   * livre) e e a definicao correta do que o operador enxerga; o dashboard tem
+   * de contar sobre o mesmo conjunto, senao os dois numeros nunca fecham.
+   */
   findAllForStats(createdById?: string) {
-    const where: any = { deletedAt: null };
-    if (createdById) where.createdById = createdById;
+    const where = this.buildWhere(undefined, createdById);
     return this.prisma.customer.findMany({
       where,
       select: {
