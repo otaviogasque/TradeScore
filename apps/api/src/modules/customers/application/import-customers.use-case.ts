@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import { CustomerImportRepository } from '../infra/customer-import.repository';
 import { isValidEmail, isValidCpfOrCnpj } from '../domain/customer.validators';
@@ -97,20 +97,64 @@ export class ImportCustomersUseCase {
   ) {}
 
   async execute(fileBuffer: Buffer, originalName: string, createdById: string) {
-    const workbook = XLSX.read(fileBuffer, { type: 'buffer', cellDates: false });
+    // ─── Validação do ARQUIVO, antes das linhas ──────────────────────────────
+    //
+    // A validação por linha já existia; a do arquivo não, e isso produzia três
+    // respostas enganosas (medidas em 21/09/2026):
+    //
+    //   arquivo que não é planilha  → 201 {created:0, skipped:0, errors:[]}
+    //   planilha vazia              → 500 "Erro interno do servidor"
+    //   planilha sem as colunas     → 201 com "Nome obrigatório" por linha
+    //
+    // O primeiro é o pior: quem sobe o arquivo errado recebe "importado" e
+    // nenhuma pista, indistinguível de uma planilha legitimamente vazia. Um
+    // gestor descobriria depois, ao ver que a lista não cresceu.
+    let workbook: XLSX.WorkBook;
+    try {
+      workbook = XLSX.read(fileBuffer, { type: 'buffer', cellDates: false });
+    } catch {
+      throw new BadRequestException(
+        `Não foi possível ler "${originalName}" como planilha. Envie um arquivo .xlsx, .xls ou .csv.`,
+      );
+    }
+
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    if (!sheet) {
+      throw new BadRequestException(
+        `A planilha "${originalName}" não tem nenhuma aba legível. Envie um arquivo .xlsx, .xls ou .csv.`,
+      );
+    }
 
     // Lê todas as linhas como arrays para detectar onde ficam os cabeçalhos reais
     const allRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
+    const linhasComConteudo = allRows.filter((row) =>
+      Array.isArray(row) && row.some((c: any) => String(c ?? '').trim() !== ''),
+    );
+    if (linhasComConteudo.length === 0) {
+      throw new BadRequestException(`A planilha "${originalName}" está vazia.`);
+    }
+
     // Encontra a primeira linha que contém "nome" (ou variações) — pode ser linha 1 ou linha 4
-    let headerRowIndex = 0;
+    let headerRowIndex = -1;
     for (let i = 0; i < Math.min(allRows.length, 10); i++) {
-      const normalized = allRows[i].map((c: any) => normalize(String(c)));
+      const normalized = (allRows[i] ?? []).map((c: any) => normalize(String(c)));
       if (normalized.includes('nome') || normalized.some((c: string) => c.startsWith('cpf'))) {
         headerRowIndex = i;
         break;
       }
+    }
+
+    // Antes, quando nenhuma linha tinha cabeçalho reconhecível, o índice ficava
+    // em 0 e a primeira linha de dados era lida como cabeçalho — daí o
+    // "Nome obrigatório" em arquivo que nem coluna de nome tinha. Falhar aqui
+    // diz o que está errado de verdade.
+    if (headerRowIndex === -1) {
+      throw new BadRequestException(
+        `Não encontrei as colunas esperadas em "${originalName}". ` +
+          'A planilha precisa ter uma linha de cabeçalho com "nome" e "cpf_cnpj" ' +
+          '(nas 10 primeiras linhas do arquivo).',
+      );
     }
 
     const headers = allRows[headerRowIndex].map((c: any) => resolveKey(String(c)));
