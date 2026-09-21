@@ -8,6 +8,65 @@ import { Public } from '../../../shared/decorators/public.decorator';
 // lê o par sem sufixo). Ver .env.example.
 const REQUIRED_ENV = ['DATABASE_URL_SANDBOX', 'DIRECT_URL_SANDBOX', 'JWT_SECRET'];
 
+function isFilled(value: string | undefined): boolean {
+  return Boolean(value?.trim());
+}
+
+// Valida a FORMA do JSON da service account: tem de parsear e trazer os dois
+// campos que o BigQuery exige pra autenticar. Nada do conteúdo é exposto.
+function isValidServiceAccountJson(raw: string | undefined): boolean {
+  if (!isFilled(raw)) return false;
+  try {
+    const parsed = JSON.parse(raw as string);
+    return (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      isFilled(parsed.client_email) &&
+      isFilled(parsed.private_key)
+    );
+  } catch {
+    return false;
+  }
+}
+
+// O sync financeiro tem três portas independentes, e cada uma falha de um jeito
+// diferente: sem CRON_SECRET o CronAuthGuard recusa a chamada ANTES de criar a
+// run (some sem deixar rastro em /financial-sync/runs); sem credencial do
+// BigQuery a run é criada e falha; sem FINANCIAL_SYNC_ENABLED o @Cron interno
+// não agenda nada. Reportar as três aqui evita ter de deduzir qual é pela
+// ausência de log — foi assim que a carga ficou 28 dias parada sem ninguém ver.
+function financialSyncDiagnostics() {
+  const missingEnv: string[] = [];
+
+  if (!isFilled(process.env.CRON_SECRET)) missingEnv.push('CRON_SECRET');
+
+  // Mesma regra do BigQueryService.getClient: o JSON completo OU o trio.
+  // Aqui a checagem é de VALIDADE, não só de presença: um placeholder ou um
+  // JSON truncado no painel passaria por "configurado" e o diagnóstico mentiria
+  // exatamente no erro mais comum de copiar e colar. Só a forma é validada —
+  // se a credencial tem permissão no dataset, apenas a chamada real dirá.
+  const hasServiceAccountJson = isValidServiceAccountJson(
+    process.env.BIGQUERY_SERVICE_ACCOUNT,
+  );
+  const hasCredentialTrio =
+    isFilled(process.env.BIGQUERY_PROJECT_ID) &&
+    isFilled(process.env.BIGQUERY_CLIENT_EMAIL) &&
+    isFilled(process.env.BIGQUERY_PRIVATE_KEY);
+  if (!hasServiceAccountJson && !hasCredentialTrio) {
+    missingEnv.push(
+      'BIGQUERY_SERVICE_ACCOUNT (ou BIGQUERY_PROJECT_ID + BIGQUERY_CLIENT_EMAIL + BIGQUERY_PRIVATE_KEY)',
+    );
+  }
+
+  return {
+    // O cron da Vercel só passa do guard com esta configurada.
+    cronAuthConfigured: isFilled(process.env.CRON_SECRET),
+    bigQueryConfigured: hasServiceAccountJson || hasCredentialTrio,
+    scheduleEnabled: process.env.FINANCIAL_SYNC_ENABLED === 'true',
+    missingEnv,
+  };
+}
+
 // Host/porta/usuário e o *tamanho* da senha — nunca a senha. Serve para
 // comparar o que a Vercel injeta em runtime com o que se espera, sem que o
 // segredo saia do painel.
@@ -63,7 +122,12 @@ export class HealthController {
       // Só o nome das variáveis obrigatórias que estão ausentes — jamais o valor.
       // Serve para diferenciar "env não configurada na Vercel" de "banco
       // inalcançável", que produzem exatamente o mesmo sintoma no cliente.
-      missingEnv: REQUIRED_ENV.filter((key) => !process.env[key]?.trim()),
+      missingEnv: REQUIRED_ENV.filter((key) => !isFilled(process.env[key])),
+      // Integrações NÃO entram no `status` geral: o app funciona sem o sync
+      // financeiro (a carga fica velha, mas nada quebra), e um health degradado
+      // por isso confundiria o diagnóstico do que é realmente indisponível.
+      // Só nomes de variável, nunca valor — mesma regra do missingEnv.
+      financialSync: financialSyncDiagnostics(),
       timestamp: new Date().toISOString(),
       ...(verbose && dbError
         ? {
