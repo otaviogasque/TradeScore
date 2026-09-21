@@ -52,11 +52,31 @@ export interface GroupedInadimplenteTitle {
 
 /**
  * Chave de idempotência/rastreabilidade de uma linha na sincronização.
- * real_id é o identificador técnico do registro na origem (MySQL); id (da
- * própria BigQuery) é um fallback defensivo caso real_id venha nulo.
+ *
+ * Usa `id` (da própria tabela do BigQuery), NÃO `real_id`, apesar do nome
+ * sugerir o contrário. Medido em 21/09/2026 comparando o ledger da carga de
+ * 24/08 com a origem de 18/09:
+ *
+ *   real_id  → 43% das chaves ainda existiam na origem
+ *   id       → 99% ainda existiam
+ *
+ * O `real_id` é regenerado a cada recarga do ETL a montante: a tabela é
+ * recriada por inteiro e, quando linhas saem, as seguintes deslizam de valor.
+ * Dos registros que "desapareceram" da origem, 98% reapareceram com OUTRO
+ * real_id e os mesmos dados de negócio (mesmo cliente, descrição, parcela e
+ * vencimento) — deslocamentos pequenos e negativos, assinatura de id
+ * sequencial. Com ele como chave, cada sincronização via mais da metade da
+ * carteira como nova e reinseria tudo; foi o que duplicou a carga.
+ *
+ * O 1% restante é rotatividade real da carteira (parcela quitada sai da
+ * origem), que é o comportamento esperado.
+ *
+ * `real_id` fica como fallback defensivo para o caso de `id` vir vazio, e
+ * segue no rawPayload do ledger para rastreabilidade.
  */
 export function externalIdFor(row: InadimplenteSourceRow): string {
-  return row.realId && row.realId.trim().length > 0 ? row.realId : row.id;
+  if (row.id && String(row.id).trim().length > 0) return String(row.id);
+  return row.realId ?? '';
 }
 
 /**

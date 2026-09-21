@@ -2,7 +2,17 @@ import { HealthController } from './health.controller';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 describe('HealthController', () => {
-  const ENV_KEYS = ['DATABASE_URL_SANDBOX', 'DIRECT_URL_SANDBOX', 'JWT_SECRET'];
+  const ENV_KEYS = [
+    'DATABASE_URL_SANDBOX',
+    'DIRECT_URL_SANDBOX',
+    'JWT_SECRET',
+    'CRON_SECRET',
+    'BIGQUERY_SERVICE_ACCOUNT',
+    'BIGQUERY_PROJECT_ID',
+    'BIGQUERY_CLIENT_EMAIL',
+    'BIGQUERY_PRIVATE_KEY',
+    'FINANCIAL_SYNC_ENABLED',
+  ];
   let originalEnv: Record<string, string | undefined>;
 
   const makeController = (queryRaw: jest.Mock) =>
@@ -125,4 +135,117 @@ describe('HealthController', () => {
   });
 
 
+
+  // O sync financeiro ficou 28 dias parado sem nenhum sinal: o cron era
+  // recusado pelo guard antes de criar a run, então /financial-sync/runs não
+  // registrava nem a falha. Estes casos travam o diagnóstico das três portas.
+  describe('diagnóstico do sync financeiro', () => {
+    // O beforeEach do arquivo preenche TODA a ENV_KEYS pra simular ambiente
+    // configurado; aqui o ponto é justamente a ausência, então zera as do sync.
+    const SYNC_KEYS = [
+      'CRON_SECRET',
+      'BIGQUERY_SERVICE_ACCOUNT',
+      'BIGQUERY_PROJECT_ID',
+      'BIGQUERY_CLIENT_EMAIL',
+      'BIGQUERY_PRIVATE_KEY',
+      'FINANCIAL_SYNC_ENABLED',
+    ];
+
+    beforeEach(() => {
+      for (const key of SYNC_KEYS) delete process.env[key];
+    });
+
+    it('aponta as duas variáveis quando nada está configurado', async () => {
+      const result = (await makeController(jest.fn().mockResolvedValue([])).check()) as any;
+
+      expect(result.financialSync.cronAuthConfigured).toBe(false);
+      expect(result.financialSync.bigQueryConfigured).toBe(false);
+      expect(result.financialSync.scheduleEnabled).toBe(false);
+      expect(result.financialSync.missingEnv).toHaveLength(2);
+      expect(result.financialSync.missingEnv[0]).toBe('CRON_SECRET');
+    });
+
+    it('aceita o JSON completo da service account', async () => {
+      process.env.CRON_SECRET = 'segredo';
+      process.env.BIGQUERY_SERVICE_ACCOUNT = JSON.stringify({
+        type: 'service_account',
+        client_email: 'sa@projeto.iam.gserviceaccount.com',
+        private_key: '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n',
+      });
+
+      const result = (await makeController(jest.fn().mockResolvedValue([])).check()) as any;
+
+      expect(result.financialSync.bigQueryConfigured).toBe(true);
+      expect(result.financialSync.missingEnv).toEqual([]);
+    });
+
+    // Mesma regra do BigQueryService.getClient: o trio substitui o JSON.
+
+    // O erro mais provável do processo manual: colar o placeholder, um valor
+    // truncado, ou o JSON sem o private_key. Presença não é configuração.
+    it.each([
+      ['placeholder', '<cole-aqui-o-json-da-service-account>'],
+      ['JSON truncado', '{"type":"service_account","client_email":"sa@x.iam'],
+      ['JSON sem private_key', '{"type":"service_account","client_email":"sa@x.iam.gserviceaccount.com"}'],
+      ['JSON sem client_email', '{"type":"service_account","private_key":"-----BEGIN"}'],
+      ['texto solto', 'service-account.json'],
+    ])('não aceita %s como credencial do BigQuery', async (_caso, valor) => {
+      process.env.CRON_SECRET = 'segredo';
+      process.env.BIGQUERY_SERVICE_ACCOUNT = valor;
+
+      const result = (await makeController(jest.fn().mockResolvedValue([])).check()) as any;
+
+      expect(result.financialSync.bigQueryConfigured).toBe(false);
+      expect(result.financialSync.missingEnv).toHaveLength(1);
+    });
+
+    it('aceita o trio de credenciais em vez do JSON', async () => {
+      process.env.CRON_SECRET = 'segredo';
+      process.env.BIGQUERY_PROJECT_ID = 'projeto';
+      process.env.BIGQUERY_CLIENT_EMAIL = 'sa@projeto.iam.gserviceaccount.com';
+      process.env.BIGQUERY_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----';
+
+      const result = (await makeController(jest.fn().mockResolvedValue([])).check()) as any;
+
+      expect(result.financialSync.bigQueryConfigured).toBe(true);
+      expect(result.financialSync.missingEnv).toEqual([]);
+    });
+
+    it('não considera configurado com o trio incompleto', async () => {
+      process.env.BIGQUERY_PROJECT_ID = 'projeto';
+      process.env.BIGQUERY_CLIENT_EMAIL = 'sa@projeto.iam.gserviceaccount.com';
+
+      const result = (await makeController(jest.fn().mockResolvedValue([])).check()) as any;
+
+      expect(result.financialSync.bigQueryConfigured).toBe(false);
+    });
+
+    it('scheduleEnabled só é true com a string exata "true"', async () => {
+      process.env.FINANCIAL_SYNC_ENABLED = 'TRUE';
+      let result = (await makeController(jest.fn().mockResolvedValue([])).check()) as any;
+      expect(result.financialSync.scheduleEnabled).toBe(false);
+
+      process.env.FINANCIAL_SYNC_ENABLED = 'true';
+      result = (await makeController(jest.fn().mockResolvedValue([])).check()) as any;
+      expect(result.financialSync.scheduleEnabled).toBe(true);
+    });
+
+    // Integração fora não é indisponibilidade da aplicação.
+    it('não degrada o status geral por causa do sync', async () => {
+      const result = await makeController(jest.fn().mockResolvedValue([])).check();
+
+      expect(result.status).toBe('ok');
+    });
+
+    it('nunca expõe o valor dos segredos do sync', async () => {
+      process.env.CRON_SECRET = 'segredo-do-cron-nao-pode-aparecer';
+      process.env.BIGQUERY_SERVICE_ACCOUNT = '{"private_key":"chave-secreta-nao-pode-aparecer"}';
+
+      const result = await makeController(jest.fn().mockResolvedValue([])).check();
+      const body = JSON.stringify(result);
+
+      expect(body).not.toContain('segredo-do-cron-nao-pode-aparecer');
+      expect(body).not.toContain('chave-secreta-nao-pode-aparecer');
+    });
+  });
 });

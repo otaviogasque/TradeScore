@@ -5,7 +5,7 @@ import { User } from '@/types';
 import { useDashboard } from '@/features/dashboard/hooks/useDashboard';
 import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download } from 'lucide-react';
+import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -17,7 +17,12 @@ interface DashboardProps {
 
 export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   const isOperator = currentUser.role === 'operador';
-  const [selectedManager, setSelectedManager] = useState<string>('all');
+  // Operador começa (e fica) escopado a si mesmo — o backend ignora o
+  // managerId pra esse papel e usa sempre o próprio id, então o valor aqui
+  // existe pra tela dizer a verdade, não pra mudar o resultado.
+  const [selectedManager, setSelectedManager] = useState<string>(
+    isOperator ? currentUser.id : 'all',
+  );
   const [allUsers, setAllUsers] = useState<any[]>([]);
 
   useEffect(() => {
@@ -36,14 +41,19 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
     (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const managers = allUsers.filter((u: any) => normalizeDept(u.department) === 'cobranca');
 
-  const { kpis, chartData, statusDistribution } = useDashboard({
+  const { kpis, chartData, statusDistribution, error } = useDashboard({
     managerId: selectedManager === 'all' ? undefined : selectedManager,
   });
 
   const handleExportMetrics = () => {
-    const managerName = selectedManager === 'all'
-      ? 'Todos os Usuários'
-      : managers.find((m: any) => m.id === selectedManager)?.name || 'Desconhecido';
+    // Operador exporta só a própria carteira, então o cabeçalho não pode dizer
+    // "Todos os Usuários" — o CSV circula fora do sistema e viraria um número
+    // atribuído ao escopo errado.
+    const managerName = isOperator
+      ? currentUser.name
+      : selectedManager === 'all'
+        ? 'Todos os Usuários'
+        : managers.find((m: any) => m.id === selectedManager)?.name || 'Desconhecido';
 
     const currentDate = new Date().toLocaleDateString('pt-BR');
 
@@ -108,7 +118,22 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
             padrão de filtro do design system (mesmo componente usado no
             TradeActive/TradeSpot), na mesma linha das ações. */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          {!isOperator ? (
+          {/* Operador vê o filtro, mas travado no próprio nome: o backend sempre
+              escopa esse papel à própria carteira (DashboardController), e antes a
+              tela mostrava "Todos os Usuários" — dizia o contrário do que estava
+              sendo exibido. Campo desabilitado em vez de escondido, pra que o
+              escopo fique explícito em vez de invisível. */}
+          {isOperator ? (
+            <FloatingLabelSelect
+              label="Filtrar por Usuário"
+              value={currentUser.id}
+              onChange={() => {}}
+              disabled
+              className="w-full sm:w-auto sm:min-w-[260px]"
+            >
+              <option value={currentUser.id}>{currentUser.name} (você)</option>
+            </FloatingLabelSelect>
+          ) : (
             <FloatingLabelSelect
               label="Filtrar por Usuário"
               value={selectedManager}
@@ -120,7 +145,7 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
                 <option key={manager.id} value={manager.id}>{manager.name}</option>
               ))}
             </FloatingLabelSelect>
-          ) : <div />}
+          )}
           {/* h-12 nos dois botões: mesma altura do select, pra linha ficar alinhada. */}
           <div className="flex items-center gap-3">
             <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 sm:flex-initial h-12">
@@ -134,6 +159,27 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
           </div>
         </div>
       </div>
+
+      {/* Falha de carregamento tem de aparecer: zero num painel financeiro é
+          indistinguível de "não há inadimplente", e quem lê toma decisão com
+          base nisso. */}
+      {error && (
+        <div
+          role="alert"
+          className="bg-white rounded-sm p-4 border-2 border-status-warning mb-6 flex items-start gap-3"
+        >
+          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-status-warning mt-0.5" />
+          <div>
+            <p className="text-black text-body-lg font-semibold">
+              Não foi possível carregar os indicadores
+            </p>
+            <p className="text-text-secondary text-body-md">
+              {error} Os valores abaixo estão zerados por falta de dado, não porque a
+              carteira esteja vazia. Recarregue a página; se persistir, avise o time técnico.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-6">
         <div className="bg-white rounded-sm p-6 border-2 border-light-400">

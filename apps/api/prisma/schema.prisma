@@ -767,6 +767,14 @@ model SyncSourceRecord {
   @@index([sourceSystem, externalId])
   @@index([sourceSystem, externalGroupId])
   @@index([syncRunId])
+  // Colunas de chave estrangeira sem indice: o Prisma nao indexa FK
+  // automaticamente, e sem estes a validacao de FK ao excluir uma parcela ou um
+  // titulo varre a tabela inteira. Com 87 mil linhas, apagar 500 parcelas
+  // significava 44 milhoes de leituras e o statement_timeout de 120s do banco
+  // abortava a operacao (medido em 21/09/2026). Tambem aceleram a propria
+  // sincronizacao, que consulta o ledger por installmentId.
+  @@index([installmentId])
+  @@index([financialTitleId])
   @@map("sync_source_records")
 }
 

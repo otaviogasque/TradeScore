@@ -50,6 +50,56 @@ for (let i = 0; i < CP850_HIGH.length; i++) {
   if (!CP850_TO_BYTE.has(CP850_HIGH[i])) CP850_TO_BYTE.set(CP850_HIGH[i], 0x80 + i);
 }
 
+// Letras acentuadas que de fato aparecem em nome/descrição em português.
+// Servem para medir se o texto "parece português" antes e depois do reparo.
+const PORTUGUES_PLAUSIVEL = new Set([
+  ...'áàâãäéêëíìîóôõöúùûüçñºª',
+  ...'ÁÀÂÃÄÉÊËÍÌÎÓÔÕÖÚÙÛÜÇÑ',
+]);
+
+// Pontua só a faixa alta. O contexto importa: contar apenas "é letra portuguesa
+// válida" empata em casos como "JosÚ" contra "José", porque Ú também é letra
+// nossa — e no empate o texto corrompido era preservado. O que separa os dois é
+// a POSIÇÃO: maiúscula acentuada no meio de palavra minúscula não acontece em
+// nome próprio, enquanto "Ângela" e "Órgão" começam palavra.
+function plausibilidadeAcentuada(text: string): number {
+  let score = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const cp = ch.codePointAt(0) as number;
+    if (cp < 0x80) continue;
+
+    if (!PORTUGUES_PLAUSIVEL.has(ch)) {
+      score -= 2;
+      continue;
+    }
+
+    const isMaiuscula = ch === ch.toUpperCase() && ch !== ch.toLowerCase();
+    const anterior = text[i - 1] ?? ' ';
+    const depoisDeMinuscula = /\p{Ll}/u.test(anterior);
+
+    // Maiúscula acentuada colada em minúscula é a assinatura do mojibake.
+    score += isMaiuscula && depoisDeMinuscula ? -1 : 2;
+  }
+  return score;
+}
+
+/**
+ * Aplica o reparo SÓ se ele melhorar o texto.
+ *
+ * O reparo acima assume uma corrupção específica (CP1252 lido como CP850). Num
+ * CSV que já chega em UTF-8 correto — o que acontece quando o export vem do
+ * `bq query` em vez do Excel — ele faz o caminho INVERSO e corrompe: 'ã' virava
+ * 'Æ' e 'é' virava '‚', em 89 mil linhas de nome de cliente. Como as duas
+ * origens existem, a decisão não pode ser fixa: mede-se a plausibilidade das
+ * duas versões e fica a melhor. Texto sem acento pontua 0 nas duas, e aí o
+ * original é preservado.
+ */
+export function repairMojibakeIfNeeded(text: string): string {
+  const repaired = repairMojibake(text);
+  return plausibilidadeAcentuada(repaired) > plausibilidadeAcentuada(text) ? repaired : text;
+}
+
 export function repairMojibake(text: string): string {
   let out = '';
   for (const ch of text) {
@@ -141,7 +191,7 @@ export class CsvInadimplentesAdapter {
   async fetchAll(): Promise<InadimplenteSourceRow[]> {
     // ﻿: o BOM do export não é mojibake e não está na tabela CP850 —
     // some aqui, antes do parser, para não virar parte do nome da 1ª coluna.
-    const raw = repairMojibake(readFileSync(this.filePath, 'utf8').replace(/^﻿/, ''));
+    const raw = repairMojibakeIfNeeded(readFileSync(this.filePath, 'utf8').replace(/^﻿/, ''));
     const rows = parseCsv(raw);
     if (rows.length === 0) throw new Error(`CSV vazio: ${this.filePath}`);
 

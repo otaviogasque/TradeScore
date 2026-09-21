@@ -28,6 +28,45 @@ function installmentCorrelationKey(part: { sequenceNumber: number; dueDate: Date
   return `${part.sequenceNumber}|${new Date(part.dueDate).getTime()}`;
 }
 
+/**
+ * Pareia 1 para 1 cada installment persistido com o draft que o originou.
+ *
+ * Um Map simples por chave NAO serve: a origem tem grupos com varias linhas
+ * distintas (id/real_id diferentes) e conteudo de negocio identico — mesmo
+ * cliente, mesmo vencimento, mesma parcela=0, mesmo valor. Exemplo real:
+ * ids 20318..20322, todos com vencimento 2019-05-31 e parcela 0. Com Map, as
+ * cinco colidem na chave `0|<data>` e apenas o ULTIMO draft sobrevive; as cinco
+ * parcelas criadas apontam para ele e os outros quatro externalId nunca entram
+ * no ledger como CREATED. Resultado: a cada recarga eles parecem novos e o
+ * sistema cria a parcela outra vez (178 duplicatas acumuladas em duas cargas).
+ *
+ * Aqui cada chave guarda uma FILA de drafts e cada installment consome um. Como
+ * os drafts colidentes sao equivalentes em conteudo, qualquer ordem de consumo
+ * produz o mesmo estado — o que importa e que cada externalId seja registrado
+ * exatamente uma vez.
+ */
+function pairDraftsWithRows<T extends { sequenceNumber: number; dueDate: Date | string }>(
+  drafts: InstallmentDraft[],
+  rows: T[],
+): Array<{ row: T; draft: InstallmentDraft }> {
+  const filaPorChave = new Map<string, InstallmentDraft[]>();
+  for (const draft of drafts) {
+    const chave = installmentCorrelationKey(draft);
+    const fila = filaPorChave.get(chave);
+    if (fila) fila.push(draft);
+    else filaPorChave.set(chave, [draft]);
+  }
+
+  const pares: Array<{ row: T; draft: InstallmentDraft }> = [];
+  for (const row of rows) {
+    const fila = filaPorChave.get(installmentCorrelationKey(row));
+    const draft = fila?.shift();
+    if (!draft) continue;
+    pares.push({ row, draft });
+  }
+  return pares;
+}
+
 @Injectable()
 export class RunFinancialSyncUseCase {
   private readonly logger = new Logger(RunFinancialSyncUseCase.name);
@@ -180,10 +219,7 @@ export class RunFinancialSyncUseCase {
       await this.financialTitlesRepository.markWrittenOff(financialTitleId);
     }
 
-    const draftByKey = new Map(newInstallments.map((i) => [installmentCorrelationKey(i), i]));
-    for (const installmentRow of created) {
-      const draft = draftByKey.get(installmentCorrelationKey(installmentRow));
-      if (!draft) continue;
+    for (const { row: installmentRow, draft } of pairDraftsWithRows(newInstallments, created)) {
       ledger.push({
         syncRunId,
         sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,
@@ -249,10 +285,7 @@ export class RunFinancialSyncUseCase {
       await this.financialTitlesRepository.markWrittenOff(title.id);
     }
 
-    const draftByKey = new Map(newInstallments.map((i) => [installmentCorrelationKey(i), i]));
-    for (const installmentRow of title.installments) {
-      const draft = draftByKey.get(installmentCorrelationKey(installmentRow));
-      if (!draft) continue;
+    for (const { row: installmentRow, draft } of pairDraftsWithRows(newInstallments, title.installments)) {
       ledger.push({
         syncRunId,
         sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,

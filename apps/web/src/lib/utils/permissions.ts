@@ -25,8 +25,12 @@ export type ModuleName =
 export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
     operador: {
         dashboard:       { module: 'dashboard',       canView: true,  canCreate: false, canEdit: false, canDelete: false, canExport: false },
-        customers:       { module: 'customers',       canView: true,  canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
-        negotiations:    { module: 'negotiations',    canView: true,  canCreate: true,  canEdit: true,  canDelete: false, canExport: false },
+        // canEdit=false nos dois: PUT /customers/:id e PUT /negotiations/:id
+        // sempre foram @Roles('ADMIN','DEV','MANAGER') — operador nunca teve
+        // isso de verdade, e o botao marcado so produzia 403 na cara do
+        // usuario. Criar segue liberado (canCreate), que e o fluxo do papel.
+        customers:       { module: 'customers',       canView: true,  canCreate: true,  canEdit: false, canDelete: false, canExport: false },
+        negotiations:    { module: 'negotiations',    canView: true,  canCreate: true,  canEdit: false, canDelete: false, canExport: false },
         payment_links:   { module: 'payment_links',   canView: true,  canCreate: true,  canEdit: false, canDelete: false, canExport: false },
         payment_methods: { module: 'payment_methods', canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
         campaigns:       { module: 'campaigns',       canView: false, canCreate: false, canEdit: false, canDelete: false, canExport: false },
@@ -46,7 +50,11 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
     gestor: {
         dashboard:       { module: 'dashboard',       canView: true, canCreate: false, canEdit: false, canDelete: false, canExport: true  },
         customers:       { module: 'customers',       canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
-        negotiations:    { module: 'negotiations',    canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
+        // canDelete=false: DELETE /negotiations/:id exige a permissao
+        // delete_negotiation, que e false para MANAGER em DEFAULT_PERMISSIONS
+        // (o comentario de lá registra: "Gestor nunca teve isso de verdade,
+        // mesmo a tela antiga mostrando marcado").
+        negotiations:    { module: 'negotiations',    canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: true  },
         payment_links:   { module: 'payment_links',   canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
         // canDelete liberado em 14/08/2026: DELETE /payment-methods/:id e
         // DELETE /campaigns/:id sempre aceitaram MANAGER no backend — só o botão
@@ -54,7 +62,10 @@ export const PERMISSIONS: Record<UserRole, Record<ModuleName, Permission>> = {
         // cadastrava uma campanha errada e precisava de um admin só pra apagá-la.
         payment_methods: { module: 'payment_methods', canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: false },
         campaigns:       { module: 'campaigns',       canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: false },
-        receipts:        { module: 'receipts',        canView: true, canCreate: true,  canEdit: true,  canDelete: true,  canExport: true  },
+        // canDelete=false: a API de comprovantes tem GET, POST e
+        // PATCH :id/status — nao existe DELETE /receipts/:id. Comprovante
+        // rejeitado muda de status, nao e apagado (a trilha tem de ficar).
+        receipts:        { module: 'receipts',        canView: true, canCreate: true,  canEdit: true,  canDelete: false, canExport: true  },
         settings:        { module: 'settings',        canView: true, canCreate: false, canEdit: true,  canDelete: false, canExport: false },
         // Gestor só visualiza usuários agora — trocar papel/permissões de
         // qualquer um passou a ser exclusivo de DEV/ADMIN.

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreatePaymentsUseCase } from '../application/create-payments.use-case';
 import { ListPaymentsUseCase } from '../application/list-payments.use-case';
@@ -34,7 +35,12 @@ export class PaymentsController {
     return this.createPaymentsUseCase.execute(dto, user.id);
   }
 
+  // Emitir link de pagamento é exatamente o que generate_links governa em
+  // /billing/charges e no /checkout-link. Sem o gate aqui, esta rota (mais
+  // antiga) era um caminho alternativo para gerar link sem a permissão — um
+  // usuário com generate_links revogado individualmente passava por ela.
   @Post('generate-link')
+  @RequirePermission('generate_links')
   generateLink(@Body() dto: GeneratePaymentLinkDto, @CurrentUser() user: { id: string }) {
     return this.generatePaymentLinkUseCase.execute(dto, user.id);
   }

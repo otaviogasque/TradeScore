@@ -32,6 +32,10 @@ function makeRow(overrides: Partial<InadimplenteSourceRow> = {}): InadimplenteSo
   };
 }
 
+// externalId nas expectativas abaixo e o `id` da BigQuery (r1, r2...), nao o
+// realId ('mysql-N'), desde 21/09/2026: o real_id e regenerado a cada recarga
+// do ETL e nao serve como chave de idempotencia. As fixtures mantem os dois
+// campos preenchidos de proposito — e o caso em que o id tem de vencer.
 describe('RunFinancialSyncUseCase', () => {
   let adapter: Partial<BigQueryInadimplentesAdapter>;
   let syncRunsRepository: Partial<SyncRunsRepository>;
@@ -139,8 +143,8 @@ describe('RunFinancialSyncUseCase', () => {
     );
     expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ action: 'CREATED', externalId: 'mysql-1', installmentId: 'inst-1' }),
-        expect.objectContaining({ action: 'CREATED', externalId: 'mysql-2', installmentId: 'inst-2' }),
+        expect.objectContaining({ action: 'CREATED', externalId: 'r1', installmentId: 'inst-1' }),
+        expect.objectContaining({ action: 'CREATED', externalId: 'r2', installmentId: 'inst-2' }),
       ]),
     );
     expect(syncRunsRepository.finish).toHaveBeenCalledWith(
@@ -182,7 +186,7 @@ describe('RunFinancialSyncUseCase', () => {
 
   it('pula (SKIPPED_EXISTING) linhas já processadas em execução anterior', async () => {
     (syncSourceRecordsRepository.findCreatedExternalIds as jest.Mock).mockResolvedValue(
-      new Set(['mysql-1']),
+      new Set(['r1']),
     );
     (adapter.fetchAll as jest.Mock).mockResolvedValue([makeRow({ id: 'r1', realId: 'mysql-1' })]);
 
@@ -190,7 +194,7 @@ describe('RunFinancialSyncUseCase', () => {
 
     expect(financialTitlesRepository.create).not.toHaveBeenCalled();
     expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith([
-      expect.objectContaining({ action: 'SKIPPED_EXISTING', externalId: 'mysql-1' }),
+      expect.objectContaining({ action: 'SKIPPED_EXISTING', externalId: 'r1' }),
     ]);
   });
 
@@ -251,8 +255,8 @@ describe('RunFinancialSyncUseCase', () => {
 
     expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ action: 'CREATED', externalId: 'mysql-1', installmentId: 'inst-jan' }),
-        expect.objectContaining({ action: 'CREATED', externalId: 'mysql-2', installmentId: 'inst-fev' }),
+        expect.objectContaining({ action: 'CREATED', externalId: 'r1', installmentId: 'inst-jan' }),
+        expect.objectContaining({ action: 'CREATED', externalId: 'r2', installmentId: 'inst-fev' }),
       ]),
     );
   });
@@ -275,7 +279,7 @@ describe('RunFinancialSyncUseCase', () => {
 
     expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ action: 'ERROR', externalId: 'mysql-1' }),
+        expect.objectContaining({ action: 'ERROR', externalId: 'r1' }),
       ]),
     );
   });
@@ -289,5 +293,65 @@ describe('RunFinancialSyncUseCase', () => {
       'run-1',
       expect.objectContaining({ status: 'FAILED', errorMessage: 'BigQuery indisponível' }),
     );
+  });
+
+  // Regressao do bug que produziu 178 parcelas duplicadas em duas cargas: a
+  // origem tem grupos com varias linhas DISTINTAS (id diferente) e conteudo de
+  // negocio identico — mesmo vencimento, parcela=0, mesmo valor. Caso real:
+  // ids 20318..20322 do cliente Ronaldo Lessa da Silva, todos 2019-05-31.
+  // A correlacao por Map colapsava as cinco na chave `0|<data>`, so o ultimo
+  // draft sobrevivia, e os outros quatro externalId nunca eram gravados como
+  // CREATED — logo pareciam novos na recarga seguinte, indefinidamente.
+  it('registra UM externalId por parcela quando varias linhas da origem colidem em sequencia+vencimento', async () => {
+    const mesmoVencimento = '2019-05-31';
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([
+      makeRow({ id: '20318', realId: '23419', installmentNumber: '0', totalInstallments: '0', dueDate: mesmoVencimento }),
+      makeRow({ id: '20319', realId: '23420', installmentNumber: '0', totalInstallments: '0', dueDate: mesmoVencimento }),
+      makeRow({ id: '20320', realId: '23421', installmentNumber: '0', totalInstallments: '0', dueDate: mesmoVencimento }),
+    ]);
+    (financialTitlesRepository.create as jest.Mock).mockResolvedValue({
+      id: 'title-1',
+      installments: [
+        { id: 'inst-a', sequenceNumber: 0, dueDate: new Date(mesmoVencimento) },
+        { id: 'inst-b', sequenceNumber: 0, dueDate: new Date(mesmoVencimento) },
+        { id: 'inst-c', sequenceNumber: 0, dueDate: new Date(mesmoVencimento) },
+      ],
+    });
+
+    await useCase.execute('INITIAL_LOAD');
+
+    const registros = (syncSourceRecordsRepository.createMany as jest.Mock).mock.calls[0][0]
+      .filter((r: any) => r.action === 'CREATED');
+
+    // Tres parcelas, tres externalId distintos, tres installmentId distintos.
+    expect(registros).toHaveLength(3);
+    expect(new Set(registros.map((r: any) => r.externalId))).toEqual(new Set(['20318', '20319', '20320']));
+    expect(new Set(registros.map((r: any) => r.installmentId))).toEqual(new Set(['inst-a', 'inst-b', 'inst-c']));
+  });
+
+  it('pareia 1 para 1 tambem ao anexar parcelas a um titulo existente', async () => {
+    const mesmoVencimento = '2020-03-10';
+    // Stub que responde para QUALQUER groupKey: o objetivo aqui e exercitar o
+    // caminho de anexacao, nao reproduzir a chave que a estrategia calcula
+    // (chutar a chave foi o que fez a primeira versao deste teste falhar).
+    (syncSourceRecordsRepository.findFinancialTitleIdsByGroupKeys as jest.Mock).mockResolvedValue({
+      get: () => 'title-existente',
+    });
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([
+      makeRow({ id: '900', realId: 'r900', installmentNumber: '0', totalInstallments: '0', dueDate: mesmoVencimento, email: null, phone: null }),
+      makeRow({ id: '901', realId: 'r901', installmentNumber: '0', totalInstallments: '0', dueDate: mesmoVencimento, email: null, phone: null }),
+    ]);
+    (financialTitlesRepository.addInstallments as jest.Mock).mockResolvedValue([
+      { id: 'inst-x', sequenceNumber: 0, dueDate: new Date(mesmoVencimento) },
+      { id: 'inst-y', sequenceNumber: 0, dueDate: new Date(mesmoVencimento) },
+    ]);
+
+    await useCase.execute('INITIAL_LOAD');
+
+    const registros = (syncSourceRecordsRepository.createMany as jest.Mock).mock.calls[0][0]
+      .filter((r: any) => r.action === 'CREATED');
+
+    expect(new Set(registros.map((r: any) => r.externalId))).toEqual(new Set(['900', '901']));
+    expect(new Set(registros.map((r: any) => r.installmentId))).toEqual(new Set(['inst-x', 'inst-y']));
   });
 });

@@ -31,12 +31,25 @@ function makeRow(overrides: Partial<InadimplenteSourceRow> = {}): InadimplenteSo
 }
 
 describe('externalIdFor', () => {
-  it('usa real_id quando presente', () => {
-    expect(externalIdFor(makeRow({ realId: 'mysql-1', id: 'bq-1' }))).toBe('mysql-1');
+  // Invertido em 21/09/2026: a chave passou a ser `id`, nao `real_id`. O
+  // real_id e regenerado a cada recarga do ETL (43% de sobrevivencia entre a
+  // carga de 24/08 e a origem de 18/09, contra 99% do id), entao usa-lo como
+  // chave de idempotencia fazia cada sync reinserir mais da metade da carteira.
+  // Ver o comentario de externalIdFor para a medicao completa.
+  it('usa id da BigQuery, que e estavel entre recargas', () => {
+    expect(externalIdFor(makeRow({ realId: 'mysql-1', id: 'bq-1' }))).toBe('bq-1');
   });
 
-  it('cai para id da BigQuery quando real_id ausente', () => {
-    expect(externalIdFor(makeRow({ realId: null, id: 'bq-1' }))).toBe('bq-1');
+  it('cai para real_id quando id vem vazio', () => {
+    expect(externalIdFor(makeRow({ realId: 'mysql-1', id: '' }))).toBe('mysql-1');
+  });
+
+  it('nao devolve undefined quando os dois faltam', () => {
+    expect(externalIdFor(makeRow({ realId: null, id: '' }))).toBe('');
+  });
+
+  it('normaliza id numerico para string', () => {
+    expect(externalIdFor(makeRow({ realId: null, id: 192014 as any }))).toBe('192014');
   });
 });
 
