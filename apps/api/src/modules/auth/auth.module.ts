@@ -16,13 +16,22 @@ import { AuditModule } from '../audit/audit.module';
 @Module({
   imports: [
     PassportModule,
-    JwtModule.register({
-      secret: (() => {
-        const s = process.env.JWT_SECRET;
-        if (!s) throw new Error('JWT_SECRET environment variable is not set');
-        return s;
-      })(),
-      signOptions: { expiresIn: (process.env.JWT_TTL ?? '2h') as '2h' },
+    // registerAsync, não register: com register() a IIFE roda no *import* deste
+    // arquivo, antes de o handler serverless existir — um JWT_SECRET ausente
+    // derruba o módulo e a Vercel responde FUNCTION_INVOCATION_FAILED, texto
+    // puro, sem nenhuma pista. Com a factory async o throw acontece durante o
+    // NestFactory.create(), onde o try/catch do boot (main.ts) o captura, loga e
+    // devolve 503 com o motivo real sob EXPOSE_BOOT_ERROR. Continua fatal —
+    // nunca cair num segredo default — só passa a ser diagnosticável.
+    JwtModule.registerAsync({
+      useFactory: () => {
+        const secret = process.env.JWT_SECRET;
+        if (!secret) throw new Error('JWT_SECRET environment variable is not set');
+        return {
+          secret,
+          signOptions: { expiresIn: (process.env.JWT_TTL ?? '2h') as '2h' },
+        };
+      },
     }),
     AuditModule,
   ],

@@ -92,6 +92,12 @@ async function createApp() {
   warnAboutMissingWebhookSecrets();
   const app = await NestFactory.create(AppModule, new ExpressAdapter(expressApp), {
     logger,
+    // abortOnError padrão (true) faz o Nest chamar process.exit(1) ao primeiro
+    // erro de DI — antes do catch de ensureInitialized() ver qualquer coisa. Na
+    // Vercel isso virava FUNCTION_INVOCATION_FAILED: texto puro, sem corpo e sem
+    // motivo. Com false o erro vem como promise rejeitada, que o boot captura,
+    // loga e devolve como 503 (com o motivo real sob EXPOSE_BOOT_ERROR).
+    abortOnError: false,
   });
 
   app.enableCors({
@@ -154,7 +160,19 @@ if (isServerless) {
   // o processo por unhandled rejection antes do primeiro request chegar.
   void ensureInitialized().catch(() => undefined);
 } else {
-  void createApp().then((app) => app.listen(process.env.PORT ?? 3001));
+  // Fora da Vercel mantemos o fail-fast: com abortOnError: false o Nest não
+  // derruba mais o processo sozinho, então a falha de boot em dev precisa ser
+  // encerrada aqui — caso contrário o processo ficaria vivo, sem servidor algum
+  // escutando, e a causa sumiria numa unhandled rejection.
+  void createApp()
+    .then((app) => app.listen(process.env.PORT ?? 3001))
+    .catch((err: Error) => {
+      logger.error(
+        `[BOOT] Falha ao inicializar a aplicação: ${err?.message}`,
+        err?.stack,
+      );
+      process.exit(1);
+    });
 }
 
 export default async function handler(
