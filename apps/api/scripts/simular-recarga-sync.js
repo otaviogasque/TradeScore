@@ -11,10 +11,10 @@
  */
 require('dotenv/config');
 const { PrismaClient } = require('@prisma/client');
-const { CsvInadimplentesAdapter } = require('./dist/src/modules/financial-sync/infra/csv-inadimplentes.adapter');
-const { groupInadimplenteRows, externalIdFor } = require('./dist/src/modules/financial-sync/domain/financial-sync.mapper');
-const { BIGQUERY_INADIMPLENTES_SOURCE } = require('./dist/src/modules/financial-sync/domain/inadimplente-source-row');
-const { SyncSourceRecordsRepository } = require('./dist/src/modules/financial-sync/infra/sync-source-records.repository');
+const { CsvInadimplentesAdapter } = require('../dist/src/modules/financial-sync/infra/csv-inadimplentes.adapter');
+const { groupInadimplenteRows, externalIdFor } = require('../dist/src/modules/financial-sync/domain/financial-sync.mapper');
+const { BIGQUERY_INADIMPLENTES_SOURCE } = require('../dist/src/modules/financial-sync/domain/inadimplente-source-row');
+const { SyncSourceRecordsRepository } = require('../dist/src/modules/financial-sync/infra/sync-source-records.repository');
 
 const CSV = process.argv[2];
 if (!CSV) {
