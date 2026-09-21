@@ -44,7 +44,17 @@ export class GeneratePaymentLinkUseCase {
   }
 
   private buildInternalLink(negotiationId: string, paymentPlanInstallmentId?: string): string {
-    const base = `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/pay/${negotiationId}`;
+    // FRONTEND_URL é uma LISTA separada por vírgula (a mesma variável alimenta a
+    // lista de origens permitidas — ver .env.example). Sem pegar só o primeiro
+    // item, o link gerado saía como
+    // "https://a.vercel.app,http://localhost:3000,http://localhost:3002/pay/<id>"
+    // — inválido, e o cliente final recebia um link que não abre. Mesmo
+    // tratamento que o callback SAML já fazia em auth.controller.ts.
+    const origin = (process.env.FRONTEND_URL || 'http://localhost:3000')
+      .split(',')[0]
+      .trim()
+      .replace(/\/+$/, '');
+    const base = `${origin}/pay/${negotiationId}`;
     return paymentPlanInstallmentId ? `${base}?installment=${paymentPlanInstallmentId}` : base;
   }
 }
