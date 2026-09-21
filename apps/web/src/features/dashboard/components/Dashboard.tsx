@@ -17,7 +17,12 @@ interface DashboardProps {
 
 export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   const isOperator = currentUser.role === 'operador';
-  const [selectedManager, setSelectedManager] = useState<string>('all');
+  // Operador comeca (e fica) escopado a si mesmo — o backend ignora o
+  // managerId pra esse papel e usa sempre o proprio id, entao o valor aqui
+  // existe pra tela dizer a verdade, nao pra mudar o resultado.
+  const [selectedManager, setSelectedManager] = useState<string>(
+    isOperator ? currentUser.id : 'all',
+  );
   const [allUsers, setAllUsers] = useState<any[]>([]);
 
   useEffect(() => {
@@ -41,9 +46,14 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   });
 
   const handleExportMetrics = () => {
-    const managerName = selectedManager === 'all'
-      ? 'Todos os Usuários'
-      : managers.find((m: any) => m.id === selectedManager)?.name || 'Desconhecido';
+    // Operador exporta so a propria carteira, entao o cabecalho nao pode dizer
+    // "Todos os Usuarios" — o CSV circula fora do sistema e viraria um numero
+    // atribuido ao escopo errado.
+    const managerName = isOperator
+      ? currentUser.name
+      : selectedManager === 'all'
+        ? 'Todos os Usuários'
+        : managers.find((m: any) => m.id === selectedManager)?.name || 'Desconhecido';
 
     const currentDate = new Date().toLocaleDateString('pt-BR');
 
@@ -108,7 +118,22 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
             padrão de filtro do design system (mesmo componente usado no
             TradeActive/TradeSpot), na mesma linha das ações. */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          {!isOperator ? (
+          {/* Operador ve o filtro, mas travado no proprio nome: o backend sempre
+              escopa esse papel a propria carteira (DashboardController), e antes a
+              tela mostrava "Todos os Usuarios" — dizia o contrario do que estava
+              sendo exibido. Campo desabilitado em vez de escondido, pra que o
+              escopo fique explicito em vez de invisivel. */}
+          {isOperator ? (
+            <FloatingLabelSelect
+              label="Filtrar por Usuário"
+              value={currentUser.id}
+              onChange={() => {}}
+              disabled
+              className="w-full sm:w-auto sm:min-w-[260px]"
+            >
+              <option value={currentUser.id}>{currentUser.name} (você)</option>
+            </FloatingLabelSelect>
+          ) : (
             <FloatingLabelSelect
               label="Filtrar por Usuário"
               value={selectedManager}
@@ -120,7 +145,7 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
                 <option key={manager.id} value={manager.id}>{manager.name}</option>
               ))}
             </FloatingLabelSelect>
-          ) : <div />}
+          )}
           {/* h-12 nos dois botões: mesma altura do select, pra linha ficar alinhada. */}
           <div className="flex items-center gap-3">
             <Button variant="outline" size="md" icon={Download} onClick={handleExportMetrics} className="flex-1 sm:flex-initial h-12">
