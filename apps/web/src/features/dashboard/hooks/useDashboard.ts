@@ -19,16 +19,30 @@ export function useDashboard(filters?: DashboardFilters) {
     const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
     const [statusDistribution, setStatusDistribution] = useState<StatusDistributionItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    // Sem isto, qualquer falha na requisição ficava indistinguível de "base
+    // vazia": o catch silencioso deixava EMPTY_KPIS na tela e o dashboard
+    // exibia zeros como se fossem o número real. Erro visível é melhor que
+    // número errado, sobretudo num painel financeiro.
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         setIsLoading(true);
+        setError(null);
         dashboardService.getStats(filters?.managerId)
             .then((stats) => {
                 setKpis(stats.kpis);
                 setChartData(stats.chartData);
                 setStatusDistribution(stats.statusDistribution);
             })
-            .catch(() => {})
+            .catch((err: unknown) => {
+                setKpis(EMPTY_KPIS);
+                setChartData([]);
+                setStatusDistribution([]);
+                setError(err instanceof Error ? err.message : 'Falha ao carregar os indicadores.');
+                // Mantém o motivo técnico no console pra quem está depurando —
+                // a mensagem da tela é a traduzida pelo interceptor do axios.
+                console.error('[dashboard] falha ao carregar indicadores:', err);
+            })
             .finally(() => setIsLoading(false));
     }, [filters?.managerId]);
 
@@ -37,5 +51,6 @@ export function useDashboard(filters?: DashboardFilters) {
         chartData,
         statusDistribution,
         isLoading,
+        error,
     };
 }

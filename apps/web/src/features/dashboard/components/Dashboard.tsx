@@ -5,7 +5,7 @@ import { User } from '@/types';
 import { useDashboard } from '@/features/dashboard/hooks/useDashboard';
 import { usersService } from '@/features/users/services/users.service';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download } from 'lucide-react';
+import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowDown, Download, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -17,9 +17,9 @@ interface DashboardProps {
 
 export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
   const isOperator = currentUser.role === 'operador';
-  // Operador comeca (e fica) escopado a si mesmo — o backend ignora o
-  // managerId pra esse papel e usa sempre o proprio id, entao o valor aqui
-  // existe pra tela dizer a verdade, nao pra mudar o resultado.
+  // Operador começa (e fica) escopado a si mesmo — o backend ignora o
+  // managerId pra esse papel e usa sempre o próprio id, então o valor aqui
+  // existe pra tela dizer a verdade, não pra mudar o resultado.
   const [selectedManager, setSelectedManager] = useState<string>(
     isOperator ? currentUser.id : 'all',
   );
@@ -41,14 +41,14 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
     (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const managers = allUsers.filter((u: any) => normalizeDept(u.department) === 'cobranca');
 
-  const { kpis, chartData, statusDistribution } = useDashboard({
+  const { kpis, chartData, statusDistribution, error } = useDashboard({
     managerId: selectedManager === 'all' ? undefined : selectedManager,
   });
 
   const handleExportMetrics = () => {
-    // Operador exporta so a propria carteira, entao o cabecalho nao pode dizer
-    // "Todos os Usuarios" — o CSV circula fora do sistema e viraria um numero
-    // atribuido ao escopo errado.
+    // Operador exporta só a própria carteira, então o cabeçalho não pode dizer
+    // "Todos os Usuários" — o CSV circula fora do sistema e viraria um número
+    // atribuído ao escopo errado.
     const managerName = isOperator
       ? currentUser.name
       : selectedManager === 'all'
@@ -118,11 +118,11 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
             padrão de filtro do design system (mesmo componente usado no
             TradeActive/TradeSpot), na mesma linha das ações. */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          {/* Operador ve o filtro, mas travado no proprio nome: o backend sempre
-              escopa esse papel a propria carteira (DashboardController), e antes a
-              tela mostrava "Todos os Usuarios" — dizia o contrario do que estava
+          {/* Operador vê o filtro, mas travado no próprio nome: o backend sempre
+              escopa esse papel à própria carteira (DashboardController), e antes a
+              tela mostrava "Todos os Usuários" — dizia o contrário do que estava
               sendo exibido. Campo desabilitado em vez de escondido, pra que o
-              escopo fique explicito em vez de invisivel. */}
+              escopo fique explícito em vez de invisível. */}
           {isOperator ? (
             <FloatingLabelSelect
               label="Filtrar por Usuário"
@@ -159,6 +159,27 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
           </div>
         </div>
       </div>
+
+      {/* Falha de carregamento tem de aparecer: zero num painel financeiro é
+          indistinguível de "não há inadimplente", e quem lê toma decisão com
+          base nisso. */}
+      {error && (
+        <div
+          role="alert"
+          className="bg-white rounded-sm p-4 border-2 border-status-warning mb-6 flex items-start gap-3"
+        >
+          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-status-warning mt-0.5" />
+          <div>
+            <p className="text-black text-body-lg font-semibold">
+              Não foi possível carregar os indicadores
+            </p>
+            <p className="text-text-secondary text-body-md">
+              {error} Os valores abaixo estão zerados por falta de dado, não porque a
+              carteira esteja vazia. Recarregue a página; se persistir, avise o time técnico.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-6">
         <div className="bg-white rounded-sm p-6 border-2 border-light-400">
