@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
-import { SpotUserLookupService, SpotUserInfo } from './spot-user-lookup.service';
+import { SpotUserInfo } from './spot-user-lookup.service';
+import { RhUserLookupService } from './rh-user-lookup.service';
 
 @Injectable()
 export class AuthRepository {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly spotUserLookupService: SpotUserLookupService,
+    private readonly userDirectory: RhUserLookupService,
   ) {}
 
   findById(id: string) {
@@ -23,7 +24,7 @@ export class AuthRepository {
   // TradeSpot é a fonte de verdade pra role/setor/status — consultado a cada login
   // e espelhado na tabela local (necessária pra FK de negociações/devedores e pro JWT).
   async findOrCreateBySaml(email: string, name: string) {
-    const result = await this.spotUserLookupService.lookup(email);
+    const result = await this.userDirectory.lookup(email);
     const existing = await this.prisma.user.findUnique({ where: { email } });
 
     if (result.found) {
