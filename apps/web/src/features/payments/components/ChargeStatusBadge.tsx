@@ -18,7 +18,12 @@ const CHARGE_STATUS_BADGES: Record<ChargeStatus, { icon: LucideIcon; variant: Ba
     CONFIRMED: { icon: CheckCircle, variant: 'success', label: 'Pago' },
     EXPIRED: { icon: XCircle, variant: 'danger', label: 'Expirado' },
     CANCELLED: { icon: XCircle, variant: 'default', label: 'Cancelado' },
-    FAILED: { icon: XCircle, variant: 'default', label: 'Cancelado' },
+    // FAILED tem rótulo próprio pelo mesmo motivo que REFUNDED: é outro evento
+    // de negócio. "Cancelado" era o rótulo dos dois, e a diferença decide a
+    // ação de quem cobra — recusado pede outra tentativa (outro cartão, outra
+    // forma), cancelado pede que não se insista. Em `danger` e não `default`
+    // porque uma recusa de pagamento não é estado neutro.
+    FAILED: { icon: XCircle, variant: 'danger', label: 'Recusado' },
     REFUNDED: { icon: RotateCcw, variant: 'purple', label: 'Estornado' },
 };
 
