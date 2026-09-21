@@ -9,6 +9,7 @@ describe('HealthController', () => {
     new HealthController({ $queryRaw: queryRaw } as unknown as PrismaService);
 
   beforeEach(() => {
+    delete process.env.EXPOSE_BOOT_ERROR;
     originalEnv = {};
     for (const key of ENV_KEYS) {
       originalEnv[key] = process.env[key];
@@ -70,4 +71,58 @@ describe('HealthController', () => {
 
     expect(result.missingEnv).toEqual(['DIRECT_URL_SANDBOX']);
   });
+
+  describe('modo verbose (EXPOSE_BOOT_ERROR=true)', () => {
+    const DB_ERROR = "Can't reach database server at `db.host:5432`";
+
+    afterEach(() => {
+      delete process.env.EXPOSE_BOOT_ERROR;
+    });
+
+    it('inclui o erro do banco e o alvo redigido quando a flag está ligada', async () => {
+      process.env.EXPOSE_BOOT_ERROR = 'true';
+      process.env.DATABASE_URL_SANDBOX =
+        'postgresql://usuario:senhasupersecreta@db.host:6543/postgres';
+
+      const result = (await makeController(
+        jest.fn().mockRejectedValue(new Error(DB_ERROR)),
+      ).check()) as unknown as Record<string, string>;
+
+      expect(result.dbError).toBe(DB_ERROR);
+      expect(result.dbTarget).toContain('host=db.host');
+      expect(result.dbTarget).toContain('passwordLength=17');
+    });
+
+    // O ponto da redação: mesmo no modo verbose a senha não pode aparecer.
+    it('nunca expõe a senha, mesmo no modo verbose', async () => {
+      process.env.EXPOSE_BOOT_ERROR = 'true';
+      process.env.DATABASE_URL_SANDBOX =
+        'postgresql://usuario:senhasupersecreta@db.host:6543/postgres';
+
+      const result = await makeController(
+        jest.fn().mockRejectedValue(new Error(DB_ERROR)),
+      ).check();
+
+      expect(JSON.stringify(result)).not.toContain('senhasupersecreta');
+    });
+
+    it('omite os campos verbose com a flag desligada', async () => {
+      const result = await makeController(
+        jest.fn().mockRejectedValue(new Error(DB_ERROR)),
+      ).check();
+
+      expect(result).not.toHaveProperty('dbError');
+      expect(result).not.toHaveProperty('dbTarget');
+    });
+
+    it('omite os campos verbose quando o banco está de pé', async () => {
+      process.env.EXPOSE_BOOT_ERROR = 'true';
+
+      const result = await makeController(jest.fn().mockResolvedValue([])).check();
+
+      expect(result).not.toHaveProperty('dbError');
+    });
+  });
+
+
 });
