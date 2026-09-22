@@ -58,23 +58,38 @@ const PERMISSION_LABELS: Record<string, string> = {
     view_reports: 'Visualizar Relatórios',
 };
 
-// Não há mais filtro de setor nesta tela, e a remoção é deliberada (22/09/2026).
+// Filtro dos times que usam o sistema: T&D, Cobrança e quem administra.
 //
-// Ele existia porque QUALQUER pessoa da empresa virava OPERATOR ao logar, e a
-// lista de usuários ficava cheia de gente que não usa o sistema. Com o RH como
-// fonte de verdade, acesso passou a ser lista fechada — T&D, Cobrança, CEO, CFO
-// e Gerente Financeiro — então quem está na tabela é exatamente quem deveria
-// aparecer aqui.
+// Ele é LIGADO por padrão, mas aparece na tela e dá para desligar — e isso é o
+// ponto. A versão anterior filtrava em silêncio e escondeu 4 pessoas, entre elas
+// três DEVs e um gerente; ninguém percebeu por semanas justamente porque quem
+// sumiu era quem notaria. Um filtro que não se anuncia vira um bug invisível.
 //
-// Manter o filtro seria pior que inútil: ele casava com os setores do TradeSpot
-// ('tei', 'ceo'), e os do RH são outros ('T&D', 'Diretoria'). Depois da troca
-// ele esconderia os 12 desenvolvedores e o CEO — 15 dos 20 usuários.
+// Duas escolhas de robustez, as duas aprendidas errando:
+//
+// 1. Aceita 'tei' E 't&d'. O RH renomeou o setor, e a troca da fonte de verdade
+//    ainda não rodou em produção — hoje os 9 devs estão como 'TEI' e depois
+//    virarão 'T&D'. Casar só com um dos dois esconde o time inteiro.
+//
+// 2. ADMIN e DEV passam pelo PAPEL, não pelo setor. O CEO está em 'Diretoria',
+//    o CFO e o Gerente Financeiro em 'Financeiro' — nenhum casaria por setor.
+//    Quem administra o sistema nunca pode sumir da tela de usuários.
+const normalizeDept = (d?: string) =>
+    (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+const SETORES_DO_SISTEMA = ['t&d', 'tei', 'cobranca'];
+const PAPEIS_SEMPRE_VISIVEIS = ['admin', 'dev'];
+
+const ehDoSistema = (u: User) =>
+    PAPEIS_SEMPRE_VISIVEIS.includes(String(u.role).toLowerCase()) ||
+    SETORES_DO_SISTEMA.includes(normalizeDept(u.department));
 
 export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [users, setUsersState] = useState<User[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
     const [search, setSearch] = useState('');
+    const [somenteDoSistema, setSomenteDoSistema] = useState(true);
     const [showModal, setShowModal] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -213,10 +228,16 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
         setShowModal(false);
     };
 
-    const total = users.length;
+    // `users` guarda a lista COMPLETA; o filtro é aplicado na exibição. Assim a
+    // contagem de ocultos é sempre verdadeira, e desligar o filtro não precisa
+    // de nova requisição.
+    const visiveis = somenteDoSistema ? users.filter(ehDoSistema) : users;
+    const ocultos = users.length - visiveis.length;
+
+    const total = visiveis.length;
     const totalPages = Math.ceil(total / itemsPerPage) || 1;
     const startIndex = (currentPage - 1) * itemsPerPage;
-    const currentItems = users.slice(startIndex, startIndex + itemsPerPage);
+    const currentItems = visiveis.slice(startIndex, startIndex + itemsPerPage);
 
     // Contas só nascem no primeiro login via Google/SAML — aqui só se edita
     // papel/dados/permissões de quem já existe. Só DEV/ADMIN editam a
@@ -253,9 +274,24 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                     <div className="flex items-center justify-between border-t border-light-400 px-4 py-3">
                 <p className="text-text-secondary">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de <span className="text-body-md-semi text-text-primary">{total}</span> resultado(s)
+                    {/* Dizer quantos estão escondidos é o que impede este filtro
+                        de virar de novo "sumi da lista e ninguém viu". */}
+                    {somenteDoSistema && ocultos > 0 && (
+                        <span className="text-text-secondary"> — {ocultos} fora de T&amp;D, Cobrança e administração</span>
+                    )}
                 </p>
 
                 <div className="flex items-center gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                            type="checkbox"
+                            checked={somenteDoSistema}
+                            onChange={(e) => { setSomenteDoSistema(e.target.checked); setCurrentPage(1); }}
+                            className="w-4 h-4 accent-[#0066ff] cursor-pointer"
+                        />
+                        <span className="text-text-secondary text-body-md">Somente times do sistema</span>
+                    </label>
+
                     <div className="flex items-center gap-2">
                         <label className="text-text-secondary text-body-md">Itens por página:</label>
                         <select
