@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
+import { tabela } from '../../../infra/prisma/schema-qualificado';
 import { NEGOTIATION_STATUS_TO_PRISMA } from '../domain/negotiations.entity';
 import { completeCoveredInstallmentsTx, revertCoveredInstallmentsTx, recoverInstallmentsTx } from '../domain/negotiation-installments';
 import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
@@ -160,9 +161,33 @@ export class NegotiationsRepository {
       // negociações concorrentes passavam pela checagem "ainda aberta" (feita
       // fora de qualquer transação/lock no use case) antes de qualquer uma
       // commitar, cobrindo a mesma parcela duas vezes.
+      // `tabela(...)` e nao `installments` solto: SQL cru resolve pelo
+      // search_path, e o pooler do Supabase deixa o search_path de uma conexao
+      // vazar para a seguinte (ver schema-qualificado.ts). Contaminado, este
+      // SELECT travaria linhas do schema errado, `locked` voltaria vazio, a
+      // revalidacao abaixo nao acharia nada fora de OPEN e a guarda passaria em
+      // silencio — deixando duas negociacoes cobrirem a mesma parcela.
       const locked = await tx.$queryRaw<{ id: string; status: string }[]>`
-        SELECT id, status FROM installments WHERE id = ANY(${installmentIds}) ORDER BY id FOR UPDATE
+        SELECT id, status FROM ${tabela('installments')} WHERE id = ANY(${installmentIds}) ORDER BY id FOR UPDATE
       `;
+      // Travou menos linhas do que pediu = não dá para afirmar nada sobre as
+      // que faltaram, e a checagem abaixo passaria no vácuo: `locked` vazio
+      // produz `notOpen` vazio, que parece "está tudo aberto".
+      //
+      // Medido em 22/09/2026 com um cliente apontado para outro schema: as duas
+      // negociações concorrentes foram criadas sobre as MESMAS parcelas, sem
+      // erro nenhum — a guarda existia e nunca disparou. Qualquer causa de
+      // resultado curto (parcela apagada entre a leitura e a transação, id
+      // inválido, schema errado) tem de falhar alto, não silenciosamente.
+      if (locked.length !== installmentIds.length) {
+        const encontrados = new Set(locked.map((i) => i.id));
+        const faltando = installmentIds.filter((id) => !encontrados.has(id));
+        throw new ResourceConflictException(
+          `Não foi possível travar todas as parcelas da negociação ` +
+            `(${locked.length} de ${installmentIds.length}). Parcelas não encontradas: ${faltando.join(', ')}`,
+        );
+      }
+
       const notOpen = locked.filter((i) => !OPEN_INSTALLMENT_STATUSES.includes(i.status));
       if (notOpen.length > 0) {
         throw new ResourceConflictException(

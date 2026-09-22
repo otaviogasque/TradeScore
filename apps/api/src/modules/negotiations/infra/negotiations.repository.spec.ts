@@ -268,5 +268,49 @@ describe('NegotiationsRepository', () => {
       expect(tx.negotiation.create).not.toHaveBeenCalled();
       expect(tx.negotiationInstallment.createMany).not.toHaveBeenCalled();
     });
+
+    /**
+     * Regressao de 22/09/2026. A guarda acima so olhava o STATUS das linhas
+     * travadas — com `locked` vazio, `notOpen` tambem ficava vazio e a
+     * verificacao passava como se estivesse tudo aberto.
+     *
+     * Medido com um cliente apontado para outro schema: duas negociacoes
+     * concorrentes foram criadas sobre AS MESMAS parcelas, sem erro nenhum. A
+     * causa pode ser outra (parcela apagada entre a leitura e a transacao, id
+     * invalido), mas o efeito e sempre o mesmo: cobrar a mesma divida duas
+     * vezes. Travar menos linhas do que pediu tem de falhar alto.
+     */
+    it('lanca quando o SELECT ... FOR UPDATE nao devolve NENHUMA linha', async () => {
+      tx.$queryRaw.mockResolvedValue([]);
+
+      await expect(
+        repository.createWithInstallments(
+          { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200 },
+          [
+            { id: 'inst-1', amount: 1000, financialTitleId: 'title-1' },
+            { id: 'inst-2', amount: 500, financialTitleId: 'title-1' },
+          ],
+        ),
+      ).rejects.toThrow(ResourceConflictException);
+
+      expect(tx.negotiation.create).not.toHaveBeenCalled();
+      expect(tx.installment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('lanca quando trava so PARTE das parcelas, nomeando as que faltaram', async () => {
+      tx.$queryRaw.mockResolvedValue([{ id: 'inst-1', status: 'PENDING' }]);
+
+      await expect(
+        repository.createWithInstallments(
+          { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200 },
+          [
+            { id: 'inst-1', amount: 1000, financialTitleId: 'title-1' },
+            { id: 'inst-2', amount: 500, financialTitleId: 'title-1' },
+          ],
+        ),
+      ).rejects.toThrow(/inst-2/);
+
+      expect(tx.negotiation.create).not.toHaveBeenCalled();
+    });
   });
 });

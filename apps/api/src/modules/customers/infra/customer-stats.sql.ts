@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { LateFeeConfig } from '../domain/late-fee-config';
+import { tabela } from '../../../infra/prisma/schema-qualificado';
 
 /**
  * Agregação do resumo financeiro por cliente, feita no banco.
@@ -20,37 +21,6 @@ import { LateFeeConfig } from '../domain/late-fee-config';
  * no valor da parcela, e os dias de atraso saem de `dueDate`. Nada depende de
  * estado acumulado entre parcelas.
  */
-
-/**
- * Schema em que as tabelas vivem, qualificado explicitamente em toda a consulta.
- *
- * Sem isso o SQL cru resolve pelo `search_path` — e o pooler do Supabase
- * trabalha em modo transação, então o `search_path` definido por OUTRA conexão
- * sobrevive e vaza. Medido em 22/09/2026: esta consulta, rodando contra
- * produção, devolveu os 8 clientes do schema de teste porque a API de QA tinha
- * passado pelo mesmo pooler. As consultas do Prisma escapam porque ele já
- * qualifica o schema; o SQL cru não escapa sozinho.
- *
- * O nome sai do `?schema=` da própria connection string que o Prisma usa, então
- * acompanha produção (sem parâmetro, `public`) e a API de QA (`qa_teste`) sem
- * configuração extra.
- */
-function schemaDoPrisma(): string {
-  const url = process.env.DATABASE_URL_SANDBOX ?? process.env.DATABASE_URL ?? '';
-  let nome = 'public';
-  try {
-    nome = new URL(url).searchParams.get('schema') || 'public';
-  } catch {
-    // Connection string ausente ou malformada: `public` é o padrão do Postgres
-    // e o mesmo que o Prisma assumiria.
-  }
-  // O valor vem de env, mas vira identificador na consulta e não dá para
-  // parametrizar — recusa qualquer coisa fora de um nome simples.
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(nome)) {
-    throw new Error(`Nome de schema inválido na connection string: ${nome}`);
-  }
-  return nome;
-}
 
 export interface CustomerStatsRow {
   id: string;
@@ -121,9 +91,9 @@ function validarConfig(config: LateFeeConfig): void {
  * Qualquer divergência aqui muda o que o operador vê no dashboard, então o
  * comparador confere os dois escopos.
  */
-function condicaoEscopo(schema: string, createdById?: string): Prisma.Sql {
+function condicaoEscopo(createdById?: string): Prisma.Sql {
   if (!createdById) return Prisma.sql``;
-  const negotiations = Prisma.raw(`"${schema}".negotiations`);
+  const negotiations = tabela('negotiations');
   return Prisma.sql`
     AND (
       c."createdById" = ${createdById}
@@ -146,11 +116,10 @@ export function montarConsultaStats(
 ): Prisma.Sql {
   validarConfig(config);
 
-  const schema = schemaDoPrisma();
-  const customers = Prisma.raw(`"${schema}".customers`);
-  const financialTitles = Prisma.raw(`"${schema}".financial_titles`);
-  const installments = Prisma.raw(`"${schema}".installments`);
-  const escopo = condicaoEscopo(schema, createdById);
+  const customers = tabela('customers');
+  const financialTitles = tabela('financial_titles');
+  const installments = tabela('installments');
+  const escopo = condicaoEscopo(createdById);
 
   const juros = expressaoJuros(config);
   const multa = `valor * ${config.penaltyPercent / 100}`;
