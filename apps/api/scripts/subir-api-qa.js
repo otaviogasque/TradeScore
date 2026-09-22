@@ -48,7 +48,19 @@ const ALIASES = {
 };
 
 const env = { ...process.env, PORT: PORTA, NODE_ENV: 'development' };
-env.DATABASE_URL_SANDBOX = comSchema('DATABASE_URL_SANDBOX');
+// As DUAS apontam para a conexao DIRETA (5432), nao para o pooler (6543).
+//
+// Medido em 22/09/2026: o pooler e compartilhado com producao e trabalha em
+// modo transacao, entao o `search_path` que o Prisma define ao conectar
+// (`qa_teste`, por causa do ?schema) sobrevive na conexao do servidor e vaza
+// para o proximo cliente. Consultas do Prisma se salvam porque qualificam o
+// schema, mas SQL cru resolve pelo search_path — e a trava de concorrencia de
+// negociacoes (`FROM installments ... FOR UPDATE`) e SQL cru. Contaminado, ele
+// travaria linhas do schema de teste, a revalidacao veria uma lista vazia e
+// duas negociacoes poderiam cobrir a mesma parcela sem ninguem perceber.
+//
+// Pela conexao direta cada processo tem a propria sessao e nao ha o que vazar.
+env.DATABASE_URL_SANDBOX = comSchema('DIRECT_URL_SANDBOX');
 env.DIRECT_URL_SANDBOX = comSchema('DIRECT_URL_SANDBOX');
 
 const faltando = [];
