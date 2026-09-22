@@ -1,13 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
-import { deriveCustomerSummary, CustomerDerivedStatus } from '../../customers/domain/customer-summary';
+import { CustomerDerivedStatus } from '../../customers/domain/customer-summary';
+import { CustomerStatsRow } from '../../customers/infra/customer-stats.sql';
 import { resolveLateFeeConfig } from '../../customers/domain/late-fee-config';
-import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
 
-const CACHE_TTL_MS = 30_000;
+/**
+ * 60s, e curto de proposito.
+ *
+ * Desde 22/09/2026 o cache e compartilhado entre as instancias (tabela
+ * shared_cache), entao o ganho ja nao depende de um TTL longo: uma instancia
+ * aproveita o que a outra calculou. Antes era um Map na memoria do processo,
+ * que em serverless nascia vazio a cada instancia e praticamente nunca pegava.
+ *
+ * Para subir este valor, antes e preciso invalidar `dashboard-stats` tambem nas
+ * mutacoes de NEGOCIACAO (criar, fechar, arquivar, aprovar desconto) — elas
+ * movem `activeNegotiations` e `recoveredThisMonth` e hoje nao invalidam nada.
+ * Com 60s a defasagem e curta o bastante para ninguem notar; com 5 minutos, o
+ * operador criaria uma negociacao e o painel nao se mexeria.
+ */
+const CACHE_TTL_MS = 60_000;
 
 const ACTIVE_CUSTOMER_STATUSES: CustomerDerivedStatus[] = ['ativo', 'em_negociacao'];
 const ACTIVE_NEGOTIATION_STATUSES = new Set(['IN_PROGRESS', 'AGREED']);
@@ -19,6 +34,26 @@ const STATUS_LABELS: Record<CustomerDerivedStatus, { name: string; color: string
   quitado: { name: 'Adimplente', color: '#10b981' },
   inativo: { name: 'Inativo', color: '#6b7280' },
 };
+
+/**
+ * Mesmo status que `deriveCustomerSummary` deriva, a partir das flags que o SQL
+ * devolve. A ordem importa e é a mesma do original: negociação vence "ativo", e
+ * quem tem título mas nenhum aberto está quitado.
+ */
+function toSummary(row: CustomerStatsRow) {
+  const status: CustomerDerivedStatus = row.temNegociacao
+    ? 'em_negociacao'
+    : row.temAtivo
+      ? 'ativo'
+      : row.temTitulo
+        ? 'quitado'
+        : 'inativo';
+  return {
+    status,
+    openAmount: Number(row.openAmount),
+    oldestOverdueDueDate: row.oldestOverdueDueDate ? new Date(row.oldestOverdueDueDate) : null,
+  };
+}
 
 interface RecoveryRecord {
   amountRecovered: any;
@@ -32,18 +67,25 @@ function sumRecoveredInMonth(negotiations: RecoveryRecord[], month: number, year
 }
 
 /**
- * Luan vagabundo 
  * Agrega os KPIs/gráficos do dashboard direto no banco (contagem/soma sobre
  * TODA a base, não uma página) — antes o frontend buscava uma página de
  * clientes (capada em 100 pelo controller) e somava só aquilo, subestimando
  * tanto a contagem quanto o valor em atraso.
+ *
+ * Desde 22/09/2026 a soma por cliente também é feita no banco
+ * (`findStatsAggregated`). Antes vinham TODAS as parcelas para somar aqui:
+ * 9.696 clientes, 90.374 parcelas, 7,6 MB e 5,6 s para produzir seis números e
+ * um gráfico. Agora é uma linha por cliente, 1,65 MB e 1,4 s. O cálculo de
+ * multa e juros passou a existir em dois lugares — `customer-summary.ts` e
+ * `customer-stats.sql.ts` — e `scripts/comparar-dashboard.js` confronta os dois
+ * sobre a base inteira.
  */
 @Injectable()
 export class GetDashboardStatsUseCase {
   constructor(
     private readonly customersRepository: CustomersRepository,
     private readonly negotiationsRepository: NegotiationsRepository,
-    private readonly cache: TtlCacheService,
+    private readonly cache: SharedCacheService,
     private readonly settingsRepository: SettingsRepository,
   ) { }
 
@@ -55,14 +97,20 @@ export class GetDashboardStatsUseCase {
     const now = new Date();
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-    const [customers, negotiations, settings] = await Promise.all([
-      this.customersRepository.findAllForStats(createdById),
+    // As configurações vêm primeiro, sozinhas: a consulta de estatísticas
+    // precisa das faixas de juros para montar a expressão SQL. É uma tabela de
+    // 8 linhas — a ida a mais custa menos que os 7,6 MB que ela evita.
+    const settings = await this.settingsRepository.findAll();
+    const lateFeeConfig = resolveLateFeeConfig(toSettingsMap(settings));
+
+    const [statsRows, negotiations] = await Promise.all([
+      // `now` é o MESMO instante usado no resto do cálculo: os juros dependem
+      // dele, e duas leituras do relógio dariam centavos diferentes.
+      this.customersRepository.findStatsAggregated(lateFeeConfig, now, createdById),
       this.negotiationsRepository.findForStats(createdById, sixMonthsAgo),
-      this.settingsRepository.findAll(),
     ]);
 
-    const lateFeeConfig = resolveLateFeeConfig(toSettingsMap(settings));
-    const summaries = customers.map((c) => deriveCustomerSummary(c.financialTitles as any, lateFeeConfig));
+    const summaries = statsRows.map(toSummary);
     const activeSummaries = summaries.filter((s) => ACTIVE_CUSTOMER_STATUSES.includes(s.status));
 
     const totalOpenAmount = activeSummaries.reduce((sum, s) => sum + s.openAmount, 0);

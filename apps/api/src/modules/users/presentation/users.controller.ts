@@ -21,7 +21,7 @@ export class UsersController {
   ) {}
 
   @Get()
-  @RequirePermission('manage_users')
+  @RequirePermission('view_users')
   list(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -34,7 +34,7 @@ export class UsersController {
   }
 
   @Get(':id')
-  @RequirePermission('manage_users')
+  @RequirePermission('view_users')
   get(@Param('id') id: string) {
     return this.getUserUseCase.execute(id);
   }

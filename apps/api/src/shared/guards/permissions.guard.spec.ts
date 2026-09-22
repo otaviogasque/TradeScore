@@ -24,15 +24,15 @@ describe('PermissionsGuard', () => {
   });
 
   it('bloqueia quando o papel não tem a permissão e não há override', () => {
-    const reflector = { getAllAndOverride: jest.fn().mockReturnValue('manage_users') } as unknown as Reflector;
+    const reflector = { getAllAndOverride: jest.fn().mockReturnValue('view_users') } as unknown as Reflector;
     const guard = new PermissionsGuard(reflector);
     expect(() => guard.canActivate(makeContext({ role: 'OPERATOR' }))).toThrow(ForbiddenException);
   });
 
   it('override individual libera uma permissão que o papel normalmente nega', () => {
-    const reflector = { getAllAndOverride: jest.fn().mockReturnValue('manage_users') } as unknown as Reflector;
+    const reflector = { getAllAndOverride: jest.fn().mockReturnValue('view_users') } as unknown as Reflector;
     const guard = new PermissionsGuard(reflector);
-    const user = { role: 'OPERATOR', customPermissions: { manage_users: true } };
+    const user = { role: 'OPERATOR', customPermissions: { view_users: true } };
     expect(guard.canActivate(makeContext(user))).toBe(true);
   });
 

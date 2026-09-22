@@ -40,10 +40,10 @@ interface UsersProps {
 // (DEFAULT_PERMISSIONS) — nunca diverge daqui pra frente, porque agora é o que
 // o backend de fato aplica quando não existe exceção individual pro usuário.
 const DEFAULT_PERMISSIONS: Record<string, Record<string, boolean>> = {
-    admin: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
-    dev: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
-    gestor: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: false, manage_users: true, view_reports: true },
-    operador: { create_negotiation: true, generate_links: true, mark_adimplente: false, delete_negotiation: false, manage_users: false, view_reports: false },
+    admin: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, view_users: true, view_reports: true },
+    dev: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, view_users: true, view_reports: true },
+    gestor: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: false, view_users: true, view_reports: true },
+    operador: { create_negotiation: true, generate_links: true, mark_adimplente: false, delete_negotiation: false, view_users: false, view_reports: false },
 };
 
 const PERMISSION_LABELS: Record<string, string> = {
@@ -54,43 +54,51 @@ const PERMISSION_LABELS: Record<string, string> = {
     // Renomeado: essa chave só controla se a pessoa VÊ a lista de usuários —
     // editar (papel, dados, permissões) é exclusivo de DEV/ADMIN por regra de
     // negócio, não mais algo que essa exceção individual possa conceder.
-    manage_users: 'Visualizar Usuários',
+    view_users: 'Visualizar Usuários',
     view_reports: 'Visualizar Relatórios',
 };
 
-// A tela mostra SOMENTE os setores relevantes ao sistema de cobrança
-// (comparados sem acento/caixa) — nada de papel técnico/gestão fora desses setores.
+// Filtro dos times que usam o sistema: T&D, Cobrança e quem administra.
 //
-// `tei` entrou porque é onde vivem os DEV e ADMIN: sem ele, quem administra o
-// sistema não se via na própria tela de Usuários. Sem isso o filtro deixava
-// passar 2 de 99 (só CEO e Cobrança).
+// Ele é LIGADO por padrão, mas aparece na tela e dá para desligar — e isso é o
+// ponto. A versão anterior filtrava em silêncio e escondeu 4 pessoas, entre elas
+// três DEVs e um gerente; ninguém percebeu por semanas justamente porque quem
+// sumiu era quem notaria. Um filtro que não se anuncia vira um bug invisível.
 //
-// ATENÇÃO: 'administrativo' e 'financeiro' não correspondem a nenhum setor
-// existente no banco hoje — ficam na lista à espera desses setores, mas não
-// contribuem com ninguém. Setores fora daqui (Tribo, Perpétuos, Closer, Aldeia,
-// Presencial, Suporte, BI, Eventos, Desativado) seguem ocultos de propósito.
+// Duas escolhas de robustez, as duas aprendidas errando:
+//
+// 1. Aceita 'tei' E 't&d'. O RH renomeou o setor, e a troca da fonte de verdade
+//    ainda não rodou em produção — hoje os 9 devs estão como 'TEI' e depois
+//    virarão 'T&D'. Casar só com um dos dois esconde o time inteiro.
+//
+// 2. ADMIN e DEV passam pelo PAPEL, não pelo setor. O CEO está em 'Diretoria',
+//    o CFO e o Gerente Financeiro em 'Financeiro' — nenhum casaria por setor.
+//    Quem administra o sistema nunca pode sumir da tela de usuários.
 const normalizeDept = (d?: string) =>
     (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const ALLOWED_DEPARTMENTS = ['administrativo', 'ceo', 'cobranca', 'financeiro', 'tei'];
-const isVisible = (u: User) =>
-    ALLOWED_DEPARTMENTS.includes(normalizeDept(u.department));
+
+const SETORES_DO_SISTEMA = ['t&d', 'tei', 'cobranca'];
+const PAPEIS_SEMPRE_VISIVEIS = ['admin', 'dev'];
+
+const ehDoSistema = (u: User) =>
+    PAPEIS_SEMPRE_VISIVEIS.includes(String(u.role).toLowerCase()) ||
+    SETORES_DO_SISTEMA.includes(normalizeDept(u.department));
 
 export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [users, setUsersState] = useState<User[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
     const [search, setSearch] = useState('');
+    const [somenteDoSistema, setSomenteDoSistema] = useState(true);
     const [showModal, setShowModal] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const fetchUsers = (q?: string) => {
-        usersService.list(1, 1000, q)
-            .then((res: any) => {
-                const all: User[] = Array.isArray(res) ? res : (res?.data ?? []);
-                const filtered = all
-                    .filter(isVisible)
-                    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-                setUsersState(filtered);
+        // listAll pagina até o fim: pedir limit alto não funciona, a API corta
+        // em 100 sem avisar. Ver o comentário em users.service.ts.
+        usersService.listAll(q)
+            .then((all: User[]) => {
+                setUsersState([...all].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
                 setCurrentPage(1);
             })
             .catch(() => {});
@@ -220,10 +228,16 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
         setShowModal(false);
     };
 
-    const total = users.length;
+    // `users` guarda a lista COMPLETA; o filtro é aplicado na exibição. Assim a
+    // contagem de ocultos é sempre verdadeira, e desligar o filtro não precisa
+    // de nova requisição.
+    const visiveis = somenteDoSistema ? users.filter(ehDoSistema) : users;
+    const ocultos = users.length - visiveis.length;
+
+    const total = visiveis.length;
     const totalPages = Math.ceil(total / itemsPerPage) || 1;
     const startIndex = (currentPage - 1) * itemsPerPage;
-    const currentItems = users.slice(startIndex, startIndex + itemsPerPage);
+    const currentItems = visiveis.slice(startIndex, startIndex + itemsPerPage);
 
     // Contas só nascem no primeiro login via Google/SAML — aqui só se edita
     // papel/dados/permissões de quem já existe. Só DEV/ADMIN editam a
@@ -260,9 +274,24 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                     <div className="flex items-center justify-between border-t border-light-400 px-4 py-3">
                 <p className="text-text-secondary">
                     Exibindo <span className="text-body-md-semi text-text-primary">{currentItems.length}</span> de <span className="text-body-md-semi text-text-primary">{total}</span> resultado(s)
+                    {/* Dizer quantos estão escondidos é o que impede este filtro
+                        de virar de novo "sumi da lista e ninguém viu". */}
+                    {somenteDoSistema && ocultos > 0 && (
+                        <span className="text-text-secondary"> — {ocultos} fora de T&amp;D, Cobrança e administração</span>
+                    )}
                 </p>
 
                 <div className="flex items-center gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                            type="checkbox"
+                            checked={somenteDoSistema}
+                            onChange={(e) => { setSomenteDoSistema(e.target.checked); setCurrentPage(1); }}
+                            className="w-4 h-4 accent-[#0066ff] cursor-pointer"
+                        />
+                        <span className="text-text-secondary text-body-md">Somente times do sistema</span>
+                    </label>
+
                     <div className="flex items-center gap-2">
                         <label className="text-text-secondary text-body-md">Itens por página:</label>
                         <select
@@ -345,7 +374,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '-'}
                                 </td>
                                 <td className="px-6 py-4">
-                                    {/* Mesmo sem manage_users, a própria conta continua editável na
+                                    {/* Mesmo sem view_users, a própria conta continua editável na
                                         UI — o back-end é quem decide se a troca de papel vale (só
                                         segue se for TEI no TradeSpot); aqui só destravamos o botão. */}
                                     {(canEditInModule(currentUser.role, 'users') || user.id === currentUser.id) && (

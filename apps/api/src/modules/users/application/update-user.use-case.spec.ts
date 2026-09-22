@@ -1,7 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UpdateUserUseCase } from './update-user.use-case';
 import { UsersRepository } from '../infra/users.repository';
-import { SpotUserLookupService } from '../../auth/infra/spot-user-lookup.service';
+import { RhUserLookupService } from '../../auth/infra/rh-user-lookup.service';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 const mockExisting = {
@@ -26,7 +26,7 @@ const mockRepo: Partial<UsersRepository> = {
   update: jest.fn().mockResolvedValue(mockUpdated),
 };
 
-const mockSpotLookup: Partial<SpotUserLookupService> = {
+const mockSpotLookup: Partial<RhUserLookupService> = {
   lookup: jest.fn().mockResolvedValue({ found: false, reason: 'not_found' }),
 };
 
@@ -38,7 +38,7 @@ describe('UpdateUserUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new UpdateUserUseCase(mockRepo as UsersRepository, mockSpotLookup as SpotUserLookupService, new TtlCacheService());
+    useCase = new UpdateUserUseCase(mockRepo as UsersRepository, mockSpotLookup as RhUserLookupService, new TtlCacheService());
     (mockRepo.findById as jest.Mock).mockResolvedValue(mockExisting);
     (mockSpotLookup.lookup as jest.Mock).mockResolvedValue({ found: false, reason: 'not_found' });
   });

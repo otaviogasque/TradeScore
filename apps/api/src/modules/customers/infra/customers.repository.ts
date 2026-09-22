@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
+import { LateFeeConfig } from '../domain/late-fee-config';
+import { CustomerStatsRow, montarConsultaStats } from './customer-stats.sql';
 
 @Injectable()
 export class CustomersRepository {
@@ -93,29 +95,26 @@ export class CustomersRepository {
     });
   }
 
-  // Sem paginação, de propósito: usada pelo dashboard para agregar contagens/
-  // somas sobre a base inteira de clientes, não uma página. Só traz os campos
-  // necessários para derivar CustomerSummary (ver deriveCustomerSummary).
-  findAllForStats(createdById?: string) {
-    const where: any = { deletedAt: null };
-    if (createdById) where.createdById = createdById;
-    return this.prisma.customer.findMany({
-      where,
-      select: {
-        id: true,
-        financialTitles: {
-          where: { deletedAt: null },
-          select: {
-            status: true,
-            isWrittenOff: true,
-            installments: {
-              where: { deletedAt: null },
-              select: { status: true, amount: true, dueDate: true },
-            },
-          },
-        },
-      },
-    });
+  /**
+   * Resumo financeiro por cliente para o dashboard, agregado no BANCO: uma
+   * linha por cliente em vez de todas as parcelas. Substituiu o findAllForStats,
+   * que trazia 90 mil parcelas para somar em memória — ver customer-stats.sql.ts
+   * para as medições e para o comparador que garante que as duas contas batem.
+   *
+   * O escopo do operador repete as MESMAS três partes do buildWhere (próprios +
+   * em negociação + carteira livre). Não é detalhe: quando o dashboard contava
+   * por outra regra, o operador via 9.695 inadimplentes na listagem e "0" no KPI
+   * logo acima (medido em 21/09/2026). Os dois têm de contar sobre o mesmo
+   * conjunto, senão nunca fecham.
+   */
+  findStatsAggregated(
+    config: LateFeeConfig,
+    today: Date,
+    createdById?: string,
+  ): Promise<CustomerStatsRow[]> {
+    return this.prisma.$queryRaw<CustomerStatsRow[]>(
+      montarConsultaStats(config, today, createdById),
+    );
   }
 
   findById(id: string) {
@@ -146,6 +145,36 @@ export class CustomersRepository {
           where: { deletedAt: null },
           include: { installments: { where: { deletedAt: null } } },
         },
+      },
+    });
+  }
+
+  /**
+   * Escopo de ESCRITA do operador — deliberadamente mais estreito que o de
+   * leitura acima.
+   *
+   * `findByIdScoped` inclui a carteira livre (cliente sem negociação aberta de
+   * ninguém), e tem que incluir mesmo: é assim que o operador acha alguém novo
+   * para negociar. Mas a carteira livre são os ~89 mil inadimplentes importados
+   * do BigQuery. Reaproveitar aquele escopo para o PUT deixaria qualquer
+   * operador editar o cadastro — CPF inclusive — de quase toda a base, e CPF é
+   * a chave que amarra o título financeiro.
+   *
+   * Aqui só passa o que é dele de fato: cadastrou, ou está negociando.
+   */
+  findByIdOwnedBy(id: string, operatorId: string) {
+    return this.prisma.customer.findFirst({
+      where: {
+        AND: [
+          { id },
+          { deletedAt: null },
+          {
+            OR: [
+              { createdById: operatorId },
+              { negotiations: { some: { createdById: operatorId, deletedAt: null } } },
+            ],
+          },
+        ],
       },
     });
   }

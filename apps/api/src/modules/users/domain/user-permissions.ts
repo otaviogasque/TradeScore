@@ -3,7 +3,7 @@ export type PermissionKey =
   | 'generate_links'
   | 'mark_adimplente'
   | 'delete_negotiation'
-  | 'manage_users'
+  | 'view_users'
   | 'view_reports';
 
 export const PERMISSION_KEYS: PermissionKey[] = [
@@ -11,7 +11,7 @@ export const PERMISSION_KEYS: PermissionKey[] = [
   'generate_links',
   'mark_adimplente',
   'delete_negotiation',
-  'manage_users',
+  'view_users',
   'view_reports',
 ];
 
@@ -20,7 +20,7 @@ export const PERMISSION_KEYS: PermissionKey[] = [
 // muda o comportamento de todo mundo daquele papel de uma vez. Pra exceção
 // individual, usar customPermissions no usuário (ver hasUserPermission abaixo).
 //
-// `manage_users` aqui só controla se a pessoa VÊ a lista/detalhe de usuários
+// `view_users` aqui só controla se a pessoa VÊ a lista/detalhe de usuários
 // (GET) — criar, editar, excluir e trocar permissão de qualquer usuário é
 // exclusivo de DEV/ADMIN por regra de negócio (ver UpdateUserUseCase e
 // UsersController), nunca controlável por essa chave ou por customPermissions.
@@ -30,7 +30,7 @@ export const DEFAULT_PERMISSIONS: Record<string, Record<PermissionKey, boolean>>
     generate_links: true,
     mark_adimplente: true,
     delete_negotiation: true,
-    manage_users: true,
+    view_users: true,
     view_reports: true,
   },
   DEV: {
@@ -38,7 +38,7 @@ export const DEFAULT_PERMISSIONS: Record<string, Record<PermissionKey, boolean>>
     generate_links: true,
     mark_adimplente: true,
     delete_negotiation: true,
-    manage_users: true,
+    view_users: true,
     view_reports: true,
   },
   MANAGER: {
@@ -48,7 +48,7 @@ export const DEFAULT_PERMISSIONS: Record<string, Record<PermissionKey, boolean>>
     // DELETE /negotiations/:id sempre foi @Roles('ADMIN','DEV') só — Gestor
     // nunca teve isso de verdade, mesmo a tela antiga mostrando marcado.
     delete_negotiation: false,
-    manage_users: true,
+    view_users: true,
     view_reports: true,
   },
   OPERATOR: {
@@ -61,7 +61,7 @@ export const DEFAULT_PERMISSIONS: Record<string, Record<PermissionKey, boolean>>
     generate_links: true,
     mark_adimplente: false,
     delete_negotiation: false,
-    manage_users: false,
+    view_users: false,
     // GET /reports/* sempre foi @Roles('ADMIN','DEV','MANAGER') só — Operador
     // nunca teve isso de verdade, mesmo a tela antiga mostrando marcado.
     view_reports: false,
@@ -76,9 +76,21 @@ interface PermissionSubject {
 // Chave presente em customPermissions (mesmo que false) sempre vence o padrão
 // do papel — é assim que uma exceção individual tanto restringe quanto libera
 // além do que o papel normalmente permite.
+// `view_users` se chamava `manage_users` até 22/09/2026 — o nome prometia mais
+// do que a chave faz (só libera o GET). A migração
+// 20260922120000_rename_manage_users_permission reescreve os customPermissions
+// gravados, e esta linha cobre a janela entre o deploy do código e a migração,
+// além de qualquer registro que tenha escapado. Pode sair depois que a migração
+// estiver aplicada em todos os ambientes.
+const CHAVE_ANTIGA: Partial<Record<PermissionKey, string>> = { view_users: 'manage_users' };
+
 export function hasUserPermission(user: PermissionSubject, key: PermissionKey): boolean {
-  const custom = user.customPermissions as Partial<Record<PermissionKey, boolean>> | null | undefined;
+  const custom = user.customPermissions as Record<string, unknown> | null | undefined;
   if (custom && typeof custom[key] === 'boolean') return custom[key] as boolean;
+
+  const antiga = CHAVE_ANTIGA[key];
+  if (antiga && custom && typeof custom[antiga] === 'boolean') return custom[antiga] as boolean;
+
   return DEFAULT_PERMISSIONS[user.role]?.[key] ?? false;
 }
 

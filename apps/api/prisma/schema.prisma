@@ -792,6 +792,24 @@ model SyncLock {
   @@map("sync_locks")
 }
 
+/// Cache compartilhado entre as instâncias serverless.
+///
+/// O TtlCacheService é um Map na memória do processo: na Vercel cada instância
+/// nasce com ele vazio e some junto com a instância, então o cache de 30s do
+/// dashboard quase nunca era aproveitado — na prática todo acesso recalculava.
+/// Guardar aqui faz uma instância aproveitar o que a outra já calculou, sem
+/// depender de Redis ou de qualquer infraestrutura nova.
+///
+/// Sem índice em `expiresAt`: toda leitura é pela chave primária, e a tabela
+/// não tem varredura — são poucas chaves e cada uma é sobrescrita no lugar.
+model SharedCacheEntry {
+  key       String   @id
+  payload   Json
+  expiresAt DateTime
+
+  @@map("shared_cache")
+}
+
 enum BigQueryOutboxStatus {
   PENDING
   SENT

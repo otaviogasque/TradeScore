@@ -20,6 +20,14 @@ import { CreateCustomerNoteDto } from './create-customer-note.dto';
 import { SetCustomerBlacklistUseCase } from '../application/set-customer-blacklist.use-case';
 import { BlacklistCustomerDto } from './blacklist-customer.dto';
 
+/**
+ * Só OPERATOR é restrito à própria carteira; ADMIN/DEV/MANAGER enxergam tudo.
+ * `undefined` (e não o id) é o que sinaliza "sem restrição" lá embaixo.
+ */
+function escopoDoOperador(user: { id: string; role: string }): string | undefined {
+  return user.role === 'OPERATOR' ? user.id : undefined;
+}
+
 @Controller('customers')
 export class CustomersController {
   constructor(
@@ -73,10 +81,15 @@ export class CustomersController {
     return this.importCustomersUseCase.execute(file.buffer, file.originalname, user.id);
   }
 
+  // Sem @Roles: o operador corrige o cadastro dos clientes DELE (ver
+  // findByIdOwnedBy — posse, não a carteira livre). Excluir segue MANAGER+.
   @Put(':id')
-  @Roles('ADMIN', 'DEV', 'MANAGER')
-  update(@Param('id') id: string, @Body() dto: UpdateCustomerDto) {
-    return this.updateCustomerUseCase.execute(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerDto,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.updateCustomerUseCase.execute(id, dto, escopoDoOperador(user));
   }
 
   @Delete(':id')
@@ -140,14 +153,21 @@ export class CustomersController {
   // Um cliente pode ter vários. Antes cabia um só, em 5 campos soltos no próprio
   // Customer — que agora são espelho do principal (ver AddressesRepository).
 
+  // As rotas de endereço não têm @Roles de propósito — operador precisa manter o
+  // endereço de cobrança dos clientes dele. O que elas precisam é do escopo, que
+  // vai no `escopoDoOperador` abaixo, igual ao @Get(':id').
   @Get(':id/addresses')
-  listAddresses(@Param('id') id: string) {
-    return this.manageAddressesUseCase.list(id);
+  listAddresses(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    return this.manageAddressesUseCase.list(id, escopoDoOperador(user));
   }
 
   @Post(':id/addresses')
-  createAddress(@Param('id') id: string, @Body() dto: AddressDto) {
-    return this.manageAddressesUseCase.create(id, dto);
+  createAddress(
+    @Param('id') id: string,
+    @Body() dto: AddressDto,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.manageAddressesUseCase.create(id, dto, escopoDoOperador(user));
   }
 
   @Put(':id/addresses/:addressId')
@@ -155,20 +175,29 @@ export class CustomersController {
     @Param('id') id: string,
     @Param('addressId') addressId: string,
     @Body() dto: AddressDto,
+    @CurrentUser() user: { id: string; role: string },
   ) {
-    return this.manageAddressesUseCase.update(id, addressId, dto);
+    return this.manageAddressesUseCase.update(id, addressId, dto, escopoDoOperador(user));
   }
 
   // Rota própria porque promover exige despromover o anterior na mesma transação —
   // não é um campo que se manda no PUT.
   @Patch(':id/addresses/:addressId/primary')
-  setPrimaryAddress(@Param('id') id: string, @Param('addressId') addressId: string) {
-    return this.manageAddressesUseCase.setPrimary(id, addressId);
+  setPrimaryAddress(
+    @Param('id') id: string,
+    @Param('addressId') addressId: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.manageAddressesUseCase.setPrimary(id, addressId, escopoDoOperador(user));
   }
 
   @Delete(':id/addresses/:addressId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async deleteAddress(@Param('id') id: string, @Param('addressId') addressId: string) {
-    await this.manageAddressesUseCase.remove(id, addressId);
+  async deleteAddress(
+    @Param('id') id: string,
+    @Param('addressId') addressId: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    await this.manageAddressesUseCase.remove(id, addressId, escopoDoOperador(user));
   }
 }

@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { UsersRepository } from '../infra/users.repository';
 import { ROLE_TO_PRISMA, toUserResponse } from '../domain/users.entity';
 import { UpdateUserDto } from '../presentation/update-user.dto';
-import { SpotUserLookupService } from '../../auth/infra/spot-user-lookup.service';
+import { RhUserLookupService } from '../../auth/infra/rh-user-lookup.service';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 import { JWT_USER_CACHE_PREFIX } from '../../auth/infra/jwt.strategy';
 
@@ -17,7 +17,7 @@ const USER_MANAGER_ROLES = ['DEV', 'ADMIN'];
 export class UpdateUserUseCase {
   constructor(
     private readonly usersRepository: UsersRepository,
-    private readonly spotUserLookupService: SpotUserLookupService,
+    private readonly userDirectory: RhUserLookupService,
     private readonly cache: TtlCacheService,
   ) {}
 
@@ -46,7 +46,7 @@ export class UpdateUserUseCase {
       const isRoleChangeAttempt = dto.role !== undefined;
 
       const spotResult =
-        isSelf && isRoleChangeAttempt ? await this.spotUserLookupService.lookup(existing.email) : null;
+        isSelf && isRoleChangeAttempt ? await this.userDirectory.lookup(existing.email) : null;
       const isTei = spotResult?.found === true && spotResult.user.department?.toUpperCase() === 'TEI';
 
       if (!isSelf || !isRoleChangeAttempt || !isTei) {

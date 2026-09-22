@@ -6,6 +6,7 @@ import { resolveLateFeeConfig } from '../domain/late-fee-config';
 import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
 
@@ -15,6 +16,7 @@ export class CreateCustomersUseCase {
     private readonly customersRepository: CustomersRepository,
     private readonly notificationsService: NotificationsService,
     private readonly cache: TtlCacheService,
+    private readonly sharedCache: SharedCacheService,
     private readonly settingsRepository: SettingsRepository,
   ) {}
 
@@ -45,7 +47,9 @@ export class CreateCustomersUseCase {
       throw new InternalServerErrorException('Erro ao processar a solicitação');
     }
     this.cache.invalidate('customers-all');
-    this.cache.invalidate('dashboard-stats');
+    // `void`: invalidar cache nao pode atrasar nem derrubar a mutacao que
+    // acabou de ser gravada (o servico ja engole e loga os proprios erros).
+    void this.sharedCache.invalidate('dashboard-stats');
     const settings = await this.settingsRepository.findAll();
     const response = toCustomerResponse(customer, resolveLateFeeConfig(toSettingsMap(settings)));
     this.notificationsService.notifyManagers(

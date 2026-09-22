@@ -1,20 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { User } from '@/types';
-import { getCurrentUser } from '@/lib/utils/storage';
-import { Negotiations } from '@/features/negotiations/components/Negotiations';
 import { useRouter } from 'next/navigation';
+import { Negotiations } from '@/features/negotiations/components/Negotiations';
+import { useAuthorizedUser } from '@/features/auth/hooks/useAuthorizedUser';
 
 export default function NegotiationsPage() {
-    const [currentUser, setCurrentUser] = useState<User | null>(null);
     const router = useRouter();
-
-    useEffect(() => {
-        const user = getCurrentUser();
-        if (!user) router.push('/login');
-        else setCurrentUser(user);
-    }, []);
+    const currentUser = useAuthorizedUser('negotiations');
 
     if (!currentUser) return null;
 

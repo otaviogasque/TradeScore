@@ -2,27 +2,48 @@ import { GetDashboardStatsUseCase } from './get-dashboard-stats.use-case';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 
-const customer = (id: string, overrides: { titleStatus?: string; installmentStatus?: string; amount?: string; dueDate?: Date } = {}) => ({
+/**
+ * Uma linha como `findStatsAggregated` devolve: o banco ja resolveu as flags de
+ * status e somou o openAmount. Os casos abaixo continuam falando em "titulo
+ * OPEN / parcela PENDING" porque e a linguagem do dominio — a traducao para as
+ * flags esta aqui, num lugar so.
+ *
+ * A conta de multa e juros nao e exercitada nestes testes de proposito: ela
+ * vive no SQL agora, e quem a confere contra a implementacao original em JS e
+ * `scripts/comparar-dashboard.js`, sobre a base real. Mock nenhum provaria isso.
+ */
+const customer = (
+  id: string,
+  overrides: { titleStatus?: string; installmentStatus?: string; amount?: string; dueDate?: Date } = {},
+) => {
+  const titleStatus = overrides.titleStatus ?? 'OPEN';
+  const installmentStatus = overrides.installmentStatus ?? 'PENDING';
+  const aberta = installmentStatus === 'PENDING' || installmentStatus === 'OVERDUE';
+  return {
+    id,
+    temNegociacao: titleStatus === 'IN_NEGOTIATION',
+    temAtivo: titleStatus === 'OPEN' || titleStatus === 'PARTIALLY_PAID',
+    temTitulo: true,
+    openAmount: aberta ? Number(overrides.amount ?? '100.00') : 0,
+    oldestOverdueDueDate: installmentStatus === 'OVERDUE' ? (overrides.dueDate ?? new Date()) : null,
+  };
+};
+
+/** Cliente sem nenhum titulo — o SQL devolve a linha com as flags em false. */
+const customerSemTitulo = (id: string) => ({
   id,
-  financialTitles: [
-    {
-      status: overrides.titleStatus ?? 'OPEN',
-      isWrittenOff: false,
-      installments: [
-        {
-          status: overrides.installmentStatus ?? 'PENDING',
-          amount: overrides.amount ?? '100.00',
-          dueDate: overrides.dueDate ?? new Date(),
-        },
-      ],
-    },
-  ],
+  temNegociacao: false,
+  temAtivo: false,
+  temTitulo: false,
+  openAmount: 0,
+  oldestOverdueDueDate: null,
 });
 
 const mockCustomersRepo: Partial<CustomersRepository> = {
-  findAllForStats: jest.fn(),
+  findStatsAggregated: jest.fn(),
 };
 
 const mockNegotiationsRepo: Partial<NegotiationsRepository> = {
@@ -33,6 +54,18 @@ const mockSettingsRepo: Partial<SettingsRepository> = {
   findAll: jest.fn(),
 };
 
+/**
+ * Reproduz o getOrSet do SharedCacheService usando so o nivel em memoria: o
+ * nivel compartilhado (tabela shared_cache) tem testes proprios.
+ */
+function novoCacheFake(): SharedCacheService {
+  const local = new TtlCacheService();
+  return {
+    getOrSet: (key: string, ttl: number, factory: () => Promise<any>) => local.getOrSet(key, ttl, factory),
+    invalidate: async (prefix: string) => local.invalidate(prefix),
+  } as unknown as SharedCacheService;
+}
+
 describe('GetDashboardStatsUseCase', () => {
   let useCase: GetDashboardStatsUseCase;
 
@@ -42,18 +75,26 @@ describe('GetDashboardStatsUseCase', () => {
     useCase = new GetDashboardStatsUseCase(
       mockCustomersRepo as CustomersRepository,
       mockNegotiationsRepo as NegotiationsRepository,
-      new TtlCacheService(),
+      // Cache compartilhado de verdade seria uma ida ao banco; aqui interessa o
+      // contrato getOrSet (calcula uma vez, reusa depois), entao o nivel local
+      // sozinho ja exercita o que estes testes medem.
+      novoCacheFake(),
       mockSettingsRepo as SettingsRepository,
     );
   });
 
   it('passa o createdById para os dois repositórios (escopo OPERATOR)', async () => {
-    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue([]);
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue([]);
     (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([]);
 
     await useCase.execute('usr-operator-a');
 
-    expect(mockCustomersRepo.findAllForStats).toHaveBeenCalledWith('usr-operator-a');
+    // A consulta agregada recebe config de juros, o instante do calculo e o escopo.
+    expect(mockCustomersRepo.findStatsAggregated).toHaveBeenCalledWith(
+      expect.objectContaining({ penaltyPercent: expect.any(Number) }),
+      expect.any(Date),
+      'usr-operator-a',
+    );
     expect(mockNegotiationsRepo.findForStats).toHaveBeenCalledWith('usr-operator-a', expect.any(Date));
   });
 
@@ -61,7 +102,7 @@ describe('GetDashboardStatsUseCase', () => {
     // 150 clientes ativos — maior que qualquer cap de paginação (25/100) do
     // endpoint de listagem, provando que o agregado não depende dele.
     const customers = Array.from({ length: 150 }, (_, i) => customer(`cst-${i}`));
-    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue(customers);
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue(customers);
     (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([]);
 
     const result = await useCase.execute();
@@ -75,9 +116,9 @@ describe('GetDashboardStatsUseCase', () => {
       customer('cst-active', { titleStatus: 'OPEN', installmentStatus: 'PENDING', amount: '200.00' }),
       customer('cst-negotiating', { titleStatus: 'IN_NEGOTIATION', installmentStatus: 'PENDING', amount: '300.00' }),
       customer('cst-paid', { titleStatus: 'PAID', installmentStatus: 'PAID', amount: '400.00' }),
-      { id: 'cst-inactive', financialTitles: [] },
+      customerSemTitulo('cst-inactive'),
     ];
-    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue(customers);
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue(customers);
     (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([]);
 
     const result = await useCase.execute();
@@ -91,9 +132,9 @@ describe('GetDashboardStatsUseCase', () => {
       customer('cst-active', { titleStatus: 'OPEN' }),
       customer('cst-negotiating', { titleStatus: 'IN_NEGOTIATION' }),
       customer('cst-paid', { titleStatus: 'PAID', installmentStatus: 'PAID' }),
-      { id: 'cst-inactive', financialTitles: [] },
+      customerSemTitulo('cst-inactive'),
     ];
-    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue(customers);
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue(customers);
     (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([]);
 
     const result = await useCase.execute();
@@ -107,7 +148,7 @@ describe('GetDashboardStatsUseCase', () => {
   });
 
   it('conta negociações ativas apenas nos status IN_PROGRESS/AGREED', async () => {
-    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue([]);
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue([]);
     (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([
       { status: 'IN_PROGRESS', amountRecovered: null, updatedAt: new Date() },
       { status: 'AGREED', amountRecovered: null, updatedAt: new Date() },
@@ -121,7 +162,7 @@ describe('GetDashboardStatsUseCase', () => {
 
   it('soma amountRecovered do mês atual em recoveredThisMonth', async () => {
     const now = new Date();
-    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue([]);
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue([]);
     (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([
       { status: 'COMPLETED', amountRecovered: '500.00', updatedAt: now },
       { status: 'COMPLETED', amountRecovered: '300.00', updatedAt: now },
@@ -133,7 +174,7 @@ describe('GetDashboardStatsUseCase', () => {
   });
 
   it('gera 6 pontos de chartData terminando no mês atual', async () => {
-    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue([]);
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue([]);
     (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([]);
 
     const result = await useCase.execute();
@@ -145,13 +186,13 @@ describe('GetDashboardStatsUseCase', () => {
   });
 
   it('cacheia: uma segunda chamada com o mesmo createdById não repete as consultas', async () => {
-    (mockCustomersRepo.findAllForStats as jest.Mock).mockResolvedValue([]);
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue([]);
     (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([]);
 
     await useCase.execute('usr-1');
     await useCase.execute('usr-1');
 
-    expect(mockCustomersRepo.findAllForStats).toHaveBeenCalledTimes(1);
+    expect(mockCustomersRepo.findStatsAggregated).toHaveBeenCalledTimes(1);
     expect(mockNegotiationsRepo.findForStats).toHaveBeenCalledTimes(1);
   });
 });
