@@ -4,8 +4,7 @@ import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 import {
   RhColaborador,
   resolveDepartmentRh,
-  resolveRoleRh,
-  resolveStatusRh,
+  resolveAcessoRh,
 } from '../domain/resolve-role-rh';
 import { SpotLookupResult } from './spot-user-lookup.service';
 
@@ -127,12 +126,24 @@ export class RhUserLookupService {
       cargo: cat.cargoPorId.get(data.cargo_id) ?? null,
     };
 
+    // `temAcesso` false cobre dois casos que o espelho local trata igual:
+    // desligado no RH, e ativo mas fora dos grupos com acesso (T&D, Cobranca,
+    // CEO, CFO, Gerente Financeiro). Os dois viram INACTIVE.
+    const acesso = resolveAcessoRh(colaborador);
+    if (!acesso.temAcesso) {
+      this.logger.log(
+        `${email} existe no RH mas nao tem acesso ao TradeScore ` +
+          `(area=${colaborador.area ?? '-'}, setor=${colaborador.setor ?? '-'}, ` +
+          `cargo=${colaborador.cargo?.titulo ?? '-'}, status=${colaborador.status ?? '-'})`,
+      );
+    }
+
     return {
       found: true,
       user: {
         name: colaborador.nome?.trim() || email,
-        role: resolveRoleRh(colaborador),
-        status: resolveStatusRh(colaborador.status),
+        role: acesso.role,
+        status: acesso.status,
         department: resolveDepartmentRh(colaborador),
       },
     };

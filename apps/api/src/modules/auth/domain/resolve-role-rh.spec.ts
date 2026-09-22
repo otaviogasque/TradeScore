@@ -3,6 +3,7 @@ import {
   resolveRoleRh,
   resolveStatusRh,
   resolveDepartmentRh,
+  resolveAcessoRh,
   ehChefia,
   CEO_EMAIL,
 } from './resolve-role-rh';
@@ -72,23 +73,115 @@ describe('resolveRoleRh', () => {
   });
 
   // Consequencia da regra pedida, registrada de proposito: chefia fora da
-  // Cobranca NAO e gestor no TradeScore.
-  it('da OPERATOR a chefia de outras areas', () => {
+  // Cobranca nao e gestor no TradeScore — e desde 22/09/2026 nem entra.
+  it('nao da acesso a chefia de outras areas', () => {
     expect(
       resolveRoleRh(
         colaborador({ area: 'Operacional', cargo: { titulo: 'Gerente Operacional', nivel_hierarquico: 2 } }),
       ),
-    ).toBe(UserRole.OPERATOR);
+    ).toBeNull();
   });
 
-  it('da OPERATOR quando nao ha cargo', () => {
-    expect(resolveRoleRh(colaborador({ cargo: null }))).toBe(UserRole.OPERATOR);
+  it('nao da acesso quando nao ha cargo', () => {
+    expect(resolveRoleRh(colaborador({ cargo: null }))).toBeNull();
   });
 
   it('nao quebra com area e setor nulos', () => {
-    expect(resolveRoleRh(colaborador({ area: null, setor: null, cargo: null }))).toBe(
-      UserRole.OPERATOR,
+    expect(resolveRoleRh(colaborador({ area: null, setor: null, cargo: null }))).toBeNull();
+  });
+
+  /**
+   * A mudanca de 22/09/2026. Antes o fallback era OPERATOR e qualquer pessoa da
+   * empresa que existisse no RH entrava — 117 dos 137 colaboradores. Acesso
+   * passou a ser lista fechada de 20 pessoas.
+   */
+  describe('acesso e lista fechada', () => {
+    it.each([
+      ['Operacional', 'Aldeia'],
+      ['Operacional', 'Tribo'],
+      ['Operacional', 'Perpétuos'],
+      ['Operacional', 'Presencial'],
+      ['Vendas', null],
+      ['Comunicação', null],
+      ['Recursos Humanos', null],
+      ['Jurídico', null],
+      ['Marketing', null],
+      ['Administrativo', null],
+    ])('area %s / setor %s nao tem acesso', (area, setor) => {
+      expect(resolveRoleRh(colaborador({ area, setor }))).toBeNull();
+    });
+
+    it('CFO e ADMIN, mesmo fora de T&D e Cobranca', () => {
+      expect(
+        resolveRoleRh(
+          colaborador({ area: 'Administrativo', setor: 'Financeiro', cargo: { titulo: 'CFO', nivel_hierarquico: 1 } }),
+        ),
+      ).toBe(UserRole.ADMIN);
+    });
+
+    it('Gerente Financeiro e ADMIN', () => {
+      expect(
+        resolveRoleRh(
+          colaborador({ area: 'Administrativo', setor: 'Financeiro', cargo: { titulo: 'Gerente Financeiro', nivel_hierarquico: 2 } }),
+        ),
+      ).toBe(UserRole.ADMIN);
+    });
+
+    it('compara o cargo sem caixa', () => {
+      expect(
+        resolveRoleRh(colaborador({ cargo: { titulo: '  gerente financeiro ', nivel_hierarquico: 2 } })),
+      ).toBe(UserRole.ADMIN);
+    });
+
+    // O vizinho de mesa do CFO, no mesmo setor, nao herda nada.
+    it('Analista Financeiro do mesmo setor NAO tem acesso', () => {
+      expect(
+        resolveRoleRh(
+          colaborador({ area: 'Administrativo', setor: 'Financeiro', cargo: { titulo: 'Analista Financeiro', nivel_hierarquico: 0 } }),
+        ),
+      ).toBeNull();
+    });
+
+    it('assistente de cobranca tem acesso como OPERATOR', () => {
+      expect(
+        resolveRoleRh(
+          colaborador({ setor: 'Cobrança', cargo: { titulo: 'Assistente de cobrança', nivel_hierarquico: 0 } }),
+        ),
+      ).toBe(UserRole.OPERATOR);
+    });
+  });
+});
+
+describe('resolveAcessoRh', () => {
+  it('quem tem papel e esta ativo no RH entra', () => {
+    const r = resolveAcessoRh(colaborador({ area: 'T&D' }));
+    expect(r).toEqual({ role: UserRole.DEV, status: 'ACTIVE', temAcesso: true });
+  });
+
+  it('quem esta fora dos grupos vira INACTIVE', () => {
+    const r = resolveAcessoRh(colaborador({ area: 'Vendas' }));
+    expect(r.temAcesso).toBe(false);
+    expect(r.status).toBe('INACTIVE');
+  });
+
+  // Desligado no RH nao entra nem sendo de T&D.
+  it('desligado no RH vira INACTIVE mesmo com papel', () => {
+    const r = resolveAcessoRh(colaborador({ area: 'T&D', status: 'desligado' }));
+    expect(r.temAcesso).toBe(false);
+    expect(r.status).toBe('INACTIVE');
+  });
+
+  /**
+   * Sem acesso grava OPERATOR e nao o papel que a pessoa teria: se alguem
+   * reativar a conta na mao, ela nao pode herdar um papel que a regra nunca
+   * concedeu.
+   */
+  it('quem nao tem acesso fica com OPERATOR, nao com papel herdado', () => {
+    const r = resolveAcessoRh(
+      colaborador({ area: 'Operacional', cargo: { titulo: 'Gerente Operacional', nivel_hierarquico: 2 } }),
     );
+    expect(r.role).toBe(UserRole.OPERATOR);
+    expect(r.status).toBe('INACTIVE');
   });
 });
 

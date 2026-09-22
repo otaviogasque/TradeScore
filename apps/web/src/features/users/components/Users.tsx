@@ -58,22 +58,17 @@ const PERMISSION_LABELS: Record<string, string> = {
     view_reports: 'Visualizar Relatórios',
 };
 
-// A tela mostra SOMENTE os setores relevantes ao sistema de cobrança
-// (comparados sem acento/caixa) — nada de papel técnico/gestão fora desses setores.
+// Não há mais filtro de setor nesta tela, e a remoção é deliberada (22/09/2026).
 //
-// `tei` entrou porque é onde vivem os DEV e ADMIN: sem ele, quem administra o
-// sistema não se via na própria tela de Usuários. Sem isso o filtro deixava
-// passar 2 de 99 (só CEO e Cobrança).
+// Ele existia porque QUALQUER pessoa da empresa virava OPERATOR ao logar, e a
+// lista de usuários ficava cheia de gente que não usa o sistema. Com o RH como
+// fonte de verdade, acesso passou a ser lista fechada — T&D, Cobrança, CEO, CFO
+// e Gerente Financeiro — então quem está na tabela é exatamente quem deveria
+// aparecer aqui.
 //
-// ATENÇÃO: 'administrativo' e 'financeiro' não correspondem a nenhum setor
-// existente no banco hoje — ficam na lista à espera desses setores, mas não
-// contribuem com ninguém. Setores fora daqui (Tribo, Perpétuos, Closer, Aldeia,
-// Presencial, Suporte, BI, Eventos, Desativado) seguem ocultos de propósito.
-const normalizeDept = (d?: string) =>
-    (d ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const ALLOWED_DEPARTMENTS = ['administrativo', 'ceo', 'cobranca', 'financeiro', 'tei'];
-const isVisible = (u: User) =>
-    ALLOWED_DEPARTMENTS.includes(normalizeDept(u.department));
+// Manter o filtro seria pior que inútil: ele casava com os setores do TradeSpot
+// ('tei', 'ceo'), e os do RH são outros ('T&D', 'Diretoria'). Depois da troca
+// ele esconderia os 12 desenvolvedores e o CEO — 15 dos 20 usuários.
 
 export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const [users, setUsersState] = useState<User[]>([]);
@@ -84,13 +79,11 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const fetchUsers = (q?: string) => {
-        usersService.list(1, 1000, q)
-            .then((res: any) => {
-                const all: User[] = Array.isArray(res) ? res : (res?.data ?? []);
-                const filtered = all
-                    .filter(isVisible)
-                    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-                setUsersState(filtered);
+        // listAll pagina até o fim: pedir limit alto não funciona, a API corta
+        // em 100 sem avisar. Ver o comentário em users.service.ts.
+        usersService.listAll(q)
+            .then((all: User[]) => {
+                setUsersState([...all].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
                 setCurrentPage(1);
             })
             .catch(() => {});
