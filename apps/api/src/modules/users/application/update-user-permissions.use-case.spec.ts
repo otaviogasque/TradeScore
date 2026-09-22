@@ -18,30 +18,30 @@ describe('UpdateUserPermissionsUseCase', () => {
 
   it('lança NotFoundException quando o usuário não existe', async () => {
     (mockRepo.findById as jest.Mock).mockResolvedValue(null);
-    await expect(useCase.execute('usr-1', { manage_users: true })).rejects.toThrow(NotFoundException);
+    await expect(useCase.execute('usr-1', { view_users: true })).rejects.toThrow(NotFoundException);
   });
 
   it('salva as chaves enviadas quando o usuário ainda não tem customPermissions', async () => {
     (mockRepo.findById as jest.Mock).mockResolvedValue({ id: 'usr-1', role: 'OPERATOR', customPermissions: null });
-    (mockRepo.update as jest.Mock).mockResolvedValue({ id: 'usr-1', role: 'OPERATOR', customPermissions: { manage_users: true } });
+    (mockRepo.update as jest.Mock).mockResolvedValue({ id: 'usr-1', role: 'OPERATOR', customPermissions: { view_users: true } });
 
-    await useCase.execute('usr-1', { manage_users: true });
+    await useCase.execute('usr-1', { view_users: true });
 
-    expect(mockRepo.update).toHaveBeenCalledWith('usr-1', { customPermissions: { manage_users: true } });
+    expect(mockRepo.update).toHaveBeenCalledWith('usr-1', { customPermissions: { view_users: true } });
   });
 
   it('faz merge com customPermissions já existentes, sem apagar outras chaves', async () => {
     (mockRepo.findById as jest.Mock).mockResolvedValue({
       id: 'usr-1',
       role: 'OPERATOR',
-      customPermissions: { manage_users: true, view_reports: true },
+      customPermissions: { view_users: true, view_reports: true },
     });
     (mockRepo.update as jest.Mock).mockResolvedValue({});
 
-    await useCase.execute('usr-1', { manage_users: false });
+    await useCase.execute('usr-1', { view_users: false });
 
     expect(mockRepo.update).toHaveBeenCalledWith('usr-1', {
-      customPermissions: { manage_users: false, view_reports: true },
+      customPermissions: { view_users: false, view_reports: true },
     });
   });
 });

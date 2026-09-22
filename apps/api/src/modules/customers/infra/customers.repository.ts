@@ -160,6 +160,36 @@ export class CustomersRepository {
   }
 
   /**
+   * Escopo de ESCRITA do operador — deliberadamente mais estreito que o de
+   * leitura acima.
+   *
+   * `findByIdScoped` inclui a carteira livre (cliente sem negociação aberta de
+   * ninguém), e tem que incluir mesmo: é assim que o operador acha alguém novo
+   * para negociar. Mas a carteira livre são os ~89 mil inadimplentes importados
+   * do BigQuery. Reaproveitar aquele escopo para o PUT deixaria qualquer
+   * operador editar o cadastro — CPF inclusive — de quase toda a base, e CPF é
+   * a chave que amarra o título financeiro.
+   *
+   * Aqui só passa o que é dele de fato: cadastrou, ou está negociando.
+   */
+  findByIdOwnedBy(id: string, operatorId: string) {
+    return this.prisma.customer.findFirst({
+      where: {
+        AND: [
+          { id },
+          { deletedAt: null },
+          {
+            OR: [
+              { createdById: operatorId },
+              { negotiations: { some: { createdById: operatorId, deletedAt: null } } },
+            ],
+          },
+        ],
+      },
+    });
+  }
+
+  /**
    * Data da cobrança mais recente emitida para o cliente — qualquer forma de
    * pagamento, qualquer status, inclusive cancelada: a pergunta que o campo
    * responde no perfil é "quando foi a última vez que cobramos esta pessoa?", e

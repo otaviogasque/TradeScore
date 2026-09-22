@@ -15,8 +15,20 @@ export class UpdateCustomerUseCase {
     private readonly settingsRepository: SettingsRepository,
   ) {}
 
-  async execute(id: string, dto: UpdateCustomerDto) {
-    const existing = await this.customersRepository.findById(id);
+  /**
+   * `operatorId` vem preenchido só para OPERATOR.
+   *
+   * Até 22/09/2026 o PUT era @Roles('ADMIN','DEV','MANAGER'): o operador
+   * cadastrava o cliente e precisava de um gestor para corrigir uma letra do
+   * nome que ele mesmo digitou. Liberado, mas pelo escopo de posse
+   * (`findByIdOwnedBy`) e não pelo de leitura — o de leitura inclui a carteira
+   * livre, que são os inadimplentes importados, e daria a qualquer operador o
+   * cadastro de quase toda a base.
+   */
+  async execute(id: string, dto: UpdateCustomerDto, operatorId?: string) {
+    const existing = operatorId
+      ? await this.customersRepository.findByIdOwnedBy(id, operatorId)
+      : await this.customersRepository.findById(id);
     if (!existing) throw new NotFoundException('Cliente não encontrado');
 
     const [customer, settings] = await Promise.all([

@@ -40,10 +40,10 @@ interface UsersProps {
 // (DEFAULT_PERMISSIONS) — nunca diverge daqui pra frente, porque agora é o que
 // o backend de fato aplica quando não existe exceção individual pro usuário.
 const DEFAULT_PERMISSIONS: Record<string, Record<string, boolean>> = {
-    admin: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
-    dev: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, manage_users: true, view_reports: true },
-    gestor: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: false, manage_users: true, view_reports: true },
-    operador: { create_negotiation: true, generate_links: true, mark_adimplente: false, delete_negotiation: false, manage_users: false, view_reports: false },
+    admin: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, view_users: true, view_reports: true },
+    dev: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: true, view_users: true, view_reports: true },
+    gestor: { create_negotiation: true, generate_links: true, mark_adimplente: true, delete_negotiation: false, view_users: true, view_reports: true },
+    operador: { create_negotiation: true, generate_links: true, mark_adimplente: false, delete_negotiation: false, view_users: false, view_reports: false },
 };
 
 const PERMISSION_LABELS: Record<string, string> = {
@@ -54,7 +54,7 @@ const PERMISSION_LABELS: Record<string, string> = {
     // Renomeado: essa chave só controla se a pessoa VÊ a lista de usuários —
     // editar (papel, dados, permissões) é exclusivo de DEV/ADMIN por regra de
     // negócio, não mais algo que essa exceção individual possa conceder.
-    manage_users: 'Visualizar Usuários',
+    view_users: 'Visualizar Usuários',
     view_reports: 'Visualizar Relatórios',
 };
 
@@ -345,7 +345,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '-'}
                                 </td>
                                 <td className="px-6 py-4">
-                                    {/* Mesmo sem manage_users, a própria conta continua editável na
+                                    {/* Mesmo sem view_users, a própria conta continua editável na
                                         UI — o back-end é quem decide se a troca de papel vale (só
                                         segue se for TEI no TradeSpot); aqui só destravamos o botão. */}
                                     {(canEditInModule(currentUser.role, 'users') || user.id === currentUser.id) && (

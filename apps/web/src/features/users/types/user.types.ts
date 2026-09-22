@@ -5,7 +5,7 @@ export type PermissionKey =
     | 'generate_links'
     | 'mark_adimplente'
     | 'delete_negotiation'
-    | 'manage_users'
+    | 'view_users'
     | 'view_reports';
 
 export interface User {

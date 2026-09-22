@@ -3,24 +3,24 @@ import { getEffectivePermissions, hasUserPermission } from './user-permissions';
 describe('hasUserPermission', () => {
   it('usa o padrão do papel quando não há customPermissions', () => {
     expect(hasUserPermission({ role: 'OPERATOR' }, 'create_negotiation')).toBe(true);
-    expect(hasUserPermission({ role: 'OPERATOR' }, 'manage_users')).toBe(false);
+    expect(hasUserPermission({ role: 'OPERATOR' }, 'view_users')).toBe(false);
   });
 
   it('customPermissions restringe além do padrão do papel', () => {
     const admin = { role: 'ADMIN', customPermissions: { delete_negotiation: false } };
     expect(hasUserPermission(admin, 'delete_negotiation')).toBe(false);
     // Chaves não mencionadas continuam no padrão do papel.
-    expect(hasUserPermission(admin, 'manage_users')).toBe(true);
+    expect(hasUserPermission(admin, 'view_users')).toBe(true);
   });
 
   it('customPermissions libera além do padrão do papel', () => {
-    const operador = { role: 'OPERATOR', customPermissions: { manage_users: true } };
-    expect(hasUserPermission(operador, 'manage_users')).toBe(true);
+    const operador = { role: 'OPERATOR', customPermissions: { view_users: true } };
+    expect(hasUserPermission(operador, 'view_users')).toBe(true);
   });
 
   it('ignora customPermissions nulo ou com valor não-booleano na chave', () => {
-    expect(hasUserPermission({ role: 'OPERATOR', customPermissions: null }, 'manage_users')).toBe(false);
-    expect(hasUserPermission({ role: 'OPERATOR', customPermissions: { manage_users: 'yes' as any } }, 'manage_users')).toBe(false);
+    expect(hasUserPermission({ role: 'OPERATOR', customPermissions: null }, 'view_users')).toBe(false);
+    expect(hasUserPermission({ role: 'OPERATOR', customPermissions: { view_users: 'yes' as any } }, 'view_users')).toBe(false);
   });
 
   it('papel desconhecido nunca tem permissão por padrão', () => {
@@ -40,7 +40,7 @@ describe('getEffectivePermissions', () => {
       generate_links: true,
       mark_adimplente: true,
       delete_negotiation: true, // override
-      manage_users: true,
+      view_users: true,
       view_reports: true,
     });
   });

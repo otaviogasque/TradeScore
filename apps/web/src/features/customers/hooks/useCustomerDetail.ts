@@ -84,7 +84,7 @@ export function useCustomerDetail(
             .catch(() => {})
             .finally(() => setNegotiationsLoaded(true));
         negotiationsService.checkLock(customer.id).then(data => setLockInfo(data)).catch(() => {});
-        // GET /users é 403 para o operador (permissão manage_users) — chamar era
+        // GET /users é 403 para o operador (permissão view_users) — chamar era
         // gastar uma requisição para receber uma recusa garantida. A lista só serve
         // para resolver o nome de quem enviou cada comprovante; sem ela aparece
         // "Usuário", que é o que já acontecia na prática na carteira do operador.

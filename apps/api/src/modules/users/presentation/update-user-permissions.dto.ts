@@ -21,7 +21,7 @@ export class UpdateUserPermissionsDto {
 
   @IsOptional()
   @IsBoolean()
-  manage_users?: boolean;
+  view_users?: boolean;
 
   @IsOptional()
   @IsBoolean()
