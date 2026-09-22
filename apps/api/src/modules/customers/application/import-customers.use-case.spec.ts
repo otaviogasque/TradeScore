@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { ImportCustomersUseCase } from './import-customers.use-case';
 import { CustomerImportRepository } from '../infra/customer-import.repository';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 
 /**
  * Gera CPF com dígito verificador válido — a validação do use case recusa
@@ -36,7 +37,11 @@ function makeUseCase() {
     .mockImplementation((data: any) => Promise.resolve({ id: 'cli-1', ...data }));
   const repo = { createCustomerWithFinancialTitle: criar } as unknown as CustomerImportRepository;
   return {
-    useCase: new ImportCustomersUseCase(repo, new TtlCacheService()),
+    useCase: new ImportCustomersUseCase(
+      repo,
+      new TtlCacheService(),
+      { invalidate: jest.fn().mockResolvedValue(undefined) } as unknown as SharedCacheService,
+    ),
     criar,
   };
 }

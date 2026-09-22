@@ -3,6 +3,7 @@ import { UpdateCustomerUseCase } from './update-customer.use-case';
 import { CustomersRepository } from '../infra/customers.repository';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 
 /**
  * O PUT foi aberto ao operador em 22/09/2026 (antes era MANAGER+, e quem
@@ -31,6 +32,7 @@ describe('UpdateCustomerUseCase', () => {
     useCase = new UpdateCustomerUseCase(
       repo as unknown as CustomersRepository,
       new TtlCacheService(),
+      { invalidate: jest.fn().mockResolvedValue(undefined) } as unknown as SharedCacheService,
       settings as SettingsRepository,
     );
   });

@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { CustomerImportRepository } from '../infra/customer-import.repository';
 import { isValidEmail, isValidCpfOrCnpj } from '../domain/customer.validators';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 
 interface ImportRow {
   nome?: string;
@@ -94,6 +95,7 @@ export class ImportCustomersUseCase {
   constructor(
     private readonly customerImportRepository: CustomerImportRepository,
     private readonly cache: TtlCacheService,
+    private readonly sharedCache: SharedCacheService,
   ) {}
 
   async execute(fileBuffer: Buffer, originalName: string, createdById: string) {
@@ -250,7 +252,9 @@ export class ImportCustomersUseCase {
 
     if (results.created > 0) {
       this.cache.invalidate('customers-all');
-      this.cache.invalidate('dashboard-stats');
+      // `void`: invalidar cache nao pode atrasar nem derrubar a mutacao que
+    // acabou de ser gravada (o servico ja engole e loga os proprios erros).
+    void this.sharedCache.invalidate('dashboard-stats');
     }
 
     return results;

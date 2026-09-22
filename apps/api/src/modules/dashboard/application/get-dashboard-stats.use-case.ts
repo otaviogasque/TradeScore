@@ -4,11 +4,25 @@ import { NegotiationsRepository } from '../../negotiations/infra/negotiations.re
 import { CustomerDerivedStatus } from '../../customers/domain/customer-summary';
 import { CustomerStatsRow } from '../../customers/infra/customer-stats.sql';
 import { resolveLateFeeConfig } from '../../customers/domain/late-fee-config';
-import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
 
-const CACHE_TTL_MS = 30_000;
+/**
+ * 60s, e curto de proposito.
+ *
+ * Desde 22/09/2026 o cache e compartilhado entre as instancias (tabela
+ * shared_cache), entao o ganho ja nao depende de um TTL longo: uma instancia
+ * aproveita o que a outra calculou. Antes era um Map na memoria do processo,
+ * que em serverless nascia vazio a cada instancia e praticamente nunca pegava.
+ *
+ * Para subir este valor, antes e preciso invalidar `dashboard-stats` tambem nas
+ * mutacoes de NEGOCIACAO (criar, fechar, arquivar, aprovar desconto) — elas
+ * movem `activeNegotiations` e `recoveredThisMonth` e hoje nao invalidam nada.
+ * Com 60s a defasagem e curta o bastante para ninguem notar; com 5 minutos, o
+ * operador criaria uma negociacao e o painel nao se mexeria.
+ */
+const CACHE_TTL_MS = 60_000;
 
 const ACTIVE_CUSTOMER_STATUSES: CustomerDerivedStatus[] = ['ativo', 'em_negociacao'];
 const ACTIVE_NEGOTIATION_STATUSES = new Set(['IN_PROGRESS', 'AGREED']);
@@ -71,7 +85,7 @@ export class GetDashboardStatsUseCase {
   constructor(
     private readonly customersRepository: CustomersRepository,
     private readonly negotiationsRepository: NegotiationsRepository,
-    private readonly cache: TtlCacheService,
+    private readonly cache: SharedCacheService,
     private readonly settingsRepository: SettingsRepository,
   ) { }
 

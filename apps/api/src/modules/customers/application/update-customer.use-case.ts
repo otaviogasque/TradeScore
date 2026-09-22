@@ -4,6 +4,7 @@ import { UpdateCustomerDto } from '../presentation/update-customer.dto';
 import { toCustomerResponse } from '../domain/customer.entity';
 import { resolveLateFeeConfig } from '../domain/late-fee-config';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
 
@@ -12,6 +13,7 @@ export class UpdateCustomerUseCase {
   constructor(
     private readonly customersRepository: CustomersRepository,
     private readonly cache: TtlCacheService,
+    private readonly sharedCache: SharedCacheService,
     private readonly settingsRepository: SettingsRepository,
   ) {}
 
@@ -36,7 +38,9 @@ export class UpdateCustomerUseCase {
       this.settingsRepository.findAll(),
     ]);
     this.cache.invalidate('customers-all');
-    this.cache.invalidate('dashboard-stats');
+    // `void`: invalidar cache nao pode atrasar nem derrubar a mutacao que
+    // acabou de ser gravada (o servico ja engole e loga os proprios erros).
+    void this.sharedCache.invalidate('dashboard-stats');
     return toCustomerResponse(customer, resolveLateFeeConfig(toSettingsMap(settings)));
   }
 }

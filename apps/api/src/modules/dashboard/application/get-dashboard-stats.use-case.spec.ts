@@ -2,6 +2,7 @@ import { GetDashboardStatsUseCase } from './get-dashboard-stats.use-case';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 import { SettingsRepository } from '../../settings/infra/settings.repository';
 
 /**
@@ -53,6 +54,18 @@ const mockSettingsRepo: Partial<SettingsRepository> = {
   findAll: jest.fn(),
 };
 
+/**
+ * Reproduz o getOrSet do SharedCacheService usando so o nivel em memoria: o
+ * nivel compartilhado (tabela shared_cache) tem testes proprios.
+ */
+function novoCacheFake(): SharedCacheService {
+  const local = new TtlCacheService();
+  return {
+    getOrSet: (key: string, ttl: number, factory: () => Promise<any>) => local.getOrSet(key, ttl, factory),
+    invalidate: async (prefix: string) => local.invalidate(prefix),
+  } as unknown as SharedCacheService;
+}
+
 describe('GetDashboardStatsUseCase', () => {
   let useCase: GetDashboardStatsUseCase;
 
@@ -62,7 +75,10 @@ describe('GetDashboardStatsUseCase', () => {
     useCase = new GetDashboardStatsUseCase(
       mockCustomersRepo as CustomersRepository,
       mockNegotiationsRepo as NegotiationsRepository,
-      new TtlCacheService(),
+      // Cache compartilhado de verdade seria uma ida ao banco; aqui interessa o
+      // contrato getOrSet (calcula uma vez, reusa depois), entao o nivel local
+      // sozinho ja exercita o que estes testes medem.
+      novoCacheFake(),
       mockSettingsRepo as SettingsRepository,
     );
   });
