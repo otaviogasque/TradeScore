@@ -10,17 +10,36 @@
  * importa `resolveAcessoRh` do dist. Se a regra mudar, este script acompanha
  * sozinho; se fosse copiada, divergiria em silencio.
  *
- *   node ./scripts/reconciliar-acesso-rh.js              simula, nao grava nada
- *   node ./scripts/reconciliar-acesso-rh.js --executar   aplica
+ *   node ./scripts/reconciliar-acesso-rh.js                     simula, nao grava
+ *   node ./scripts/reconciliar-acesso-rh.js --somente-acessos   so quem TEM acesso
+ *   node ./scripts/reconciliar-acesso-rh.js --executar          tudo
  *
- * ATENCAO: sem --executar nada e gravado. Com --executar, grava no banco
- * apontado por DATABASE_URL_SANDBOX no .env — confira o ambiente antes.
+ * Os dois modos de escrita:
+ *
+ *   --somente-acessos  cria e corrige as contas de quem TEM acesso pelo RH, e
+ *                      nao desativa ninguem. Serve para a tela de usuarios ficar
+ *                      completa sem antecipar o corte. Reversivel na pratica: so
+ *                      acrescenta e corrige.
+ *
+ *   --executar         tudo, incluindo desativar quem perdeu acesso.
+ *
+ * Por que criar conta aqui: no fluxo normal a conta so nasce no primeiro login
+ * via SSO (findOrCreateBySaml). Quem nunca entrou nao existe na tabela e some da
+ * tela de usuarios — em 22/09/2026 eram 5 pessoas, entre elas o CFO, o Gerente
+ * Financeiro e tres do time de BI. A linha criada aqui e identica a que o login
+ * criaria (passwordHash vazio, papel e setor vindos do RH), e o proprio login
+ * depois atualiza a mesma linha.
+ *
+ * ATENCAO: sem flag nada e gravado. Com flag, grava no banco apontado por
+ * DATABASE_URL_SANDBOX no .env — confira o ambiente antes.
  */
 require('dotenv/config');
 const { PrismaClient } = require('@prisma/client');
 const { resolveAcessoRh, resolveDepartmentRh } = require('../dist/src/modules/auth/domain/resolve-role-rh');
 
 const EXECUTAR = process.argv.includes('--executar');
+const SOMENTE_ACESSOS = process.argv.includes('--somente-acessos');
+const GRAVA = EXECUTAR || SOMENTE_ACESSOS;
 const p = new PrismaClient();
 
 const URL_RH = process.env.RH_SUPABASE_URL;
@@ -73,7 +92,12 @@ async function carregarRh() {
 
   console.log('colaboradores no RH :', rh.size);
   console.log('usuarios locais     :', locais.length);
-  console.log('modo                :', EXECUTAR ? 'EXECUTANDO (grava)' : 'simulacao (nao grava)');
+  console.log(
+    'modo                :',
+    EXECUTAR ? 'EXECUTANDO tudo (grava, inclui desativacoes)'
+      : SOMENTE_ACESSOS ? 'SOMENTE ACESSOS (grava, nao desativa ninguem)'
+        : 'simulacao (nao grava)',
+  );
   console.log('');
 
   const mudancas = [];
@@ -146,30 +170,63 @@ async function carregarRh() {
   // Quem esta no RH com acesso mas nao tem usuario local: nasce no primeiro
   // login (findOrCreateBySaml cria), entao o script so avisa.
   const emailsLocais = new Set(locais.map((u) => (u.email ?? '').trim().toLowerCase()));
-  const aNascer = [...rh.values()]
+  const aCriar = [...rh.values()]
     .filter((c) => resolveAcessoRh(c).temAcesso && !emailsLocais.has(c.email));
   console.log('');
-  console.log('no RH com acesso, sem usuario local (nascem no 1o login):', aNascer.length);
-  for (const c of aNascer) console.log('  ', String(c.email).padEnd(32), c.nome);
+  console.log('─'.repeat(88));
+  console.log('CONTAS A CRIAR (tem acesso no RH e nunca logaram):', aCriar.length);
+  console.log('─'.repeat(88));
+  for (const c of aCriar) {
+    const a = resolveAcessoRh(c);
+    console.log('  ', String(c.email).padEnd(32), String(a.role).padEnd(9), String(resolveDepartmentRh(c) ?? '-').padEnd(12), c.nome);
+  }
 
   console.log('');
-  const totalAfetado = mudancas.length + semRegistroNoRh.length;
-  if (!EXECUTAR) {
-    console.log(`SIMULACAO — ${totalAfetado} usuarios seriam alterados. Nada foi gravado.`);
-    console.log('Para aplicar: node ./scripts/reconciliar-acesso-rh.js --executar');
+  if (!GRAVA) {
+    console.log('SIMULACAO — nada foi gravado.');
+    console.log(`  --somente-acessos: criaria ${aCriar.length} e corrigiria ` +
+      `${mudancas.filter((m) => m.para.status === 'ACTIVE').length} contas, sem desativar ninguem`);
+    console.log(`  --executar       : o acima MAIS ${perdemAcesso.length + semRegistroNoRh.length} desativacoes`);
     return;
   }
 
-  let gravados = 0;
-  for (const m of mudancas) {
+  let criados = 0;
+  for (const c of aCriar) {
+    const a = resolveAcessoRh(c);
+    await p.user.create({
+      data: {
+        email: c.email,
+        name: c.nome?.trim() || c.email,
+        // Mesma linha que o findOrCreateBySaml criaria: o login e por SSO, entao
+        // senha vazia nao concede nada — e o proximo login atualiza esta linha.
+        passwordHash: '',
+        role: a.role,
+        status: a.status,
+        department: resolveDepartmentRh(c),
+      },
+    });
+    criados++;
+  }
+
+  // Em --somente-acessos so passam as mudancas que RESULTAM em acesso; as que
+  // desativariam alguem ficam de fora.
+  const aplicaveis = EXECUTAR ? mudancas : mudancas.filter((m) => m.para.status === 'ACTIVE');
+  let atualizados = 0;
+  for (const m of aplicaveis) {
     await p.user.update({ where: { id: m.u.id }, data: m.para });
-    gravados++;
+    atualizados++;
   }
-  for (const u of semRegistroNoRh) {
-    await p.user.update({ where: { id: u.id }, data: { status: 'INACTIVE' } });
-    gravados++;
+
+  let desativados = 0;
+  if (EXECUTAR) {
+    for (const u of semRegistroNoRh) {
+      await p.user.update({ where: { id: u.id }, data: { status: 'INACTIVE' } });
+      desativados++;
+    }
   }
-  console.log(`APLICADO — ${gravados} usuarios atualizados.`);
+
+  console.log(`APLICADO — ${criados} contas criadas, ${atualizados} atualizadas` +
+    (EXECUTAR ? `, ${desativados} desativadas por nao existirem no RH.` : '. Nenhuma desativacao (--somente-acessos).'));
 })()
   .catch((e) => console.log('ERRO:', e.message))
   .finally(() => p.$disconnect());

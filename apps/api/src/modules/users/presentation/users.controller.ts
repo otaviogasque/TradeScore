@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Put, Query } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ListUsersUseCase } from '../application/list-users.use-case';
 import { GetUserUseCase } from '../application/get-user.use-case';
 import { UpdateUserUseCase } from '../application/update-user.use-case';
@@ -9,6 +9,9 @@ import { UpdateUserPermissionsUseCase } from '../application/update-user-permiss
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
+import { Public } from '../../../shared/decorators/public.decorator';
+import { CronAuthGuard } from '../../../shared/guards/cron-auth.guard';
+import { SyncRhUsersUseCase } from '../application/sync-rh-users.use-case';
 
 @Controller('users')
 export class UsersController {
@@ -18,7 +21,37 @@ export class UsersController {
     private readonly updateUserUseCase: UpdateUserUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
     private readonly updateUserPermissionsUseCase: UpdateUserPermissionsUseCase,
+    private readonly syncRhUsersUseCase: SyncRhUsersUseCase,
   ) {}
+
+  /**
+   * Chamado pelo agendador da Vercel (ver vercel.json). Cria e corrige as
+   * contas de quem tem acesso pelo RH — é o que faz alguém recém-liberado
+   * aparecer na tela de usuários sem precisar logar antes.
+   *
+   * NÃO desativa ninguém, de propósito: o corte de quem perdeu acesso é uma
+   * decisão explícita (POST abaixo com `desativar`), não algo que um agendador
+   * faça sozinho às 6h da manhã. Quem sai do RH continua sendo barrado no login
+   * pelo findOrCreateBySaml.
+   *
+   * GET apesar de escrever porque o agendador da Vercel só emite GET — quem
+   * protege é o CronAuthGuard.
+   */
+  @Get('sync-rh/cron')
+  @Public()
+  @UseGuards(CronAuthGuard)
+  @HttpCode(200)
+  syncRhFromCron() {
+    return this.syncRhUsersUseCase.execute({ desativarSemAcesso: false });
+  }
+
+  /** Disparo manual. `?desativar=true` também aplica o corte de quem perdeu acesso. */
+  @Post('sync-rh')
+  @Roles('ADMIN', 'DEV')
+  @HttpCode(200)
+  syncRh(@Query('desativar') desativar?: string) {
+    return this.syncRhUsersUseCase.execute({ desativarSemAcesso: desativar === 'true' });
+  }
 
   @Get()
   @RequirePermission('view_users')
