@@ -46,7 +46,7 @@ export class FlushBigQueryOutboxUseCase {
       return { processedEntries: ids.length, insertedRows: rows.length, failedEntries: 0 };
     } catch (error: any) {
       // O lote inteiro é marcado como falho mesmo que parte tenha entrado. O
-      // destino é append-only e a view lê a mais recente por real_id, então
+      // destino é append-only e a view lê a mais recente por source_id, então
       // reenviar duplica linha de histórico — nunca corrompe o estado atual.
       // Perder a devolução seria pior.
       const message = error?.message ?? 'Erro desconhecido ao escrever no BigQuery';

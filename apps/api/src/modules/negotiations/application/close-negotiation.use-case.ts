@@ -5,12 +5,14 @@ import { ResourceNotFoundException, InvalidOperationException } from '../../../s
 import { canCloseNegotiation } from '../domain/negotiation-rules';
 import { NegotiationStatus } from '../domain/negotiation-status';
 import { NotificationsService } from '../../notifications/application/notifications.service';
+import { EnqueueNegotiationStatusUseCase } from '../../bigquery-writeback/application/enqueue-negotiation-status.use-case';
 
 @Injectable()
 export class CloseNegotiationUseCase {
   constructor(
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly notificationsService: NotificationsService,
+    private readonly enqueueBigQueryStatus: EnqueueNegotiationStatusUseCase,
   ) {}
 
   async execute(id: string, reason?: string) {
@@ -32,6 +34,12 @@ export class CloseNegotiationUseCase {
     });
 
     const response = toNegotiationResponse(updated);
+
+    // Sem isto, uma negociação acordada e depois cancelada ficava AGREED no
+    // BigQuery para sempre: só acordo e conclusão eram devolvidos. O caso de uso
+    // nunca lança — devolver é subproduto e não pode desfazer o cancelamento.
+    await this.enqueueBigQueryStatus.execute(id);
+
     this.notificationsService.notifyManagers(
       'WARNING',
       'Negociação encerrada',

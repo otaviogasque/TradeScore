@@ -4,6 +4,7 @@ import { NotificationsRepository } from '../../notifications/infra/notifications
 import { ResourceNotFoundException, InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
 import { toNegotiationResponse } from '../domain/negotiations.entity';
 import { ReviewDiscountApprovalDto } from '../presentation/review-discount-approval.dto';
+import { EnqueueNegotiationStatusUseCase } from '../../bigquery-writeback/application/enqueue-negotiation-status.use-case';
 
 const DECISION_TO_STATUS: Record<ReviewDiscountApprovalDto['decision'], 'APPROVED' | 'REJECTED'> = {
   approved: 'APPROVED',
@@ -20,6 +21,7 @@ export class ReviewNegotiationDiscountApprovalUseCase {
   constructor(
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly notificationsRepository: NotificationsRepository,
+    private readonly enqueueBigQueryStatus: EnqueueNegotiationStatusUseCase,
   ) {}
 
   async execute(id: string, dto: ReviewDiscountApprovalDto, reviewerId: string) {
@@ -37,6 +39,10 @@ export class ReviewNegotiationDiscountApprovalUseCase {
       discountApprovedById: reviewerId,
       discountApprovedAt: new Date(),
     });
+
+    // `discount_approval_status` é uma das colunas devolvidas, mas nada a
+    // atualizava: ficava PENDING no BigQuery mesmo depois da decisão.
+    await this.enqueueBigQueryStatus.execute(id);
 
     const copy = DECISION_COPY[dto.decision];
     const createdById = (negotiation as any).createdById;
