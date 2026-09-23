@@ -3,12 +3,14 @@ import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { UpdateNegotiationDto } from '../presentation/update-negotiation.dto';
 import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
 import { NegotiationCompletionSideEffectsService } from './negotiation-completion-side-effects.service';
+import { EnqueueNegotiationStatusUseCase } from '../../bigquery-writeback/application/enqueue-negotiation-status.use-case';
 
 @Injectable()
 export class UpdateNegotiationUseCase {
   constructor(
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly completionSideEffects: NegotiationCompletionSideEffectsService,
+    private readonly enqueueBigQueryStatus: EnqueueNegotiationStatusUseCase,
   ) {}
 
   async execute(id: string, dto: UpdateNegotiationDto) {
@@ -22,10 +24,16 @@ export class UpdateNegotiationUseCase {
     const response = toNegotiationResponse(negotiation);
 
     if (response.status === 'acordado') {
+      // O side effect de conclusão já enfileira a devolução ao BigQuery.
       this.completionSideEffects.handle(
         { ...negotiation, customer: (existing as any).customer },
         'acordado',
       ).catch(() => {});
+    } else if (dto.status) {
+      // Qualquer outra mudança de status também precisa voltar — antes só o
+      // acordo voltava, e um PUT que cancelasse ou reabrisse a negociação
+      // deixava o BigQuery com o estado anterior.
+      await this.enqueueBigQueryStatus.execute(id);
     }
 
     return response;

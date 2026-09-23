@@ -13,13 +13,24 @@ export const TRADESCORE_STATUS_DATASET = 'Financeiro';
 export const TRADESCORE_STATUS_TABLE = 'tradescore_status';
 
 /**
- * Uma linha do que devolvemos. O grão é o `real_id` — o mesmo identificador de
- * parcela que a `inadimplentes` usa e que o ledger de sincronização guarda em
- * `sync_source_records.externalId`. É o que permite a view casar os dois lados
- * sem depender de nome de cliente, que não é chave.
+ * Uma linha do que devolvemos. O grão é a PARCELA DA ORIGEM, identificada pela
+ * coluna `id` da `inadimplentes` — a mesma que o ledger de sincronização guarda
+ * em `sync_source_records.externalId`. A view do BigQuery junta por ela.
+ *
+ * Por que `id` e não `real_id` (que foi a chave até 23/09/2026): o `real_id` é
+ * reatribuído pela origem entre um export e outro — medido, só 43% das parcelas
+ * mantêm o mesmo `real_id` entre duas cargas, contra 99% do `id`. Uma devolução
+ * presa ao `real_id` "migraria" para outra parcela na recarga seguinte do ETL.
+ *
+ * E houve um período em que os dois lados discordaram: o sync passou a guardar o
+ * `id` no ledger (21/09), mas esta linha continuou chamando o campo de `real_id`
+ * e a view juntava por `i.real_id`. Medido sobre 90.467 parcelas, 20,5% das
+ * devoluções teriam colado o status no devedor ERRADO — `id` e `real_id` são
+ * números na mesma faixa e colidem. Nada chegou a ser enviado. O nome da coluna
+ * agora diz qual chave é, para que isso não se repita em silêncio.
  */
 export interface TradeScoreStatusRow {
-  real_id: string;
+  source_id: string;
   customer_name: string | null;
   customer_email: string | null;
   negotiation_id: string;
@@ -49,8 +60,8 @@ export interface NegotiationStatusSnapshot {
   remainingBalance: unknown;
   plannedInstallments: number | null;
   updatedAt: Date | string;
-  /** `real_id` de cada parcela coberta pela negociação. */
-  realIds: string[];
+  /** `id` da origem (`inadimplentes.id`) de cada parcela coberta pela negociação. */
+  sourceIds: string[];
 }
 
 /**
@@ -83,12 +94,13 @@ export function buildStatusRows(
   const exported = exportedAt.toISOString();
   const updated = toIso(snapshot.updatedAt);
 
-  // Parcela sem real_id não existe na origem (foi criada à mão no TradeScore):
-  // devolver não teria com o que casar na view. Duplicatas viram uma linha só.
-  const realIds = [...new Set(snapshot.realIds.filter((id) => id && id.trim().length > 0))];
+  // Parcela sem id de origem não veio do BigQuery (foi criada à mão no
+  // TradeScore): devolver não teria com o que casar na view. Duplicatas viram
+  // uma linha só.
+  const sourceIds = [...new Set(snapshot.sourceIds.filter((id) => id && id.trim().length > 0))];
 
-  return realIds.map((realId) => ({
-    real_id: realId,
+  return sourceIds.map((sourceId) => ({
+    source_id: sourceId,
     customer_name: snapshot.customerName,
     customer_email: snapshot.customerEmail,
     negotiation_id: snapshot.negotiationId,

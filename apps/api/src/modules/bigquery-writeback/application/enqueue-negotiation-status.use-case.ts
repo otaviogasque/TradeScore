@@ -29,7 +29,7 @@ export class EnqueueNegotiationStatusUseCase {
       const rows = buildStatusRows(snapshot, new Date());
       if (rows.length === 0) {
         // Negociação sobre parcelas que não vieram do BigQuery (criadas à mão):
-        // não há real_id com que casar do outro lado. Não é erro.
+        // não há id de origem com que casar do outro lado. Não é erro.
         this.logger.debug(
           `Negociação ${negotiationId} não cobre parcela nenhuma vinda do BigQuery — nada a devolver.`,
         );
