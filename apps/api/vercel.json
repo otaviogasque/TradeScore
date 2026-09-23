@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["gru1"],
+  "regions": [
+    "gru1"
+  ],
   "crons": [
     {
       "path": "/api/financial-sync/cron",
@@ -9,6 +11,10 @@
     {
       "path": "/api/bigquery-writeback/flush",
       "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/users/sync-rh/cron",
+      "schedule": "0 7 * * *"
     }
   ]
 }

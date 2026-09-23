@@ -44,6 +44,49 @@ export class RhUserLookupService {
     );
   }
 
+  /**
+   * TODOS os colaboradores do RH, já com área/setor/cargo resolvidos por nome.
+   *
+   * O `lookup` acima responde por e-mail, um por vez, e serve ao login. Isto
+   * serve ao sentido contrário: manter o espelho local alinhado sem depender de
+   * ninguém logar. Sem isso, quem ganha acesso no RH só passa a existir no
+   * TradeScore no dia em que entrar pela primeira vez — em 22/09/2026 eram 5
+   * pessoas invisíveis na tela de usuários, entre elas o CFO e o time de BI.
+   *
+   * Sem cache, de propósito: é chamado por sincronização, não por requisição de
+   * usuário, e sincronizar com dado velho anula o motivo de sincronizar.
+   */
+  async listarColaboradores(): Promise<RhColaborador[] | null> {
+    const supabase = this.cliente();
+    if (!supabase) {
+      this.logger.warn('RH_SUPABASE_URL / RH_SUPABASE_KEY não configurados — sincronização ignorada');
+      return null;
+    }
+
+    const cat = await this.catalogo();
+    if (!cat) return null;
+
+    const { data, error } = await supabase
+      .from('colaboradores')
+      .select('email, nome, status, area_id, setor_id, cargo_id');
+
+    if (error) {
+      this.logger.error(`Falha ao listar colaboradores do RH: ${error.message}`);
+      return null;
+    }
+
+    return (data ?? [])
+      .filter((c: any) => (c.email ?? '').trim().length > 0)
+      .map((c: any) => ({
+        email: String(c.email).trim().toLowerCase(),
+        nome: c.nome,
+        status: c.status,
+        area: cat.areaPorId.get(c.area_id) ?? null,
+        setor: cat.setorPorId.get(c.setor_id) ?? null,
+        cargo: cat.cargoPorId.get(c.cargo_id) ?? null,
+      }));
+  }
+
   private cliente() {
     const url = process.env.RH_SUPABASE_URL;
     const key = process.env.RH_SUPABASE_KEY;
