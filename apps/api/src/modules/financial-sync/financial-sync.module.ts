@@ -12,9 +12,10 @@ import { SyncLockRepository } from './infra/sync-lock.repository';
 import { FinancialSyncScheduler } from './infra/financial-sync.scheduler';
 import { CustomersModule } from '../customers/customers.module';
 import { FinancialTitlesModule } from '../financial-titles/financial-titles.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [CustomersModule, FinancialTitlesModule],
+  imports: [CustomersModule, FinancialTitlesModule, NotificationsModule],
   controllers: [FinancialSyncController],
   providers: [
     RunFinancialSyncUseCase,

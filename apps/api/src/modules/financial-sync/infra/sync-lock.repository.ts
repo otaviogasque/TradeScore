@@ -30,6 +30,20 @@ export class SyncLockRepository {
     return this.prisma.syncLock.deleteMany({ where: { id: SYNC_LOCK_ID } });
   }
 
+  /**
+   * Remove a trava SÓ se ela for mais velha que `antesDe`, numa escrita só.
+   *
+   * O condicional é o que torna a recuperação segura entre instâncias: se duas
+   * encontrarem a mesma trava vencida, as duas tentam apagar, só uma apaga
+   * (count 1) e só ela segue para adquirir. A outra recebe count 0 e desiste.
+   */
+  async releaseIfOlderThan(antesDe: Date): Promise<boolean> {
+    const { count } = await this.prisma.syncLock.deleteMany({
+      where: { id: SYNC_LOCK_ID, lockedAt: { lt: antesDe } },
+    });
+    return count > 0;
+  }
+
   findLock() {
     return this.prisma.syncLock.findUnique({ where: { id: SYNC_LOCK_ID } });
   }

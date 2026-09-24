@@ -7,6 +7,11 @@ import { SyncLockRepository } from '../infra/sync-lock.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
 import { InadimplenteSourceRow } from '../domain/inadimplente-source-row';
+import { NotificationsService } from '../../notifications/application/notifications.service';
+
+/** Todos os registros gravados no ledger, somando todas as chamadas a createMany. */
+const todoLedger = (repo: Partial<SyncSourceRecordsRepository>) =>
+  (repo.createMany as jest.Mock).mock.calls.flatMap((c) => c[0]);
 
 function makeRow(overrides: Partial<InadimplenteSourceRow> = {}): InadimplenteSourceRow {
   return {
@@ -43,6 +48,7 @@ describe('RunFinancialSyncUseCase', () => {
   let customersRepository: Partial<CustomersRepository>;
   let financialTitlesRepository: Partial<FinancialTitlesRepository>;
   let syncLockRepository: Partial<SyncLockRepository>;
+  let notifications: { notifyManagers: jest.Mock };
   let useCase: RunFinancialSyncUseCase;
 
   beforeEach(() => {
@@ -51,6 +57,7 @@ describe('RunFinancialSyncUseCase', () => {
       findRunning: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'run-1' }),
       finish: jest.fn().mockResolvedValue({ id: 'run-1', status: 'COMPLETED' }),
+      findById: jest.fn().mockResolvedValue(null),
     };
     syncSourceRecordsRepository = {
       findCreatedExternalIds: jest.fn().mockResolvedValue(new Set()),
@@ -61,7 +68,11 @@ describe('RunFinancialSyncUseCase', () => {
       tryAcquire: jest.fn().mockResolvedValue(true),
       attach: jest.fn().mockResolvedValue(undefined),
       release: jest.fn().mockResolvedValue(undefined),
+      // Por padrao a trava de outra execucao e RECENTE: nao pode ser tomada.
+      findLock: jest.fn().mockResolvedValue({ id: 'financial-sync', syncRunId: 'run-viva', lockedAt: new Date() }),
+      releaseIfOlderThan: jest.fn().mockResolvedValue(false),
     };
+    notifications = { notifyManagers: jest.fn().mockResolvedValue(undefined) };
     customersRepository = {
       findByIdentity: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'cst-1', name: 'João Silva' }),
@@ -87,6 +98,7 @@ describe('RunFinancialSyncUseCase', () => {
       customersRepository as CustomersRepository,
       financialTitlesRepository as FinancialTitlesRepository,
       syncLockRepository as SyncLockRepository,
+      notifications as unknown as NotificationsService,
     );
   });
 
@@ -184,7 +196,12 @@ describe('RunFinancialSyncUseCase', () => {
     );
   });
 
-  it('pula (SKIPPED_EXISTING) linhas já processadas em execução anterior', async () => {
+  /**
+   * Parcela ja sincronizada so conta, sem gravar ledger. Ate 24/09/2026 cada uma
+   * virava um SKIPPED_EXISTING com o payload inteiro — 89 mil linhas por dia
+   * que ninguem lia e que empurravam o sync para fora dos 300 s da Vercel.
+   */
+  it('pula linhas ja processadas contando, sem gravar SKIPPED_EXISTING', async () => {
     (syncSourceRecordsRepository.findCreatedExternalIds as jest.Mock).mockResolvedValue(
       new Set(['r1']),
     );
@@ -193,9 +210,11 @@ describe('RunFinancialSyncUseCase', () => {
     await useCase.execute('DAILY_INCREMENTAL');
 
     expect(financialTitlesRepository.create).not.toHaveBeenCalled();
-    expect(syncSourceRecordsRepository.createMany).toHaveBeenCalledWith([
-      expect.objectContaining({ action: 'SKIPPED_EXISTING', externalId: 'r1' }),
-    ]);
+    expect(todoLedger(syncSourceRecordsRepository).some((r: any) => r.action === 'SKIPPED_EXISTING')).toBe(false);
+    expect(syncRunsRepository.finish).toHaveBeenCalledWith(
+      'run-1',
+      expect.objectContaining({ skippedCount: 1, createdCount: 0 }),
+    );
   });
 
   it('anexa parcelas novas a um título já existente para o mesmo groupKey', async () => {
@@ -320,8 +339,7 @@ describe('RunFinancialSyncUseCase', () => {
 
     await useCase.execute('INITIAL_LOAD');
 
-    const registros = (syncSourceRecordsRepository.createMany as jest.Mock).mock.calls[0][0]
-      .filter((r: any) => r.action === 'CREATED');
+    const registros = todoLedger(syncSourceRecordsRepository).filter((r: any) => r.action === 'CREATED');
 
     // Tres parcelas, tres externalId distintos, tres installmentId distintos.
     expect(registros).toHaveLength(3);
@@ -348,10 +366,92 @@ describe('RunFinancialSyncUseCase', () => {
 
     await useCase.execute('INITIAL_LOAD');
 
-    const registros = (syncSourceRecordsRepository.createMany as jest.Mock).mock.calls[0][0]
-      .filter((r: any) => r.action === 'CREATED');
+    const registros = todoLedger(syncSourceRecordsRepository).filter((r: any) => r.action === 'CREATED');
 
     expect(new Set(registros.map((r: any) => r.externalId))).toEqual(new Set(['900', '901']));
     expect(new Set(registros.map((r: any) => r.installmentId))).toEqual(new Set(['inst-x', 'inst-y']));
+  });
+
+  /**
+   * A correcao de durabilidade. O ledger inteiro ficava em memoria e so era
+   * gravado no fim: se a funcao morresse no meio, parcelas gravadas ficavam sem
+   * registro e a execucao seguinte as criava DE NOVO.
+   */
+  it('grava o ledger de cada grupo antes de processar o proximo', async () => {
+    (adapter.fetchAll as jest.Mock).mockResolvedValue([
+      makeRow({ id: 'a1', customerName: 'Cliente A', email: 'a@x.com', phone: null }),
+      makeRow({ id: 'b1', customerName: 'Cliente B', email: 'b@x.com', phone: null }),
+    ]);
+    (financialTitlesRepository.create as jest.Mock)
+      .mockResolvedValueOnce({ id: 'title-a', installments: [{ id: 'inst-a', sequenceNumber: 1, dueDate: new Date('2026-08-01') }] })
+      .mockRejectedValueOnce(new Error('funcao morreu aqui'));
+
+    await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow('funcao morreu aqui');
+
+    // O grupo A foi gravado E registrado antes do B quebrar: a proxima execucao
+    // o reconhece como ja criado em vez de duplicar.
+    const criados = todoLedger(syncSourceRecordsRepository).filter((r: any) => r.action === 'CREATED');
+    expect(criados).toEqual([expect.objectContaining({ externalId: 'a1', installmentId: 'inst-a' })]);
+  });
+
+  describe('trava abandonada', () => {
+    const travaDeHa = (minutos: number) => ({
+      id: 'financial-sync',
+      syncRunId: 'run-morta',
+      lockedAt: new Date(Date.now() - minutos * 60_000),
+    });
+
+    beforeEach(() => {
+      (syncLockRepository.tryAcquire as jest.Mock).mockReset().mockResolvedValueOnce(false).mockResolvedValue(true);
+    });
+
+    /**
+     * Regressao de 22/09/2026: a funcao morreu sem liberar a trava e os crons
+     * de 23 e 24/09 foram recusados em silencio — 804 parcelas nao entraram.
+     */
+    it('recupera trava mais velha que 30 min, encerra a execucao morta e segue', async () => {
+      (syncLockRepository.findLock as jest.Mock).mockResolvedValue(travaDeHa(45));
+      (syncLockRepository.releaseIfOlderThan as jest.Mock).mockResolvedValue(true);
+      (syncRunsRepository.findById as jest.Mock).mockResolvedValue({ id: 'run-morta', status: 'RUNNING' });
+
+      await useCase.execute('DAILY_INCREMENTAL');
+
+      expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-morta', expect.objectContaining({ status: 'FAILED' }));
+      expect(syncRunsRepository.create).toHaveBeenCalled();
+      expect(notifications.notifyManagers).toHaveBeenCalledWith(
+        'WARNING', expect.stringMatching(/recuperada/i), expect.any(String), ['ADMIN', 'DEV'], expect.any(String),
+      );
+    });
+
+    // Execucao viva de verdade (cron + disparo manual ao mesmo tempo): recusar e o certo.
+    it('NAO toma trava recente — outra execucao pode estar viva', async () => {
+      (syncLockRepository.findLock as jest.Mock).mockResolvedValue(travaDeHa(5));
+
+      await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow(ConflictException);
+
+      expect(syncLockRepository.releaseIfOlderThan).not.toHaveBeenCalled();
+      expect(syncRunsRepository.create).not.toHaveBeenCalled();
+    });
+
+    // Duas instancias acham a mesma trava vencida: o delete condicional deixa so uma passar.
+    it('desiste quando outra instancia recuperou a trava primeiro', async () => {
+      (syncLockRepository.findLock as jest.Mock).mockResolvedValue(travaDeHa(45));
+      (syncLockRepository.releaseIfOlderThan as jest.Mock).mockResolvedValue(false);
+
+      await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow(ConflictException);
+
+      expect(syncRunsRepository.finish).not.toHaveBeenCalled();
+      expect(syncRunsRepository.create).not.toHaveBeenCalled();
+    });
+  });
+
+  it('avisa ADMIN e DEV quando a sincronizacao falha', async () => {
+    (adapter.fetchAll as jest.Mock).mockRejectedValue(new Error('BigQuery fora do ar'));
+
+    await expect(useCase.execute('DAILY_INCREMENTAL')).rejects.toThrow();
+
+    expect(notifications.notifyManagers).toHaveBeenCalledWith(
+      'ERROR', expect.stringMatching(/falhou/i), expect.stringContaining('BigQuery fora do ar'), ['ADMIN', 'DEV'], expect.any(String),
+    );
   });
 });
