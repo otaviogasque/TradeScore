@@ -1,7 +1,8 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common';
 import { SyncRunType } from '@prisma/client';
 import { BigQueryInadimplentesAdapter } from '../infra/bigquery-inadimplentes.adapter';
 import { SyncRunsRepository } from '../infra/sync-runs.repository';
+import { NotificationsService } from '../../notifications/application/notifications.service';
 import { SyncLockRepository } from '../infra/sync-lock.repository';
 import { SyncSourceRecordInput, SyncSourceRecordsRepository } from '../infra/sync-source-records.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
@@ -67,6 +68,22 @@ function pairDraftsWithRows<T extends { sequenceNumber: number; dueDate: Date | 
   return pares;
 }
 
+/**
+ * Idade a partir da qual a trava é tida como abandonada.
+ *
+ * Em 22/09/2026 a função da Vercel morreu no meio do sync e não liberou a
+ * trava; os crons de 23 e 24/09 foram recusados em silêncio e 804 parcelas
+ * (R$ 2,4 mi) deixaram de entrar por dois dias. Só se descobriu porque alguém
+ * perguntou quando tinha chegado o último inadimplente.
+ *
+ * 30 minutos fica muito acima de qualquer vida possível de uma invocação da
+ * Vercel (o teto é 300 s no Hobby, 800 s no Pro), então uma trava mais velha
+ * que isso só pode ser de um processo morto. E fica acima das cargas locais
+ * medidas (449 s a inicial, 349 s a de recuperação) com folga, para não tomar a
+ * trava de uma execução viva rodada por script.
+ */
+const TRAVA_VENCIDA_MS = 30 * 60_000;
+
 @Injectable()
 export class RunFinancialSyncUseCase {
   private readonly logger = new Logger(RunFinancialSyncUseCase.name);
@@ -78,10 +95,14 @@ export class RunFinancialSyncUseCase {
     private readonly customersRepository: CustomersRepository,
     private readonly financialTitlesRepository: FinancialTitlesRepository,
     private readonly syncLockRepository: SyncLockRepository,
+    // Opcional para os scripts de carga, que montam o caso de uso à mão e não
+    // têm onde notificar. Na aplicação o Nest sempre injeta.
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async execute(type: SyncRunType, triggeredById?: string) {
-    const acquired = await this.syncLockRepository.tryAcquire();
+    let acquired = await this.syncLockRepository.tryAcquire();
+    if (!acquired) acquired = await this.recuperarTravaVencida();
     if (!acquired) {
       const running = await this.syncRunsRepository.findRunning();
       const minutesRunning = running
@@ -105,23 +126,26 @@ export class RunFinancialSyncUseCase {
     let createdCount = 0;
     let skippedCount = 0;
     let errorCount = 0;
-    const ledger: SyncSourceRecordInput[] = [];
 
     try {
       const rows = await this.adapter.fetchAll();
       const { groups, rejections } = groupInadimplenteRows(rows);
 
-      for (const rejection of rejections) {
-        errorCount++;
-        ledger.push({
-          syncRunId: syncRun.id,
-          sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,
-          externalId: externalIdFor(rejection.sourceRow),
-          action: 'ERROR',
-          rawPayload: rejection.sourceRow,
-          errorMessage: rejection.reason,
-        });
-      }
+      // Rejeições vão para o ledger já, e não no fim: é a quarentena que a tela
+      // de execuções mostra, e ela não pode sumir se a execução morrer depois.
+      await this.syncSourceRecordsRepository.createMany(
+        rejections.map((rejection) => {
+          errorCount++;
+          return {
+            syncRunId: syncRun.id,
+            sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,
+            externalId: externalIdFor(rejection.sourceRow),
+            action: 'ERROR' as const,
+            rawPayload: rejection.sourceRow,
+            errorMessage: rejection.reason,
+          };
+        }),
+      );
 
       const allExternalIds = groups.flatMap((group) =>
         group.installments.map((installment) => externalIdFor(installment.sourceRow)),
@@ -140,31 +164,35 @@ export class RunFinancialSyncUseCase {
       for (const group of groups) {
         const { newInstallments, skippedInstallments } = this.splitByIdempotency(group, alreadyCreated);
 
-        for (const installment of skippedInstallments) {
-          skippedCount++;
-          ledger.push({
-            syncRunId: syncRun.id,
-            sourceSystem: BIGQUERY_INADIMPLENTES_SOURCE,
-            externalId: externalIdFor(installment.sourceRow),
-            externalGroupId: group.groupKey,
-            action: 'SKIPPED_EXISTING',
-            rawPayload: installment.sourceRow,
-          });
-        }
+        // Parcela já sincronizada só entra na contagem. Até 24/09/2026 cada uma
+        // gerava um registro SKIPPED_EXISTING com o payload inteiro — 89 mil
+        // linhas por dia que ninguém lia (a idempotência só consulta CREATED) e
+        // que eram a maior parte do tempo da execução. Com a função limitada a
+        // 300 s na Vercel, esse peso morto era o que empurrava o sync para fora
+        // do tempo.
+        skippedCount += skippedInstallments.length;
 
         if (newInstallments.length === 0) continue;
 
+        // O ledger do grupo é gravado LOGO depois das parcelas dele, e não em
+        // lote no fim da execução. É a correção que importa aqui: se a Vercel
+        // matar a função no meio, parcela gravada sem registro no ledger é
+        // parcela que a próxima execução cria de novo — o mecanismo da
+        // duplicação de 21/09/2026. Gravando por grupo, a janela de exposição
+        // cai de "a execução inteira" para "um grupo". Não é atômico (isso
+        // exigiria passar a transação pelos repositórios); o risco que sobra é
+        // a morte cair exatamente entre as duas escritas de um único grupo.
+        const ledgerDoGrupo: SyncSourceRecordInput[] = [];
         const existingTitleId = existingTitleByGroupKey.get(group.groupKey);
 
         if (existingTitleId) {
-          await this.appendToExistingTitle(existingTitleId, group, newInstallments, syncRun.id, ledger);
+          await this.appendToExistingTitle(existingTitleId, group, newInstallments, syncRun.id, ledgerDoGrupo);
         } else {
-          await this.createCustomerAndTitle(group, newInstallments, syncRun.id, ledger);
+          await this.createCustomerAndTitle(group, newInstallments, syncRun.id, ledgerDoGrupo);
         }
+        await this.syncSourceRecordsRepository.createMany(ledgerDoGrupo);
         createdCount += newInstallments.length;
       }
-
-      await this.syncSourceRecordsRepository.createMany(ledger);
 
       const finished = await this.syncRunsRepository.finish(syncRun.id, {
         status: 'COMPLETED',
@@ -176,7 +204,6 @@ export class RunFinancialSyncUseCase {
       await this.syncLockRepository.release();
       return toSyncRunResponse(finished);
     } catch (error: any) {
-      await this.syncSourceRecordsRepository.createMany(ledger);
       await this.syncRunsRepository.finish(syncRun.id, {
         status: 'FAILED',
         createdCount,
@@ -185,8 +212,69 @@ export class RunFinancialSyncUseCase {
         errorMessage: error?.message ?? 'Erro desconhecido durante a sincronização',
       });
       await this.syncLockRepository.release();
+      this.notificar(
+        'ERROR',
+        'Sincronização de inadimplentes falhou',
+        `A carga do BigQuery parou com erro depois de criar ${createdCount} parcela(s): ` +
+          `${error?.message ?? 'erro desconhecido'}. Novos inadimplentes não entraram.`,
+      );
       throw error;
     }
+  }
+
+  /**
+   * Toma a trava se ela estiver abandonada — ver TRAVA_VENCIDA_MS.
+   *
+   * Uma função morta por tempo não executa `catch` nem `finally`, então nada no
+   * próprio sync consegue liberar a trava que ela deixou. Sem esta recuperação,
+   * uma única queda bloqueava o sync para sempre, e sem aviso nenhum.
+   */
+  private async recuperarTravaVencida(): Promise<boolean> {
+    const trava = await this.syncLockRepository.findLock();
+    // Liberada entre o tryAcquire e esta leitura: tenta de novo, sem recuperar nada.
+    if (!trava) return this.syncLockRepository.tryAcquire();
+
+    const idadeMs = Date.now() - new Date(trava.lockedAt).getTime();
+    if (idadeMs < TRAVA_VENCIDA_MS) return false;
+
+    const liberou = await this.syncLockRepository.releaseIfOlderThan(
+      new Date(Date.now() - TRAVA_VENCIDA_MS),
+    );
+    // Outra instância chegou primeiro e já recuperou: deixa com ela.
+    if (!liberou) return false;
+
+    const minutos = Math.round(idadeMs / 60000);
+    if (trava.syncRunId) {
+      const abandonada = await this.syncRunsRepository.findById(trava.syncRunId);
+      if (abandonada?.status === 'RUNNING') {
+        await this.syncRunsRepository.finish(abandonada.id, {
+          status: 'FAILED',
+          errorMessage:
+            `Abandonada: a instância morreu sem liberar a trava (provável limite de tempo da ` +
+            `função). Encontrada ${minutos} min depois e encerrada pela execução seguinte.`,
+        });
+      }
+    }
+
+    this.logger.warn(`Trava do sync abandonada há ${minutos} min foi recuperada.`);
+    this.notificar(
+      'WARNING',
+      'Sincronização travada foi recuperada',
+      `A carga de inadimplentes anterior morreu sem terminar e segurou a trava por ${minutos} min. ` +
+        `A trava foi liberada e uma nova carga começou agora.`,
+    );
+
+    return this.syncLockRepository.tryAcquire();
+  }
+
+  /**
+   * Avisa quem administra o sistema. Nunca lança: o aviso é para quem precisa
+   * saber, e não pode ele mesmo derrubar o sync nem mascarar o erro original.
+   */
+  private notificar(tipo: string, titulo: string, mensagem: string): void {
+    this.notifications
+      ?.notifyManagers(tipo, titulo, mensagem, ['ADMIN', 'DEV'], '/settings')
+      .catch((err: any) => this.logger.error(`Falha ao notificar: ${err?.message}`));
   }
 
   private splitByIdempotency(group: GroupedInadimplenteTitle, alreadyCreated: Set<string>) {
