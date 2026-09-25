@@ -12,6 +12,7 @@ import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { Public } from '../../../shared/decorators/public.decorator';
 import { CronAuthGuard } from '../../../shared/guards/cron-auth.guard';
 import { SyncRhUsersUseCase } from '../application/sync-rh-users.use-case';
+import { SemTimeout } from '../../../shared/decorators/sem-timeout.decorator';
 
 @Controller('users')
 export class UsersController {
@@ -40,6 +41,7 @@ export class UsersController {
   @Get('sync-rh/cron')
   @Public()
   @UseGuards(CronAuthGuard)
+  @SemTimeout()
   @HttpCode(200)
   syncRhFromCron() {
     return this.syncRhUsersUseCase.execute({ desativarSemAcesso: false });
@@ -48,6 +50,7 @@ export class UsersController {
   /** Disparo manual. `?desativar=true` também aplica o corte de quem perdeu acesso. */
   @Post('sync-rh')
   @Roles('ADMIN', 'DEV')
+  @SemTimeout()
   @HttpCode(200)
   syncRh(@Query('desativar') desativar?: string) {
     return this.syncRhUsersUseCase.execute({ desativarSemAcesso: desativar === 'true' });

@@ -4,6 +4,7 @@ import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CronAuthGuard } from '../../../shared/guards/cron-auth.guard';
 import { FlushBigQueryOutboxUseCase } from '../application/flush-bigquery-outbox.use-case';
 import { BigQueryOutboxRepository } from '../infra/bigquery-outbox.repository';
+import { SemTimeout } from '../../../shared/decorators/sem-timeout.decorator';
 
 @Controller('bigquery-writeback')
 export class BigQueryWritebackController {
@@ -20,6 +21,7 @@ export class BigQueryWritebackController {
   @Get('flush')
   @Public()
   @UseGuards(CronAuthGuard)
+  @SemTimeout()
   @HttpCode(200)
   flush() {
     return this.flushUseCase.execute();
@@ -28,6 +30,7 @@ export class BigQueryWritebackController {
   /** Mesmo flush, sob credencial de usuário — para disparo manual e diagnóstico. */
   @Post('flush-manual')
   @Roles('ADMIN', 'DEV')
+  @SemTimeout()
   @HttpCode(200)
   flushManual() {
     return this.flushUseCase.execute();
