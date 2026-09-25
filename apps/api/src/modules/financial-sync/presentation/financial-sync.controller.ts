@@ -10,6 +10,7 @@ import { ForceFailSyncRunUseCase } from '../application/force-fail-sync-run.use-
 import { ListSyncRunRecordsUseCase } from '../application/list-sync-run-records.use-case';
 import { TriggerSyncDto } from './trigger-sync.dto';
 import { SyncRecordAction } from '@prisma/client';
+import { SemTimeout } from '../../../shared/decorators/sem-timeout.decorator';
 
 @Controller('financial-sync')
 export class FinancialSyncController {
@@ -23,6 +24,7 @@ export class FinancialSyncController {
 
   @Post('run')
   @Roles('ADMIN', 'DEV')
+  @SemTimeout()
   run(@Body() dto: TriggerSyncDto, @CurrentUser() user: { id: string }) {
     return this.runFinancialSyncUseCase.execute(dto.type ?? 'DAILY_INCREMENTAL', user.id);
   }
@@ -42,6 +44,7 @@ export class FinancialSyncController {
   @Get('cron')
   @Public()
   @UseGuards(CronAuthGuard)
+  @SemTimeout()
   @HttpCode(200)
   runFromCron() {
     return this.runFinancialSyncUseCase.execute('DAILY_INCREMENTAL');
