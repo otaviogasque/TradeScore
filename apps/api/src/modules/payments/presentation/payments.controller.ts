@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query , UseGuards } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
@@ -9,6 +9,7 @@ import { GeneratePaymentLinkUseCase } from '../application/generate-payment-link
 import { CreatePaymentDto } from './create-payment.dto';
 import { UpdatePaymentDto } from './update-payment.dto';
 import { GeneratePaymentLinkDto } from './generate-payment-link.dto';
+import { NegociacaoDoOperadorGuard } from '../../../shared/guards/negociacao-do-operador.guard';
 
 @Controller('payments')
 export class PaymentsController {
@@ -41,6 +42,7 @@ export class PaymentsController {
   // usuário com generate_links revogado individualmente passava por ela.
   @Post('generate-link')
   @RequirePermission('generate_links')
+  @UseGuards(NegociacaoDoOperadorGuard)
   generateLink(@Body() dto: GeneratePaymentLinkDto, @CurrentUser() user: { id: string }) {
     return this.generatePaymentLinkUseCase.execute(dto, user.id);
   }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post , UseGuards } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
@@ -14,6 +14,7 @@ import { ConfirmManualChargeUseCase } from '../application/confirm-manual-charge
 import { CreateChargeDto } from './create-charge.dto';
 import { RegisterPaymentAttemptDto } from './register-payment-attempt.dto';
 import { CreateGatewayChargeDto } from './create-gateway-charge.dto';
+import { NegociacaoDoOperadorGuard } from '../../../shared/guards/negociacao-do-operador.guard';
 
 @Controller('billing/charges')
 export class ChargesController {
@@ -31,24 +32,28 @@ export class ChargesController {
 
   @Post()
   @RequirePermission('generate_links')
+  @UseGuards(NegociacaoDoOperadorGuard)
   create(@Body() dto: CreateChargeDto) {
     return this.createChargeUseCase.execute(dto);
   }
 
   @Post('pix')
   @RequirePermission('generate_links')
+  @UseGuards(NegociacaoDoOperadorGuard)
   createPix(@Body() dto: CreateGatewayChargeDto) {
     return this.createPixChargeUseCase.execute(dto);
   }
 
   @Post('boleto')
   @RequirePermission('generate_links')
+  @UseGuards(NegociacaoDoOperadorGuard)
   createBoleto(@Body() dto: CreateGatewayChargeDto) {
     return this.createBoletoChargeUseCase.execute(dto);
   }
 
   @Post('card')
   @RequirePermission('generate_links')
+  @UseGuards(NegociacaoDoOperadorGuard)
   createCard(@Body() dto: CreateGatewayChargeDto) {
     return this.createCardChargeUseCase.execute(dto);
   }
