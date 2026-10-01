@@ -1,0 +1,202 @@
+import { PaymentMethod } from '@/types';
+import { BadgeVariant } from '@/components/ui/Badge';
+import { ChargeMethod, NegotiationChargePlanItem, PaypalCurrency } from '@/features/payments/types/charge.types';
+
+/**
+ * Formas de pagamento de uma negociação, do jeito que a tela as edita, e a
+ * tradução delas para o pedido de cobrança.
+ *
+ * Moram aqui, e não dentro de CreateNegotiation, porque desde 01/10/2026 há dois
+ * lugares que geram cobrança: a tela de criar negociação e a de cobranças da
+ * negociação (para quem salvou o rascunho e saiu, ou esperou a aprovação do
+ * desconto). As duas têm de montar o MESMO pedido — gateway, recorrência, moeda —
+ * e uma cópia da regra é como as duas acabam divergindo.
+ */
+
+export interface PaymentSimulation {
+  id: string;
+  paymentMethodId: string;
+  paymentMethodName: string;
+  isInstant: boolean;
+  minEntrance: number;
+  totalValue: number;
+  installments: number;
+  installmentValue: number;
+  firstInstallmentDate: string;
+  maxInstallments: number;
+  discountPercent: number;
+  originalValue: number;
+  /** Só faz diferença para cartão via Cielo — ver GATEWAY_CAPABLE_METHODS/rowGateway. */
+  cieloRecurring: boolean;
+  /**
+   * Só faz diferença quando cieloRecurring=true. false = recorrente automático
+   * (cartão tokenizado, cobrado sozinho). true = recorrente manual — mesmo
+   * cronograma mensal, mas cada ciclo é confirmado via comprovante, igual à forma
+   * "Manual" (ver ConfirmManualChargeUseCase).
+   */
+  cieloManual: boolean;
+  /** Só faz diferença para cartão via PayPal — ver rowGateway. */
+  paypalCurrency: PaypalCurrency;
+}
+
+export const PAYPAL_CURRENCY_OPTIONS: { value: PaypalCurrency; label: string }[] = [
+  { value: 'BRL', label: 'BRL — Real' },
+  { value: 'USD', label: 'USD — Dólar' },
+  { value: 'EUR', label: 'EUR — Euro' },
+  { value: 'GBP', label: 'GBP — Libra Esterlina' },
+];
+
+// Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
+// catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
+// "Formas de Pagamento", não é mais escolhido aqui na negociação.
+// Mesma tag de status, só com cores da paleta do design system.
+export const GATEWAY_VARIANTS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', BadgeVariant> = {
+  ASAAS: 'info',
+  CIELO: 'warning',
+  PAYPAL: 'purple',
+};
+
+export const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
+  ASAAS: 'Asaas',
+  CIELO: 'Cielo',
+  PAYPAL: 'PayPal',
+};
+
+// Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
+// ChargeMethod do billing — todo método do catálogo tem equivalente hoje (mesmo os
+// sem gateway automático, que viram Charge manual — ver GATEWAY_CAPABLE_METHODS).
+export const CATALOG_METHOD_TO_CHARGE_METHOD: Record<string, ChargeMethod | undefined> = {
+  pix: 'PIX',
+  boleto: 'BOLETO',
+  cartao_credito: 'CREDIT_CARD',
+  transferencia_bancaria: 'BANK_TRANSFER',
+  outro: 'OTHER',
+};
+
+// Métodos com um gateway automático de verdade (Asaas/Cielo/PayPal) — os demais
+// (transferência bancária, outro) nunca têm cobrança automática, mesmo que a forma
+// de pagamento esteja marcada como "automatico" no catálogo por engano.
+export const GATEWAY_CAPABLE_METHODS: ChargeMethod[] = ['PIX', 'BOLETO', 'CREDIT_CARD'];
+
+/** Taxas base BRL: rates[cur] = quantas unidades de `cur` valem 1 BRL. */
+export type FxRates = Partial<Record<PaypalCurrency, number>> | null;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// ── Conversão de moeda (só exibição + valor da cobrança PayPal) ──────────────
+// O valor "âncora" guardado em cada sim (minEntrance/totalValue/...) é SEMPRE
+// em R$. toDisplay converte R$→moeda pra mostrar; toBRL converte de volta
+// quando o operador edita com uma moeda estrangeira selecionada. Sem cotação
+// (fxRates null) ou em BRL, ambas são identidade — nada muda.
+export function createFx(fxRates: FxRates) {
+  return {
+    available: fxRates !== null,
+    toDisplay: (brl: number, cur: PaypalCurrency) =>
+      cur === 'BRL' || !fxRates?.[cur] ? brl : round2(brl * (fxRates[cur] as number)),
+    toBRL: (shown: number, cur: PaypalCurrency) =>
+      cur === 'BRL' || !fxRates?.[cur] ? shown : round2(shown / (fxRates[cur] as number)),
+    formatMoney: (v: number, cur: PaypalCurrency = 'BRL') =>
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cur }).format(v ?? 0),
+  };
+}
+
+export type Fx = ReturnType<typeof createFx>;
+
+export function createSimulation(paymentMethod: PaymentMethod): PaymentSimulation {
+  return {
+    id: `sim-${Date.now()}`,
+    paymentMethodId: paymentMethod.id,
+    paymentMethodName: paymentMethod.name,
+    isInstant: paymentMethod.isInstantPayment,
+    minEntrance: 0,
+    totalValue: 0,
+    installments: 1,
+    installmentValue: 0,
+    firstInstallmentDate: '',
+    maxInstallments: paymentMethod.maxInstallments,
+    discountPercent: 0,
+    originalValue: 0,
+    cieloRecurring: false,
+    cieloManual: false,
+    paypalCurrency: 'BRL',
+  };
+}
+
+export function applySimulationField(
+  sim: PaymentSimulation,
+  field: keyof PaymentSimulation,
+  value: string | number | boolean,
+): PaymentSimulation {
+  const updated = { ...sim, [field]: value };
+  // Desmarcar "Recorrente" some com o checkbox "Manual" — sem isso ficaria um
+  // cieloManual=true "fantasma" guardado, sem UI pra desmarcar, se o operador
+  // desmarcar recorrência depois de já ter marcado manual.
+  if (field === 'cieloRecurring' && value === false) {
+    updated.cieloManual = false;
+  }
+  if (field === 'totalValue' || field === 'installments') {
+    const total = field === 'totalValue' ? (value as number) : sim.totalValue;
+    const installments = field === 'installments' ? (value as number) : sim.installments;
+    updated.installmentValue = installments > 0 ? total / installments : 0;
+  }
+  return updated;
+}
+
+/**
+ * Traduz as formas de pagamento no pedido de cobrança. Forma sem método
+ * reconhecido no catálogo some do pedido — quem chama decide o que fazer com uma
+ * lista vazia.
+ */
+export function buildChargePlanItems(
+  simulations: PaymentSimulation[],
+  allPaymentMethods: PaymentMethod[],
+  fx: Fx,
+): NegotiationChargePlanItem[] {
+  return simulations
+    .map((sim): NegotiationChargePlanItem | null => {
+      const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
+      const method = catalogPaymentMethod ? CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method] : undefined;
+      if (!method) return null;
+      // Formas marcadas como "manual" no catálogo (ou métodos sem gateway
+      // automático, como transferência bancária/outro) não chamam nenhum gateway —
+      // ainda assim viram uma Charge de verdade (gateway=MANUAL), que só é
+      // confirmada depois via comprovante validado (ver PaymentLinks.tsx).
+      const isManual = catalogPaymentMethod?.type !== 'automatico' || !GATEWAY_CAPABLE_METHODS.includes(method);
+      // Só cartão PayPal automático cobra em moeda estrangeira. O valor e a
+      // moeda enviados andam JUNTOS: ou é (valor convertido + moeda), ou é
+      // (valor em R$ + sem moeda) — nunca valor convertido cobrado como BRL.
+      const isPaypalCard = !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'PAYPAL';
+      return {
+        method,
+        totalValue: isPaypalCard ? fx.toDisplay(sim.totalValue, sim.paypalCurrency) : sim.totalValue,
+        installments: sim.installments,
+        firstDueDate: sim.firstInstallmentDate,
+        gateway: isManual
+          ? 'MANUAL'
+          // Só faz diferença para method=CREDIT_CARD — vem do catálogo (a forma de
+          // pagamento escolhida já define o gateway), ignorado pelo backend para
+          // os demais métodos.
+          : method === 'CREDIT_CARD' ? (catalogPaymentMethod!.gateway ?? 'ASAAS') : undefined,
+        // Só faz diferença para method=CREDIT_CARD + gateway=CIELO automático — ver
+        // checkbox "Recorrente" na coluna Gateway (generatePendingCieloCharge vs.
+        // generateCieloRecurringCharge no backend).
+        recurring: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' ? sim.cieloRecurring : undefined,
+        // Só faz diferença quando recurring=true acima — ver checkbox "Manual
+        // (comprovante)", só visível com "Recorrente" marcado.
+        manual:
+          !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' && sim.cieloRecurring
+            ? sim.cieloManual
+            : undefined,
+        // Ausente/BRL preserva o comportamento atual.
+        currency: isPaypalCard ? sim.paypalCurrency : undefined,
+      };
+    })
+    .filter((item): item is NegotiationChargePlanItem => item !== null);
+}
+
+/**
+ * Resposta de POST /billing/negotiations/:id/charge-plans. O backend nunca lança
+ * erro HTTP por item que falhou — captura e devolve 200 com o motivo em
+ * `results[].error`, então quem chama TEM de ler isso para mostrar o motivo.
+ */
+export type GenerateChargesResult = Array<{ plan: { method: string; status: string }; error?: string }>;

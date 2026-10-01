@@ -14,7 +14,9 @@ import {
     ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck, LucideIcon,
 } from 'lucide-react';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
+import { GenerateChargesPanel } from './GenerateChargesPanel';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 
 // Mesma regra do backend (domain/charge-rules.ts canCancelCharge): só não
@@ -62,6 +64,40 @@ const NEGOTIATION_STATUS_LABELS: Record<string, string> = {
     cancelado: 'Cancelado',
     concluido: 'Concluído',
 };
+
+/**
+ * Se esta negociação pode gerar cobranças por aqui e, quando não pode mas ainda
+ * não tem nenhuma, por quê. As mesmas regras valem no backend
+ * (GenerateNegotiationChargesUseCase); repetidas aqui só para não oferecer um
+ * botão que vai ser recusado.
+ *
+ * `motivo` só aparece para negociação SEM cobrança: é o caso em que a pessoa
+ * procura o botão e precisa saber por que ele não está lá. Com cobrança gerada, a
+ * tabela já responde.
+ */
+function chargeGenerationState(
+    section: NegotiationSection,
+    customer: Customer,
+    currentUser: User,
+): { pode: boolean; motivo?: string } {
+    const { negotiation, links, charges, chargePlans } = section;
+    const temCobranca = charges.length > 0 || links.length > 0 || chargePlans.some((p) => p.status === 'GENERATED');
+    if (temCobranca) return { pode: false };
+
+    if (negotiation.status === 'cancelado' || negotiation.status === 'concluido') return { pode: false };
+    // O aviso de blacklist já aparece no topo da tela.
+    if (customer.blacklistedAt) return { pode: false };
+    if (negotiation.discountApprovalStatus === 'PENDING') {
+        return { pode: false, motivo: 'Desconto aguardando aprovação da liderança de Cobrança. As cobranças poderão ser geradas aqui depois da aprovação.' };
+    }
+    if (negotiation.discountApprovalStatus === 'REJECTED') {
+        return { pode: false, motivo: 'O desconto desta negociação foi recusado. Para cobrar, crie uma nova negociação com outro valor.' };
+    }
+    // Operador só emite na negociação que ele criou (NegociacaoDoOperadorGuard).
+    if (currentUser.role === 'operador' && negotiation.createdById !== currentUser.id) return { pode: false };
+
+    return { pode: true };
+}
 
 async function copyToClipboard(text: string): Promise<boolean> {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -265,6 +301,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
                         customer={customer}
                         currentUser={currentUser}
                         onChargeUpdated={(charge) => handleChargeUpdated(section.negotiation.id, charge)}
+                        onChargesGenerated={fetchSections}
                     />
                 ))}
             </div>
@@ -283,13 +320,17 @@ function NegotiationSectionCard({
     customer,
     currentUser,
     onChargeUpdated,
+    onChargesGenerated,
 }: {
     section: NegotiationSection;
     customer: Customer;
     currentUser: User;
     onChargeUpdated: (charge: Charge) => void;
+    onChargesGenerated: () => void;
 }) {
     const { negotiation, links, charges, chargePlans } = section;
+    const [showGeneratePanel, setShowGeneratePanel] = useState(false);
+    const geracao = chargeGenerationState(section, customer, currentUser);
 
     // Planos SKIPPED (método sem nenhum gateway automático nem confirmação manual
     // aplicável — config inconsistente no catálogo) ou FAILED (tentou gerar e o
@@ -471,12 +512,30 @@ function NegotiationSectionCard({
 
     return (
         <div className="bg-white rounded-sm border-2 border-light-400 overflow-hidden">
-            <div className="p-6 border-b">
-                <h2 className="text-text-primary">Negociação #{negotiation.id.slice(0, 8)}</h2>
-                <p className="text-text-secondary text-body-md mt-1">
-                    {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
-                </p>
+            <div className="p-6 border-b flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div>
+                    <h2 className="text-text-primary">Negociação #{negotiation.id.slice(0, 8)}</h2>
+                    <p className="text-text-secondary text-body-md mt-1">
+                        {formatCurrency(negotiation.proposedAmount ?? 0)} · {NEGOTIATION_STATUS_LABELS[negotiation.status] ?? negotiation.status}
+                    </p>
+                    {geracao.motivo && (
+                        <p className="text-status-orange text-body-md mt-2">{geracao.motivo}</p>
+                    )}
+                </div>
+                {geracao.pode && !showGeneratePanel && (
+                    <Button variant="primary" icon={LinkIcon} onClick={() => setShowGeneratePanel(true)}>
+                        Gerar cobranças
+                    </Button>
+                )}
             </div>
+
+            {geracao.pode && showGeneratePanel && (
+                <GenerateChargesPanel
+                    negotiation={negotiation}
+                    onCancel={() => setShowGeneratePanel(false)}
+                    onGenerated={() => { setShowGeneratePanel(false); onChargesGenerated(); }}
+                />
+            )}
 
             {/* Tabela de PaymentLinks legados — inalterada, só escopada a esta negociação */}
             {links.length > 0 && (

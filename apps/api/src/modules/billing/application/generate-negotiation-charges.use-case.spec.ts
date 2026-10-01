@@ -40,6 +40,8 @@ describe('GenerateNegotiationChargesUseCase', () => {
     negotiationChargePlansRepository = {
       create: jest.fn().mockImplementation((data) => Promise.resolve({ id: 'plan-1', ...data, status: 'PENDING' })),
       updateStatus: jest.fn().mockImplementation((id, status) => Promise.resolve({ id, status })),
+      // Por padrão a negociação ainda não tem plano nenhum — é o caso normal.
+      findAllByNegotiationId: jest.fn().mockResolvedValue([]),
     };
     chargesRepository = {
       linkToPlan: jest.fn().mockResolvedValue(undefined),
@@ -94,6 +96,70 @@ describe('GenerateNegotiationChargesUseCase', () => {
     );
   });
 
+  // A soma dos itens tem de ser o valor proposto (assertChargesMatchProposedAmount).
+  // Os testes de roteamento por gateway não são sobre isso, então a negociação
+  // devolvida já vem com o valor que fecha com o pedido.
+  const gerar = (items: any[]) => {
+    const proposedAmount = items.reduce((soma, i) => soma + i.totalValue, 0);
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({ ...negotiation, proposedAmount });
+    return useCase.execute('neg-1', items);
+  };
+
+  describe('o que recusa o pedido inteiro, antes de qualquer gateway', () => {
+    const pix = { method: 'PIX' as const, totalValue: 500, installments: 1, firstDueDate: '2026-10-10' };
+    const comNegociacao = (extra: Record<string, unknown>) =>
+      (negotiationsRepository.findById as jest.Mock).mockResolvedValue({ ...negotiation, proposedAmount: 500, ...extra });
+
+    const nenhumGatewayChamado = () => {
+      expect(negotiationChargePlansRepository.create).not.toHaveBeenCalled();
+      expect(createPixChargeUseCase.execute).not.toHaveBeenCalled();
+    };
+
+    it('desconto recusado bloqueia', async () => {
+      comNegociacao({ discountApprovalStatus: 'REJECTED' });
+      await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/recusado/);
+      nenhumGatewayChamado();
+    });
+
+    it.each(['CANCELLED', 'COMPLETED'])('negociação %s bloqueia', async (status) => {
+      comNegociacao({ status });
+      await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/não recebe cobrança nova/);
+      nenhumGatewayChamado();
+    });
+
+    it('soma diferente do valor proposto bloqueia — inclusive para menos', async () => {
+      comNegociacao({ proposedAmount: '1498.00' });
+      await expect(useCase.execute('neg-1', [{ ...pix, totalValue: 749 }])).rejects.toThrow(/precisa ser igual/);
+      nenhumGatewayChamado();
+    });
+
+    it('soma igual ao valor proposto (Decimal como string) passa', async () => {
+      comNegociacao({ proposedAmount: '1498.00' });
+      await useCase.execute('neg-1', [
+        { ...pix, totalValue: 749.5 },
+        { ...pix, method: 'BOLETO', totalValue: 748.5 },
+      ]);
+      expect(negotiationChargePlansRepository.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('já ter plano GENERATED bloqueia (evita cobrança em dobro)', async () => {
+      comNegociacao({});
+      (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([{ status: 'GENERATED' }]);
+      await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/já tem cobranças geradas/);
+      nenhumGatewayChamado();
+    });
+
+    it('plano anterior FAILED ou SKIPPED não bloqueia — é a nova tentativa', async () => {
+      comNegociacao({});
+      (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([
+        { status: 'FAILED' },
+        { status: 'SKIPPED' },
+      ]);
+      await useCase.execute('neg-1', [pix]);
+      expect(createPixChargeUseCase.execute).toHaveBeenCalled();
+    });
+  });
+
   it('lança NotFoundException quando a negociação não existe', async () => {
     (negotiationsRepository.findById as jest.Mock).mockResolvedValue(null);
 
@@ -101,7 +167,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('PIX sempre gera cobrança única, mesmo com installments > 1, e vincula ao plano', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'PIX', totalValue: 500, installments: 3, firstDueDate: '2026-08-01' },
     ]);
 
@@ -112,7 +178,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('boleto/cartão com installments <= 1 delega ao use-case existente (cobrança única)', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'BOLETO', totalValue: 1000, installments: 1, firstDueDate: '2026-08-01' },
     ]);
 
@@ -130,7 +196,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
       charges: [{ id: 'charge-1' }, { id: 'charge-2' }],
     });
 
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'BOLETO', totalValue: 1200, installments: 2, firstDueDate: '2026-08-01' },
     ]);
 
@@ -151,7 +217,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('método sem gateway (transferência bancária) fica SKIPPED, sem chamar nenhum use-case', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'DEBIT_CARD', totalValue: 100, installments: 1, firstDueDate: '2026-08-01' },
     ]);
 
@@ -168,7 +234,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
       charges: [{ id: 'charge-manual-1', gateway: 'MANUAL', status: 'PENDING' }],
     });
 
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'BANK_TRANSFER', totalValue: 500, installments: 1, firstDueDate: '2026-08-01', gateway: 'MANUAL' },
     ]);
 
@@ -205,7 +271,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
       ],
     });
 
-    await useCase.execute('neg-1', [
+    await gerar([
       { method: 'OTHER', totalValue: 300, installments: 3, firstDueDate: '2026-08-01', gateway: 'MANUAL' },
     ]);
 
@@ -224,7 +290,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
     const existing = [{ id: 'charge-manual-existente', gateway: 'MANUAL', status: 'PENDING' }];
     (chargesRepository.findAllActiveByBatchKey as jest.Mock).mockResolvedValue(existing);
 
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'BANK_TRANSFER', totalValue: 500, installments: 1, firstDueDate: '2026-08-01', gateway: 'MANUAL' },
     ]);
 
@@ -233,7 +299,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=CIELO cria uma cobrança PENDENTE (sem dado de cartão) e vincula ao plano', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'CREDIT_CARD', totalValue: 700, installments: 1, firstDueDate: '2026-08-01', gateway: 'CIELO' },
     ]);
 
@@ -250,7 +316,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=CIELO e recurring=true cria N charges recorrentes, sem chamar o parcelado', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'CIELO', recurring: true },
     ]);
 
@@ -270,7 +336,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=CIELO, recurring=true e manual=true repassa manual pro use-case (recorrente manual)', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'CIELO', recurring: true, manual: true },
     ]);
 
@@ -289,7 +355,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=CIELO sem recurring (ou recurring=false) continua indo pro parcelado normal', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'CREDIT_CARD', totalValue: 700, installments: 3, firstDueDate: '2026-08-01', gateway: 'CIELO', recurring: false },
     ]);
 
@@ -299,7 +365,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=CIELO e installments > 1 cria a cobrança PENDENTE com as parcelas escolhidas', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'CREDIT_CARD', totalValue: 700, installments: 3, firstDueDate: '2026-08-01', gateway: 'CIELO' },
     ]);
 
@@ -313,7 +379,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=PAYPAL e installments <= 1 cria uma order à vista e vincula ao plano', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'CREDIT_CARD', totalValue: 300, installments: 1, firstDueDate: '2026-08-01', gateway: 'PAYPAL' },
     ]);
 
@@ -329,7 +395,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=PAYPAL e currency informada repassa a moeda pro use-case de order', async () => {
-    await useCase.execute('neg-1', [
+    await gerar([
       { method: 'CREDIT_CARD', totalValue: 300, installments: 1, firstDueDate: '2026-08-01', gateway: 'PAYPAL', currency: 'EUR' },
     ]);
 
@@ -342,7 +408,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=PAYPAL e installments > 1 cria uma assinatura recorrente (N charges já vinculadas ao plano)', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'PAYPAL' },
     ]);
 
@@ -363,7 +429,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão com gateway=PAYPAL parcelado e currency informada repassa a moeda pro use-case de subscription', async () => {
-    await useCase.execute('neg-1', [
+    await gerar([
       { method: 'CREDIT_CARD', totalValue: 600, installments: 2, firstDueDate: '2026-08-01', gateway: 'PAYPAL', currency: 'GBP' },
     ]);
 
@@ -378,7 +444,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   });
 
   it('cartão sem gateway informado (padrão) continua indo para a Asaas, como antes', async () => {
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'CREDIT_CARD', totalValue: 400, installments: 1, firstDueDate: '2026-08-01' },
     ]);
 
@@ -390,7 +456,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   it('marca o plano como FAILED quando o gateway falha, mas continua processando os próximos itens', async () => {
     (createBoletoChargeUseCase.execute as jest.Mock).mockRejectedValue(new AsaasTransientError(500, {}));
 
-    const result = await useCase.execute('neg-1', [
+    const result = await gerar([
       { method: 'BOLETO', totalValue: 1000, installments: 1, firstDueDate: '2026-08-01' },
       { method: 'PIX', totalValue: 200, installments: 1, firstDueDate: '2026-08-01' },
     ]);
