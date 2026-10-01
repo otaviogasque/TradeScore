@@ -52,10 +52,20 @@ export function validateInstallments(installments: number, proposedAmount: numbe
 // teto (Setting max_discount_percent_without_approval) não foi aprovado por um
 // MANAGER/DEV/ADMIN — ver CreateNegotiationsUseCase (onde PENDING é setado) e
 // ApproveNegotiationDiscountUseCase (onde é resolvido).
+//
+// REJECTED também bloqueia (01/10/2026). Antes só PENDING barrava, e um desconto
+// recusado liberava a cobrança no valor recusado — passava despercebido porque não
+// havia tela para gerar depois da decisão. A tela de cobranças da negociação passou
+// a ter esse botão, e o buraco ficaria à vista de quem usa.
 export function assertDiscountApproved(negotiation: { discountApprovalStatus?: string | null }): void {
   if (negotiation.discountApprovalStatus === 'PENDING') {
     throw new InvalidOperationException(
       'Desconto acima do limite permitido aguardando aprovação de um gestor',
+    );
+  }
+  if (negotiation.discountApprovalStatus === 'REJECTED') {
+    throw new InvalidOperationException(
+      'O desconto desta negociação foi recusado. Crie uma nova negociação com outro valor.',
     );
   }
 }

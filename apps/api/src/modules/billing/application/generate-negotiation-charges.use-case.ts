@@ -4,6 +4,11 @@ import { ChargeMethod, PaymentGateway, Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
 import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
+import {
+  assertChargesMatchProposedAmount,
+  assertNegotiationAcceptsCharges,
+  assertNoGeneratedPlan,
+} from '../domain/negotiation-charge-plan-rules';
 import { NegotiationChargePlansRepository } from '../infra/negotiation-charge-plans.repository';
 import { ChargesRepository } from '../infra/charges.repository';
 import { PaymentsRepository } from '../infra/payments.repository';
@@ -74,6 +79,11 @@ export class GenerateNegotiationChargesUseCase {
     // Antes do laço, de propósito: barrar aqui evita emitir metade dos itens do
     // plano e falhar no meio, deixando cobrança órfã para um cliente bloqueado.
     assertCustomerNotBlacklisted((negotiation as any).customer, 'gerar cobranças');
+    // Mesmo motivo: tudo o que recusa o pedido inteiro vem antes do primeiro
+    // gateway. Ver negotiation-charge-plan-rules.ts.
+    assertNegotiationAcceptsCharges(negotiation as any);
+    assertChargesMatchProposedAmount((negotiation as any).proposedAmount, items);
+    assertNoGeneratedPlan(await this.negotiationChargePlansRepository.findAllByNegotiationId(negotiationId));
 
     const results = [];
 

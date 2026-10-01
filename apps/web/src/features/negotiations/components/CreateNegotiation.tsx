@@ -6,17 +6,26 @@ import { auditService } from '@/features/audit/services/audit.service';
 import { toast } from 'sonner';
 import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
 import { billingService } from '@/features/payments/services/billing.service';
-import { ChargeMethod, NegotiationChargePlanItem, PaypalCurrency } from '@/features/payments/types/charge.types';
+import { PaypalCurrency } from '@/features/payments/types/charge.types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
 import { FinancialTitle, Installment } from '@/features/customers/types/customer.types';
 import { validateNegotiationSimulation, NegotiationFormErrors } from '@/features/negotiations/schemas/negotiation-schema';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
-import { ArrowLeft, Plus, Trash2, X, Save, Link as LinkIcon, Calculator, Copy } from 'lucide-react';
+import { ArrowLeft, Plus, X, Save, Link as LinkIcon, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Badge, BadgeVariant } from '@/components/ui/Badge';
-import { DatePicker } from '@/components/ui/DatePicker';
+import { Badge } from '@/components/ui/Badge';
 import { AddPaymentMethodModal } from './AddPaymentMethodModal';
+import { PaymentSimulationsTable, HARD_DISCOUNT_CAP } from './PaymentSimulationsTable';
+import {
+  PaymentSimulation,
+  applySimulationField,
+  buildChargePlanItems,
+  createFx,
+  createSimulation,
+  GenerateChargesResult,
+} from '../utils/payment-simulation';
+import { useFxRates } from '../hooks/useFxRates';
 import { NegotiationNotes } from './NegotiationNotes';
 import { settingsService } from '@/features/settings/services/settings.service';
 import { campaignsService } from '@/features/campaigns/services/campaigns.service';
@@ -30,133 +39,9 @@ interface CreateNegotiationProps {
   onNavigateToLinks?: (negotiationId: string) => void;
 }
 
-interface PaymentSimulation {
-  id: string;
-  paymentMethodId: string;
-  paymentMethodName: string;
-  isInstant: boolean;
-  minEntrance: number;
-  totalValue: number;
-  installments: number;
-  installmentValue: number;
-  firstInstallmentDate: string;
-  maxInstallments: number;
-  discountPercent: number;
-  originalValue: number;
-  /** Só faz diferença para cartão via Cielo — ver GATEWAY_CAPABLE_METHODS/rowGateway. */
-  cieloRecurring: boolean;
-  /**
-   * Só faz diferença quando cieloRecurring=true. false = recorrente automático
-   * (cartão tokenizado, cobrado sozinho). true = recorrente manual — mesmo
-   * cronograma mensal, mas cada ciclo é confirmado via comprovante, igual à forma
-   * "Manual" (ver ConfirmManualChargeUseCase).
-   */
-  cieloManual: boolean;
-  /** Só faz diferença para cartão via PayPal — ver rowGateway. */
-  paypalCurrency: PaypalCurrency;
-}
-
-const PAYPAL_CURRENCY_OPTIONS: { value: PaypalCurrency; label: string }[] = [
-  { value: 'BRL', label: 'BRL — Real' },
-  { value: 'USD', label: 'USD — Dólar' },
-  { value: 'EUR', label: 'EUR — Euro' },
-  { value: 'GBP', label: 'GBP — Libra Esterlina' },
-];
-
-// Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
-// catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
-// "Formas de Pagamento", não é mais escolhido aqui na negociação.
-// Mesma tag de status, só com cores da paleta do design system.
-const GATEWAY_VARIANTS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', BadgeVariant> = {
-  ASAAS: 'info',
-  CIELO: 'warning',
-  PAYPAL: 'purple',
-};
-
-const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
-  ASAAS: 'Asaas',
-  CIELO: 'Cielo',
-  PAYPAL: 'PayPal',
-};
-
-// Mapeia o método real (PaymentMethod.method, catálogo administrável) para o
-// ChargeMethod do billing — todo método do catálogo tem equivalente hoje (mesmo os
-// sem gateway automático, que viram Charge manual — ver GATEWAY_CAPABLE_METHODS).
-const CATALOG_METHOD_TO_CHARGE_METHOD: Record<string, ChargeMethod | undefined> = {
-  pix: 'PIX',
-  boleto: 'BOLETO',
-  cartao_credito: 'CREDIT_CARD',
-  transferencia_bancaria: 'BANK_TRANSFER',
-  outro: 'OTHER',
-};
-
-// Métodos com um gateway automático de verdade (Asaas/Cielo/PayPal) — os demais
-// (transferência bancária, outro) nunca têm cobrança automática, mesmo que a forma
-// de pagamento esteja marcada como "automatico" no catálogo por engano.
-const GATEWAY_CAPABLE_METHODS: ChargeMethod[] = ['PIX', 'BOLETO', 'CREDIT_CARD'];
-
-// Teto ABSOLUTO que o operador consegue digitar no campo de desconto (limite de
-// sanidade). Não confundir com o limite de APROVAÇÃO AUTOMÁTICA (autoApprovalLimit):
-// até esse limite o desconto é aprovado na hora; acima dele a negociação exige
-// aprovação da Líder do Setor de Cobrança (o backend marca discountApprovalStatus =
-// PENDING e notifica os gestores — ver CreateNegotiationsUseCase).
-const HARD_DISCOUNT_CAP = 100;
 // Limite padrão de aprovação automática (%), alinhado ao default do backend
 // (resolveMaxDiscountPercent). Sobrescrito pela config global max_discount_percent.
 const DEFAULT_AUTO_APPROVAL_LIMIT = 15;
-
-const CurrencyFormattedInput = ({
-  value,
-  onChange,
-  className = '',
-  placeholder = '0,00'
-}: {
-  value: number;
-  onChange: (value: number) => void;
-  className?: string;
-  placeholder?: string;
-}) => {
-  const [displayValue, setDisplayValue] = useState('');
-
-  const formatToBrazilian = (num: number): string => {
-    if (num === 0) return '';
-    return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
-
-  const formatAsUserTypes = (input: string): string => {
-    const numbersOnly = input.replace(/\D/g, '');
-    if (!numbersOnly) return '';
-    const numValue = parseInt(numbersOnly, 10) / 100;
-    return numValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
-
-  const parseToNumber = (formatted: string): number => {
-    if (!formatted) return 0;
-    const normalized = formatted.replace(/\./g, '').replace(',', '.');
-    const parsed = parseFloat(normalized);
-    return isNaN(parsed) ? 0 : parsed;
-  };
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const numbersOnly = e.target.value.replace(/\D/g, '');
-    const formatted = formatAsUserTypes(numbersOnly);
-    setDisplayValue(formatted);
-    onChange(parseToNumber(formatted));
-  };
-
-  const currentDisplay = displayValue || (value > 0 ? formatToBrazilian(value) : '');
-
-  return (
-    <input
-      type="text"
-      inputMode="numeric"
-      value={currentDisplay}
-      onChange={handleChange}
-      className={className}
-      placeholder={placeholder}
-    />
-  );
-};
 
 const OPEN_INSTALLMENT_STATUSES: Installment['status'][] = ['PENDING', 'OVERDUE'];
 
@@ -180,11 +65,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
   const [titles, setTitles] = useState<FinancialTitle[]>([]);
   const [selectedInstallmentIds, setSelectedInstallmentIds] = useState<Set<string>>(new Set());
-  // Cotação ao vivo, base BRL: fxRates[cur] = quantas unidades de `cur` valem
-  // 1 BRL (BRL=1). null = ainda não carregou / indisponível. Usado só pra
-  // EXIBIR e pro valor enviado à cobrança PayPal — o valor gravado da
-  // negociação continua SEMPRE em R$ (ver toDisplay/toBRL abaixo).
-  const [fxRates, setFxRates] = useState<Partial<Record<PaypalCurrency, number>> | null>(null);
+  const fxRates = useFxRates();
   // Campanha com condição especial de desconto (opcional) — quando selecionada,
   // seu maxDiscountPercent substitui o teto padrão na decisão de aprovação
   // automática, tanto aqui na UI (aviso abaixo) quanto no backend de fato.
@@ -210,20 +91,6 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     const campaign = campaigns.find((c) => c.id === selectedCampaignId);
     if (campaign) setAutoApprovalLimit(campaign.maxDiscountPercent);
   }, [selectedCampaignId, campaigns]);
-
-  // API pública gratuita, sem chave. Falha silenciosa: sem cotação, a troca de
-  // moeda estrangeira é bloqueada (ver o onChange do seletor) e tudo segue em R$.
-  useEffect(() => {
-    let cancelled = false;
-    fetch('https://open.er-api.com/v6/latest/BRL')
-      .then((r) => r.json())
-      .then((d) => {
-        if (cancelled || d?.result !== 'success' || !d.rates) return;
-        setFxRates({ BRL: 1, USD: d.rates.USD, EUR: d.rates.EUR, GBP: d.rates.GBP });
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
 
   // Só parcelas ainda em aberto podem ser negociadas — o backend rejeita qualquer
   // outro status (ver CreateNegotiationsUseCase).
@@ -284,18 +151,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const descontoParaSalvar = Math.max(0, Math.round(descontoAplicado * 100) / 100);
   const percentualParaSalvar = Math.max(0, Math.round(descontoPercentual * 100) / 100);
 
-  // ── Conversão de moeda (só exibição + valor da cobrança PayPal) ──────────────
-  // O valor "âncora" guardado em cada sim (minEntrance/totalValue/...) é SEMPRE
-  // em R$. toDisplay converte R$→moeda pra mostrar; toBRL converte de volta
-  // quando o operador edita com uma moeda estrangeira selecionada. Sem cotação
-  // (fxRates null) ou em BRL, ambas são identidade — nada muda.
-  const round2 = (n: number) => Math.round(n * 100) / 100;
-  const toDisplay = (brl: number, cur: PaypalCurrency) =>
-    cur === 'BRL' || !fxRates?.[cur] ? brl : round2(brl * (fxRates[cur] as number));
-  const toBRL = (shown: number, cur: PaypalCurrency) =>
-    cur === 'BRL' || !fxRates?.[cur] ? shown : round2(shown / (fxRates[cur] as number));
-  const formatMoney = (v: number, cur: PaypalCurrency = 'BRL') =>
-    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cur }).format(v ?? 0);
+  // Conversão de moeda (só exibição + valor da cobrança PayPal) — ver createFx.
+  const fx = useMemo(() => createFx(fxRates), [fxRates]);
+  const { toDisplay, formatMoney } = fx;
 
   // O topo (Resumo da Dívida) só converte quando há UMA única moeda estrangeira
   // em uso nas formas de pagamento — com moedas misturadas não dá pra exibir um
@@ -306,24 +164,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   }, [paymentSimulations]);
 
   const handleAddPaymentMethod = (paymentMethod: PaymentMethod) => {
-    const newSimulation: PaymentSimulation = {
-      id: `sim-${Date.now()}`,
-      paymentMethodId: paymentMethod.id,
-      paymentMethodName: paymentMethod.name,
-      isInstant: paymentMethod.isInstantPayment,
-      minEntrance: 0,
-      totalValue: 0,
-      installments: 1,
-      installmentValue: 0,
-      firstInstallmentDate: '',
-      maxInstallments: paymentMethod.maxInstallments,
-      discountPercent: 0,
-      originalValue: 0,
-      cieloRecurring: false,
-      cieloManual: false,
-      paypalCurrency: 'BRL',
-    };
-    setPaymentSimulations([...paymentSimulations, newSimulation]);
+    setPaymentSimulations([...paymentSimulations, createSimulation(paymentMethod)]);
     setShowAddPaymentMethodModal(false);
   };
 
@@ -339,22 +180,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   const handleUpdateSimulation = (id: string, field: keyof PaymentSimulation, value: string | number | boolean) => {
-    setPaymentSimulations(paymentSimulations.map(sim => {
-      if (sim.id !== id) return sim;
-      const updated = { ...sim, [field]: value };
-      // Desmarcar "Recorrente" some com o checkbox "Manual" — sem isso ficaria um
-      // cieloManual=true "fantasma" guardado, sem UI pra desmarcar, se o operador
-      // desmarcar recorrência depois de já ter marcado manual.
-      if (field === 'cieloRecurring' && value === false) {
-        updated.cieloManual = false;
-      }
-      if (field === 'totalValue' || field === 'installments') {
-        const total = field === 'totalValue' ? (value as number) : sim.totalValue;
-        const installments = field === 'installments' ? (value as number) : sim.installments;
-        updated.installmentValue = installments > 0 ? total / installments : 0;
-      }
-      return updated;
-    }));
+    setPaymentSimulations(paymentSimulations.map(sim => (sim.id === id ? applySimulationField(sim, field, value) : sim)));
     const errorKey = FIELD_TO_ERROR_KEY[field];
     if (errorKey) {
       setSimulationErrors(prev => {
@@ -430,46 +256,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       return;
     }
 
-    const items = paymentSimulations
-      .map((sim): NegotiationChargePlanItem | null => {
-        const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
-        const method = catalogPaymentMethod ? CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method] : undefined;
-        if (!method) return null;
-        // Formas marcadas como "manual" no catálogo (ou métodos sem gateway
-        // automático, como transferência bancária/outro) não chamam nenhum gateway —
-        // ainda assim viram uma Charge de verdade (gateway=MANUAL), que só é
-        // confirmada depois via comprovante validado (ver PaymentLinks.tsx).
-        const isManual = catalogPaymentMethod?.type !== 'automatico' || !GATEWAY_CAPABLE_METHODS.includes(method);
-        // Só cartão PayPal automático cobra em moeda estrangeira. O valor e a
-        // moeda enviados andam JUNTOS: ou é (valor convertido + moeda), ou é
-        // (valor em R$ + sem moeda) — nunca valor convertido cobrado como BRL.
-        const isPaypalCard = !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'PAYPAL';
-        return {
-          method,
-          totalValue: isPaypalCard ? toDisplay(sim.totalValue, sim.paypalCurrency) : sim.totalValue,
-          installments: sim.installments,
-          firstDueDate: sim.firstInstallmentDate,
-          gateway: isManual
-            ? 'MANUAL'
-            // Só faz diferença para method=CREDIT_CARD — vem do catálogo (a forma de
-            // pagamento escolhida já define o gateway), ignorado pelo backend para
-            // os demais métodos.
-            : method === 'CREDIT_CARD' ? (catalogPaymentMethod!.gateway ?? 'ASAAS') : undefined,
-          // Só faz diferença para method=CREDIT_CARD + gateway=CIELO automático — ver
-          // checkbox "Recorrente" na coluna Gateway (generatePendingCieloCharge vs.
-          // generateCieloRecurringCharge no backend).
-          recurring: !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' ? sim.cieloRecurring : undefined,
-          // Só faz diferença quando recurring=true acima — ver checkbox "Manual
-          // (comprovante)", só visível com "Recorrente" marcado.
-          manual:
-            !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'CIELO' && sim.cieloRecurring
-              ? sim.cieloManual
-              : undefined,
-          // Ausente/BRL preserva o comportamento atual.
-          currency: isPaypalCard ? sim.paypalCurrency : undefined,
-        };
-      })
-      .filter((item): item is NegotiationChargePlanItem => item !== null);
+    const items = buildChargePlanItems(paymentSimulations, allPaymentMethods, fx);
 
     // Nenhuma forma de pagamento válida gerou item de cobrança — avisa em vez de
     // navegar para uma tela de cobranças vazia sem explicação.
@@ -484,7 +271,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       // internamente e devolve 200 com o motivo em cada resultado (results[].error).
       // Sem ler isso aqui, a mensagem real do gateway se perdia: a tela só mostrava
       // um erro genérico (ou nada), e não tinha nenhum log de exceção pra procurar.
-      const results: Array<{ plan: { method: string; status: string }; error?: string }> =
+      const results: GenerateChargesResult =
         await billingService.generateNegotiationCharges(savedNegotiationId, items);
       const failed = results.filter((r) => r.plan?.status === 'FAILED');
       failed.forEach((r) => {
@@ -692,188 +479,15 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         </div>
 
         {paymentSimulations.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-body-md">
-              <thead className="bg-white border-b border-light-400">
-                <tr>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Forma de Pagamento</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Gateway</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">À vista</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Mín. Entrada (R$)</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Total (R$)</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Parcelas</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Parcela (R$)</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Primeira Parcela</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Desconto (%)</th>
-                  <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-light-400">
-                {paymentSimulations.map((sim) => {
-                  const catalogPaymentMethod = allPaymentMethods.find((pm) => pm.id === sim.paymentMethodId);
-                  const chargeMethod = catalogPaymentMethod ? CATALOG_METHOD_TO_CHARGE_METHOD[catalogPaymentMethod.method] : undefined;
-                  const isGatewayCapableRow = chargeMethod ? GATEWAY_CAPABLE_METHODS.includes(chargeMethod) : false;
-                  const rowGateway = chargeMethod === 'CREDIT_CARD' ? (catalogPaymentMethod?.gateway ?? 'ASAAS') : 'ASAAS';
-                  // Formas "automatico" no catálogo com método com gateway configurado
-                  // (PIX/boleto/cartão) geram cobrança real ao clicar em "Gerar Links de
-                  // Pagamento" (ver handleGeneratePaymentLinks). Qualquer outra combinação
-                  // ("manual", ou método sem gateway automático como transferência
-                  // bancária/outro) ainda gera uma Charge — só que manual, confirmada depois
-                  // via comprovante (ver "Gestão de Cobranças" da negociação).
-                  const isAutomatic = catalogPaymentMethod?.type === 'automatico' && isGatewayCapableRow;
-                  return (
-                  <tr key={sim.id} className="hover:bg-light-200">
-                    <td className="px-4 py-3 text-text-primary">{sim.paymentMethodName}</td>
-                    <td className="px-4 py-3">
-                      {isAutomatic ? (
-                        <div className="flex flex-col gap-1">
-                          {/* Gateway é uma propriedade da forma de pagamento escolhida (catálogo,
-                              configurado em "Formas de Pagamento") — aqui é só leitura. */}
-                          <Badge variant={GATEWAY_VARIANTS[rowGateway]} className="w-fit">
-                            {GATEWAY_LABELS[rowGateway]}
-                          </Badge>
-                          {rowGateway === 'CIELO' && (
-                            <>
-                              <label
-                                className="flex items-center gap-1 text-caption text-text-secondary cursor-pointer"
-                                title='Parcelado (padrão): uma única transação, a Cielo/bandeira divide em N vezes. Recorrente: N cobranças reais, uma por ciclo mensal, cobradas automaticamente pelo cartão tokenizado no 1º ciclo.'
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={sim.cieloRecurring}
-                                  onChange={(e) => handleUpdateSimulation(sim.id, 'cieloRecurring', e.target.checked)}
-                                />
-                                Recorrente
-                              </label>
-                              {sim.cieloRecurring && (
-                                <label
-                                  className="flex items-center gap-1 text-caption text-text-secondary cursor-pointer pl-4"
-                                  title='Recorrente automático (padrão): cartão tokenizado no 1º ciclo, cobrado sozinho todo mês pelo scheduler. Recorrente manual: mesmo cronograma mensal, mas sem link/tokenização — o cartão é cobrado pelo operador fora do sistema (ex.: maquininha própria) e cada ciclo é confirmado aqui via comprovante validado.'
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={sim.cieloManual}
-                                    onChange={(e) => handleUpdateSimulation(sim.id, 'cieloManual', e.target.checked)}
-                                  />
-                                  Manual (comprovante)
-                                </label>
-                              )}
-                            </>
-                          )}
-                          {rowGateway === 'PAYPAL' && (
-                            <select
-                              value={sim.paypalCurrency}
-                              onChange={(e) => {
-                                const cur = e.target.value as PaypalCurrency;
-                                // Sem cotação carregada não dá pra converter — mantém R$ e avisa.
-                                if (cur !== 'BRL' && !fxRates) {
-                                  toast.error('Cotação de câmbio indisponível no momento. Tente novamente em instantes.');
-                                  return;
-                                }
-                                handleUpdateSimulation(sim.id, 'paypalCurrency', cur);
-                              }}
-                              className="text-caption border border-light-400 rounded-sm px-1 py-0.5 focus:outline-none focus:border-[#0066ff]"
-                              title="Moeda da cobrança no PayPal. Os valores são convertidos automaticamente pela cotação do dia; o valor gravado da negociação permanece em R$."
-                            >
-                              {PAYPAL_CURRENCY_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>{opt.label}</option>
-                              ))}
-                            </select>
-                          )}
-                        </div>
-                      ) : (
-                        <span
-                          className="text-status-orange text-caption"
-                          title='Esta forma de pagamento não gera cobrança automática (marcada como "Manual" no catálogo, ou método sem gateway configurado) — ao clicar em "Gerar Links de Pagamento" ela cria uma cobrança manual, que precisa de comprovante enviado e validado antes de poder ser confirmada.'
-                        >
-                          Manual — confirmação via comprovante
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={sim.isInstant ? 'success' : 'default'}>
-                        {sim.isInstant ? 'SIM' : 'NÃO'}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      {/* key inclui a moeda: ao trocar, o input remonta e re-exibe
-                          o valor convertido (o componente guarda estado interno). */}
-                      <CurrencyFormattedInput
-                        key={`${sim.id}-minEntrance-${sim.paypalCurrency}`}
-                        value={toDisplay(sim.minEntrance, sim.paypalCurrency)}
-                        onChange={(value) => handleUpdateSimulation(sim.id, 'minEntrance', toBRL(value, sim.paypalCurrency))}
-                        className="w-24 px-2 py-1 border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff]"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <CurrencyFormattedInput
-                        key={`${sim.id}-totalValue-${sim.paypalCurrency}`}
-                        value={toDisplay(sim.totalValue, sim.paypalCurrency)}
-                        onChange={(value) => handleUpdateSimulation(sim.id, 'totalValue', toBRL(value, sim.paypalCurrency))}
-                        className={`w-28 px-2 py-1 border rounded-sm focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.proposedAmount ? 'border-status-red' : 'border-light-400'}`}
-                      />
-                      {simulationErrors[sim.id]?.proposedAmount && (
-                        <p className="text-caption text-status-red mt-1 w-28">{simulationErrors[sim.id].proposedAmount}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <select
-                        value={sim.installments}
-                        onChange={(e) => handleUpdateSimulation(sim.id, 'installments', parseInt(e.target.value))}
-                        className={`w-16 px-2 py-1 border rounded-sm focus:outline-none focus:border-[#0066ff] ${simulationErrors[sim.id]?.installments ? 'border-status-red' : 'border-light-400'}`}
-                      >
-                        {Array.from({ length: sim.maxInstallments }, (_, i) => i + 1).map(num => (
-                          <option key={num} value={num}>{num}x</option>
-                        ))}
-                      </select>
-                      {simulationErrors[sim.id]?.installments && (
-                        <p className="text-caption text-status-red mt-1">{simulationErrors[sim.id].installments}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-text-primary">{formatMoney(toDisplay(sim.installmentValue, sim.paypalCurrency), sim.paypalCurrency)}</td>
-                    <td className="px-4 py-3">
-                      <DatePicker
-                        value={sim.firstInstallmentDate}
-                        onChange={(date) => handleUpdateSimulation(sim.id, 'firstInstallmentDate', date)}
-                        className={simulationErrors[sim.id]?.firstInstallmentDate ? 'border-status-red' : ''}
-                      />
-                      {simulationErrors[sim.id]?.firstInstallmentDate && (
-                        <p className="text-caption text-status-red mt-1">{simulationErrors[sim.id].firstInstallmentDate}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1 items-center">
-                        <input
-                          type="number"
-                          min={0}
-                          max={HARD_DISCOUNT_CAP}
-                          step={1}
-                          value={sim.discountPercent || ''}
-                          onChange={(e) => handleUpdateSimulation(sim.id, 'discountPercent', Math.min(parseFloat(e.target.value) || 0, HARD_DISCOUNT_CAP))}
-                          className="w-16 px-2 py-1 border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff]"
-                          placeholder="0"
-                        />
-                        <button onClick={() => handleApplyDiscountToSimulation(sim.id)} className="p-1 text-brand hover:bg-brand/10 rounded-sm transition-colors">
-                          <Calculator className="w-4 h-4" />
-                        </button>
-                      </div>
-                      {sim.discountPercent > autoApprovalLimit && (
-                        <p className="text-caption text-status-orange mt-1 w-40">
-                          Acima de {autoApprovalLimit}% — exige aprovação da Líder do Setor de Cobrança
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button onClick={() => handleRemoveSimulation(sim.id)} className="text-black hover:opacity-70 transition-colors">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <PaymentSimulationsTable
+            simulations={paymentSimulations}
+            allPaymentMethods={allPaymentMethods}
+            errors={simulationErrors}
+            fx={fx}
+            onUpdate={handleUpdateSimulation}
+            onRemove={handleRemoveSimulation}
+            discount={{ autoApprovalLimit, onApply: handleApplyDiscountToSimulation }}
+          />
         ) : (
           <div className="text-center py-12 text-text-secondary">
             <p>Nenhuma forma de pagamento adicionada ainda.</p>
