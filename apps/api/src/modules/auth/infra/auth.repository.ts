@@ -37,6 +37,8 @@ export class AuthRepository {
         role: spotUser.role,
         status: spotUser.status,
         department: spotUser.department,
+        // Só entra quando a fonte informa — ver SpotUserInfo.isSectorLead.
+        ...(spotUser.isSectorLead !== undefined ? { isSectorLead: spotUser.isSectorLead } : {}),
       };
       if (existing) return this.prisma.user.update({ where: { email }, data });
       return this.prisma.user.create({ data: { email, passwordHash: '', ...data } });

@@ -47,7 +47,7 @@ export class SyncRhUsersUseCase {
 
     const locais = await this.prisma.user.findMany({
       where: { deletedAt: null },
-      select: { id: true, email: true, name: true, role: true, status: true, department: true },
+      select: { id: true, email: true, name: true, role: true, status: true, department: true, isSectorLead: true },
     });
     const porEmail = new Map(locais.map((u) => [(u.email ?? '').trim().toLowerCase(), u]));
 
@@ -69,6 +69,17 @@ export class SyncRhUsersUseCase {
         // Não cria conta para quem não tem acesso: a tabela local existe para
         // quem usa o sistema, não para espelhar o RH inteiro.
         if (!existente) continue;
+
+        // Tirar a marca de líder não é desativar: só para de rotear pedido de
+        // aprovação para quem não entra mais no sistema. Por isso acontece mesmo
+        // sem `desativarSemAcesso`. Em 01/10/2026 havia quatro gestores de
+        // outros setores, já sem acesso, ainda marcados como líderes.
+        if (existente.isSectorLead) {
+          await this.prisma.user.update({ where: { id: existente.id }, data: { isSectorLead: false } });
+          resultado.atualizados++;
+          resultado.detalhes.push({ email: colaborador.email, acao: 'atualizado', papel: existente.role, setor: existente.department });
+        }
+
         if (!opcoes.desativarSemAcesso || existente.status === 'INACTIVE') continue;
 
         await this.prisma.user.update({ where: { id: existente.id }, data: { status: 'INACTIVE' } });
@@ -77,7 +88,13 @@ export class SyncRhUsersUseCase {
         continue;
       }
 
-      const dados = { name: nome, role: acesso.role, status: acesso.status, department: setor };
+      const dados = {
+        name: nome,
+        role: acesso.role,
+        status: acesso.status,
+        department: setor,
+        isSectorLead: acesso.isSectorLead,
+      };
 
       if (!existente) {
         // `passwordHash` vazio é o mesmo que o findOrCreateBySaml grava: a
@@ -92,7 +109,8 @@ export class SyncRhUsersUseCase {
         existente.name !== dados.name ||
         existente.role !== dados.role ||
         existente.status !== dados.status ||
-        existente.department !== dados.department;
+        existente.department !== dados.department ||
+        existente.isSectorLead !== dados.isSectorLead;
 
       if (mudou) {
         await this.prisma.user.update({ where: { id: existente.id }, data: dados });

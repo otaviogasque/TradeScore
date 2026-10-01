@@ -84,7 +84,7 @@ describe('SyncRhUsersUseCase', () => {
   it('nao grava nada quando o usuario ja esta alinhado', async () => {
     const { useCase, prisma } = montar(
       [colab({ email: 'di05@tradestars.com.br', nome: 'Otavio', area: 'T&D' })],
-      [{ id: 'u5', email: 'di05@tradestars.com.br', name: 'Otavio', role: 'DEV', status: 'ACTIVE', department: 'T&D' }],
+      [{ id: 'u5', email: 'di05@tradestars.com.br', name: 'Otavio', role: 'DEV', status: 'ACTIVE', department: 'T&D', isSectorLead: false }],
     );
 
     const r = await useCase.execute();
@@ -136,5 +136,39 @@ describe('SyncRhUsersUseCase', () => {
     await expect(useCase.execute({ desativarSemAcesso: true })).rejects.toThrow(/RH/);
     expect(prisma.user.findMany).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  describe('lider do setor', () => {
+    it('marca a chefia da Cobranca como lider', async () => {
+      const { useCase, prisma } = montar(
+        [colab({ email: 'sup@empresa.test', nome: 'Alice', setor: 'Cobrança', cargo: { titulo: 'Supervisor de cobrança', nivel_hierarquico: 4 } })],
+        [{ id: 'a1', email: 'sup@empresa.test', name: 'Alice', role: 'MANAGER', status: 'ACTIVE', department: 'Cobrança', isSectorLead: false }],
+      );
+
+      await useCase.execute();
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'a1' },
+        data: expect.objectContaining({ isSectorLead: true }),
+      });
+    });
+
+    /**
+     * Em 01/10/2026 havia quatro gestores de outros setores, ja sem acesso,
+     * ainda marcados como lideres. Desmarcar nao e desativar: acontece mesmo
+     * sem a opcao de corte.
+     */
+    it('desmarca quem perdeu o acesso, mesmo sem desativar', async () => {
+      const { useCase, prisma } = montar(
+        [colab({ email: 'ger@empresa.test', area: 'Operacional', cargo: { titulo: 'Gerente Operacional', nivel_hierarquico: 2 } })],
+        [{ id: 'g1', email: 'ger@empresa.test', name: 'G', role: 'MANAGER', status: 'ACTIVE', department: 'Tribo', isSectorLead: true }],
+      );
+
+      const r = await useCase.execute({ desativarSemAcesso: false });
+
+      expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'g1' }, data: { isSectorLead: false } });
+      expect(r.desativados).toBe(0);
+      expect(prisma.user.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'INACTIVE' } }));
+    });
   });
 });
