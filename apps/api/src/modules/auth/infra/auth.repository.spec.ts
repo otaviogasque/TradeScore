@@ -32,6 +32,8 @@ describe('AuthRepository.findOrCreateBySaml', () => {
       found: true,
       user: { name: 'Fulano', role: 'MANAGER', status: 'ACTIVE', department: 'Cobrança' },
     });
+    // Sem isSectorLead na resposta (lookup legado do TradeSpot): o campo salvo
+    // nao e tocado — ver o teste abaixo para o caso do RH, que sempre informa.
 
     const result = await repository.findOrCreateBySaml('fulano@tradestars.com.br', 'Fulano');
 
@@ -94,6 +96,21 @@ describe('AuthRepository.findOrCreateBySaml', () => {
 
     expect(prisma.user.create).toHaveBeenCalledWith({
       data: { email: 'novo@tradestars.com.br', name: 'Novo', passwordHash: '', role: 'OPERATOR', status: 'INACTIVE' },
+    });
+  });
+
+  it('grava isSectorLead quando a fonte informa (RH)', async () => {
+    (userDirectory.lookup as jest.Mock).mockResolvedValue({
+      found: true,
+      user: { name: 'Simone', role: 'MANAGER', status: 'ACTIVE', department: 'Cobrança', isSectorLead: true },
+    });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 'u1', email: 'coord@empresa.test' });
+
+    await repository.findOrCreateBySaml('coord@empresa.test', 'Simone');
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { email: 'coord@empresa.test' },
+      data: expect.objectContaining({ isSectorLead: true }),
     });
   });
 });

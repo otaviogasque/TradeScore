@@ -188,6 +188,7 @@ export class RhUserLookupService {
         role: acesso.role,
         status: acesso.status,
         department: resolveDepartmentRh(colaborador),
+        isSectorLead: acesso.isSectorLead,
       },
     };
   }

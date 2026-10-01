@@ -127,6 +127,7 @@ export function resolveAcessoRh(colaborador: RhColaborador): {
   role: UserRole;
   status: 'ACTIVE' | 'INACTIVE';
   temAcesso: boolean;
+  isSectorLead: boolean;
 } {
   const role = resolveRoleRh(colaborador);
   const ativoNoRh = resolveStatusRh(colaborador.status) === 'ACTIVE';
@@ -135,6 +136,19 @@ export function resolveAcessoRh(colaborador: RhColaborador): {
     role: role ?? UserRole.OPERATOR,
     status: temAcesso ? 'ACTIVE' : 'INACTIVE',
     temAcesso,
+    // Líder do setor = cargo de chefia no RH (níveis 1 a 4), mesma régua que faz
+    // a chefia da Cobrança virar MANAGER ("os manager serão os líderes da
+    // cobrança", 21/09/2026). É quem recebe o pedido de aprovação de desconto
+    // acima do limite (ver NotificationsService.notifySectorLeads).
+    //
+    // Até 01/10/2026 este campo só era escrito pelo sync do TradeSpot, que deixou
+    // de rodar na migração para o RH: o valor ficou congelado. Na Cobrança,
+    // marcava só a coordenadora; quatro gestores de outros setores, já sem
+    // acesso, seguiam marcados como líderes.
+    //
+    // Sem acesso, nunca é líder: o campo serve para rotear trabalho a quem entra
+    // no sistema.
+    isSectorLead: temAcesso && ehChefia(colaborador.cargo),
   };
 }
 

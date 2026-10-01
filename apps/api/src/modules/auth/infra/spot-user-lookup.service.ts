@@ -9,6 +9,9 @@ export interface SpotUserInfo {
   role: UserRole;
   status: 'ACTIVE' | 'INACTIVE';
   department: string | null;
+  // Opcional porque o lookup do TradeSpot (legado) nunca preencheu: quem não
+  // informa, não sobrescreve o valor salvo. O do RH sempre informa.
+  isSectorLead?: boolean;
 }
 
 // Distingue "confirmado que não existe mais no Spot" (consulta OK, zero linhas)

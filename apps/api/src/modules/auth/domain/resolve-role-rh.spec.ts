@@ -152,10 +152,46 @@ describe('resolveRoleRh', () => {
   });
 });
 
+/**
+ * Lider do setor = cargo de chefia no RH. Ate 01/10/2026 o campo so era escrito
+ * pelo sync do TradeSpot, parado desde a migracao: o valor ficou congelado.
+ * E ele que decide quem recebe o pedido de aprovacao de desconto.
+ */
+describe('resolveAcessoRh — lider do setor', () => {
+  it.each([
+    ['Coordenador de cobranca', 3],
+    ['Supervisor de cobranca', 4],
+  ])('chefia da Cobranca (%s) e lider', (titulo, nivel) => {
+    const r = resolveAcessoRh(colaborador({ setor: 'Cobrança', cargo: { titulo, nivel_hierarquico: nivel } }));
+    expect(r).toMatchObject({ role: UserRole.MANAGER, isSectorLead: true });
+  });
+
+  it('assistente da Cobranca nao e lider', () => {
+    const r = resolveAcessoRh(colaborador({ setor: 'Cobrança', cargo: { titulo: 'Assistente de cobrança', nivel_hierarquico: 0 } }));
+    expect(r).toMatchObject({ role: UserRole.OPERATOR, isSectorLead: false });
+  });
+
+  // Gerente Operacional e chefia no RH, mas nao entra no TradeScore: rotear
+  // pedido de aprovacao para ele seria mandar trabalho a quem nao acessa.
+  it('chefia SEM acesso nunca e lider', () => {
+    const r = resolveAcessoRh(
+      colaborador({ area: 'Operacional', cargo: { titulo: 'Gerente Operacional', nivel_hierarquico: 2 } }),
+    );
+    expect(r).toMatchObject({ temAcesso: false, isSectorLead: false });
+  });
+
+  it('chefia desligada no RH nao e lider', () => {
+    const r = resolveAcessoRh(
+      colaborador({ setor: 'Cobrança', status: 'desligado', cargo: { titulo: 'Coordenador de cobrança', nivel_hierarquico: 3 } }),
+    );
+    expect(r.isSectorLead).toBe(false);
+  });
+});
+
 describe('resolveAcessoRh', () => {
   it('quem tem papel e esta ativo no RH entra', () => {
     const r = resolveAcessoRh(colaborador({ area: 'T&D' }));
-    expect(r).toEqual({ role: UserRole.DEV, status: 'ACTIVE', temAcesso: true });
+    expect(r).toEqual({ role: UserRole.DEV, status: 'ACTIVE', temAcesso: true, isSectorLead: false });
   });
 
   it('quem esta fora dos grupos vira INACTIVE', () => {
