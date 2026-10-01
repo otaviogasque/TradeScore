@@ -12,7 +12,7 @@ import { UserRole } from '@prisma/client';
  * Medido em 21/09/2026 sobre os 137 colaboradores:
  *   área "T&D"                          → 12 pessoas, todas desenvolvimento
  *   setor "Cobrança" com cargo de chefia → 2 (Coordenador e Supervisor)
- *   nenhum registro com status != 'ativo'
+ *   todos com status 'ativo' (em 01/10/2026: os 138, ainda todos 'ativo')
  */
 
 /** Área que concentra o time de tecnologia — antigo setor TEI. */
@@ -102,12 +102,23 @@ export function resolveRoleRh(colaborador: RhColaborador): UserRole | null {
 }
 
 /**
- * O RH tem `status` textual e as colunas de desligamento. Só 'ativo' libera
- * acesso: qualquer outro valor (ou ausência) desativa o espelho local, que é o
- * comportamento que se espera de um desligamento refletir no sistema.
+ * Só o desligamento bloqueia. Decisão do RH de 01/10/2026: quem está em
+ * onboarding já usa os sistemas do setor — e precisa do TradeScore justamente
+ * para terminar a integração. É o mesmo critério do TradeSync.
+ *
+ * Até essa data a regra era o inverso, "só 'ativo' libera", e barrava
+ * `em_onboarding`. Pela regra nova também passam férias, afastamento e licença:
+ * o que tira o acesso é o desligamento, não a ausência temporária.
+ *
+ * Uma exceção, de propósito: status vazio ou ausente BLOQUEIA. Registro sem
+ * status é defeito de cadastro, e não dá para afirmar que a pessoa não está
+ * desligada — numa regra de acesso, a dúvida fecha a porta. Medido em
+ * 01/10/2026: nenhum dos 138 colaboradores estava nessa situação.
  */
 export function resolveStatusRh(status: string | null): 'ACTIVE' | 'INACTIVE' {
-  return (status ?? '').trim().toLowerCase() === 'ativo' ? 'ACTIVE' : 'INACTIVE';
+  const valor = (status ?? '').trim().toLowerCase();
+  if (!valor) return 'INACTIVE';
+  return valor === 'desligado' ? 'INACTIVE' : 'ACTIVE';
 }
 
 /**

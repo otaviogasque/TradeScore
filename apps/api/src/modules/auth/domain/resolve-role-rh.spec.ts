@@ -241,13 +241,50 @@ describe('ehChefia', () => {
   });
 });
 
+/**
+ * Decisao do RH de 01/10/2026: so o desligamento bloqueia. Ate entao a regra
+ * era "so 'ativo' libera", e barrava quem estava em onboarding — justamente
+ * quem precisa do TradeScore para terminar a integracao.
+ */
 describe('resolveStatusRh', () => {
-  it.each(['ativo', 'Ativo', ' ATIVO '])('%s -> ACTIVE', (s) => {
-    expect(resolveStatusRh(s)).toBe('ACTIVE');
+  it.each(['ativo', 'Ativo', ' ATIVO ', 'em_onboarding', 'ferias', 'férias', 'afastado', 'licenca', 'licença'])(
+    '%s -> ACTIVE',
+    (s) => {
+      expect(resolveStatusRh(s)).toBe('ACTIVE');
+    },
+  );
+
+  it.each(['desligado', 'Desligado', ' DESLIGADO '])('%s -> INACTIVE', (s) => {
+    expect(resolveStatusRh(s)).toBe('INACTIVE');
   });
 
-  it.each(['inativo', 'desligado', 'afastado', '', null])('%s -> INACTIVE', (s) => {
+  // Registro sem status: nao da para afirmar que a pessoa nao esta desligada.
+  it.each(['', '   ', null, undefined])('status vazio (%p) -> INACTIVE', (s) => {
     expect(resolveStatusRh(s as any)).toBe('INACTIVE');
+  });
+});
+
+describe('resolveAcessoRh — onboarding', () => {
+  it('quem esta em onboarding na Cobranca entra como operador', () => {
+    const r = resolveAcessoRh(
+      colaborador({ setor: 'Cobrança', status: 'em_onboarding', cargo: { titulo: 'Assistente de cobrança', nivel_hierarquico: 0 } }),
+    );
+    expect(r).toMatchObject({ temAcesso: true, status: 'ACTIVE', role: UserRole.OPERATOR });
+  });
+
+  it('quem esta em onboarding no T&D entra como DEV', () => {
+    const r = resolveAcessoRh(colaborador({ area: 'T&D', status: 'em_onboarding' }));
+    expect(r).toMatchObject({ temAcesso: true, role: UserRole.DEV });
+  });
+
+  // O status libera, mas nao concede papel: fora dos grupos continua sem acesso.
+  it('onboarding fora dos grupos com acesso continua sem acesso', () => {
+    const r = resolveAcessoRh(colaborador({ area: 'Vendas', status: 'em_onboarding' }));
+    expect(r.temAcesso).toBe(false);
+  });
+
+  it('desligado no T&D perde o acesso', () => {
+    expect(resolveAcessoRh(colaborador({ area: 'T&D', status: 'desligado' })).temAcesso).toBe(false);
   });
 });
 
