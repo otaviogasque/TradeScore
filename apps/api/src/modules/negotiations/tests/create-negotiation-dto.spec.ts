@@ -29,24 +29,11 @@ describe('CreateNegotiationDto — validação de campos', () => {
     expect(hasError(errors, 'status')).toBe(false);
   });
 
-  it('aceita status em_andamento', async () => {
-    const errors = await errorsFor({ status: 'em_andamento' });
-    expect(hasError(errors, 'status')).toBe(false);
-  });
-
-  it('aceita status acordado', async () => {
-    const errors = await errorsFor({ status: 'acordado' });
-    expect(hasError(errors, 'status')).toBe(false);
-  });
-
-  it('aceita status cancelado', async () => {
-    const errors = await errorsFor({ status: 'cancelado' });
-    expect(hasError(errors, 'status')).toBe(false);
-  });
-
-  it('aceita status concluido', async () => {
-    const errors = await errorsFor({ status: 'concluido' });
-    expect(hasError(errors, 'status')).toBe(false);
+  // VULN-007 (02/10/2026): só `pendente`. Os outros quatro eram aceitos e
+  // `concluido` encerrava a dívida sem cobrança nem pagamento.
+  it.each(['em_andamento', 'acordado', 'cancelado', 'concluido'])('rejeita status %s na criação', async (status) => {
+    const errors = await errorsFor({ status });
+    expect(hasError(errors, 'status')).toBe(true);
   });
 
   it('rejeita status com valor arbitrário', async () => {

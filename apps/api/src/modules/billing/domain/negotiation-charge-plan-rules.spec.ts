@@ -31,11 +31,44 @@ describe('assertChargesMatchProposedAmount', () => {
     );
   });
 
-  // Limitação registrada: o valor já vem convertido pela cotação da tela.
-  it('nao verifica quando ha item em moeda estrangeira', () => {
-    expect(() =>
-      assertChargesMatchProposedAmount('1498.00', [{ totalValue: 270, currency: 'USD' }]),
-    ).not.toThrow();
+  // VULN-006: antes estes itens eram pulados. Agora entram convertidos.
+  describe('moeda estrangeira', () => {
+    const taxas = { BRL: 1, USD: 0.2 }; // R$ 1 = US$ 0,20
+
+    it('converte para reais e confere: US$ 200 = R$ 1.000', () => {
+      expect(() => assertChargesMatchProposedAmount('1000.00', [{ totalValue: 200, currency: 'USD' }], taxas)).not.toThrow();
+    });
+
+    it('soma BRL + USD', () => {
+      expect(() =>
+        assertChargesMatchProposedAmount('1000.00', [{ totalValue: 500 }, { totalValue: 100, currency: 'USD' }], taxas),
+      ).not.toThrow();
+    });
+
+    it('recusa valor muito abaixo, que antes passava (US$ 20 sobre R$ 1.000)', () => {
+      expect(() => assertChargesMatchProposedAmount('1000.00', [{ totalValue: 20, currency: 'USD' }], taxas)).toThrow(/precisa ser igual/);
+    });
+
+    it('aceita até 2% de diferença de cotação, e não mais', () => {
+      expect(() => assertChargesMatchProposedAmount('1000.00', [{ totalValue: 196.2, currency: 'USD' }], taxas)).not.toThrow();
+      expect(() => assertChargesMatchProposedAmount('1000.00', [{ totalValue: 190, currency: 'USD' }], taxas)).toThrow();
+    });
+
+    it('a folga vale só sobre a parte estrangeira, não sobre a parte em reais', () => {
+      // R$ 980 em PIX + US$ 2 (R$ 10) = R$ 990: faltam R$ 10, e a folga é 2% dos
+      // R$ 10 em dólar (R$ 0,20) — não 2% dos R$ 1.000 (R$ 20), que deixaria passar.
+      expect(() =>
+        assertChargesMatchProposedAmount('1000.00', [{ totalValue: 980 }, { totalValue: 2, currency: 'USD' }], taxas),
+      ).toThrow();
+    });
+
+    it.each([[null], [{ BRL: 1 }], [{ USD: 0 }]])('sem cotação utilizável (%p), recusa', (r) => {
+      expect(() => assertChargesMatchProposedAmount('1000.00', [{ totalValue: 200, currency: 'USD' }], r as any)).toThrow(/cotação/);
+    });
+  });
+
+  it('valor proposto ausente: recusa (não dá para conferir)', () => {
+    expect(() => assertChargesMatchProposedAmount(null, [{ totalValue: 10 }])).toThrow(/sem valor proposto/);
   });
 
   it('BRL explicito continua verificado', () => {

@@ -13,6 +13,7 @@ import { CreatePaypalOrderChargeUseCase } from './create-paypal-order-charge.use
 import { CreatePaypalSubscriptionChargeUseCase } from './create-paypal-subscription-charge.use-case';
 import { PaymentGatewayAdapter } from '../domain/payment-gateway.adapter';
 import { AsaasTransientError } from '../../../infra/asaas/asaas-errors';
+import { FxRatesAdapter } from '../infra/fx-rates.adapter';
 
 describe('GenerateNegotiationChargesUseCase', () => {
   let negotiationsRepository: Partial<NegotiationsRepository>;
@@ -27,6 +28,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   let createPaypalOrderChargeUseCase: Partial<CreatePaypalOrderChargeUseCase>;
   let createPaypalSubscriptionChargeUseCase: Partial<CreatePaypalSubscriptionChargeUseCase>;
   let gateway: Partial<PaymentGatewayAdapter>;
+  let fxRates: { getRates: jest.Mock };
   let useCase: GenerateNegotiationChargesUseCase;
 
   const negotiation = {
@@ -79,6 +81,8 @@ describe('GenerateNegotiationChargesUseCase', () => {
       createBoletoInstallmentCharges: jest.fn(),
       createCardInstallmentCharges: jest.fn(),
     };
+    // 1 BRL = 0,20 USD: R$ 1.000 = US$ 200.
+    fxRates = { getRates: jest.fn().mockResolvedValue({ BRL: 1, USD: 0.2, EUR: 0.18, GBP: 0.15 }) };
 
     useCase = new GenerateNegotiationChargesUseCase(
       negotiationsRepository as NegotiationsRepository,
@@ -93,6 +97,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
       createPaypalOrderChargeUseCase as CreatePaypalOrderChargeUseCase,
       createPaypalSubscriptionChargeUseCase as CreatePaypalSubscriptionChargeUseCase,
       gateway as PaymentGatewayAdapter,
+      fxRates as unknown as FxRatesAdapter,
     );
   });
 
@@ -100,7 +105,9 @@ describe('GenerateNegotiationChargesUseCase', () => {
   // Os testes de roteamento por gateway não são sobre isso, então a negociação
   // devolvida já vem com o valor que fecha com o pedido.
   const gerar = (items: any[]) => {
-    const proposedAmount = items.reduce((soma, i) => soma + i.totalValue, 0);
+    // Item em moeda estrangeira entra convertido pela cotação do mock (USD 0,20).
+    const taxas: Record<string, number> = { USD: 0.2, EUR: 0.18, GBP: 0.15 };
+    const proposedAmount = items.reduce((soma, i) => soma + (i.currency && i.currency !== 'BRL' ? i.totalValue / taxas[i.currency] : i.totalValue), 0);
     (negotiationsRepository.findById as jest.Mock).mockResolvedValue({ ...negotiation, proposedAmount });
     return useCase.execute('neg-1', items);
   };
@@ -147,6 +154,47 @@ describe('GenerateNegotiationChargesUseCase', () => {
       (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([{ status: 'GENERATED' }]);
       await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/já tem cobranças geradas/);
       nenhumGatewayChamado();
+    });
+
+    // VULN-006: a soma pulava itens em moeda estrangeira. Um cartão PayPal em
+    // dólar cobrava qualquer valor numa negociação de R$ 1.000.
+    describe('cartão PayPal em moeda estrangeira (VULN-006)', () => {
+      const paypalUsd = (totalValue: number) => ({
+        method: 'CREDIT_CARD' as const, totalValue, installments: 1, firstDueDate: '2026-10-10',
+        gateway: 'PAYPAL' as const, currency: 'USD' as const,
+      });
+
+      it('US$ 20 numa negociação de R$ 1.000 (90% de desconto) é recusado', async () => {
+        comNegociacao({ proposedAmount: '1000.00' });
+        await expect(useCase.execute('neg-1', [paypalUsd(20)])).rejects.toThrow(/precisa ser igual/);
+        nenhumGatewayChamado();
+        expect(createPaypalOrderChargeUseCase.execute).not.toHaveBeenCalled();
+      });
+
+      it('US$ 200 (= R$ 1.000 na cotação do dia) passa', async () => {
+        comNegociacao({ proposedAmount: '1000.00' });
+        await useCase.execute('neg-1', [paypalUsd(200)]);
+        expect(createPaypalOrderChargeUseCase.execute).toHaveBeenCalled();
+      });
+
+      it('cotação de outra hora (até 2% de diferença) passa', async () => {
+        comNegociacao({ proposedAmount: '1000.00' });
+        await useCase.execute('neg-1', [paypalUsd(197)]); // R$ 985 na cotação do servidor
+        expect(createPaypalOrderChargeUseCase.execute).toHaveBeenCalled();
+      });
+
+      it('sem cotação disponível, recusa em vez de liberar', async () => {
+        comNegociacao({ proposedAmount: '1000.00' });
+        fxRates.getRates.mockResolvedValue(null);
+        await expect(useCase.execute('neg-1', [paypalUsd(200)])).rejects.toThrow(/cotação/);
+        nenhumGatewayChamado();
+      });
+
+      it('pedido só em reais não busca cotação', async () => {
+        comNegociacao({});
+        await useCase.execute('neg-1', [pix]);
+        expect(fxRates.getRates).not.toHaveBeenCalled();
+      });
     });
 
     it('plano anterior FAILED ou SKIPPED não bloqueia — é a nova tentativa', async () => {

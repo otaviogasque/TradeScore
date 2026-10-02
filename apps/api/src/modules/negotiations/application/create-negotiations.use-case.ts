@@ -8,7 +8,7 @@ import { NotificationsService } from '../../notifications/application/notificati
 import { CampaignsRepository } from '../../campaigns/infra/campaigns.repository';
 import { isCampaignApplicable } from '../../campaigns/domain/campaign-rules';
 import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
-import { NEGOTIATION_STATUS_TO_PRISMA, toNegotiationResponse } from '../domain/negotiations.entity';
+import { toNegotiationResponse } from '../domain/negotiations.entity';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
 import { calculateDiscount, validateInstallments, validateProposedAmount } from '../domain/negotiation-rules';
 import { resolveMaxDiscountPercent } from '../domain/discount-approval-config';
@@ -89,7 +89,11 @@ export class CreateNegotiationsUseCase {
       throw new BadRequestException(validationErrors.join('; '));
     }
 
-    const { discountPercent } = calculateDiscount(originalAmount, dto.proposedAmount);
+    // Desconto gravado = o calculado aqui, nunca o enviado (VULN-006). O cliente
+    // mandava `discountPercent: 90` com o valor cheio: a aprovação, que já usava
+    // este cálculo, não disparava, mas a negociação ficava registrada com 90% —
+    // relatório, BigQuery e quem lesse o registro viam um desconto que não existiu.
+    const { discountPercent, discountAmount } = calculateDiscount(originalAmount, dto.proposedAmount);
 
     // Campanha com condição especial: quando informada e válida (dentro do
     // período, ativa), seu teto substitui o global de Settings — uma campanha
@@ -113,10 +117,11 @@ export class CreateNegotiationsUseCase {
       {
         customerId: dto.customerId,
         createdById,
-        status: dto.status ? (NEGOTIATION_STATUS_TO_PRISMA[dto.status] as any) : undefined,
+        // Nunca o que o cliente mandou (VULN-007 — ver CreateNegotiationDto.status).
+        status: 'PENDING',
         proposedAmount: dto.proposedAmount,
-        discountAmount: dto.discountAmount,
-        discountPercent: dto.discountPercent,
+        discountAmount,
+        discountPercent,
         plannedInstallments,
         notes: dto.notes,
         discountApprovalStatus: needsApproval ? 'PENDING' : undefined,

@@ -25,13 +25,20 @@ describe('PaymentsController — gates de autorização', () => {
     expect(roles).toEqual(['ADMIN', 'DEV', 'MANAGER']);
   });
 
-  // Listagem e criação continuam abertas a qualquer papel autenticado de
-  // propósito — o escopo do operador é aplicado no handler (createdById) e no
-  // use case, não por papel.
-  it('GET /payments e POST /payments não declaram gate de papel nem de permissão', () => {
-    for (const handler of [PaymentsController.prototype.list, PaymentsController.prototype.create]) {
-      expect(Reflect.getMetadata(ROLES_KEY, handler)).toBeUndefined();
-      expect(Reflect.getMetadata(PERMISSION_KEY, handler)).toBeUndefined();
-    }
+  // VULN-006: emissão direta com valor livre saiu do alcance do operador.
+  it('POST /payments/generate-link exige ADMIN ou DEV', () => {
+    expect(Reflect.getMetadata(ROLES_KEY, PaymentsController.prototype.generateLink)).toEqual(['ADMIN', 'DEV']);
+  });
+
+  // A listagem segue aberta: o escopo do operador é aplicado no handler (createdById).
+  it('GET /payments não declara gate de papel nem de permissão', () => {
+    expect(Reflect.getMetadata(ROLES_KEY, PaymentsController.prototype.list)).toBeUndefined();
+    expect(Reflect.getMetadata(PERMISSION_KEY, PaymentsController.prototype.list)).toBeUndefined();
+  });
+
+  // Antes: "criação continua aberta... o escopo é aplicado no use case". Não era —
+  // o use case gravava link com valor, URL e status livres em qualquer negociação.
+  it('POST /payments cru não existe mais', () => {
+    expect((PaymentsController.prototype as any).create).toBeUndefined();
   });
 });

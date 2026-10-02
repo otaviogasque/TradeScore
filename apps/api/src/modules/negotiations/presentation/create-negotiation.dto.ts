@@ -5,9 +5,15 @@ export class CreateNegotiationDto {
   @IsUUID()
   customerId: string;
 
+  // Toda negociação nasce `pendente` — o servidor grava PENDING sem ler este
+  // campo. Até 02/10/2026 ele aceitava os cinco status, e `concluido` na criação
+  // encerrava a dívida sem cobrança nem pagamento (VULN-007). O campo continua
+  // existindo só para o front antigo, que manda `pendente`, não levar 400 durante
+  // o deploy: com forbidNonWhitelisted, remover a propriedade quebraria a criação.
+  // Qualquer outro valor é recusado.
   @IsOptional()
   @IsString()
-  @IsIn(['pendente', 'em_andamento', 'acordado', 'cancelado', 'concluido'])
+  @IsIn(['pendente'], { message: 'Negociação sempre começa como pendente; o status muda pelo pagamento, pela aprovação manual ou pelo encerramento' })
   status?: string;
 
   // Parcelas (Installment) que esta negociação está cobrindo — originalAmount é
@@ -22,6 +28,9 @@ export class CreateNegotiationDto {
   @Min(0)
   proposedAmount: number;
 
+  // discountAmount e discountPercent: aceitos só para o front atual não levar
+  // 400 (forbidNonWhitelisted), e IGNORADOS — o servidor calcula os dois a
+  // partir das parcelas e do valor proposto (VULN-006).
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
