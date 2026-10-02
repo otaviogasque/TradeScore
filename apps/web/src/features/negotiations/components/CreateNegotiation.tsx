@@ -77,9 +77,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {});
     campaignsService.list(true).then(setCampaigns).catch(() => {});
     if (!isAdmin) {
-      settingsService.getAll().then((settings: Record<string, string>) => {
-        const configured = parseFloat(settings['max_discount_percent']);
-        if (!isNaN(configured) && configured >= 0) setAutoApprovalLimit(configured);
+      // Só o teto, não as configurações inteiras: o operador não tem acesso a
+      // GET /settings (VULN-008). O servidor já devolve o valor resolvido.
+      settingsService.getDiscountLimit().then(({ maxDiscountPercent }) => {
+        if (Number.isFinite(maxDiscountPercent) && maxDiscountPercent >= 0) setAutoApprovalLimit(maxDiscountPercent);
       }).catch(() => {});
     }
   }, [customer.id]);
@@ -216,7 +217,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         proposedAmount: totalNegociado,
         discountPercent: percentualParaSalvar,
         discountAmount: descontoParaSalvar,
-        status: 'pendente',
+        // Sem `status`: toda negociação nasce pendente no servidor (VULN-007).
         plannedInstallments: paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0),
         campaignId: selectedCampaignId || undefined,
       });

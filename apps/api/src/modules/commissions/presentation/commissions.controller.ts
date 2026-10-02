@@ -29,14 +29,19 @@ export class CommissionsController {
     return this.getCommissionsUseCase.execute(startDate, endDate, effectiveUserId);
   }
 
+  // Percentual de comissão por forma de pagamento: estrutura de remuneração, para
+  // quem a define. A tela só mostra as regras a gestor/admin/dev, mas a API
+  // respondia a qualquer autenticado (VULN-008, 02/10/2026).
   @Get('rules')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   listRules() {
     return this.listRulesUseCase.execute();
   }
 
   // Formas de pagamento existentes nos titulos — alimenta o select do cadastro de
-  // regra. Sem @Roles: e lista de apoio, quem ve comissoes precisa dela.
+  // regra, e só ele: quem não cadastra regra não precisa da lista.
   @Get('rules/payment-methods')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
   listPaymentMethods() {
     return this.listPaymentMethodsUseCase.execute();
   }
