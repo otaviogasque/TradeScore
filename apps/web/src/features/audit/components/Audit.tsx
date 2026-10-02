@@ -79,6 +79,50 @@ function formatDateTime(date: string): string {
     }).format(new Date(date));
 }
 
+// "Chrome 141 · Windows" a partir do User-Agent — o valor cru fica no `title`.
+// Aproximado de propósito: serve para bater o olho e ver que dois registros da
+// mesma sessão vieram de navegadores diferentes, não para identificar versão exata.
+function shortUserAgent(ua: string): string {
+    const navegador =
+        ua.match(/Edg\/(\d+)/) ? `Edge ${ua.match(/Edg\/(\d+)/)![1]}`
+        : ua.match(/OPR\/(\d+)/) ? `Opera ${ua.match(/OPR\/(\d+)/)![1]}`
+        : ua.match(/Firefox\/(\d+)/) ? `Firefox ${ua.match(/Firefox\/(\d+)/)![1]}`
+        : ua.match(/Chrome\/(\d+)/) ? `Chrome ${ua.match(/Chrome\/(\d+)/)![1]}`
+        : ua.match(/Version\/(\d+).*Safari/) ? `Safari ${ua.match(/Version\/(\d+)/)![1]}`
+        : ua.split(/[\s/]/)[0] || 'Desconhecido';
+    const sistema =
+        /Windows/.test(ua) ? 'Windows'
+        : /Android/.test(ua) ? 'Android'
+        : /iPhone|iPad/.test(ua) ? 'iOS'
+        : /Mac OS X/.test(ua) ? 'macOS'
+        : /Linux/.test(ua) ? 'Linux'
+        : '';
+    return sistema ? `${navegador} · ${sistema}` : navegador;
+}
+
+/**
+ * IP, navegador e sessão de quem agiu (VULN-005). O token de acesso vale para
+ * quem o tiver, então a autoria de uma ação se contesta pela evidência: a mesma
+ * sessão aparecendo em dois navegadores é sinal de token copiado.
+ */
+function AuditOrigin({ log }: { log: ActivityLog }) {
+    const partes: { texto: string; titulo: string }[] = [];
+    if (log.ipAddress && log.ipAddress !== 'unknown') partes.push({ texto: log.ipAddress, titulo: 'IP' });
+    if (log.userAgent) partes.push({ texto: shortUserAgent(log.userAgent), titulo: log.userAgent });
+    if (log.sessionId) partes.push({ texto: `sessão ${log.sessionId.slice(0, 8)}`, titulo: `Sessão ${log.sessionId}` });
+    if (partes.length === 0) return null;
+    return (
+        <p className="text-caption text-text-secondary truncate">
+            {partes.map((p, i) => (
+                <span key={i} title={p.titulo}>
+                    {i > 0 && ' · '}
+                    {p.texto}
+                </span>
+            ))}
+        </p>
+    );
+}
+
 const ITEMS_PER_PAGE = 25;
 
 // Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas (cabeçalho e
@@ -351,7 +395,10 @@ export function Audit({ currentUser }: AuditProps) {
                                                 <div className="w-7 h-7 rounded-full bg-brand text-white flex items-center justify-center text-caption flex-shrink-0">
                                                     {(log.userName ?? '?').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
                                                 </div>
-                                                <span className="text-body-md text-text-primary">{log.userName ?? '—'}</span>
+                                                <div className="min-w-0">
+                                                    <span className="text-body-md text-text-primary">{log.userName ?? '—'}</span>
+                                                    <AuditOrigin log={log} />
+                                                </div>
                                             </div>
                                         </td>
                                         <td className="p-4">

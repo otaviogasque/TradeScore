@@ -6,7 +6,6 @@ import { AuditInterceptor } from './shared/interceptors/audit.interceptor';
 import { LoggingInterceptor } from './shared/interceptors/logging.interceptor';
 import { TimeoutInterceptor } from './shared/interceptors/timeout.interceptor';
 import { JwtAuthGuard } from './shared/guards/jwt-auth.guard';
-import { SessionCookieMiddleware } from './shared/middlewares/session-cookie.middleware';
 import { CsrfMiddleware } from './shared/middlewares/csrf.middleware';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { BigQueryModule } from './infra/bigquery/bigquery.module';
@@ -81,6 +80,5 @@ import { GlobalExceptionFilter } from './shared/filters/global-exception.filter'
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(CsrfMiddleware).forRoutes('*');
-    consumer.apply(SessionCookieMiddleware).forRoutes('*');
   }
 }

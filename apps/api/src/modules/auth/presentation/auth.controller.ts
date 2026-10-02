@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Logger,
   Post,
   Req,
   Res,
@@ -21,9 +22,12 @@ import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { SamlConfigGuard } from '../infra/saml-config.guard';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { Public } from '../../../shared/decorators/public.decorator';
+import { clientIp, clientUserAgent } from '../../../shared/utils/request-context';
 
 const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const ACCESS_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+// 30 min e não mais 2h (VULN-001): é a janela em que um access token capturado
+// funciona se a revogação falhar. O front renova sozinho no 401 (lib/api/client.ts).
+const ACCESS_MAX_AGE_MS = 30 * 60 * 1000;
 const REFRESH_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function cookieOpts(isProduction: boolean) {
@@ -37,6 +41,8 @@ function cookieOpts(isProduction: boolean) {
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly logoutUseCase: LogoutUseCase,
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
@@ -53,12 +59,16 @@ export class AuthController {
     res.clearCookie('refresh_token', opts);
     res.clearCookie('session', opts);
 
-    const token =
-      req.headers?.authorization?.split(' ')[1] ?? req.cookies?.access_token;
-    const userId = req.user?.id;
-    if (userId) {
-      await this.logoutUseCase.execute(userId, token).catch(() => {});
-    }
+    // Os cookies saem de qualquer jeito; a revogação no servidor não pode
+    // impedir o navegador de sair (ver LogoutUseCase).
+    await this.logoutUseCase
+      .execute({
+        accessToken: req.headers?.authorization?.split(' ')[1] ?? req.cookies?.access_token,
+        refreshToken: req.cookies?.refresh_token ?? req.body?.refreshToken,
+      })
+      // Falhar aqui deixa a sessão viva no servidor com o navegador já deslogado
+      // — tem de aparecer no log, não sumir.
+      .catch((err) => this.logger.error(`Logout não revogou a sessão no servidor: ${err?.message ?? err}`));
   }
 
   @Public()
@@ -94,6 +104,7 @@ export class AuthController {
   @Post('session-login')
   async sessionLogin(
     @Body() body: { idToken: string },
+    @Req() req: any,
     @Res({ passthrough: true }) res: Response,
   ) {
     const apiKey = process.env.FIREBASE_API_KEY?.trim();
@@ -119,10 +130,13 @@ export class AuthController {
       throw new UnauthorizedException('Email não encontrado no token Firebase');
     }
 
-    const tokens = await this.samlAuthUseCase.execute({
-      email: firebaseUser.email,
-      displayName: firebaseUser.displayName ?? firebaseUser.email,
-    });
+    const tokens = await this.samlAuthUseCase.execute(
+      {
+        email: firebaseUser.email,
+        displayName: firebaseUser.displayName ?? firebaseUser.email,
+      },
+      { ipAddress: clientIp(req), userAgent: clientUserAgent(req) },
+    );
     const opts = cookieOpts(process.env.NODE_ENV === 'production');
     res.cookie('access_token', tokens.accessToken, { ...opts, maxAge: ACCESS_MAX_AGE_MS });
     res.cookie('refresh_token', tokens.refreshToken, { ...opts, maxAge: REFRESH_MAX_AGE_MS });
@@ -147,7 +161,10 @@ export class AuthController {
   @Post('saml/callback')
   @UseGuards(SamlConfigGuard, AuthGuard('saml'))
   async samlCallback(@Req() req: any, @Res() res: any) {
-    const tokens = await this.samlAuthUseCase.execute(req.user);
+    const tokens = await this.samlAuthUseCase.execute(req.user, {
+      ipAddress: clientIp(req),
+      userAgent: clientUserAgent(req),
+    });
     const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:3000')
       .split(',')[0]
       .trim();

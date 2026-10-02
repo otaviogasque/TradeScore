@@ -44,5 +44,10 @@ export interface ActivityLog {
     module: string;
     entityId?: string;
     details?: string;
+    // De onde a ação veio (VULN-005). userAgent e sessionId só existem em
+    // registros a partir de 02/10/2026.
+    ipAddress?: string | null;
+    userAgent?: string | null;
+    sessionId?: string | null;
     createdAt: string;
 }

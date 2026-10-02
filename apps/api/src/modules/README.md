@@ -83,7 +83,7 @@ Código transversal que não pertence a nenhum módulo específico:
 shared/
 ├── shared.module.ts
 ├── decorators/         ← @CurrentUser, @Public, @Roles
-├── guards/             ← JwtAuthGuard, RolesGuard, TokenDenylistService
+├── guards/             ← JwtAuthGuard, RolesGuard
 ├── interceptors/       ← AuditInterceptor, LoggingInterceptor
 ├── exceptions/         ← AppExceptions (erros de domínio padronizados)
 └── pipes/              ← ParseOptionalUuidPipe

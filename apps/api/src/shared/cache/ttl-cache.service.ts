@@ -5,8 +5,8 @@ interface CacheEntry {
   expiresAt: number;
 }
 
-// In-memory store: não persiste entre reinicializações nem escala horizontal
-// (mesma limitação do TokenDenylistService). Serve pra evitar recalcular, a
+// In-memory store: não persiste entre reinicializações nem escala horizontal.
+// Serve pra evitar recalcular, a
 // cada carregamento de tela, consultas pesadas (ex.: dashboard/customers "all")
 // que agregam dezenas de milhares de linhas — aceita alguns segundos de
 // desatualização (TTL curto) em troca de não repetir a consulta a cada request.
