@@ -1,5 +1,7 @@
-import { PaypalWebhooksAdapter } from './paypal-webhooks.adapter';
+import { ServiceUnavailableException } from '@nestjs/common';
+import { PaypalWebhooksAdapter, hasPlausiblePaypalHeaders } from './paypal-webhooks.adapter';
 import { PaypalHttpClient } from '../../../infra/paypal/paypal-http.client';
+import { PaypalPermanentError, PaypalTransientError } from '../../../infra/paypal/paypal-errors';
 
 describe('PaypalWebhooksAdapter', () => {
   let http: { request: jest.Mock };
@@ -24,11 +26,6 @@ describe('PaypalWebhooksAdapter', () => {
     delete process.env.PAYPAL_WEBHOOK_ID_SANDBOX;
   });
 
-  it('lança erro se PAYPAL_WEBHOOK_ID_SANDBOX não estiver configurado', async () => {
-    delete process.env.PAYPAL_WEBHOOK_ID_SANDBOX;
-    await expect(adapter.verifySignature(headers, event)).rejects.toThrow('PAYPAL_WEBHOOK_ID_SANDBOX');
-  });
-
   it('retorna true quando o PayPal confirma a assinatura', async () => {
     http.request.mockResolvedValue({ verification_status: 'SUCCESS' });
 
@@ -48,9 +45,78 @@ describe('PaypalWebhooksAdapter', () => {
 
   it('retorna false quando o PayPal rejeita a assinatura', async () => {
     http.request.mockResolvedValue({ verification_status: 'FAILURE' });
+    expect(await adapter.verifySignature(headers, event)).toBe(false);
+  });
 
-    const result = await adapter.verifySignature(headers, event);
+  describe('VULN-004 — POST sem os headers de assinatura', () => {
+    it('sem nenhum header: false, sem chamar o PayPal', async () => {
+      expect(await adapter.verifySignature({}, event)).toBe(false);
+      expect(http.request).not.toHaveBeenCalled();
+    });
 
-    expect(result).toBe(false);
+    it.each(['transmissionId', 'transmissionTime', 'certUrl', 'authAlgo', 'transmissionSig'] as const)(
+      'faltando só %s: false, sem chamar o PayPal',
+      async (campo) => {
+        expect(await adapter.verifySignature({ ...headers, [campo]: undefined }, event)).toBe(false);
+        expect(await adapter.verifySignature({ ...headers, [campo]: '   ' }, event)).toBe(false);
+        expect(http.request).not.toHaveBeenCalled();
+      },
+    );
+
+    // Recusar cedo não depende de config: sem headers é 401 mesmo sem PayPal configurado.
+    it('sem headers e sem PAYPAL_WEBHOOK_ID_SANDBOX: ainda false (não 500/503)', async () => {
+      delete process.env.PAYPAL_WEBHOOK_ID_SANDBOX;
+      expect(await adapter.verifySignature({}, event)).toBe(false);
+    });
+  });
+
+  describe('cert_url', () => {
+    it.each([
+      'https://api.paypal.com/v1/notifications/certs/CERT-1',
+      'https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1',
+    ])('aceita %s', (certUrl) => {
+      expect(hasPlausiblePaypalHeaders({ ...headers, certUrl })).toBe(true);
+    });
+
+    it.each([
+      'http://api.paypal.com/cert', // sem TLS
+      'https://paypal.com.attacker.com/cert', // prefixo enganoso
+      'https://evilpaypal.com/cert', // sufixo sem o ponto
+      'https://attacker.com/?x=.paypal.com',
+      'nao-e-url',
+    ])('recusa %s sem chamar o PayPal', async (certUrl) => {
+      expect(await adapter.verifySignature({ ...headers, certUrl }, event)).toBe(false);
+      expect(http.request).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('quando não dá para verificar', () => {
+    it('config ausente: 503 genérico, sem expor o nome da variável', async () => {
+      delete process.env.PAYPAL_WEBHOOK_ID_SANDBOX;
+      const p = adapter.verifySignature(headers, event);
+      await expect(p).rejects.toThrow(ServiceUnavailableException);
+      await expect(adapter.verifySignature(headers, event)).rejects.not.toThrow(/PAYPAL_WEBHOOK_ID/);
+    });
+
+    it.each([400, 422])('PayPal responde %i na verificação: assinatura inválida (false)', async (status) => {
+      http.request.mockRejectedValue(new PaypalPermanentError(status, { name: 'VALIDATION_ERROR' }));
+      expect(await adapter.verifySignature(headers, event)).toBe(false);
+    });
+
+    // A nossa credencial recusada não pode descartar pagamento real como "falso".
+    it.each([401, 403])('PayPal responde %i (credencial nossa): 503, para o PayPal reenviar', async (status) => {
+      http.request.mockRejectedValue(new PaypalPermanentError(status, {}));
+      await expect(adapter.verifySignature(headers, event)).rejects.toThrow(ServiceUnavailableException);
+    });
+
+    it('PayPal fora do ar: 503, para o PayPal reenviar', async () => {
+      http.request.mockRejectedValue(new PaypalTransientError(503, {}));
+      await expect(adapter.verifySignature(headers, event)).rejects.toThrow(ServiceUnavailableException);
+    });
+
+    it('erro de rede: 503', async () => {
+      http.request.mockRejectedValue(new TypeError('fetch failed'));
+      await expect(adapter.verifySignature(headers, event)).rejects.toThrow(ServiceUnavailableException);
+    });
   });
 });

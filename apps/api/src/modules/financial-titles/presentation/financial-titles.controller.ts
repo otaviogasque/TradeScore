@@ -1,5 +1,7 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
+import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
+import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { CreateFinancialTitleUseCase } from '../application/create-financial-title.use-case';
 import { GetFinancialTitleUseCase } from '../application/get-financial-title.use-case';
 import { ListFinancialTitlesByCustomerUseCase } from '../application/list-financial-titles-by-customer.use-case';
@@ -22,13 +24,33 @@ export class FinancialTitlesController {
     private readonly deleteFinancialTitleUseCase: DeleteFinancialTitleUseCase,
     private readonly restoreFinancialTitleUseCase: RestoreFinancialTitleUseCase,
     private readonly listDiscardedFinancialTitlesUseCase: ListDiscardedFinancialTitlesUseCase,
+    private readonly customersRepository: CustomersRepository,
   ) {}
 
+  /**
+   * Operador só lê dívida de cliente que ele enxerga na lista de clientes — os
+   * que cadastrou, com quem negocia e a carteira livre (ver
+   * CustomersRepository.buildWhere). Até 02/10/2026 estas três leituras não
+   * filtravam nada: com o id do cliente ou do título, saíam as dívidas e parcelas
+   * de cliente em negociação com OUTRO operador. 404, não 403, como no resto do
+   * escopo de carteira: para o operador, o cliente alheio não existe.
+   */
+  private async assertClienteVisivel(customerId: string, user: { id: string; role: string }) {
+    if (user.role !== 'OPERATOR') return;
+    // Sem id não há o que checar — e não pode virar consulta: o Prisma ignora
+    // campo `undefined` no where, e findByIdScoped(undefined) devolveria o
+    // primeiro cliente visível em vez de nenhum.
+    if (typeof customerId !== 'string' || !customerId) throw new NotFoundException('Cliente não encontrado');
+    const visivel = await this.customersRepository.findByIdScoped(customerId, user.id);
+    if (!visivel) throw new NotFoundException('Cliente não encontrado');
+  }
+
   @Get()
-  list(@Query('customerId') customerId?: string) {
+  async list(@CurrentUser() user: { id: string; role: string }, @Query('customerId') customerId?: string) {
     if (!customerId) {
       throw new BadRequestException('customerId é obrigatório');
     }
+    await this.assertClienteVisivel(customerId, user);
     return this.listFinancialTitlesByCustomerUseCase.execute(customerId);
   }
 
@@ -40,12 +62,17 @@ export class FinancialTitlesController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.getFinancialTitleUseCase.execute(id);
+  async get(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    const title = await this.getFinancialTitleUseCase.execute(id);
+    await this.assertClienteVisivel(title.customerId, user);
+    return title;
   }
 
   @Get(':id/installments')
-  listInstallments(@Param('id') id: string) {
+  async listInstallments(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    // O título diz de quem é a dívida (e dá 404 se não existir) antes do escopo.
+    const title = await this.getFinancialTitleUseCase.execute(id);
+    await this.assertClienteVisivel(title.customerId, user);
     return this.listInstallmentsByTitleUseCase.execute(id);
   }
 

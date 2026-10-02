@@ -120,11 +120,39 @@ describe('CreateNegotiationsUseCase', () => {
     expect(mockFinancialTitlesRepo.findInstallmentsByIds).not.toHaveBeenCalled();
   });
 
-  it('converte status frontend para Prisma ao persistir', async () => {
-    await useCase.execute({ ...baseDto, status: 'em_andamento' } as any, 'usr-001', 'ADMIN');
+  // VULN-007: este teste afirmava o contrário — que o status enviado era gravado.
+  // O DTO já recusa tudo que não é `pendente`; o caso de uso não lê o campo, para
+  // não depender só da validação de borda.
+  // VULN-006. Parcelas do teste somam R$ 1.500; o teto padrão é 15%.
+  describe('desconto calculado no servidor (VULN-006)', () => {
+    const gravado = () => (mockRepo.createWithInstallments as jest.Mock).mock.calls[0][0];
+
+    it('PoC: discountPercent 90 com o valor cheio — grava 0%, não 90%, e não pede aprovação', async () => {
+      await useCase.execute({ ...baseDto, proposedAmount: 1500, discountPercent: 90, discountAmount: 1350 } as any, 'usr-001', 'OPERATOR');
+
+      expect(gravado()).toMatchObject({ discountPercent: 0, discountAmount: 0 });
+      expect(gravado().discountApprovalStatus).toBeUndefined();
+    });
+
+    it('desconto real de 90% (R$ 150 sobre R$ 1.500) vai para aprovação, mesmo mandando discountPercent 0', async () => {
+      await useCase.execute({ ...baseDto, proposedAmount: 150, discountPercent: 0, discountAmount: 0 } as any, 'usr-001', 'OPERATOR');
+
+      expect(gravado()).toMatchObject({ discountPercent: 90, discountAmount: 1350, discountApprovalStatus: 'PENDING' });
+    });
+
+    it('dentro do teto (10%) não pede aprovação e grava o valor calculado', async () => {
+      await useCase.execute({ ...baseDto, proposedAmount: 1350 } as any, 'usr-001', 'OPERATOR');
+
+      expect(gravado()).toMatchObject({ discountPercent: 10, discountAmount: 150 });
+      expect(gravado().discountApprovalStatus).toBeUndefined();
+    });
+  });
+
+  it.each(['concluido', 'em_andamento', 'acordado'])('grava PENDING mesmo que chegue status "%s"', async (status) => {
+    await useCase.execute({ ...baseDto, status } as any, 'usr-001', 'ADMIN');
 
     expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'IN_PROGRESS' }),
+      expect.objectContaining({ status: 'PENDING' }),
       expect.anything(),
     );
   });

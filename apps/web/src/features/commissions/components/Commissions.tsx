@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { Modal, ModalFooter } from '@/components/ui/Modal';
 import { toast } from 'sonner';
+import { downloadCsv } from '@/lib/utils/csv';
 
 interface CommissionsProps {
   currentUser: User;
@@ -85,6 +86,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const [methodsInUse, setMethodsInUse] = useState<string[]>([]);
 
   useEffect(() => {
+    // Só alimenta o cadastro de regra; a API recusa quem não gerencia regras.
+    if (!podeGerenciarRegras) return;
     commissionsService.listPaymentMethodsInUse()
       .then(setMethodsInUse)
       .catch(err => {
@@ -93,7 +96,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
         console.error('GET /commissions/rules/payment-methods falhou:', err);
         setMethodsInUse([]);
       });
-  }, []);
+  }, [podeGerenciarRegras]);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -104,7 +107,9 @@ export function Commissions({ currentUser }: CommissionsProps) {
       if (selectedUserId !== 'all') params.userId = selectedUserId;
       const [commissionsData, rulesData] = await Promise.all([
         commissionsService.list(params),
-        commissionsService.listRules(),
+        // Regras só para quem as vê e gerencia (VULN-008): para o operador a API
+        // responde 403, e no Promise.all isso derrubaria a tela de comissões dele.
+        podeGerenciarRegras ? commissionsService.listRules() : Promise.resolve([]),
       ]);
       setUserCommissions(commissionsData);
       setRules(rulesData);
@@ -153,24 +158,15 @@ export function Commissions({ currentUser }: CommissionsProps) {
   }, [userCommissions]);
 
   const handleExport = () => {
-    const csvRows = [
-      ['Usuário', 'Negociações', 'Valor Recuperado', 'Taxa Efetiva (%)', 'Comissão'].join(','),
+    // downloadCsv escapa cada célula — ver lib/utils/csv.ts (CSV injection).
+    downloadCsv(`comissoes_${new Date().toISOString().split('T')[0]}.csv`, [
+      ['Usuário', 'Negociações', 'Valor Recuperado', 'Taxa Efetiva (%)', 'Comissão'],
       ...userCommissions.map(uc =>
-        [uc.userName, uc.totalNegotiations, uc.totalRecovered.toFixed(2), uc.effectiveRate.toFixed(2), uc.commission.toFixed(2)].join(',')
+        [uc.userName, uc.totalNegotiations, uc.totalRecovered.toFixed(2), uc.effectiveRate.toFixed(2), uc.commission.toFixed(2)]
       ),
-      ['', '', '', '', ''].join(','),
-      ['TOTAL', totals.totalNegotiations, totals.totalRecovered.toFixed(2), '', totals.totalCommission.toFixed(2)].join(','),
-    ];
-    const csv = csvRows.join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `comissoes_${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      ['', '', '', '', ''],
+      ['TOTAL', totals.totalNegotiations, totals.totalRecovered.toFixed(2), '', totals.totalCommission.toFixed(2)],
+    ], ',');
   };
 
   const openNewRule = () => {

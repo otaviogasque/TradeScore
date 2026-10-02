@@ -1,7 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { createHash } from 'crypto';
+import { randomUUID } from 'crypto';
 import { AuthRepository } from '../infra/auth.repository';
+import { hashRefreshToken, sessionIdFromRefreshHash } from '../domain/session';
 import { AuditRepository } from '../../audit/infra/audit.repository';
 import { AuthTokens } from '../domain/auth.entity';
 
@@ -20,7 +21,12 @@ export class SamlAuthUseCase {
     private readonly auditRepository: AuditRepository,
   ) {}
 
-  async execute(profile: any): Promise<AuthTokens> {
+  /**
+   * `origem` vai só para a auditoria do login (VULN-005): o registro "Login SAML"
+   * guarda em que navegador e IP a sessão NASCEU, e é contra ele que se compara
+   * uma ação suspeita feita com o mesmo `sessionId`.
+   */
+  async execute(profile: any, origem: { ipAddress?: string; userAgent?: string } = {}): Promise<AuthTokens> {
     const raw = this.extractEmail(profile);
     const email = this.validateEmail(raw);
     if (!email) throw new UnauthorizedException('Email não encontrado no perfil SAML');
@@ -36,17 +42,28 @@ export class SamlAuthUseCase {
 
     const payload = { sub: user.id, email: user.email, role: user.role };
 
-    const accessToken = this.jwtService.sign(payload);
+    // Refresh primeiro: o access token carrega o `sid` derivado dele (ver session.ts).
     const refreshToken = this.jwtService.sign(payload, {
       secret: process.env.JWT_REFRESH_SECRET,
       expiresIn: '7d',
+      jwtid: randomUUID(),
     });
+    const refreshTokenHash = hashRefreshToken(refreshToken);
+    const sid = sessionIdFromRefreshHash(refreshTokenHash);
+    const accessToken = this.jwtService.sign({ ...payload, sid });
 
-    const refreshTokenHash = createHash('sha256').update(refreshToken).digest('hex');
     await this.authRepository.saveRefreshTokenHash(user.id, refreshTokenHash);
 
     this.auditRepository
-      .create({ userId: user.id, action: 'Login SAML', module: 'auth', details: `Login SSO de ${email}` })
+      .create({
+        userId: user.id,
+        action: 'Login SAML',
+        module: 'auth',
+        details: `Login SSO de ${email}`,
+        ipAddress: origem.ipAddress,
+        userAgent: origem.userAgent,
+        sessionId: sid,
+      })
       .catch(() => {});
 
     return {

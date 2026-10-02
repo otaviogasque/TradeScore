@@ -1,6 +1,7 @@
 import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
 import { Observable, tap, catchError, throwError } from 'rxjs';
 import { AuditRepository } from '../../modules/audit/infra/audit.repository';
+import { clientIp, clientUserAgent } from '../utils/request-context';
 
 const METHOD_TO_ACTION: Record<string, string> = {
   POST: 'Criação',
@@ -190,7 +191,7 @@ export class AuditInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const req = context.switchToHttp().getRequest();
-    const { method, url, user, params, headers, ip } = req;
+    const { method, url, user, params } = req;
 
     const action = METHOD_TO_ACTION[method];
     if (!action || !user) return next.handle();
@@ -200,9 +201,17 @@ export class AuditInterceptor implements NestInterceptor {
     const module = segment ? SEGMENT_TO_MODULE[segment] : undefined;
     if (!module || !segment) return next.handle();
 
-    const ipAddress: string = (headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ?? ip ?? 'unknown';
     const entityType = segment;
-    const base = { userId: user.id, module, entityId: params?.id ?? undefined, entityType, ipAddress };
+    const base = {
+      userId: user.id,
+      module,
+      entityId: params?.id ?? undefined,
+      entityType,
+      ipAddress: clientIp(req),
+      // Ver request-context.ts: evidência para contestar autoria (VULN-005).
+      userAgent: clientUserAgent(req),
+      sessionId: typeof user.sid === 'string' ? user.sid : undefined,
+    };
 
     const description = describeRequest(method, url, segment);
 

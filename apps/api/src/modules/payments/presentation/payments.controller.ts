@@ -2,11 +2,9 @@ import { Body, Controller, Get, Param, Post, Put, Query , UseGuards } from '@nes
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
-import { CreatePaymentsUseCase } from '../application/create-payments.use-case';
 import { ListPaymentsUseCase } from '../application/list-payments.use-case';
 import { UpdatePaymentUseCase } from '../application/update-payment.use-case';
 import { GeneratePaymentLinkUseCase } from '../application/generate-payment-link.use-case';
-import { CreatePaymentDto } from './create-payment.dto';
 import { UpdatePaymentDto } from './update-payment.dto';
 import { GeneratePaymentLinkDto } from './generate-payment-link.dto';
 import { NegociacaoDoOperadorGuard } from '../../../shared/guards/negociacao-do-operador.guard';
@@ -14,7 +12,6 @@ import { NegociacaoDoOperadorGuard } from '../../../shared/guards/negociacao-do-
 @Controller('payments')
 export class PaymentsController {
   constructor(
-    private readonly createPaymentsUseCase: CreatePaymentsUseCase,
     private readonly listPaymentsUseCase: ListPaymentsUseCase,
     private readonly updatePaymentUseCase: UpdatePaymentUseCase,
     private readonly generatePaymentLinkUseCase: GeneratePaymentLinkUseCase,
@@ -31,16 +28,24 @@ export class PaymentsController {
     return this.listPaymentsUseCase.execute(customerId, negotiationId, status, createdById);
   }
 
-  @Post()
-  create(@Body() dto: CreatePaymentDto, @CurrentUser() user: { id: string }) {
-    return this.createPaymentsUseCase.execute(dto, user.id);
-  }
+  // Havia aqui POST /payments "cru" (removido em 02/10/2026, VULN-006): sem papel,
+  // sem permissão e sem checar de quem era a negociação, gravava um link de
+  // pagamento com o VALOR, a URL e até o STATUS que o corpo mandasse. Dava para
+  // pôr um link qualquer — inclusive de phishing — na negociação de outro operador,
+  // onde ele aparecia para ser copiado e enviado ao aluno. Nenhuma tela o usava;
+  // link de pagamento sai só por POST /payments/generate-link.
 
   // Emitir link de pagamento é exatamente o que generate_links governa em
   // /billing/charges e no /checkout-link. Sem o gate aqui, esta rota (mais
   // antiga) era um caminho alternativo para gerar link sem a permissão — um
   // usuário com generate_links revogado individualmente passava por ela.
+  // Emissão DIRETA de cobrança, com valor livre no corpo: só ADMIN/DEV (VULN-006,
+  // 02/10/2026). O operador emitia por aqui R$ 100 numa negociação de R$ 1.000,
+  // pulando a conferência da soma que a geração por negociação faz
+  // (POST /billing/negotiations/:id/charge-plans). Nenhuma tela usa estas rotas;
+  // ficam para suporte, e toda chamada fica na auditoria.
   @Post('generate-link')
+  @Roles('ADMIN', 'DEV')
   @RequirePermission('generate_links')
   @UseGuards(NegociacaoDoOperadorGuard)
   generateLink(@Body() dto: GeneratePaymentLinkDto, @CurrentUser() user: { id: string }) {

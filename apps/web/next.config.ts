@@ -19,25 +19,15 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=(), payment=()",
   },
-  // Basic CSP — blocks inline scripts and restricts sources (tighten further in L-03)
+  // HSTS explícito e igual ao da API (helmet em apps/api/src/main.ts): 2 anos,
+  // subdomínios e preload. Antes o front dependia do padrão da Vercel e a API do
+  // padrão do helmet, com max-age diferentes (VULN-003).
   {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      // www.gstatic.com: o Firebase Auth carrega recursos de lá durante o
-      // signInWithPopup do SAML. Sem ele o CSP bloqueia o próprio login.
-      `script-src 'self' 'unsafe-inline' ${isDev ? "'unsafe-eval'" : ""} https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://www.gstatic.com`,
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "img-src 'self' data: https:",
-      "font-src 'self' data: https://fonts.gstatic.com",
-      `connect-src 'self' http://localhost:3001 ${apiOrigin} https://*.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://viacep.com.br https://nominatim.openstreetmap.org https://api.zippopotam.us https://open.er-api.com`,
-      "frame-src https://*.firebaseapp.com https://accounts.google.com https://*.google.com",
-      "frame-ancestors 'none'",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; "),
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
   },
+  // A Content-Security-Policy NÃO fica aqui: precisa de um nonce novo por
+  // requisição, então é montada no proxy.ts (ver src/lib/security/csp.ts).
 ];
 
 const nextConfig: NextConfig = {

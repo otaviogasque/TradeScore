@@ -3,7 +3,6 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { NegotiationsModule } from '../negotiations/negotiations.module';
 import { PaymentsController } from './presentation/payments.controller';
 import { PaymentMethodsController } from './presentation/payment-methods.controller';
-import { CreatePaymentsUseCase } from './application/create-payments.use-case';
 import { ListPaymentsUseCase } from './application/list-payments.use-case';
 import { UpdatePaymentUseCase } from './application/update-payment.use-case';
 import { GeneratePaymentLinkUseCase } from './application/generate-payment-link.use-case';
@@ -18,7 +17,6 @@ import { PaymentMethodsRepository } from './infra/payment-methods.repository';
   imports: [NotificationsModule, NegotiationsModule],
   controllers: [PaymentsController, PaymentMethodsController],
   providers: [
-    CreatePaymentsUseCase,
     ListPaymentsUseCase,
     UpdatePaymentUseCase,
     GeneratePaymentLinkUseCase,

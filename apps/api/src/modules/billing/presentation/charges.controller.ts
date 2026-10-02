@@ -30,7 +30,13 @@ export class ChargesController {
     private readonly confirmManualChargeUseCase: ConfirmManualChargeUseCase,
   ) {}
 
+  // Emissão DIRETA de cobrança, com valor livre no corpo: só ADMIN/DEV (VULN-006,
+  // 02/10/2026). O operador emitia por aqui R$ 100 numa negociação de R$ 1.000,
+  // pulando a conferência da soma que a geração por negociação faz
+  // (POST /billing/negotiations/:id/charge-plans). Nenhuma tela usa estas rotas;
+  // ficam para suporte, e toda chamada fica na auditoria.
   @Post()
+  @Roles('ADMIN', 'DEV')
   @RequirePermission('generate_links')
   @UseGuards(NegociacaoDoOperadorGuard)
   create(@Body() dto: CreateChargeDto) {
@@ -38,6 +44,7 @@ export class ChargesController {
   }
 
   @Post('pix')
+  @Roles('ADMIN', 'DEV')
   @RequirePermission('generate_links')
   @UseGuards(NegociacaoDoOperadorGuard)
   createPix(@Body() dto: CreateGatewayChargeDto) {
@@ -45,6 +52,7 @@ export class ChargesController {
   }
 
   @Post('boleto')
+  @Roles('ADMIN', 'DEV')
   @RequirePermission('generate_links')
   @UseGuards(NegociacaoDoOperadorGuard)
   createBoleto(@Body() dto: CreateGatewayChargeDto) {
@@ -52,6 +60,7 @@ export class ChargesController {
   }
 
   @Post('card')
+  @Roles('ADMIN', 'DEV')
   @RequirePermission('generate_links')
   @UseGuards(NegociacaoDoOperadorGuard)
   createCard(@Body() dto: CreateGatewayChargeDto) {

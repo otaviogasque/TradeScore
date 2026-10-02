@@ -20,6 +20,7 @@ import { CreateCieloRecurringChargeUseCase } from './create-cielo-recurring-char
 import { CreatePaypalOrderChargeUseCase } from './create-paypal-order-charge.use-case';
 import { CreatePaypalSubscriptionChargeUseCase } from './create-paypal-subscription-charge.use-case';
 import { PaypalCurrency } from '../infra/paypal-orders.adapter';
+import { FxRatesAdapter } from '../infra/fx-rates.adapter';
 import {
   PAYMENT_GATEWAY_ADAPTER,
   PaymentGatewayAdapter,
@@ -68,6 +69,7 @@ export class GenerateNegotiationChargesUseCase {
     private readonly createPaypalSubscriptionChargeUseCase: CreatePaypalSubscriptionChargeUseCase,
     @Inject(PAYMENT_GATEWAY_ADAPTER)
     private readonly gateway: PaymentGatewayAdapter,
+    private readonly fxRates: FxRatesAdapter,
   ) {}
 
   async execute(negotiationId: string, items: NegotiationChargePlanItemInput[]) {
@@ -82,7 +84,11 @@ export class GenerateNegotiationChargesUseCase {
     // Mesmo motivo: tudo o que recusa o pedido inteiro vem antes do primeiro
     // gateway. Ver negotiation-charge-plan-rules.ts.
     assertNegotiationAcceptsCharges(negotiation as any);
-    assertChargesMatchProposedAmount((negotiation as any).proposedAmount, items);
+    // Cotação só quando há item em moeda estrangeira — o caso comum (tudo em
+    // reais) não paga uma chamada externa.
+    const temMoedaEstrangeira = items.some((i) => i.currency && i.currency !== 'BRL');
+    const rates = temMoedaEstrangeira ? await this.fxRates.getRates() : null;
+    assertChargesMatchProposedAmount((negotiation as any).proposedAmount, items, rates);
     assertNoGeneratedPlan(await this.negotiationChargePlansRepository.findAllByNegotiationId(negotiationId));
 
     const results = [];

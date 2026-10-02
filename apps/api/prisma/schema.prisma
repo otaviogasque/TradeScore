@@ -853,6 +853,13 @@ model ActivityLog {
   entityType String?
   oldValue   Json?
   ipAddress  String?
+  // Navegador e sessão de quem agiu (VULN-005, 02/10/2026). A sessão é o `sid`
+  // do access token (ver modules/auth/domain/session.ts). Com os dois, uma
+  // ação feita com token copiado aparece como a MESMA sessão vista de outro
+  // navegador — é o que permite contestar uma autoria, já que o token, sozinho,
+  // vale para quem o tiver.
+  userAgent  String?
+  sessionId  String?
   details    String?
   createdAt  DateTime @default(now())
 
@@ -860,6 +867,7 @@ model ActivityLog {
 
   @@index([userId])
   @@index([module, entityId])
+  @@index([sessionId])
   @@map("activity_logs")
 }
 

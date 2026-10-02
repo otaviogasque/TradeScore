@@ -29,7 +29,7 @@ import { AuditModule } from '../audit/audit.module';
         if (!secret) throw new Error('JWT_SECRET environment variable is not set');
         return {
           secret,
-          signOptions: { expiresIn: (process.env.JWT_TTL ?? '2h') as '2h' },
+          signOptions: { expiresIn: (process.env.JWT_TTL ?? '30m') as '30m' },
         };
       },
     }),
@@ -37,7 +37,6 @@ import { AuditModule } from '../audit/audit.module';
   ],
   controllers: [AuthController],
   providers: [LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy, SamlConfigGuard, FirebaseAdminService, RhUserLookupService],
-  // FirebaseAdminService exportado para que SessionCookieMiddleware (AppModule) possa injetá-lo.
   // RhUserLookupService exportado pro UsersModule reverificar a fonte de verdade (RH)
   // quando um DEV tenta se auto-restaurar ao papel dev depois de ter trocado de papel pra teste.
   exports: [JwtModule, FirebaseAdminService, RhUserLookupService],

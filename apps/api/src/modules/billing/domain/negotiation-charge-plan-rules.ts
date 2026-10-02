@@ -57,20 +57,48 @@ const emCentavos = (valor: number | string | { toString(): string }) =>
  * `Decimal(12,2)`), então qualquer diferença é valor diferente, não arredondamento.
  *
  * Itens em moeda estrangeira (cartão PayPal em USD/EUR/GBP) chegam com o valor já
- * convertido pela cotação que a tela usou, e o backend não tem essa cotação para
- * desfazer a conversão. Com um deles no pedido a soma não é verificável aqui, e a
- * regra não se aplica — limitação conhecida, registrada em vez de escondida.
+ * convertido pela cotação que a tela usou. Até 02/10/2026 a soma pulava esses
+ * itens — bastava um cartão PayPal em dólar no pedido para cobrar qualquer valor
+ * (VULN-006). Agora o servidor busca a cotação na mesma fonte (FxRatesAdapter),
+ * converte de volta para reais e soma tudo.
+ *
+ * A comparação desses itens tem folga de TOLERANCIA_CAMBIO sobre a parte em
+ * moeda estrangeira: a cotação vira uma vez por dia, e a tela pode ter buscado
+ * antes da virada. Fora dela, ou sem cotação disponível, o pedido é recusado —
+ * não dá para conferir, então não passa.
  */
+export const TOLERANCIA_CAMBIO = 0.02;
+
 export function assertChargesMatchProposedAmount(
   proposedAmount: number | string | { toString(): string } | null | undefined,
   items: Array<{ totalValue: number; currency?: string }>,
+  rates: Partial<Record<string, number>> | null = null,
 ): void {
-  if (proposedAmount === null || proposedAmount === undefined) return;
-  if (items.some((i) => i.currency && i.currency !== 'BRL')) return;
+  if (proposedAmount === null || proposedAmount === undefined) {
+    throw new InvalidOperationException('Negociação sem valor proposto: não é possível conferir as cobranças');
+  }
+
+  const estrangeira = (i: { currency?: string }) => Boolean(i.currency && i.currency !== 'BRL');
+  let pedido = 0;
+  let folga = 0;
+  for (const item of items) {
+    if (!estrangeira(item)) {
+      pedido += emCentavos(item.totalValue);
+      continue;
+    }
+    const taxa = rates?.[item.currency as string];
+    if (!taxa || !(taxa > 0)) {
+      throw new InvalidOperationException(
+        `Não foi possível conferir a cotação de ${item.currency} agora. Tente de novo em instantes ou gere a cobrança em reais.`,
+      );
+    }
+    const emReais = emCentavos(item.totalValue / taxa);
+    pedido += emReais;
+    folga += Math.ceil(emReais * TOLERANCIA_CAMBIO);
+  }
 
   const esperado = emCentavos(proposedAmount);
-  const pedido = items.reduce((soma, i) => soma + emCentavos(i.totalValue), 0);
-  if (pedido !== esperado) {
+  if (Math.abs(pedido - esperado) > folga) {
     const fmt = (centavos: number) =>
       (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     throw new InvalidOperationException(
@@ -78,3 +106,4 @@ export function assertChargesMatchProposedAmount(
     );
   }
 }
+

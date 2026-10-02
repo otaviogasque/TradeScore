@@ -19,7 +19,13 @@ export class CieloChargesController {
 
   // Cobrança imediata, assistida pelo operador (ex.: cliente lê o número do cartão
   // por telefone) — dados do cartão já vêm no corpo, cobrado na hora.
+  // Emissão DIRETA de cobrança, com valor livre no corpo: só ADMIN/DEV (VULN-006,
+  // 02/10/2026). O operador emitia por aqui R$ 100 numa negociação de R$ 1.000,
+  // pulando a conferência da soma que a geração por negociação faz
+  // (POST /billing/negotiations/:id/charge-plans). Nenhuma tela usa estas rotas;
+  // ficam para suporte, e toda chamada fica na auditoria.
   @Post('card')
+  @Roles('ADMIN', 'DEV')
   @RequirePermission('generate_links')
   @UseGuards(NegociacaoDoOperadorGuard)
   createCard(@Body() dto: CreateCieloCardChargeDto) {
@@ -30,6 +36,7 @@ export class CieloChargesController {
   // método/valor, igual ao cartão Asaas, e envia o link do checkout público para o
   // cliente preencher o cartão depois (ver SubmitPublicCieloCardPaymentUseCase).
   @Post('card-link')
+  @Roles('ADMIN', 'DEV')
   @RequirePermission('generate_links')
   @UseGuards(NegociacaoDoOperadorGuard)
   createPendingCard(@Body() dto: CreatePendingCieloCardChargeDto) {

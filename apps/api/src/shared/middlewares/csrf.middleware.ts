@@ -1,21 +1,8 @@
 import { Injectable, NestMiddleware, ForbiddenException } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
+import { getAllowedOrigins } from '../utils/allowed-origins';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-
-function getAllowedOrigins(): string[] {
-  const fromEnv = process.env.FRONTEND_URL_SANDBOX;
-  if (fromEnv) return fromEnv.split(',').map((o) => o.trim());
-  return [
-    'https://trade-score-web.vercel.app',
-    'https://trade-score.vercel.app',
-    'https://trade-score-web-git-dev-di05-9695s-projects.vercel.app',
-    'https://payment.tradestars.com.br',
-    'http://localhost:3000',
-    'http://localhost:6767',
-    'http://localhost:3002',
-  ];
-}
 
 @Injectable()
 export class CsrfMiddleware implements NestMiddleware {

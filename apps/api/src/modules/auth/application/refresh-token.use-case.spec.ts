@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash } from 'crypto';
 import { RefreshTokenUseCase } from './refresh-token.use-case';
 import { AuthRepository } from '../infra/auth.repository';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
 
 const VALID_TOKEN = 'valid_refresh_token';
 const VALID_TOKEN_HASH = createHash('sha256').update(VALID_TOKEN).digest('hex');
@@ -32,6 +33,7 @@ describe('RefreshTokenUseCase', () => {
     useCase = new RefreshTokenUseCase(
       mockAuthRepository as AuthRepository,
       mockJwtService as JwtService,
+      new TtlCacheService(),
     );
   });
 
