@@ -52,6 +52,8 @@ export class PaymentsController {
     return this.generatePaymentLinkUseCase.execute(dto, user.id);
   }
 
+  // Só confirma o pagamento de um link legado, e só com comprovante validado na
+  // negociação — ver UpdatePaymentDto e UpdatePaymentUseCase.
   @Put(':id')
   @Roles('ADMIN', 'DEV', 'MANAGER')
   update(@Param('id') id: string, @Body() dto: UpdatePaymentDto) {
