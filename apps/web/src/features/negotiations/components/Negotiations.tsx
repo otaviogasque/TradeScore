@@ -14,6 +14,7 @@ import { FloatingLabelTextarea } from '@/components/ui/FloatingLabelInput';
 import { NegotiationFilters, AdvancedFilters } from './NegotiationFilters';
 import { NegotiationTable } from './NegotiationTable';
 import { PageShell, PageBar } from '@/components/layout/PageShell';
+import { downloadCsv } from '@/lib/utils/csv';
 
 interface NegotiationsProps {
     currentUser: User;
@@ -276,20 +277,10 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
             ];
         });
 
-        const csvContent = [
-            headers.join(','),
-            ...rows.map(row => row.map(cell => `"${cell}"`).join(',')),
-        ].join('\n');
-
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        const url = URL.createObjectURL(blob);
-        link.setAttribute('href', url);
-        link.setAttribute('download', `negociacoes_${new Date().toISOString().split('T')[0]}.csv`);
-        link.style.visibility = 'hidden';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        // Antes: `"${cell}"` — aspas por fora, mas aspas internas sem dobrar (um nome
+        // com aspas quebrava a linha) e nenhuma neutralização de fórmula. Ver
+        // lib/utils/csv.ts.
+        downloadCsv(`negociacoes_${new Date().toISOString().split('T')[0]}.csv`, [headers, ...rows], ',');
 
         auditService.create({
             action: 'Exportar Negociações',

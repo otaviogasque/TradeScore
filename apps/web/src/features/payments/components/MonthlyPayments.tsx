@@ -13,6 +13,7 @@ import { MultiSelect } from '@/components/ui/MultiSelect';
 import { MonthlyPaymentsTable, PaymentData } from './MonthlyPaymentsTable';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 import { PageShell, PageBar } from '@/components/layout/PageShell';
+import { downloadCsv } from '@/lib/utils/csv';
 
 interface MonthlyPaymentsProps {
     currentUser: User;
@@ -146,8 +147,9 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     // Antes este botão só disparava um toast "Exportar dados em desenvolvimento" —
     // um botão que anuncia estar inacabado, visível em produção.
     const handleExport = () => {
-        const rows = [
-            ['Status', 'Data de Vencimento', 'Aluno', 'Atendente', 'Valor', 'Forma de Pagamento'].join(';'),
+        // Nome do aluno vem da importação — ver lib/utils/csv.ts (CSV injection).
+        downloadCsv(`pagamentos_${MONTH_NAMES[selectedMonth].toLowerCase()}_${selectedYear}.csv`, [
+            ['Status', 'Data de Vencimento', 'Aluno', 'Atendente', 'Valor', 'Forma de Pagamento'],
             ...monthlyPayments.map(p => [
                 getStatusLabel(p.status),
                 formatDate(p.dueDate),
@@ -155,20 +157,11 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
                 p.attendantName,
                 formatCurrencyBR(p.value),
                 p.paymentMethod ?? '',
-            ].join(';')),
-            '',
-            ['TOTAL', '', '', '', formatCurrencyBR(summary.totalValue), ''].join(';'),
-            ['RECEBIDO', '', '', '', formatCurrencyBR(summary.paidValue), ''].join(';'),
-        ].join('\n');
-
-        // BOM para o Excel abrir os acentos corretamente, igual às outras exportações.
-        const blob = new Blob(['﻿' + rows], { type: 'text/csv;charset=utf-8;' });
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `pagamentos_${MONTH_NAMES[selectedMonth].toLowerCase()}_${selectedYear}.csv`;
-        link.click();
-        window.URL.revokeObjectURL(url);
+            ]),
+            [],
+            ['TOTAL', '', '', '', formatCurrencyBR(summary.totalValue), ''],
+            ['RECEBIDO', '', '', '', formatCurrencyBR(summary.paidValue), ''],
+        ], ';');
     };
 
     const [touchStart, setTouchStart] = useState<number | null>(null);

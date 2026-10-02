@@ -9,6 +9,7 @@ import { Users, DollarSign, TrendingUp, Wallet, PiggyBank, Plus, ArrowUp, ArrowD
 import { Button } from '@/components/ui/Button';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { downloadCsv, CsvValue } from '@/lib/utils/csv';
 
 interface DashboardProps {
   currentUser: User;
@@ -57,13 +58,15 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
 
     const currentDate = new Date().toLocaleDateString('pt-BR');
 
-    const csvContent = [
-      ['=== RELATÓRIO DE MÉTRICAS - TRADESTARS ==='],
+    // Títulos sem "=" na frente: o Excel lia "=== RELATÓRIO ===" como fórmula e
+    // mostrava erro na célula.
+    const csvContent: CsvValue[][] = [
+      ['— RELATÓRIO DE MÉTRICAS - TRADESTARS —'],
       [`Data de Exportação: ${currentDate}`],
       [`Usuário: ${managerName}`],
       [`Exportado por: ${currentUser.name}`],
       [''],
-      ['=== INDICADORES PRINCIPAIS ==='],
+      ['— INDICADORES PRINCIPAIS —'],
       ['Métrica', 'Valor'],
       ['Total de Inadimplentes', kpis.totalCustomers],
       ['Valor Total em Atraso', formatCurrency(kpis.totalOpenAmount)],
@@ -71,11 +74,11 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
       ['Recuperado no Mês Atual', formatCurrency(kpis.recoveredThisMonth)],
       ['Crescimento vs Mês Anterior', `${kpis.recoveryGrowth >= 0 ? '+' : ''}${kpis.recoveryGrowth.toFixed(1)}%`],
       [''],
-      ['=== DISTRIBUIÇÃO POR STATUS ==='],
+      ['— DISTRIBUIÇÃO POR STATUS —'],
       ['Status', 'Quantidade'],
       ...statusDistribution.map(s => [s.name, s.value]),
       [''],
-      ['=== EVOLUÇÃO DOS ÚLTIMOS 6 MESES ==='],
+      ['— EVOLUÇÃO DOS ÚLTIMOS 6 MESES —'],
       ['Mês', 'Inadimplência (R$)', 'Recuperado (R$)'],
       ...chartData.map(d => [
         d.month,
@@ -83,25 +86,20 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
         `R$ ${(d.recuperado * 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       ]),
       [''],
-      ['=== MÉTRICAS DE DESEMPENHO ==='],
+      ['— MÉTRICAS DE DESEMPENHO —'],
       ['Indicador', 'Percentual'],
       ['Taxa de Recuperação', `${kpis.totalOpenAmount > 0 ? ((kpis.recoveredThisMonth / kpis.totalOpenAmount) * 100).toFixed(1) : 0}%`],
       ['Taxa de Negociação', `${kpis.totalCustomers > 0 ? ((kpis.activeNegotiations / kpis.totalCustomers) * 100).toFixed(1) : 0}%`],
       [''],
-      ['=== RESUMO FINANCEIRO ==='],
+      ['— RESUMO FINANCEIRO —'],
       ['Item', 'Valor'],
       ['Total em Dívida', formatCurrency(kpis.totalOpenAmount)],
       ['Recuperado no Mês', formatCurrency(kpis.recoveredThisMonth)],
       ['Saldo Pendente', formatCurrency(kpis.totalOpenAmount - kpis.recoveredThisMonth)],
-    ].map(row => row.join(';')).join('\n');
+    ];
 
-    const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `metricas_dashboard_${new Date().toISOString().split('T')[0]}.csv`;
-    link.click();
-    window.URL.revokeObjectURL(url);
+    // Escapa cada célula — nome de usuário e de status entram aqui (lib/utils/csv.ts).
+    downloadCsv(`metricas_dashboard_${new Date().toISOString().split('T')[0]}.csv`, csvContent, ';');
   };
 
   return (

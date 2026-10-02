@@ -20,6 +20,7 @@ import { CustomerDetail } from '@/features/customers/components/CustomerDetail';
 import { CustomerImportModal } from '@/features/customers/components/CustomerImportModal';
 import { CreateNegotiation } from '@/features/negotiations/components/CreateNegotiation';
 import { PaymentLinks } from '@/features/payments/components/PaymentLinks';
+import { downloadCsv } from '@/lib/utils/csv';
 
 interface CustomersProps {
     currentUser: User;
@@ -347,19 +348,14 @@ export function Customers({
     };
 
     const handleExport = () => {
-        const csvContent = [
-            ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de Inadimplência', 'Status', 'Parcela em Atraso Mais Antiga'].join(','),
+        // Nome, e-mail e telefone vêm da importação — dado de fora, que pode trazer
+        // fórmula. downloadCsv neutraliza e escapa cada célula (lib/utils/csv.ts).
+        downloadCsv(`inadimplentes_${new Date().toISOString().split('T')[0]}.csv`, [
+            ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de Inadimplência', 'Status', 'Parcela em Atraso Mais Antiga'],
             ...filteredCustomers.map(c =>
-                [c.name, c.email ?? '', c.phone ?? '', c.cpfCnpj ?? '', c.openAmount, `${getDaysOverdue(c.oldestOverdueDueDate)} dias`, c.status, c.oldestOverdueDueDate ?? ''].join(',')
+                [c.name, c.email ?? '', c.phone ?? '', c.cpfCnpj ?? '', c.openAmount, `${getDaysOverdue(c.oldestOverdueDueDate)} dias`, c.status, c.oldestOverdueDueDate ?? '']
             ),
-        ].join('\n');
-
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `inadimplentes_${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
+        ], ',');
 
         auditService.create({ action: 'Exportar', module: 'devedores', details: `Exportados ${filteredCustomers.length} inadimplentes` });
     };
