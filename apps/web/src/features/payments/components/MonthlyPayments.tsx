@@ -129,10 +129,21 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
     const handleConfirmPayment = async (payment: PaymentData) => {
         setConfirmingId(payment.id);
         try {
-            await paymentsService.update(payment.linkId, { status: 'pago', paidAt: new Date().toISOString() });
+            // A data do pagamento é a do servidor; o comprovante tem de vir ANTES.
+            await paymentsService.update(payment.linkId, { status: 'pago' });
             fetchLinks();
-            setReceiptModal({ negotiationId: payment.negotiationId, debtorName: payment.customerName });
+            toast.success('Pagamento confirmado.');
         } catch (err) {
+            const mensagem = err instanceof Error ? err.message : '';
+            // Desde 02/10/2026 a confirmação exige comprovante validado na
+            // negociação (UpdatePaymentUseCase). A ordem antiga era a inversa —
+            // marcava pago e só depois abria a janela de comprovante. Sem
+            // comprovante, abre a janela já, para anexar e validar e então confirmar.
+            if (/comprovante/i.test(mensagem)) {
+                toast.error(mensagem);
+                setReceiptModal({ negotiationId: payment.negotiationId, debtorName: payment.customerName });
+                return;
+            }
             // Antes era `catch {}` com o comentário "silently ignore — user can
             // retry": a linha não mudava, nenhuma mensagem aparecia, e o usuário
             // clicava de novo achando que o clique não pegou. Confirmar

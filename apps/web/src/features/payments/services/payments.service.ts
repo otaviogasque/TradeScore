@@ -20,5 +20,7 @@ export const paymentsService = {
         expirationDays?: number;
     }) => api.post('/payments/generate-link', data),
 
-    update: (id: string, data: any) => api.put(`/payments/${id}`, data),
+    // Só confirma o pagamento do link — a API recusa qualquer outro campo e
+    // exige comprovante validado na negociação.
+    update: (id: string, data: { status: 'pago' }) => api.put(`/payments/${id}`, data),
 };
