@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { Upload, X, FileText, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { toast } from 'sonner';
+import { receiptFileProblem, RECEIPT_ACCEPT } from '@/features/receipts/utils/receipt-file';
 
 interface CustomerReceiptUploadModalProps {
     isOpen: boolean;
@@ -42,6 +44,12 @@ export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: Custo
     }, [isOpen]);
 
     const applyFile = (file: File) => {
+        // Arrastar e colar passam por fora do `accept` do input — confere aqui.
+        const problema = receiptFileProblem(file);
+        if (problema) {
+            toast.error(problema);
+            return;
+        }
         setUploadedFile(file);
         if (file.type.startsWith('image/')) {
             const reader = new FileReader();
@@ -56,7 +64,7 @@ export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: Custo
         e.preventDefault();
         e.stopPropagation();
         const file = e.dataTransfer.files?.[0];
-        if (file && (file.type.startsWith('image/') || file.type === 'application/pdf')) applyFile(file);
+        if (file) applyFile(file);
     };
 
     const handleConfirm = async () => {
@@ -149,7 +157,7 @@ export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: Custo
                                     </div>
                                 </div>
                             </div>
-                            <input id="file-input-receipt" type="file" accept="image/jpeg,image/png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => { const f = e.target.files?.[0]; if (f) applyFile(f); }} className="hidden" />
+                            <input id="file-input-receipt" type="file" accept={RECEIPT_ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; if (f) applyFile(f); }} className="hidden" />
                             <p className="text-center text-text-secondary text-caption">Formatos aceitos: JPG, PNG, PDF e DOCX • Tamanho máximo: 7.5MB</p>
                         </>
                     ) : (

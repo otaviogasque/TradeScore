@@ -8,6 +8,7 @@ import { X, FileText, Upload, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { toast } from 'sonner';
+import { receiptFileProblem, RECEIPT_ACCEPT } from '../utils/receipt-file';
 
 interface ReceiptsModalProps {
     negotiationId: string;
@@ -49,6 +50,13 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
         const file = e.target.files?.[0];
         if (!file) return;
 
+        const problema = receiptFileProblem(file);
+        if (problema) {
+            toast.error(problema);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            return;
+        }
+
         setUploading(true);
         try {
             const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -60,8 +68,9 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
             await receiptsService.create({ negotiationId, fileUrl: dataUrl, fileName: file.name });
             toast.success('Comprovante enviado com sucesso');
             await fetchReceipts();
-        } catch {
-            toast.error('Erro ao enviar comprovante');
+        } catch (err) {
+            // A recusa do servidor diz o motivo (extensão, tamanho, conteúdo).
+            toast.error(err instanceof Error && err.message ? err.message : 'Erro ao enviar comprovante');
         } finally {
             setUploading(false);
             if (fileInputRef.current) fileInputRef.current.value = '';
@@ -96,7 +105,7 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                         <input
                             ref={fileInputRef}
                             type="file"
-                            accept="image/jpeg,image/png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                            accept={RECEIPT_ACCEPT}
                             className="hidden"
                             onChange={handleFileChange}
                         />

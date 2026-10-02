@@ -254,11 +254,14 @@ export function useCustomerDetail(
                 fileName: file.name,
             });
             if (apiReceipt?.id) localReceipt.id = apiReceipt.id;
-        } catch {
-            // Mantém o id local pra não sumir da UI nesta sessão, mas sem avisar o
-            // usuário o comprovante nunca chega no backend (nenhum registro criado,
-            // validação manual do comprovante fica permanentemente impossível).
-            toast.error('Erro ao enviar comprovante. Tente novamente.');
+        } catch (err) {
+            // Recusado = não existe. Antes o comprovante entrava na lista da sessão e
+            // na auditoria ("Upload de Comprovante") mesmo recusado, e parecia
+            // enviado. Com a validação de arquivo (extensão, tamanho, conteúdo), a
+            // recusa é comum o bastante para isso enganar — então para aqui, com o
+            // motivo que o servidor deu.
+            toast.error(err instanceof Error && err.message ? err.message : 'Erro ao enviar comprovante. Tente novamente.');
+            return;
         }
 
         setSessionReceipts(prev => [...prev, localReceipt]);

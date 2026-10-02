@@ -1,7 +1,10 @@
-import { IsNotEmpty, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
+import { MAX_RECEIPT_BYTES } from '../domain/receipt-file-rules';
 
-const ALLOWED_MIME_TYPES = ['data:image/jpeg', 'data:image/png', 'data:application/pdf', 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-const MAX_BASE64_LENGTH = 10 * 1024 * 1024; // ~7.5MB de arquivo real
+// Corte barato por comprimento do texto, antes de qualquer decodificação: base64
+// ocupa 4/3 do arquivo, mais o prefixo do data URI. A validação de verdade —
+// extensão, tipo, tamanho exato e conteúdo — está em receipt-file-rules.ts.
+const MAX_DATA_URI_LENGTH = Math.ceil((MAX_RECEIPT_BYTES * 4) / 3) + 200;
 
 export class CreateReceiptDto {
   @IsUUID()
@@ -9,11 +12,7 @@ export class CreateReceiptDto {
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(MAX_BASE64_LENGTH, { message: 'Arquivo muito grande. Máximo permitido: 7.5MB' })
-  @Matches(
-    new RegExp(`^(${ALLOWED_MIME_TYPES.join('|').replace(/\//g, '\\/')});base64,`),
-    { message: 'Tipo de arquivo inválido. Permitido: JPEG, PNG, PDF, DOCX' },
-  )
+  @MaxLength(MAX_DATA_URI_LENGTH, { message: `Arquivo muito grande. Máximo: ${MAX_RECEIPT_BYTES / 1024 / 1024} MB` })
   fileUrl: string;
 
   @IsString()

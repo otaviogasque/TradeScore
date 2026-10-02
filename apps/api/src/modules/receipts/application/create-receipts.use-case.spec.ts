@@ -3,13 +3,17 @@ import { CreateReceiptsUseCase } from './create-receipts.use-case';
 import { ReceiptsRepository } from '../infra/receipts.repository';
 import { S3StorageProvider } from '../infra/s3-storage.provider';
 
-// Valid base64 prefixes derived from actual magic bytes — the use-case only reads the first 9 bytes
+// Arquivos mínimos com a estrutura que receipt-file-rules.ts exige — não só os
+// primeiros bytes. Os fixtures antigos eram só a assinatura (9 bytes), e era
+// exatamente isso que passava sem ser um arquivo de verdade.
+import { RECEIPT_FIXTURES } from '../domain/receipt-file-fixtures';
+
 const MAGIC = {
-  jpeg: Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x01, 0x00, 0x00, 0x00]).toString('base64'),
-  png:  Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00]).toString('base64'),
-  pdf:  Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A]).toString('base64'),
-  docx: Buffer.from([0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08]).toString('base64'),
-  svg:  Buffer.from([0x3C, 0x73, 0x76, 0x67, 0x20, 0x78, 0x6D, 0x6C, 0x6E]).toString('base64'), // <svg xmln
+  jpeg: RECEIPT_FIXTURES.jpeg().toString('base64'),
+  png: RECEIPT_FIXTURES.png().toString('base64'),
+  pdf: RECEIPT_FIXTURES.pdf().toString('base64'),
+  docx: RECEIPT_FIXTURES.docx().toString('base64'),
+  svg: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script>'.padEnd(120, ' ')).toString('base64'),
 };
 
 const toDataUri = (type: string, data: string) => `data:${type};base64,${data}`;
