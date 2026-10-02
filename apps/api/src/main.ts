@@ -9,6 +9,7 @@ import helmet from 'helmet';
 import { json, urlencoded } from 'express';
 import express = require('express');
 import { AppModule } from './app.module';
+import { getAllowedOrigins, getDiscardedOrigins } from './shared/utils/allowed-origins';
 
 const logger = WinstonModule.createLogger({
   transports: [
@@ -21,23 +22,6 @@ const logger = WinstonModule.createLogger({
   ],
 });
 
-// Origens permitidas — FRONTEND_URL pode ser lista separada por vírgula.
-// Credentials: true é obrigatório para que o browser envie cookies HTTP-Only cross-origin.
-// Em produção os domínios devem usar HTTPS (requisito de sameSite: 'none').
-function getAllowedOrigins(): string[] {
-  const fromEnv = process.env.FRONTEND_URL_SANDBOX;
-  if (fromEnv) return fromEnv.split(',').map((o) => o.trim());
-  // Fallback inclui URLs de produção conhecidas e localhost para desenvolvimento
-  return [
-    'https://trade-score-web.vercel.app',
-    'https://trade-score.vercel.app',
-    'https://trade-score-web-git-dev-di05-9695s-projects.vercel.app',
-    'https://payment.tradestars.com.br',
-    'http://localhost:3000',
-    'http://localhost:6767',
-    'http://localhost:3002',
-  ];
-}
 
 // Sem essas envs, o respectivo webhook de gateway sempre falha (500) na primeira
 // chamada real — o que só se descobre em produção, dias depois de configurado, no
@@ -100,6 +84,17 @@ async function createApp() {
     abortOnError: false,
   });
 
+  // Credentials: true é obrigatório para que o browser envie cookies HTTP-Only
+  // cross-origin — por isso a lista é estrita (ver shared/utils/allowed-origins.ts).
+  const descartadas = getDiscardedOrigins();
+  if (getAllowedOrigins().length === 0) {
+    // Lista vazia derruba o front inteiro por CORS — aparece no log antes da
+    // primeira reclamação de usuário.
+    logger.error('CORS: nenhuma origem permitida. Confira FRONTEND_URL_SANDBOX (produção exige HTTPS).');
+  }
+  if (descartadas.length > 0) {
+    logger.warn(`CORS: origens ignoradas em produção (não HTTPS ou locais): ${descartadas.join(', ')}`);
+  }
   app.enableCors({
     origin: getAllowedOrigins(),
     credentials: true,
@@ -108,7 +103,15 @@ async function createApp() {
   });
 
   app.use(cookieParser());
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      // Igual ao do front (apps/web/next.config.ts): o padrão do helmet é 1 ano
+      // sem preload, e a divergência entre os dois domínios foi apontada no
+      // VULN-003.
+      strictTransportSecurity: { maxAge: 63072000, includeSubDomains: true, preload: true },
+    }),
+  );
   // Body-parser padrão do Express limita o JSON a 100kb — bem abaixo do que o
   // upload de comprovantes (base64, até ~10MB, ver CreateReceiptDto) precisa.
   // Sem isso, qualquer comprovante real (imagem/PDF) falha com 413 antes de
