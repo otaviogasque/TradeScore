@@ -86,8 +86,8 @@ export interface Customer {
     // qualquer status). Só vem no DETALHE (GET /customers/:id) — a listagem não
     // carrega este campo.
     lastChargeAt?: string | null;
-    // "Produto" = FinancialTitle.description dos títulos do cliente (texto livre
-    // vindo da origem, sem cadastro de produto dedicado — ver customer-summary.ts).
+    // Produtos em débito: o digitado no cadastro (description) ou, nos títulos do
+    // BigQuery, o centro de custo (costCenter) — ver productOfTitle na API.
     productDescriptions: string[];
 }
 

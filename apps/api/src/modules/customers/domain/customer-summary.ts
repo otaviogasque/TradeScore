@@ -7,9 +7,7 @@ export interface CustomerSummary {
   status: CustomerDerivedStatus;
   titlesCount: number;
   oldestOverdueDueDate: Date | null;
-  // "Produto" no domínio TradeStars = FinancialTitle.description (texto livre
-  // vindo da origem, geralmente o nome do curso/produto que gerou a dívida).
-  // Não existe um cadastro de produtos separado — usamos o valor já existente.
+  // Produtos em que o cliente está em débito — ver productOfTitle.
   productDescriptions: string[];
 }
 
@@ -23,7 +21,24 @@ interface FinancialTitleLike {
   status: string;
   isWrittenOff: boolean;
   description?: string | null;
+  costCenter?: string | null;
   installments?: InstallmentLike[];
+}
+
+/**
+ * O produto de uma dívida: o que foi digitado no cadastro manual (`description`)
+ * ou, nos títulos que vêm do BigQuery, o centro de custo (`costCenter`).
+ *
+ * Até 05/10/2026 só `description` contava — e ela está vazia em todos os títulos
+ * sincronizados, de propósito: na origem, `descricao` é o NOME DO ALUNO em 90%
+ * das linhas (81.969 de 90.720), e o sync parou de gravá-la (ver
+ * RunFinancialSyncUseCase). O produto de verdade sempre esteve em `centro_custo`
+ * ("0523 Mem", "0522 Member Tribe", "Aldeia 0225ALD"), preenchido em 97% dos
+ * títulos — só não era lido. Resultado: filtro de Produto sem nada e o aluno
+ * sem dizer de qual produto é a dívida.
+ */
+export function productOfTitle(title: { description?: string | null; costCenter?: string | null }): string | null {
+  return title.description?.trim() || title.costCenter?.trim() || null;
 }
 
 const OPEN_INSTALLMENT_STATUSES = new Set(['PENDING', 'OVERDUE']);
@@ -85,7 +100,8 @@ export function deriveCustomerSummary(
 
   for (const title of financialTitles) {
     hasAnyTitle = true;
-    if (title.description) productDescriptions.add(title.description);
+    const produto = productOfTitle(title);
+    if (produto) productDescriptions.add(produto);
     if (title.status === 'IN_NEGOTIATION') hasInNegotiation = true;
     else if (ACTIVE_TITLE_STATUSES.has(title.status)) hasActive = true;
 
