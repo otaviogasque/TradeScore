@@ -10,7 +10,6 @@ export interface SalePaymentMethod {
     paymentMethodId: string;
     paymentMethodName: string;
     isInstant: boolean;
-    minEntrance: number;
     totalValue: number;
     installments: number;
     installmentValue: number;
@@ -82,7 +81,6 @@ export interface PaymentSimulation {
     paymentMethodId: string;
     paymentMethodName: string;
     isInstant: boolean;
-    minEntrance: number;
     totalValue: number;
     installments: number;
     installmentValue: number;

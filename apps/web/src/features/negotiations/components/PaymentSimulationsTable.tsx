@@ -119,7 +119,6 @@ export function PaymentSimulationsTable({
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Forma de Pagamento</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Gateway</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">À vista</th>
-            <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Mín. Entrada (R$)</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Total (R$)</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Parcelas</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Parcela (R$)</th>
@@ -221,14 +220,6 @@ export function PaymentSimulationsTable({
                 {/* key inclui a moeda: ao trocar, o input remonta e re-exibe
                     o valor convertido (o componente guarda estado interno). */}
                 <CurrencyFormattedInput
-                  key={`${sim.id}-minEntrance-${sim.paypalCurrency}`}
-                  value={toDisplay(sim.minEntrance, sim.paypalCurrency)}
-                  onChange={(value) => onUpdate(sim.id, 'minEntrance', toBRL(value, sim.paypalCurrency))}
-                  className="w-24 px-2 py-1 border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff]"
-                />
-              </td>
-              <td className="px-4 py-3">
-                <CurrencyFormattedInput
                   key={`${sim.id}-totalValue-${sim.paypalCurrency}`}
                   value={toDisplay(sim.totalValue, sim.paypalCurrency)}
                   onChange={(value) => onUpdate(sim.id, 'totalValue', toBRL(value, sim.paypalCurrency))}
@@ -297,6 +288,15 @@ export function PaymentSimulationsTable({
           })}
         </tbody>
       </table>
+      {/* A entrada é uma forma de pagamento como outra qualquer — muitas vezes por
+          outro meio (PIX de entrada + boleto parcelado). A antiga coluna "Mín.
+          Entrada" não entrava no cálculo nem na cobrança e induzia ao erro. */}
+      {simulations.length > 0 && (
+        <p className="px-4 py-3 text-caption text-text-secondary">
+          Tem entrada? Adicione-a como uma forma de pagamento separada (ex.: PIX, 1x, com o valor da entrada) e informe nesta
+          forma só o restante a parcelar.
+        </p>
+      )}
     </div>
   );
 }

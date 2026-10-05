@@ -15,7 +15,8 @@
     "sync:users": "ts-node -r tsconfig-paths/register src/scripts/sync-users.ts",
     "sync:users:sector": "ts-node -r tsconfig-paths/register src/scripts/sync-users-sector.ts",
     "sync:financial-initial-load": "ts-node -r tsconfig-paths/register src/scripts/run-financial-sync-initial-load.ts",
-    "import:inadimplentes": "ts-node -r tsconfig-paths/register src/scripts/import-inadimplentes-csv.ts"
+    "import:inadimplentes": "ts-node -r tsconfig-paths/register src/scripts/import-inadimplentes-csv.ts",
+    "customers:backfill-country": "ts-node -r tsconfig-paths/register src/scripts/backfill-customer-country.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
@@ -42,6 +43,7 @@
     "dotenv": "^16.6.1",
     "firebase-admin": "^11.11.1",
     "helmet": "^8.2.0",
+    "libphonenumber-js": "^1.13.9",
     "nest-winston": "^1.10.2",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",

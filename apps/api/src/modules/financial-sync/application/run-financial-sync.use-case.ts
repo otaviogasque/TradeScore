@@ -15,6 +15,7 @@ import {
 } from '../domain/financial-sync.mapper';
 import { BIGQUERY_INADIMPLENTES_SOURCE, InadimplenteSourceRow } from '../domain/inadimplente-source-row';
 import { attachUpcomingInstallments } from '../domain/upcoming-installments';
+import { countryFromPhone } from '../../customers/domain/country-from-phone';
 import { toSyncRunResponse } from '../domain/sync-run.entity';
 
 /**
@@ -367,13 +368,19 @@ export class RunFinancialSyncUseCase {
       email: group.customerIdentity.email ?? undefined,
       phone: group.customerIdentity.phone ?? undefined,
     });
+    // A origem não tem país: sai do DDI do telefone (ver country-from-phone.ts).
+    // Aluno já existente só ganha país se ainda não tiver — nunca sobrescreve.
+    const country = countryFromPhone(group.customerIdentity.phone);
     if (!customer) {
       customer = await this.customersRepository.create({
         name: group.customerIdentity.name,
         email: group.customerIdentity.email,
         phone: group.customerIdentity.phone,
         tag: group.customerIdentity.profile,
+        country,
       });
+    } else if (!customer.country && country) {
+      await this.customersRepository.update(customer.id, { country });
     }
 
     const totalAmount = newInstallments.reduce((sum, installment) => sum + installment.amount, 0);
