@@ -2,12 +2,12 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { User } from '@/types';
-import { CommissionRule, UserCommission, CommissionFilters } from '@/features/commissions/types';
+import { UserCommission, CommissionConfig, CommissionTier } from '@/features/commissions/types';
 import { commissionsService } from '@/features/commissions/services/commissions.service';
 import { usersService } from '@/features/users/services/users.service';
 import { canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Download, DollarSign, TrendingUp, Users, FileText, Edit2, Plus, X, Settings } from 'lucide-react';
+import { Download, DollarSign, TrendingUp, Users, FileText, Edit2, Plus, X, Settings, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
@@ -29,6 +29,25 @@ const MONTHS = [
 ];
 const FIRST_YEAR = 2026;
 
+// "15 dias", "3 meses", "1 ano" — como a tabela da cobrança fala das faixas.
+function prazoLabel(dias: number): string {
+  if (dias > 0 && dias % 365 === 0) return dias === 365 ? '1 ano' : `${dias / 365} anos`;
+  if (dias >= 60 && dias % 30 === 0) return `${dias / 30} meses`;
+  return dias === 1 ? '1 dia' : `${dias} dias`;
+}
+
+function faixaLabel(tiers: CommissionTier[], index: number): string {
+  const tier = tiers[index];
+  if (tier.maxDays != null) return `até ${prazoLabel(tier.maxDays)}`;
+  const anterior = tiers[index - 1]?.maxDays;
+  return anterior != null ? `mais de ${prazoLabel(anterior)}` : 'qualquer atraso';
+}
+
+const fmtPercent = (n: number) => `${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+
+// Faixas em edição: texto livre nos inputs, convertido ao salvar.
+interface TierDraft { maxDays: string; percent: string }
+
 export function Commissions({ currentUser }: CommissionsProps) {
   const isOperator = currentUser.role === 'operador';
   // 'dev' entrou em 14/08/2026: PUT /commissions/rules sempre aceitou
@@ -39,7 +58,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
 
   const [users, setUsersState] = useState<User[]>([]);
   const [userCommissions, setUserCommissions] = useState<UserCommission[]>([]);
-  const [rules, setRules] = useState<CommissionRule[]>([]);
+  const [config, setConfig] = useState<CommissionConfig | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [startDate, setStartDate] = useState('');
@@ -74,29 +93,12 @@ export function Commissions({ currentUser }: CommissionsProps) {
     setEndDate(`${y}-${mm}-${String(lastDay).padStart(2, '0')}`);
   }, [selectedMonth, selectedYear]);
 
-  // Modal de regra
-  const [showRuleModal, setShowRuleModal] = useState(false);
-  const [editingRule, setEditingRule] = useState<CommissionRule | null>(null);
-  const [rulePaymentMethod, setRulePaymentMethod] = useState('');
-  const [rulePercentageStr, setRulePercentageStr] = useState<string>('5');
-  const rulePercentage = parseFloat(rulePercentageStr) || 0;
-  const [isSavingRule, setIsSavingRule] = useState(false);
-  // Formas de pagamento que existem nos títulos — origem do select do modal de regra.
-  // Carregadas uma vez; não mudam com os filtros de mês/ano/usuário.
-  const [methodsInUse, setMethodsInUse] = useState<string[]>([]);
-
-  useEffect(() => {
-    // Só alimenta o cadastro de regra; a API recusa quem não gerencia regras.
-    if (!podeGerenciarRegras) return;
-    commissionsService.listPaymentMethodsInUse()
-      .then(setMethodsInUse)
-      .catch(err => {
-        // Não engolir: sem a lista o select fica vazio e parece que não há forma de
-        // pagamento nenhuma cadastrada, quando o que houve foi falha de carga.
-        console.error('GET /commissions/rules/payment-methods falhou:', err);
-        setMethodsInUse([]);
-      });
-  }, [podeGerenciarRegras]);
+  // Modal da regra (faixas por atraso + dupla)
+  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [tierDrafts, setTierDrafts] = useState<TierDraft[]>([]);
+  const [partnerDraft, setPartnerDraft] = useState('');
+  const [shareDraft, setShareDraft] = useState('');
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -105,14 +107,14 @@ export function Commissions({ currentUser }: CommissionsProps) {
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
       if (selectedUserId !== 'all') params.userId = selectedUserId;
-      const [commissionsData, rulesData] = await Promise.all([
+      const [commissionsData, configData] = await Promise.all([
         commissionsService.list(params),
-        // Regras só para quem as vê e gerencia (VULN-008): para o operador a API
+        // Regra só para quem a vê e gerencia (VULN-008): para o operador a API
         // responde 403, e no Promise.all isso derrubaria a tela de comissões dele.
-        podeGerenciarRegras ? commissionsService.listRules() : Promise.resolve([]),
+        podeGerenciarRegras ? commissionsService.getConfig() : Promise.resolve(null),
       ]);
       setUserCommissions(commissionsData);
-      setRules(rulesData);
+      setConfig(configData);
       setLoadFailed(false);
     } catch (err) {
       // Não engolir: a falha caía no estado vazio ("Nenhuma comissão
@@ -160,48 +162,58 @@ export function Commissions({ currentUser }: CommissionsProps) {
   const handleExport = () => {
     // downloadCsv escapa cada célula — ver lib/utils/csv.ts (CSV injection).
     downloadCsv(`comissoes_${new Date().toISOString().split('T')[0]}.csv`, [
-      ['Usuário', 'Negociações', 'Valor Recuperado', 'Taxa Efetiva (%)', 'Comissão'],
+      ['Usuário', 'Negociações', 'Valor Recuperado', 'Faixa Média (%)', 'Comissão Própria', 'Comissão como Dupla', 'Comissão Total'],
       ...userCommissions.map(uc =>
-        [uc.userName, uc.totalNegotiations, uc.totalRecovered.toFixed(2), uc.effectiveRate.toFixed(2), uc.commission.toFixed(2)]
+        [uc.userName, uc.totalNegotiations, uc.totalRecovered.toFixed(2), uc.effectiveRate.toFixed(2), uc.ownCommission.toFixed(2), uc.partnerCommission.toFixed(2), uc.commission.toFixed(2)]
       ),
-      ['', '', '', '', ''],
-      ['TOTAL', totals.totalNegotiations, totals.totalRecovered.toFixed(2), '', totals.totalCommission.toFixed(2)],
+      ['', '', '', '', '', '', ''],
+      ['TOTAL', totals.totalNegotiations, totals.totalRecovered.toFixed(2), '', '', '', totals.totalCommission.toFixed(2)],
     ], ',');
   };
 
-  const openNewRule = () => {
-    setEditingRule(null);
-    setRulePaymentMethod('');
-    setRulePercentageStr('');
-    setShowRuleModal(true);
+  const openConfig = () => {
+    if (!config) return;
+    setTierDrafts(config.tiers.map(t => ({ maxDays: t.maxDays == null ? '' : String(t.maxDays), percent: String(t.percent) })));
+    setPartnerDraft(config.partnerUserId ?? '');
+    setShareDraft(String(config.negotiatorShare));
+    setShowConfigModal(true);
   };
 
-  const openEditRule = (rule: CommissionRule) => {
-    setEditingRule(rule);
-    setRulePaymentMethod(rule.paymentMethod);
-    setRulePercentageStr(String(Number(rule.percentage)));
-    setShowRuleModal(true);
-  };
+  const updateTier = (index: number, field: keyof TierDraft, value: string) =>
+    setTierDrafts(prev => prev.map((t, i) => (i === index ? { ...t, [field]: value } : t)));
 
-  const handleSaveRule = async () => {
-    if (!rulePaymentMethod.trim()) {
-      toast.error('Informe o método de pagamento');
+  // Nova faixa entra antes da última, que é sempre a "mais de ..." sem limite.
+  const addTier = () =>
+    setTierDrafts(prev => [...prev.slice(0, -1), { maxDays: '', percent: '' }, prev[prev.length - 1]]);
+
+  const removeTier = (index: number) => setTierDrafts(prev => prev.filter((_, i) => i !== index));
+
+  const handleSaveConfig = async () => {
+    const tiers = tierDrafts.map((t, i) => ({
+      maxDays: i === tierDrafts.length - 1 ? null : parseInt(t.maxDays, 10),
+      percent: parseFloat(t.percent.replace(',', '.')),
+    }));
+    const negotiatorShare = parseFloat(shareDraft.replace(',', '.'));
+    if (tiers.some(t => isNaN(t.percent) || (t.maxDays !== null && isNaN(t.maxDays)))) {
+      toast.error('Preencha os dias e o percentual de todas as faixas');
       return;
     }
-    if (rulePercentage < 0 || rulePercentage > 100) {
-      toast.error('Percentual deve ser entre 0 e 100');
+    if (isNaN(negotiatorShare) || negotiatorShare < 0 || negotiatorShare > 100) {
+      toast.error('A parte de quem negociou deve estar entre 0% e 100%');
       return;
     }
-    setIsSavingRule(true);
+    setIsSavingConfig(true);
     try {
-      await commissionsService.upsertRule(rulePaymentMethod.trim(), rulePercentage);
-      toast.success(`Regra para "${rulePaymentMethod}" salva com sucesso`);
-      setShowRuleModal(false);
+      const saved = await commissionsService.saveConfig({ tiers, partnerUserId: partnerDraft || null, negotiatorShare });
+      setConfig(saved);
+      setShowConfigModal(false);
+      toast.success('Regra de comissão salva. Vale para os próximos acordos.');
       await fetchData();
-    } catch {
-      toast.error('Erro ao salvar regra de comissão');
+    } catch (err) {
+      // O client da API já traduz a resposta de erro para uma mensagem amigável.
+      toast.error(err instanceof Error && err.message ? err.message : 'Erro ao salvar a regra de comissão');
     } finally {
-      setIsSavingRule(false);
+      setIsSavingConfig(false);
     }
   };
 
@@ -246,52 +258,57 @@ export function Commissions({ currentUser }: CommissionsProps) {
         <StatCard label="Negociações" value={totals.totalNegotiations.toString()} icon={FileText} variant="default" />
       </div>
 
-      {/* Regras de Comissão (admin/gestor) */}
-      {podeGerenciarRegras && (
+      {/* Regra de comissão (admin/gestor/dev): faixas por atraso + dupla */}
+      {podeGerenciarRegras && config && (
         <Card className="p-4 mb-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Settings className="w-4 h-4 text-text-secondary" />
-              <h3 className="text-body-lg text-text-primary">Regras por Método de Pagamento</h3>
+              <h3 className="text-body-lg text-text-primary">Regra de Comissão</h3>
             </div>
-            <Button variant="primary" size="sm" icon={Plus} onClick={openNewRule}>
-              Nova Regra
+            <Button variant="outline" size="sm" icon={Edit2} onClick={openConfig}>
+              Editar
             </Button>
           </div>
-          {rules.length === 0 ? (
-            <p className="text-body-md text-text-secondary text-center py-4">
-              Nenhuma regra configurada. Clique em &quot;Nova Regra&quot; para adicionar.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-light-400">
-                    <th className="text-left p-3 text-text-secondary text-label-bold uppercase tracking-wider">Método de Pagamento</th>
-                    <th className="text-right p-3 text-text-secondary text-label-bold uppercase tracking-wider">Percentual (%)</th>
-                    <th className="text-center p-3 text-text-secondary text-label-bold uppercase tracking-wider">Ações</th>
+          <p className="text-body-md text-text-secondary mb-3">
+            Percentual sobre o valor recebido, pelo tempo de atraso da parcela mais antiga renegociada no dia do acordo.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-light-400">
+                  <th className="text-left p-2 text-text-secondary text-label-bold uppercase tracking-wider">Atraso</th>
+                  <th className="text-right p-2 text-text-secondary text-label-bold uppercase tracking-wider">Comissão</th>
+                </tr>
+              </thead>
+              <tbody>
+                {config.tiers.map((tier, i) => (
+                  <tr key={i} className="border-b border-light-400">
+                    <td className="p-2 text-body-md text-text-primary">{faixaLabel(config.tiers, i)}</td>
+                    <td className="p-2 text-right text-body-md-semi text-brand">{fmtPercent(tier.percent)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {rules.map((rule) => (
-                    <tr key={rule.id} className="border-b border-light-400 hover:bg-light-200">
-                      <td className="p-3 text-body-md text-text-primary">{rule.paymentMethod}</td>
-                      <td className="p-3 text-right text-body-md-semi text-brand">{Number(rule.percentage).toFixed(2)}%</td>
-                      <td className="p-3 text-center">
-                        <button
-                          onClick={() => openEditRule(rule)}
-                          className="p-2 text-text-secondary hover:text-brand hover:bg-brand/10 rounded-sm transition"
-                          title="Editar regra"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                ))}
+              </tbody>
+            </table>
+            <div className="border border-light-400 rounded-sm p-3 self-start">
+              <p className="text-label-bold uppercase tracking-wider text-text-secondary mb-2">Dupla</p>
+              {config.partnerUserId ? (
+                <>
+                  <p className="text-body-md text-text-primary">Quem negociou: <strong>{fmtPercent(config.negotiatorShare)}</strong></p>
+                  <p className="text-body-md text-text-primary">
+                    {config.partnerName ?? 'Dupla'}: <strong>{fmtPercent(Math.round((100 - config.negotiatorShare) * 100) / 100)}</strong>
+                  </p>
+                  <p className="text-caption text-text-secondary mt-2">
+                    Quando {config.partnerName ?? 'a dupla'} negocia, fica com 100%.
+                  </p>
+                </>
+              ) : (
+                <p className="text-body-md text-status-red">
+                  Nenhuma dupla definida: quem negocia fica com 100% da comissão. Clique em Editar para escolher.
+                </p>
+              )}
             </div>
-          )}
+          </div>
         </Card>
       )}
 
@@ -355,7 +372,9 @@ export function Commissions({ currentUser }: CommissionsProps) {
                   <th className="text-left p-4 text-text-secondary text-label-bold uppercase tracking-wider">Usuário</th>
                   <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Negociações</th>
                   <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Valor Recuperado</th>
-                  <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Taxa Efetiva</th>
+                  <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider" title="Percentual médio da faixa de atraso nas negociações da pessoa, antes da divisão da dupla">Faixa Média</th>
+                  <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Própria</th>
+                  <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider" title="Parte recebida como dupla nas negociações de outras pessoas">Como Dupla</th>
                   <th className="text-right p-4 text-text-secondary text-label-bold uppercase tracking-wider">Comissão</th>
                 </tr>
               </thead>
@@ -372,7 +391,9 @@ export function Commissions({ currentUser }: CommissionsProps) {
                     </td>
                     <td className="p-4 text-right text-body-md text-text-primary">{uc.totalNegotiations}</td>
                     <td className="p-4 text-right text-body-md-semi text-status-green">{formatCurrency(uc.totalRecovered)}</td>
-                    <td className="p-4 text-right text-body-md text-text-primary">{uc.effectiveRate.toFixed(2)}%</td>
+                    <td className="p-4 text-right text-body-md text-text-primary">{uc.totalNegotiations > 0 ? `${uc.effectiveRate.toFixed(2)}%` : '—'}</td>
+                    <td className="p-4 text-right text-body-md text-text-primary">{formatCurrency(uc.ownCommission)}</td>
+                    <td className="p-4 text-right text-body-md text-text-primary">{formatCurrency(uc.partnerCommission)}</td>
                     <td className="p-4 text-right text-body-md-bold text-brand">{formatCurrency(uc.commission)}</td>
                   </tr>
                 ))}
@@ -380,6 +401,8 @@ export function Commissions({ currentUser }: CommissionsProps) {
                   <td className="p-4 text-body-md text-text-primary">TOTAL</td>
                   <td className="p-4 text-right text-body-md text-text-primary">{totals.totalNegotiations}</td>
                   <td className="p-4 text-right text-body-md text-status-green">{formatCurrency(totals.totalRecovered)}</td>
+                  <td className="p-4" />
+                  <td className="p-4" />
                   <td className="p-4" />
                   <td className="p-4 text-right text-body-md text-brand">{formatCurrency(totals.totalCommission)}</td>
                 </tr>
@@ -392,78 +415,110 @@ export function Commissions({ currentUser }: CommissionsProps) {
 
       </PageScrollArea>
 
-      {/* Modal: adicionar / editar regra */}
+      {/* Modal: editar a regra de comissão */}
       <Modal
-        isOpen={showRuleModal}
-        onClose={() => setShowRuleModal(false)}
-        title={editingRule ? 'Editar Regra de Comissão' : 'Nova Regra de Comissão'}
+        isOpen={showConfigModal}
+        onClose={() => setShowConfigModal(false)}
+        title="Editar Regra de Comissão"
+        size="lg"
       >
         <div className="space-y-4">
           <p className="text-body-md text-text-secondary">
-            Configure o percentual de comissão aplicado sobre o valor recuperado para o método de pagamento selecionado.
+            As mudanças valem para os acordos fechados a partir de agora. Os já fechados mantêm a regra do dia.
           </p>
-          {/* Select, não texto livre. Era texto livre e deixou entrar "PIx" e
-              "aaaaaaaaa" — regras que nunca casam com pagamento nenhum. As opções
-              vêm das formas que EXISTEM em títulos financeiros, já deduplicadas por
-              grafia no backend (48 valores crus -> 25 opções).
-              Ao editar, o campo fica travado: a forma de pagamento é a identidade da
-              regra, então trocá-la seria criar outra. */}
-          {editingRule ? (
-            <FloatingLabelInput
-              label="Método de Pagamento"
-              type="text"
-              value={rulePaymentMethod}
-              onChange={() => {}}
-              disabled
-            />
-          ) : (
-            <FloatingLabelSelect
-              label="Método de Pagamento"
-              value={rulePaymentMethod}
-              onChange={(e) => setRulePaymentMethod(e.target.value)}
-              required
-            >
-              <option value="">Selecione…</option>
-              {methodsInUse.map(m => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </FloatingLabelSelect>
-          )}
-          {!editingRule && methodsInUse.length === 0 && (
-            <p className="text-caption text-status-red">
-              Nenhuma forma de pagamento encontrada nos títulos financeiros — não é
-              possível cadastrar regra sem ela.
-            </p>
-          )}
-          <FloatingLabelInput
-            label="Percentual de Comissão (%)"
-            type="number"
-            min="0"
-            max="100"
-            step="0.01"
-            value={rulePercentageStr}
-            onChange={(e) => {
-              const num = parseFloat(e.target.value);
-              setRulePercentageStr(!isNaN(num) && num > 100 ? '100' : e.target.value);
-            }}
-          />
-          {rulePercentage > 0 && (
+
+          <div>
+            <p className="text-label-bold uppercase tracking-wider text-text-secondary mb-2">Faixas por tempo de atraso</p>
+            <div className="space-y-2">
+              {tierDrafts.map((tier, i) => {
+                const ultima = i === tierDrafts.length - 1;
+                const anterior = tierDrafts[i - 1]?.maxDays;
+                return (
+                  <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-3 items-center">
+                    {ultima ? (
+                      <p className="text-body-md text-text-primary px-1">
+                        Mais de {anterior ? prazoLabel(parseInt(anterior, 10) || 0) : '…'}
+                      </p>
+                    ) : (
+                      <FloatingLabelInput
+                        label="Até (dias)"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={tier.maxDays}
+                        onChange={(e) => updateTier(i, 'maxDays', e.target.value)}
+                      />
+                    )}
+                    <FloatingLabelInput
+                      label="Comissão (%)"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={tier.percent}
+                      onChange={(e) => updateTier(i, 'percent', e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeTier(i)}
+                      disabled={ultima || tierDrafts.length <= 1}
+                      className="p-2 text-text-secondary hover:text-status-red hover:bg-status-red/10 rounded-sm transition disabled:opacity-30 disabled:pointer-events-none"
+                      title={ultima ? 'A última faixa (sem limite) é obrigatória' : 'Remover faixa'}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <Button variant="ghost" size="sm" icon={Plus} onClick={addTier} className="mt-2">
+              Adicionar faixa
+            </Button>
+          </div>
+
+          <div className="border-t pt-4">
+            <p className="text-label-bold uppercase tracking-wider text-text-secondary mb-2">Dupla</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FloatingLabelSelect label="Faz dupla com quem negocia" value={partnerDraft} onChange={(e) => setPartnerDraft(e.target.value)}>
+                <option value="">Ninguém (quem negocia fica com 100%)</option>
+                {[...users].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map(user => (
+                  <option key={user.id} value={user.id}>{user.name}</option>
+                ))}
+              </FloatingLabelSelect>
+              <FloatingLabelInput
+                label="Parte de quem negociou (%)"
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                value={shareDraft}
+                onChange={(e) => setShareDraft(e.target.value)}
+                disabled={!partnerDraft}
+              />
+            </div>
+            {partnerDraft && !isNaN(parseFloat(shareDraft)) && (
+              <p className="text-caption text-text-secondary mt-2">
+                A dupla fica com {fmtPercent(Math.round((100 - parseFloat(shareDraft)) * 100) / 100)}.
+              </p>
+            )}
+          </div>
+
+          {tierDrafts.length > 0 && !isNaN(parseFloat(tierDrafts[0].percent)) && (
             <div className="bg-status-info/10 border border-status-info rounded-sm p-3">
               <p className="text-body-md text-black">
-                <strong>Exemplo:</strong> Valor recuperado de {formatCurrency(10000)} via {rulePaymentMethod || '…'} gera comissão de{' '}
-                {formatCurrency(10000 * rulePercentage / 100)} ({rulePercentage}%).
+                <strong>Exemplo:</strong> {formatCurrency(10000)} recebidos de uma dívida na primeira faixa geram{' '}
+                {formatCurrency(10000 * parseFloat(tierDrafts[0].percent) / 100)} de comissão
+                {partnerDraft && !isNaN(parseFloat(shareDraft))
+                  ? ` — ${formatCurrency(100 * parseFloat(tierDrafts[0].percent) * parseFloat(shareDraft) / 100)} para quem negociou e o resto para a dupla.`
+                  : '.'}
               </p>
             </div>
           )}
         </div>
         <ModalFooter>
-          <Button variant="outline" icon={X} onClick={() => setShowRuleModal(false)}>Cancelar</Button>
-          <Button
-            variant="primary"
-            onClick={handleSaveRule}
-            disabled={isSavingRule || !rulePaymentMethod.trim() || rulePercentage < 0 || rulePercentage > 100}
-          >
-            {isSavingRule ? 'Salvando…' : 'Salvar'}
+          <Button variant="outline" icon={X} onClick={() => setShowConfigModal(false)}>Cancelar</Button>
+          <Button variant="primary" onClick={handleSaveConfig} disabled={isSavingConfig}>
+            {isSavingConfig ? 'Salvando…' : 'Salvar'}
           </Button>
         </ModalFooter>
       </Modal>

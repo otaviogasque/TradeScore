@@ -2,15 +2,13 @@ import { Logger } from '@nestjs/common';
 import { NegotiationCompletionSideEffectsService } from './negotiation-completion-side-effects.service';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { CommissionsRepository } from '../../commissions/infra/commissions.repository';
-import { DEFAULT_COMMISSION_PERCENTAGE } from '../../commissions/domain/commission.entity';
-import { UsersRepository } from '../../users/infra/users.repository';
+import { DEFAULT_COMMISSION_CONFIG } from '../../commissions/domain/commission-policy';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { EnqueueNegotiationStatusUseCase } from '../../bigquery-writeback/application/enqueue-negotiation-status.use-case';
 
 describe('NegotiationCompletionSideEffectsService', () => {
   let notificationsService: Partial<NotificationsService>;
   let commissionsRepository: Partial<CommissionsRepository>;
-  let usersRepository: Partial<UsersRepository>;
   let negotiationsRepository: Partial<NegotiationsRepository>;
   let enqueueBigQueryStatus: Partial<EnqueueNegotiationStatusUseCase>;
   let service: NegotiationCompletionSideEffectsService;
@@ -18,12 +16,11 @@ describe('NegotiationCompletionSideEffectsService', () => {
   beforeEach(() => {
     notificationsService = { notifyManagers: jest.fn().mockResolvedValue(undefined) };
     commissionsRepository = {
-      findRuleByPaymentMethod: jest.fn().mockResolvedValue(null),
       createCommission: jest.fn().mockResolvedValue(undefined),
-      findByNegotiationId: jest.fn(),
-    };
-    usersRepository = {
-      findById: jest.fn().mockResolvedValue({ id: 'usr-1', commissionRate: null }),
+      findByNegotiationId: jest.fn().mockResolvedValue(null),
+      // Parcela mais antiga vencida em 01/07 e acordo em 15/08: 45 dias -> faixa de 11%.
+      findCoveredDueDates: jest.fn().mockResolvedValue([new Date('2026-08-01'), new Date('2026-07-01')]),
+      getConfig: jest.fn().mockResolvedValue({ ...DEFAULT_COMMISSION_CONFIG, partnerUserId: 'simone' }),
     };
     negotiationsRepository = {
       findPaymentMethods: jest.fn().mockResolvedValue([]),
@@ -32,7 +29,6 @@ describe('NegotiationCompletionSideEffectsService', () => {
     service = new NegotiationCompletionSideEffectsService(
       notificationsService as NotificationsService,
       commissionsRepository as CommissionsRepository,
-      usersRepository as UsersRepository,
       negotiationsRepository as NegotiationsRepository,
       enqueueBigQueryStatus as EnqueueNegotiationStatusUseCase,
     );
@@ -86,89 +82,59 @@ describe('NegotiationCompletionSideEffectsService', () => {
     expect(commissionsRepository.createCommission).not.toHaveBeenCalled();
   });
 
-  it('cria comissão com base em amountRecovered e o percentual padrão', async () => {
-    await service.handle(
-      { id: 'neg-1', createdById: 'usr-1', amountRecovered: 800, proposedAmount: 1000 },
-      'concluido',
-    );
+  const acordo = { id: 'neg-1', createdById: 'usr-1', createdAt: new Date('2026-08-15T14:00:00Z'), amountRecovered: 800, proposedAmount: 1000 };
+
+  it('grava a faixa pelo atraso da parcela mais antiga até o acordo e o split da dupla', async () => {
+    await service.handle(acordo, 'acordado');
 
     expect(commissionsRepository.createCommission).toHaveBeenCalledWith({
       negotiationId: 'neg-1',
       userId: 'usr-1',
       paymentMethod: '',
-      amount: (800 * DEFAULT_COMMISSION_PERCENTAGE) / 100,
-      rate: DEFAULT_COMMISSION_PERCENTAGE,
+      amount: 88,
+      rate: 11,
+      daysOverdue: 45,
+      partnerId: 'simone',
+      negotiatorShare: 18.18,
     });
   });
 
-  it('usa proposedAmount como base quando amountRecovered ainda não foi setado', async () => {
-    await service.handle({ id: 'neg-1', createdById: 'usr-1', amountRecovered: null, proposedAmount: 1000 }, 'concluido');
+  it('comissão é sobre o RECEBIDO: acordo sem pagamento ainda grava valor zero', async () => {
+    await service.handle({ ...acordo, amountRecovered: null }, 'acordado');
 
     expect(commissionsRepository.createCommission).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: (1000 * DEFAULT_COMMISSION_PERCENTAGE) / 100 }),
+      expect.objectContaining({ amount: 0, rate: 11 }),
     );
   });
 
-  it('usa a taxa individual do usuário (User.commissionRate) em vez do percentual padrão', async () => {
-    (usersRepository.findById as jest.Mock).mockResolvedValue({ id: 'usr-1', commissionRate: 12 });
+  it('negociação da própria parceira fica sem split (100% dela)', async () => {
+    await service.handle({ ...acordo, createdById: 'simone' }, 'acordado');
 
-    await service.handle(
-      { id: 'neg-1', createdById: 'usr-1', amountRecovered: 800, proposedAmount: 1000 },
-      'concluido',
+    expect(commissionsRepository.createCommission).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'simone', partnerId: null, negotiatorShare: 100 }),
     );
+  });
 
-    expect(commissionsRepository.createCommission).toHaveBeenCalledWith({
-      negotiationId: 'neg-1',
-      userId: 'usr-1',
-      paymentMethod: '',
-      amount: (800 * 12) / 100,
-      rate: 12,
+  it('na conclusão mantém a fotografia do acordo, mesmo se a configuração mudou', async () => {
+    (commissionsRepository.findByNegotiationId as jest.Mock).mockResolvedValue({
+      rate: 2, daysOverdue: 20, partnerId: 'simone', negotiatorShare: 18.18,
     });
+
+    await service.handle({ ...acordo, amountRecovered: 1000 }, 'concluido');
+
+    expect(commissionsRepository.getConfig).not.toHaveBeenCalled();
+    expect(commissionsRepository.createCommission).toHaveBeenCalledWith(
+      expect.objectContaining({ rate: 2, daysOverdue: 20, amount: 20 }),
+    );
   });
 
-  it('usa a regra por payment method quando há exatamente 1 método distinto entre os títulos cobertos', async () => {
+  it('guarda a forma de pagamento quando os títulos cobertos têm uma só', async () => {
     (negotiationsRepository.findPaymentMethods as jest.Mock).mockResolvedValue(['PIX']);
-    (commissionsRepository.findRuleByPaymentMethod as jest.Mock).mockResolvedValue({ percentage: 8 });
 
-    await service.handle(
-      { id: 'neg-1', createdById: 'usr-1', amountRecovered: 800, proposedAmount: 1000 },
-      'concluido',
-    );
-
-    expect(commissionsRepository.findRuleByPaymentMethod).toHaveBeenCalledWith('PIX');
-    expect(commissionsRepository.createCommission).toHaveBeenCalledWith({
-      negotiationId: 'neg-1',
-      userId: 'usr-1',
-      paymentMethod: 'PIX',
-      amount: (800 * 8) / 100,
-      rate: 8,
-    });
-  });
-
-  it('não usa regra por payment method quando os títulos cobertos têm métodos diferentes (ambíguo)', async () => {
-    (negotiationsRepository.findPaymentMethods as jest.Mock).mockResolvedValue(['PIX', 'BOLETO']);
-
-    await service.handle(
-      { id: 'neg-1', createdById: 'usr-1', amountRecovered: 800, proposedAmount: 1000 },
-      'concluido',
-    );
-
-    expect(commissionsRepository.findRuleByPaymentMethod).not.toHaveBeenCalled();
-    expect(commissionsRepository.createCommission).toHaveBeenCalledWith(
-      expect.objectContaining({ paymentMethod: '', rate: DEFAULT_COMMISSION_PERCENTAGE }),
-    );
-  });
-
-  it('cai no percentual padrão quando o usuário não tem taxa individual configurada', async () => {
-    (usersRepository.findById as jest.Mock).mockResolvedValue({ id: 'usr-1', commissionRate: null });
-
-    await service.handle(
-      { id: 'neg-1', createdById: 'usr-1', amountRecovered: 800, proposedAmount: 1000 },
-      'concluido',
-    );
+    await service.handle(acordo, 'concluido');
 
     expect(commissionsRepository.createCommission).toHaveBeenCalledWith(
-      expect.objectContaining({ rate: DEFAULT_COMMISSION_PERCENTAGE }),
+      expect.objectContaining({ paymentMethod: 'PIX' }),
     );
   });
 

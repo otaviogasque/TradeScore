@@ -10,6 +10,7 @@ import { GetCommissionsUseCase } from '../../commissions/application/get-commiss
 import { ListCommissionRulesUseCase } from '../../commissions/application/list-commission-rules.use-case';
 import { UpsertCommissionRuleUseCase } from '../../commissions/application/update-commission-rate.use-case';
 import { ListPaymentMethodsInUseUseCase } from '../../commissions/application/list-payment-methods-in-use.use-case';
+import { CommissionConfigUseCase } from '../../commissions/application/commission-config.use-case';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 
@@ -49,6 +50,7 @@ describe('Leitura de configurações e regras de comissão por papel (VULN-008)'
         { provide: ListCommissionRulesUseCase, useValue: { execute: jest.fn().mockResolvedValue([{ paymentMethod: 'PIX', percentage: 6 }]) } },
         { provide: UpsertCommissionRuleUseCase, useValue: {} },
         { provide: ListPaymentMethodsInUseUseCase, useValue: { execute: jest.fn().mockResolvedValue(['PIX']) } },
+        { provide: CommissionConfigUseCase, useValue: { get: jest.fn().mockResolvedValue({ tiers: [], partnerUserId: null, negotiatorShare: 100 }) } },
         // Ordem importa: autentica, depois checa papel — como em app.module.ts.
         { provide: APP_GUARD, useClass: AutenticacaoDeTeste },
         { provide: APP_GUARD, useClass: RolesGuard },
@@ -66,7 +68,7 @@ describe('Leitura de configurações e regras de comissão por papel (VULN-008)'
   const get = (rota: string, papel: string) => request(app.getHttpServer()).get(rota).set('x-papel', papel);
 
   describe('operador', () => {
-    it.each(['/settings', '/commissions/rules', '/commissions/rules/payment-methods'])('PoC: GET %s → 403', async (rota) => {
+    it.each(['/settings', '/commissions/rules', '/commissions/rules/payment-methods', '/commissions/config'])('PoC: GET %s → 403', async (rota) => {
       const res = await get(rota, 'OPERATOR');
       expect(res.status).toBe(403);
       expect(JSON.stringify(res.body)).not.toContain('00.000.000/0001-00');
@@ -89,6 +91,7 @@ describe('Leitura de configurações e regras de comissão por papel (VULN-008)'
       expect((await get('/settings', papel)).body).toMatchObject({ company_cnpj: '00.000.000/0001-00' });
       expect((await get('/commissions/rules', papel)).status).toBe(200);
       expect((await get('/commissions/rules/payment-methods', papel)).status).toBe(200);
+      expect((await get('/commissions/config', papel)).status).toBe(200);
     });
   });
 });

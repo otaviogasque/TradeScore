@@ -1,4 +1,5 @@
 import { api } from '@/lib/api/client';
+import { CommissionConfig } from '@/features/commissions/types';
 
 export const commissionsService = {
     list: (params?: { startDate?: string; endDate?: string; userId?: string }) => {
@@ -6,15 +7,8 @@ export const commissionsService = {
         return api.get(`/commissions${query ? `?${query}` : ''}`);
     },
 
-    listRules: () => api.get('/commissions/rules'),
+    getConfig: (): Promise<CommissionConfig> => api.get('/commissions/config'),
 
-    /**
-     * Formas de pagamento que existem nos títulos financeiros, deduplicadas por
-     * grafia. É contra elas que a regra de comissão é casada — não contra o catálogo
-     * de formas de pagamento, que é outra coisa.
-     */
-    listPaymentMethodsInUse: (): Promise<string[]> => api.get('/commissions/rules/payment-methods'),
-
-    upsertRule: (paymentMethod: string, percentage: number) =>
-        api.put('/commissions/rules', { paymentMethod, percentage }),
+    saveConfig: (config: Pick<CommissionConfig, 'tiers' | 'partnerUserId' | 'negotiatorShare'>): Promise<CommissionConfig> =>
+        api.put('/commissions/config', config),
 };

@@ -77,7 +77,8 @@ const LATE_FEE_KEYS = [
 // late_payment_interest_rate_monthly (taxa única antiga) e
 // late_payment_interest_tiers (faixas por dias em atraso) são tratadas à
 // parte, num editor próprio — não entram nas listas genéricas acima.
-const HIDDEN_KEYS = ['default_commission_rate', 'payment_link_expiration_days', 'late_payment_interest_rate_monthly', INTEREST_TIERS_KEY];
+// commission_config: editada na tela de Comissões (faixas por atraso + dupla).
+const HIDDEN_KEYS = ['default_commission_rate', 'commission_config', 'payment_link_expiration_days', 'late_payment_interest_rate_monthly', INTEREST_TIERS_KEY];
 
 export function Settings({ currentUser }: SettingsProps) {
     const { settings, isLoading, updateSetting, bulkUpdateSettings } = useSettings();

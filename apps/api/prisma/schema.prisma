@@ -187,7 +187,8 @@ model User {
   receiptsUploaded          Receipt[]              @relation("ReceiptUploadedBy")
   userRoles                 UserRoleAssignment[]
   reports                   Report[]
-  commissions               Commission[]
+  commissions               Commission[]             @relation("CommissionNegotiator")
+  partnerCommissions        Commission[]             @relation("CommissionPartner")
   customerNotes             CustomerNote[]
   negotiationNotes          NegotiationNote[]
   syncRunsTriggered         SyncRun[]
@@ -1029,12 +1030,20 @@ model Commission {
   paymentMethod String?
   amount        Decimal  @db.Decimal(12, 2)
   rate          Decimal  @db.Decimal(5, 2)
+  // Fotografia da regra no fechamento do acordo (ver commission-policy.ts):
+  // atraso que definiu a faixa e o split da dupla. Nulos nas comissões
+  // lançadas antes da regra por atraso.
+  daysOverdue     Int?
+  partnerId       String?
+  negotiatorShare Decimal? @db.Decimal(5, 2)
   createdAt     DateTime @default(now())
 
   negotiation Negotiation @relation(fields: [negotiationId], references: [id])
-  user        User        @relation(fields: [userId], references: [id])
+  user        User        @relation("CommissionNegotiator", fields: [userId], references: [id])
+  partner     User?       @relation("CommissionPartner", fields: [partnerId], references: [id])
 
   @@index([userId])
+  @@index([partnerId])
   @@map("commissions")
 }
 
