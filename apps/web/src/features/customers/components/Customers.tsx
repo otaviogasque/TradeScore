@@ -34,7 +34,7 @@ interface CustomersProps {
     onClearSelection?: () => void;
 }
 
-// Busca de produto: sem acento, sem caixa, trecho livre.
+// Comparação de produto: sem acento e sem caixa (agrupa grafias da origem).
 const normalizeText = (s: string) =>
     (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
@@ -44,7 +44,7 @@ const EMPTY_FILTERS: AdvancedFilters = {
     countries: [],
     cities: [],
     states: [],
-    product: '',
+    products: [],
     periodoInadimplencia: '',
     valorMin: '',
     valorMax: '',
@@ -147,6 +147,36 @@ export function Customers({
         return Math.ceil(Math.abs(today.getTime() - due.getTime()) / (1000 * 60 * 60 * 24));
     };
 
+    // Opções do filtro de Produto: os produtos dos alunos carregados (centro de
+    // custo do BigQuery ou texto do cadastro — productOfTitle na API).
+    //
+    // A origem tem a mesma turma em grafias diferentes ("0523 Mem" e "0523 mem"),
+    // então as opções são agrupadas sem acento e sem caixa, exibindo a grafia mais
+    // comum. Antes de 05/10/2026 o filtro era um campo digitado: a lista tinha sido
+    // tirada porque o "produto" era FinancialTitle.description, onde o sync gravou
+    // milhares de nomes de aluno.
+    const productOptions = useMemo(() => {
+        const grafias = new Map<string, Map<string, number>>();
+        for (const c of customers) {
+            for (const p of c.productDescriptions ?? []) {
+                const chave = normalizeText(p);
+                if (!chave) continue;
+                const contagem = grafias.get(chave) ?? new Map<string, number>();
+                contagem.set(p, (contagem.get(p) ?? 0) + 1);
+                grafias.set(chave, contagem);
+            }
+        }
+        return Array.from(grafias.values())
+            .map(contagem => [...contagem.entries()].sort((a, b) => b[1] - a[1])[0][0])
+            .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+    }, [customers]);
+
+    // A opção escolhida representa todas as grafias dela — compara pela chave.
+    const selectedProductKeys = useMemo(
+        () => new Set(advancedFilters.products.map(normalizeText)),
+        [advancedFilters.products],
+    );
+
     const filteredCustomers = useMemo(() => {
         return customers.filter(customer => {
             const term = searchTerm.toLowerCase();
@@ -161,12 +191,10 @@ export function Customers({
             const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
             const matchesCity = advancedFilters.cities.length === 0 || (customer.city && advancedFilters.cities.includes(customer.city));
             const matchesState = advancedFilters.states.length === 0 || (customer.state && advancedFilters.states.includes(customer.state));
-            // Produto é busca por trecho, sem acento e sem caixa: vem do centro de
-            // custo da origem ("0523 Mem" e "0523 mem" coexistem) ou do texto
-            // digitado no cadastro, então casar exato exigiria lembrar a grafia.
-            const productTerm = normalizeText(advancedFilters.product);
-            const matchesProduct = !productTerm ||
-                customer.productDescriptions.some(p => normalizeText(p).includes(productTerm));
+            // Produto: compara sem acento e sem caixa, para "0523 mem" casar com a
+            // opção "0523 Mem" — as duas grafias existem na origem (productOptions).
+            const matchesProduct = selectedProductKeys.size === 0 ||
+                customer.productDescriptions.some(p => selectedProductKeys.has(normalizeText(p)));
 
             const matchesValorMin = !advancedFilters.valorMin || customer.openAmount >= parseFloat(advancedFilters.valorMin);
             const matchesValorMax = !advancedFilters.valorMax || customer.openAmount <= parseFloat(advancedFilters.valorMax);
@@ -188,11 +216,7 @@ export function Customers({
             return matchesSearch && matchesStatus && matchesTag && matchesCountry && matchesCity && matchesState && matchesProduct &&
                 matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos && matchesBlacklist;
         });
-    }, [customers, searchTerm, advancedFilters]);
-
-    // productOptions removido: o filtro de Produto virou campo digitado, então não
-    // há mais lista de opções para montar. Era ele que expunha os 8864 valores de
-    // FinancialTitle.description — em sua maioria nomes de cliente gravados pelo sync.
+    }, [customers, searchTerm, advancedFilters, selectedProductKeys]);
 
     const cityOptions = useMemo(() => {
         const values = new Set<string>();
@@ -235,7 +259,7 @@ export function Customers({
         advancedFilters.countries.length > 0 ||
         advancedFilters.cities.length > 0 ||
         advancedFilters.states.length > 0 ||
-        !!advancedFilters.product ||
+        advancedFilters.products.length > 0 ||
         !!advancedFilters.periodoInadimplencia ||
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
@@ -509,6 +533,7 @@ export function Customers({
                         hasActiveFilters={hasActiveFilters}
                         cityOptions={cityOptions}
                         stateOptions={stateOptions}
+                        productOptions={productOptions}
                     />
                 }
                 customers={paginatedCustomers}

@@ -4,7 +4,7 @@ import { Filter, FilterX } from 'lucide-react';
 import { IconButton } from '@/components/ui/IconButton';
 import { Button } from '@/components/ui/Button';
 import { COUNTRIES } from '@/lib/constants/countries';
-import { FloatingLabelSelect, FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { MultiSelect } from '@/components/ui/MultiSelect';
@@ -40,8 +40,8 @@ export interface AdvancedFilters {
     countries: string[];
     cities: string[];
     states: string[];
-    // Texto livre: casa por trecho contra qualquer produto do cliente (ver Customers.tsx).
-    product: string;
+    // Produtos escolhidos — chaves de exibição de productOptions (ver Customers.tsx).
+    products: string[];
     // NÃO é filtro: ordena a lista por oldestOverdueDueDate ("recente"/"antigo").
     // O filtro por período são dataInicio/dataFim abaixo.
     periodoInadimplencia: string;
@@ -67,6 +67,7 @@ interface CustomerFiltersProps {
     hasActiveFilters: boolean;
     cityOptions: string[];
     stateOptions: string[];
+    productOptions: string[];
 }
 
 export function CustomerFilters({
@@ -80,6 +81,7 @@ export function CustomerFilters({
     hasActiveFilters,
     cityOptions,
     stateOptions,
+    productOptions,
 }: CustomerFiltersProps) {
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
@@ -180,15 +182,17 @@ export function CustomerFilters({
                                 onChange={(values) => setFilter('tags', values)}
                                 placeholder="Todas as etiquetas"
                             />
-                            {/* Campo digitado, casando por trecho. O produto vem do centro de
-                                custo do BigQuery ("0523 Mem", "Aldeia 0225ALD" — 353
-                                valores, com variações de grafia) ou do texto digitado no
-                                cadastro manual; ver productOfTitle na API. */}
-                            <FloatingLabelInput
+                            {/* Lista dos produtos dos alunos carregados — o centro de custo
+                                do BigQuery ou o texto do cadastro manual (productOfTitle na
+                                API). Variações de grafia ("0523 Mem" / "0523 mem") já vêm
+                                agrupadas numa opção só (ver productOptions em Customers.tsx). */}
+                            <MultiSelect
                                 label="Produto"
-                                value={advancedFilters.product}
-                                onChange={(e) => setFilter('product', e.target.value)}
-                                placeholder="Ex.: 0523 Mem"
+                                options={productOptions}
+                                selectedValues={advancedFilters.products}
+                                onChange={(values) => setFilter('products', values)}
+                                placeholder="Todos os produtos"
+                                searchable
                             />
                         </div>
 
