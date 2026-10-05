@@ -50,8 +50,8 @@ export interface AdvancedFilters {
     countries: string[];
     cities: string[];
     states: string[];
-    // Produtos escolhidos — chaves de exibição de productOptions (ver Customers.tsx).
-    products: string[];
+    // Unidades escolhidas no filtro "Produto" (Tribo, Aldeia, Outro — ver unitOptions).
+    units: string[];
     // NÃO é filtro: ordena a lista por oldestOverdueDueDate ("recente"/"antigo").
     // O filtro por período são dataInicio/dataFim abaixo.
     periodoInadimplencia: string;
@@ -79,7 +79,7 @@ interface CustomerFiltersProps {
     hasActiveFilters: boolean;
     cityOptions: string[];
     stateOptions: string[];
-    productOptions: string[];
+    unitOptions: string[];
 }
 
 export function CustomerFilters({
@@ -93,7 +93,7 @@ export function CustomerFilters({
     hasActiveFilters,
     cityOptions,
     stateOptions,
-    productOptions,
+    unitOptions,
 }: CustomerFiltersProps) {
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
@@ -197,17 +197,15 @@ export function CustomerFilters({
                                 onChange={(values) => setFilter('tags', values)}
                                 placeholder="Todas as etiquetas"
                             />
-                            {/* Lista dos produtos dos alunos carregados — o centro de custo
-                                do BigQuery ou o texto do cadastro manual (productOfTitle na
-                                API). Variações de grafia ("0523 Mem" / "0523 mem") já vêm
-                                agrupadas numa opção só (ver productOptions em Customers.tsx). */}
+                            {/* "Produto" filtra pela unidade da dívida (Tribo, Aldeia, Outro).
+                                O produto específico (centro de custo) aparece embaixo do nome
+                                do aluno na lista e entra na busca — ver unitOptions. */}
                             <MultiSelect
                                 label="Produto"
-                                options={productOptions}
-                                selectedValues={advancedFilters.products}
-                                onChange={(values) => setFilter('products', values)}
-                                placeholder="Todos os produtos"
-                                searchable
+                                options={unitOptions}
+                                selectedValues={advancedFilters.units}
+                                onChange={(values) => setFilter('units', values)}
+                                placeholder="Todas as unidades"
                             />
                         </div>
 

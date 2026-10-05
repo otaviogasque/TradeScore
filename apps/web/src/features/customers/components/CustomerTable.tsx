@@ -7,6 +7,22 @@ import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 import { Badge } from '@/components/ui/Badge';
 import { PlatformBadges } from './PlatformBadges';
 
+// Produto da dívida embaixo do nome — decisão de 05/10/2026: o filtro "Produto"
+// vai pela unidade, e o produto específico (centro de custo) fica visível aqui.
+// Até dois produtos por extenso; o resto vira "+N" (o title mostra todos).
+function ProductLine({ customer }: { customer: Customer }) {
+    const produtos = customer.productDescriptions ?? [];
+    if (produtos.length === 0) return null;
+    const visiveis = produtos.slice(0, 2).join(', ');
+    const resto = produtos.length - 2;
+    const unidades = (customer.units ?? []).join('/');
+    return (
+        <p className="text-caption text-text-secondary truncate" title={produtos.join(', ')}>
+            {visiveis}{resto > 0 ? ` +${resto}` : ''}{unidades ? ` · ${unidades}` : ''}
+        </p>
+    );
+}
+
 // Valor devido à TradeStars. Quem só deve à plataforma tem openAmount zero — ali
 // o número que interessa é quanto deve na plataforma, mostrado como tal, para
 // "R$ 0,00" não parecer dívida quitada.
@@ -149,8 +165,13 @@ export function CustomerTable({
                                                     <Ban className="w-4 h-4 text-status-red" />
                                                 </span>
                                             )}
-                                            <span className="truncate" title={customer.name}>{customer.name}</span>
-                                            <PlatformBadges platforms={customer.platforms} />
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <span className="truncate" title={customer.name}>{customer.name}</span>
+                                                    <PlatformBadges platforms={customer.platforms} />
+                                                </div>
+                                                <ProductLine customer={customer} />
+                                            </div>
                                         </div>
                                     </td>
                                     {/* truncate: a coluna tem largura fixa (table-fixed) e e-mail não
@@ -199,7 +220,8 @@ export function CustomerTable({
                     <div key={customer.id} className="bg-white rounded-sm border-2 border-light-400 p-4">
                         <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
-                                <h3 className="text-body-md-semi text-text-primary mb-1">{customer.name}</h3>
+                                <h3 className="text-body-md-semi text-text-primary">{customer.name}</h3>
+                                <div className="mb-1"><ProductLine customer={customer} /></div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     {customer.onlyPlatformDebt ? (
                                         <Badge variant="purple">Plataforma</Badge>

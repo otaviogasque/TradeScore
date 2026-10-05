@@ -89,6 +89,8 @@ export interface Customer {
     // Produtos em débito: o digitado no cadastro (description) ou, nos títulos do
     // BigQuery, o centro de custo (costCenter) — ver productOfTitle na API.
     productDescriptions: string[];
+    // Unidades das dívidas (Tribo, Aldeia, Outro) — filtro "Produto" da lista.
+    units?: string[];
     // Dívida cobrada por plataforma (Provi, TMB, Hotmart): fora de openAmount e
     // do status, que são só da TradeStars — ver collection-platform.ts na API.
     platforms?: CollectionPlatform[];

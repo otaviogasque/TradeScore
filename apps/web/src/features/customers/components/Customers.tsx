@@ -44,7 +44,7 @@ const EMPTY_FILTERS: AdvancedFilters = {
     countries: [],
     cities: [],
     states: [],
-    products: [],
+    units: [],
     periodoInadimplencia: '',
     valorMin: '',
     valorMax: '',
@@ -149,34 +149,20 @@ export function Customers({
         return Math.ceil(Math.abs(today.getTime() - due.getTime()) / (1000 * 60 * 60 * 24));
     };
 
-    // Opções do filtro de Produto: os produtos dos alunos carregados (centro de
-    // custo do BigQuery ou texto do cadastro — productOfTitle na API).
-    //
-    // A origem tem a mesma turma em grafias diferentes ("0523 Mem" e "0523 mem"),
-    // então as opções são agrupadas sem acento e sem caixa, exibindo a grafia mais
-    // comum. Antes de 05/10/2026 o filtro era um campo digitado: a lista tinha sido
-    // tirada porque o "produto" era FinancialTitle.description, onde o sync gravou
-    // milhares de nomes de aluno.
-    const productOptions = useMemo(() => {
-        const grafias = new Map<string, Map<string, number>>();
-        for (const c of customers) {
-            for (const p of c.productDescriptions ?? []) {
-                const chave = normalizeText(p);
-                if (!chave) continue;
-                const contagem = grafias.get(chave) ?? new Map<string, number>();
-                contagem.set(p, (contagem.get(p) ?? 0) + 1);
-                grafias.set(chave, contagem);
-            }
-        }
-        return Array.from(grafias.values())
-            .map(contagem => [...contagem.entries()].sort((a, b) => b[1] - a[1])[0][0])
-            .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+    // Opções do filtro "Produto": as UNIDADES das dívidas dos alunos carregados
+    // (Tribo, Aldeia, Outro — FinancialTitle.unit). Decisão de 05/10/2026: o
+    // filtro vai pela unidade, e o produto específico (centro de custo, ex.
+    // "0523 Mem") aparece embaixo do nome do aluno na lista e entra na busca.
+    // Antes eram os 330 centros de custo, longos e com grafias repetidas.
+    const unitOptions = useMemo(() => {
+        const unidades = new Set<string>();
+        for (const c of customers) for (const u of c.units ?? []) unidades.add(u);
+        return Array.from(unidades).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     }, [customers]);
 
-    // A opção escolhida representa todas as grafias dela — compara pela chave.
-    const selectedProductKeys = useMemo(
-        () => new Set(advancedFilters.products.map(normalizeText)),
-        [advancedFilters.products],
+    const selectedUnitKeys = useMemo(
+        () => new Set(advancedFilters.units.map(normalizeText)),
+        [advancedFilters.units],
     );
 
     const filteredCustomers = useMemo(() => {
@@ -186,17 +172,19 @@ export function Customers({
                 customer.name.toLowerCase().includes(term) ||
                 (customer.email ?? '').toLowerCase().includes(term) ||
                 (customer.phone ?? '').includes(searchTerm) ||
-                (customer.cpfCnpj ?? '').includes(searchTerm);
+                (customer.cpfCnpj ?? '').includes(searchTerm) ||
+                // Produto (centro de custo) entra na busca: saiu do filtro, que agora
+                // é por unidade. Digitar "0523" acha os alunos desse produto.
+                (customer.productDescriptions ?? []).some(p => normalizeText(p).includes(normalizeText(searchTerm)));
 
             const matchesStatus = advancedFilters.status.length === 0 || advancedFilters.status.includes(customer.status);
             const matchesTag = advancedFilters.tags.length === 0 || (customer.tag && advancedFilters.tags.includes(customer.tag));
             const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
             const matchesCity = advancedFilters.cities.length === 0 || (customer.city && advancedFilters.cities.includes(customer.city));
             const matchesState = advancedFilters.states.length === 0 || (customer.state && advancedFilters.states.includes(customer.state));
-            // Produto: compara sem acento e sem caixa, para "0523 mem" casar com a
-            // opção "0523 Mem" — as duas grafias existem na origem (productOptions).
-            const matchesProduct = selectedProductKeys.size === 0 ||
-                customer.productDescriptions.some(p => selectedProductKeys.has(normalizeText(p)));
+            // Filtro "Produto" = unidade da dívida (ver unitOptions).
+            const matchesProduct = selectedUnitKeys.size === 0 ||
+                (customer.units ?? []).some(u => selectedUnitKeys.has(normalizeText(u)));
 
             const matchesValorMin = !advancedFilters.valorMin || customer.openAmount >= parseFloat(advancedFilters.valorMin);
             const matchesValorMax = !advancedFilters.valorMax || customer.openAmount <= parseFloat(advancedFilters.valorMax);
@@ -225,7 +213,7 @@ export function Customers({
             return matchesPlatform && matchesSearch && matchesStatus && matchesTag && matchesCountry && matchesCity && matchesState && matchesProduct &&
                 matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos && matchesBlacklist;
         });
-    }, [customers, searchTerm, advancedFilters, selectedProductKeys]);
+    }, [customers, searchTerm, advancedFilters, selectedUnitKeys]);
 
     const cityOptions = useMemo(() => {
         const values = new Set<string>();
@@ -268,7 +256,7 @@ export function Customers({
         advancedFilters.countries.length > 0 ||
         advancedFilters.cities.length > 0 ||
         advancedFilters.states.length > 0 ||
-        advancedFilters.products.length > 0 ||
+        advancedFilters.units.length > 0 ||
         !!advancedFilters.periodoInadimplencia ||
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
@@ -544,7 +532,7 @@ export function Customers({
                         hasActiveFilters={hasActiveFilters}
                         cityOptions={cityOptions}
                         stateOptions={stateOptions}
-                        productOptions={productOptions}
+                        unitOptions={unitOptions}
                     />
                 }
                 customers={paginatedCustomers}

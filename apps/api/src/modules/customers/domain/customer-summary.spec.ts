@@ -4,7 +4,7 @@ function installment(overrides: Partial<{ status: string; amount: any; dueDate: 
   return { status: 'PENDING', amount: 100, dueDate: new Date('2026-01-01'), ...overrides };
 }
 
-function title(overrides: Partial<{ status: string; isWrittenOff: boolean; installments: any[]; description: string | null; costCenter: string | null; paymentMethod: string | null }> = {}) {
+function title(overrides: Partial<{ status: string; isWrittenOff: boolean; installments: any[]; description: string | null; costCenter: string | null; paymentMethod: string | null; unit: string | null }> = {}) {
   return { status: 'OPEN', isWrittenOff: false, installments: [], ...overrides };
 }
 
@@ -17,6 +17,7 @@ describe('deriveCustomerSummary', () => {
       titlesCount: 0,
       oldestOverdueDueDate: null,
       productDescriptions: [],
+      units: [],
       platforms: [],
       platformOpenAmount: 0,
       onlyPlatformDebt: false,
@@ -243,5 +244,12 @@ describe('deriveCustomerSummary — dívida de plataforma', () => {
   it('produto da dívida de plataforma continua aparecendo no filtro de produto', () => {
     const r = deriveCustomerSummary([title({ paymentMethod: 'Provi MaaS', costCenter: '0920PRO' })]);
     expect(r.productDescriptions).toEqual(['0920PRO']);
+  });
+});
+
+describe('deriveCustomerSummary — unidades', () => {
+  it('lista as unidades das dívidas, sem repetir e aparando espaços', () => {
+    const r = deriveCustomerSummary([title({ unit: 'Tribo' }), title({ unit: ' Tribo ' }), title({ unit: 'Aldeia' }), title({ unit: null })]);
+    expect(r.units.sort()).toEqual(['Aldeia', 'Tribo']);
   });
 });
