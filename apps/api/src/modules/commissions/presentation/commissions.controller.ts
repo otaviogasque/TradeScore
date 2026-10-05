@@ -7,6 +7,8 @@ import { ListCommissionRulesUseCase } from '../application/list-commission-rules
 import { UpsertCommissionRuleUseCase } from '../application/update-commission-rate.use-case';
 import { ListPaymentMethodsInUseUseCase } from '../application/list-payment-methods-in-use.use-case';
 import { UpsertCommissionRuleDto } from './update-commission-rate.dto';
+import { CommissionConfigUseCase } from '../application/commission-config.use-case';
+import { CommissionConfigDto } from './commission-config.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('commissions')
@@ -16,6 +18,7 @@ export class CommissionsController {
     private readonly listRulesUseCase: ListCommissionRulesUseCase,
     private readonly upsertRuleUseCase: UpsertCommissionRuleUseCase,
     private readonly listPaymentMethodsUseCase: ListPaymentMethodsInUseUseCase,
+    private readonly configUseCase: CommissionConfigUseCase,
   ) {}
 
   @Get()
@@ -27,6 +30,20 @@ export class CommissionsController {
   ) {
     const effectiveUserId = user.role === 'OPERATOR' ? user.id : userId;
     return this.getCommissionsUseCase.execute(startDate, endDate, effectiveUserId);
+  }
+
+  // Faixas por tempo de atraso e split da dupla (ver commission-policy.ts).
+  // Mesma restrição das regras: é estrutura de remuneração (VULN-008).
+  @Get('config')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  getConfig() {
+    return this.configUseCase.get();
+  }
+
+  @Put('config')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  saveConfig(@Body() dto: CommissionConfigDto) {
+    return this.configUseCase.save(dto);
   }
 
   // Percentual de comissão por forma de pagamento: estrutura de remuneração, para

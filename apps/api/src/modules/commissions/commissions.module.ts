@@ -5,6 +5,7 @@ import { ListCommissionRulesUseCase } from './application/list-commission-rules.
 import { ListPaymentMethodsInUseUseCase } from './application/list-payment-methods-in-use.use-case';
 import { UpsertCommissionRuleUseCase } from './application/update-commission-rate.use-case';
 import { CommissionsRepository } from './infra/commissions.repository';
+import { CommissionConfigUseCase } from './application/commission-config.use-case';
 
 @Module({
   controllers: [CommissionsController],
@@ -13,6 +14,7 @@ import { CommissionsRepository } from './infra/commissions.repository';
     ListCommissionRulesUseCase,
     ListPaymentMethodsInUseUseCase,
     UpsertCommissionRuleUseCase,
+    CommissionConfigUseCase,
     CommissionsRepository,
   ],
   exports: [CommissionsRepository],

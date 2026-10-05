@@ -1,27 +1,66 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { normalizePaymentMethodKey } from '../domain/commission-rules';
+import { COMMISSION_CONFIG_KEY, CommissionConfig, parseCommissionConfig } from '../domain/commission-policy';
 
 @Injectable()
 export class CommissionsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAllNegotiationsSettled(startDate?: string, endDate?: string, userId?: string) {
+  // Sem filtro por usuário de propósito: com a dupla, a parceira ganha sobre
+  // negociações que não são dela — o filtro é aplicado depois do split (ver
+  // GetCommissionsUseCase).
+  findAllNegotiationsSettled(startDate?: string, endDate?: string) {
     const where: any = {
       status: { in: ['AGREED', 'COMPLETED'] },
       deletedAt: null,
     };
     if (startDate) where.updatedAt = { ...where.updatedAt, gte: new Date(startDate) };
     if (endDate) where.updatedAt = { ...where.updatedAt, lte: new Date(endDate) };
-    if (userId) where.createdById = userId;
     return this.prisma.negotiation.findMany({
       where,
-      include: {
-        // commissionRate: usado para recalcular a comissão PENDENTE com a taxa
-        // atual do usuário (a comissão já paga usa o snapshot em Commission).
-        createdBy: { select: { id: true, name: true, commissionRate: true } },
+      select: {
+        id: true,
+        createdById: true,
+        createdAt: true,
+        amountRecovered: true,
+        createdBy: { select: { id: true, name: true } },
+        // Vencimentos renegociados: definem a faixa de atraso das negociações
+        // ainda sem comissão gravada.
+        coveredInstallments: { select: { installment: { select: { dueDate: true } } } },
       },
     });
+  }
+
+  async findCoveredDueDates(negotiationId: string): Promise<Date[]> {
+    const links = await this.prisma.negotiationInstallment.findMany({
+      where: { negotiationId },
+      select: { installment: { select: { dueDate: true } } },
+    });
+    return links.map((link) => link.installment.dueDate);
+  }
+
+  async getConfig(): Promise<CommissionConfig> {
+    const row = await this.prisma.setting.findUnique({ where: { key: COMMISSION_CONFIG_KEY } });
+    return parseCommissionConfig(row?.value);
+  }
+
+  saveConfig(config: CommissionConfig) {
+    const value = JSON.stringify(config);
+    return this.prisma.setting.upsert({
+      where: { key: COMMISSION_CONFIG_KEY },
+      update: { value },
+      create: { key: COMMISSION_CONFIG_KEY, value },
+    });
+  }
+
+  findActiveUser(id: string) {
+    return this.prisma.user.findFirst({ where: { id, deletedAt: null }, select: { id: true, name: true } });
+  }
+
+  findUserNames(ids: string[]) {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
   }
 
   // Comissões já registradas (snapshot no fechamento) das negociações informadas.
@@ -116,16 +155,22 @@ export class CommissionsRepository {
     return this.prisma.commissionRule.delete({ where: { id: existing.id } });
   }
 
+  // daysOverdue/partnerId/negotiatorShare: fotografia da regra no acordo (ver
+  // commission-policy.ts). Ausentes no update (estorno), a fotografia fica.
   createCommission(data: {
     negotiationId: string;
     userId: string;
     paymentMethod: string;
     amount: number;
     rate: number;
+    daysOverdue?: number;
+    partnerId?: string | null;
+    negotiatorShare?: number;
   }) {
+    const { negotiationId, userId, ...rest } = data;
     return this.prisma.commission.upsert({
-      where: { negotiationId: data.negotiationId },
-      update: { amount: data.amount, rate: data.rate, paymentMethod: data.paymentMethod },
+      where: { negotiationId },
+      update: rest,
       create: data,
     });
   }

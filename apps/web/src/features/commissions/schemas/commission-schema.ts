@@ -4,20 +4,6 @@ export interface CommissionFilterSchema {
     userId?: string;
 }
 
-export interface CommissionRuleSchema {
-    paymentMethod: string;
-    percentage: number;
-}
-
-export const validateCommissionRuleSchema = (data: CommissionRuleSchema): string[] => {
-    const errors: string[] = [];
-    if (!data.paymentMethod?.trim()) errors.push('Método de pagamento é obrigatório');
-    if (data.percentage == null || data.percentage < 0 || data.percentage > 100) {
-        errors.push('Percentual deve ser entre 0 e 100');
-    }
-    return errors;
-};
-
 export const validateCommissionFilterSchema = (data: CommissionFilterSchema): string[] => {
     const errors: string[] = [];
     if (data.startDate && isNaN(Date.parse(data.startDate))) {

@@ -1,8 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { CommissionsRepository } from '../../commissions/infra/commissions.repository';
-import { DEFAULT_COMMISSION_PERCENTAGE } from '../../commissions/domain/commission.entity';
-import { UsersRepository } from '../../users/infra/users.repository';
+import { snapshotFor, splitCommission } from '../../commissions/domain/commission-policy';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { EnqueueNegotiationStatusUseCase } from '../../bigquery-writeback/application/enqueue-negotiation-status.use-case';
 
@@ -25,7 +24,6 @@ export class NegotiationCompletionSideEffectsService {
   constructor(
     private readonly notificationsService: NotificationsService,
     private readonly commissionsRepository: CommissionsRepository,
-    private readonly usersRepository: UsersRepository,
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly enqueueBigQueryStatus: EnqueueNegotiationStatusUseCase,
   ) {}
@@ -54,31 +52,38 @@ export class NegotiationCompletionSideEffectsService {
     const userId = negotiation.createdById;
     if (!userId) return;
 
-    // Payment method vive em FinancialTitle, e uma negociação pode cobrir parcelas
-    // de mais de um título (potencialmente com métodos diferentes) — só usa a
-    // regra por payment method quando há exatamente 1 valor distinto entre os
-    // títulos cobertos; caso ambíguo (0 ou >1), cai no rate padrão em vez de
-    // arriscar escolher errado.
+    // Regra por tempo de atraso + split da dupla (ver commission-policy.ts). A
+    // fotografia (taxa, atraso, dupla) é gravada aqui, no acordo; o valor em si
+    // a tela de Comissões recalcula sobre o recebido até o momento.
+    //
+    // paymentMethod: só registro — vive em FinancialTitle e uma negociação pode
+    // cobrir títulos com formas diferentes; vazio quando não há uma só.
     const paymentMethods = await this.negotiationsRepository.findPaymentMethods(negotiation.id);
     const paymentMethod = paymentMethods.length === 1 ? paymentMethods[0] : '';
-    const rule = paymentMethod ? await this.commissionsRepository.findRuleByPaymentMethod(paymentMethod) : null;
-    // Taxa individual do usuário (User.commissionRate) tem prioridade sobre a
-    // regra por payment method — só cai no DEFAULT_COMMISSION_PERCENTAGE se
-    // nem o usuário nem a regra tiverem um valor configurado.
-    const user = await this.usersRepository.findById(userId);
-    const rate = user?.commissionRate != null
-      ? Number(user.commissionRate)
-      : rule
-        ? Number(rule.percentage)
-        : DEFAULT_COMMISSION_PERCENTAGE;
-    const recovered = Number(negotiation.amountRecovered ?? negotiation.proposedAmount ?? 0);
+    // Acordo e conclusão passam os dois por aqui: a fotografia é a do PRIMEIRO
+    // lançamento, para uma mudança na configuração entre um e outro não mexer
+    // num acordo já fechado.
+    const existente = await this.commissionsRepository.findByNegotiationId(negotiation.id);
+    const snapshot = existente && existente.negotiatorShare != null
+      ? {
+          rate: Number(existente.rate),
+          daysOverdue: existente.daysOverdue ?? 0,
+          partnerId: existente.partnerId,
+          negotiatorShare: Number(existente.negotiatorShare),
+        }
+      : snapshotFor(
+          { createdAt: negotiation.createdAt ? new Date(negotiation.createdAt) : new Date(), createdById: userId },
+          await this.commissionsRepository.findCoveredDueDates(negotiation.id),
+          await this.commissionsRepository.getConfig(),
+        );
+    const recovered = Number(negotiation.amountRecovered ?? 0);
 
     this.commissionsRepository.createCommission({
       negotiationId: negotiation.id,
       userId,
       paymentMethod,
-      amount: (recovered * rate) / 100,
-      rate,
+      amount: splitCommission(recovered, snapshot).total,
+      ...snapshot,
     }).catch((err) => {
       this.logger.error(`Falha ao lançar comissão da negociação ${negotiation.id}: ${err?.message ?? err}`);
     });
@@ -94,7 +99,7 @@ export class NegotiationCompletionSideEffectsService {
     const commission = await this.commissionsRepository.findByNegotiationId(negotiationId);
     if (!commission) return;
 
-    const newAmount = Math.max(0, (updatedAmountRecovered * Number(commission.rate)) / 100);
+    const newAmount = Math.max(0, Math.round(updatedAmountRecovered * Number(commission.rate)) / 100);
     await this.commissionsRepository.createCommission({
       negotiationId,
       userId: commission.userId,
