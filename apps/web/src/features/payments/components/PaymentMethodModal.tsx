@@ -124,7 +124,21 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
 
     const handleMethodChange = (value: string) => {
         if (value === 'paypal') {
-            setFormData({ ...formData, method: 'cartao_credito', gateway: 'PAYPAL', type: 'automatico' });
+            // Num cadastro novo, já deixa o PayPal parcelado pronto (o mesmo dos
+            // demais cartões: até 18x, parcela mínima de R$ 200); na edição, só
+            // troca o método e mantém o que o operador já tinha.
+            const novo = !editingMethod;
+            setFormData({
+                ...formData,
+                method: 'cartao_credito',
+                gateway: 'PAYPAL',
+                type: 'automatico',
+                ...(novo && {
+                    name: formData.name || 'PayPal Parcelado',
+                    maxInstallments: formData.maxInstallments > 1 ? formData.maxInstallments : 18,
+                    minInstallmentValue: formData.minInstallmentValue > 1 ? formData.minInstallmentValue : 200,
+                }),
+            });
             return;
         }
         setFormData({ ...formData, method: value as PaymentMethodMethod, gateway: isPaypal ? '' : formData.gateway });
