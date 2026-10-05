@@ -6,19 +6,17 @@ import { formatCurrency, formatDate, formatPhone, getStatusVariant, getStatusLab
 import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 import { Badge } from '@/components/ui/Badge';
 import { PlatformBadges } from './PlatformBadges';
+import { productLabel } from '../utils/product-label';
 
-// Produto da dívida embaixo do nome — decisão de 05/10/2026: o filtro "Produto"
-// vai pela unidade, e o produto específico (centro de custo) fica visível aqui.
-// Até dois produtos por extenso; o resto vira "+N" (o title mostra todos).
+// Produto da dívida embaixo do nome, no mesmo formato do filtro: "0523 Mem
+// (Tribo)". Até dois por extenso; o resto vira "+N" (o title mostra todos).
 function ProductLine({ customer }: { customer: Customer }) {
-    const produtos = customer.productDescriptions ?? [];
+    const produtos = (customer.products ?? []).map(p => productLabel(p.name, p.unit));
     if (produtos.length === 0) return null;
-    const visiveis = produtos.slice(0, 2).join(', ');
     const resto = produtos.length - 2;
-    const unidades = (customer.units ?? []).join('/');
     return (
         <p className="text-caption text-text-secondary truncate" title={produtos.join(', ')}>
-            {visiveis}{resto > 0 ? ` +${resto}` : ''}{unidades ? ` · ${unidades}` : ''}
+            {produtos.slice(0, 2).join(', ')}{resto > 0 ? ` +${resto}` : ''}
         </p>
     );
 }

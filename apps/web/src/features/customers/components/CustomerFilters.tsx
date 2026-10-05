@@ -50,8 +50,8 @@ export interface AdvancedFilters {
     countries: string[];
     cities: string[];
     states: string[];
-    // Unidades escolhidas no filtro "Produto" (Tribo, Aldeia, Outro — ver unitOptions).
-    units: string[];
+    // Opções escolhidas no filtro "Produto" ("0523 Mem (Tribo)" — ver productOptions).
+    products: string[];
     // NÃO é filtro: ordena a lista por oldestOverdueDueDate ("recente"/"antigo").
     // O filtro por período são dataInicio/dataFim abaixo.
     periodoInadimplencia: string;
@@ -79,7 +79,7 @@ interface CustomerFiltersProps {
     hasActiveFilters: boolean;
     cityOptions: string[];
     stateOptions: string[];
-    unitOptions: string[];
+    productOptions: string[];
 }
 
 export function CustomerFilters({
@@ -93,7 +93,7 @@ export function CustomerFilters({
     hasActiveFilters,
     cityOptions,
     stateOptions,
-    unitOptions,
+    productOptions,
 }: CustomerFiltersProps) {
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
@@ -197,15 +197,16 @@ export function CustomerFilters({
                                 onChange={(values) => setFilter('tags', values)}
                                 placeholder="Todas as etiquetas"
                             />
-                            {/* "Produto" filtra pela unidade da dívida (Tribo, Aldeia, Outro).
-                                O produto específico (centro de custo) aparece embaixo do nome
-                                do aluno na lista e entra na busca — ver unitOptions. */}
+                            {/* Produto com a unidade da dívida entre parênteses — "0523 Mem
+                                (Tribo)". Grafias repetidas viram uma opção só (ver
+                                productOptions em Customers.tsx). */}
                             <MultiSelect
                                 label="Produto"
-                                options={unitOptions}
-                                selectedValues={advancedFilters.units}
-                                onChange={(values) => setFilter('units', values)}
-                                placeholder="Todas as unidades"
+                                options={productOptions}
+                                selectedValues={advancedFilters.products}
+                                onChange={(values) => setFilter('products', values)}
+                                placeholder="Todos os produtos"
+                                searchable
                             />
                         </div>
 

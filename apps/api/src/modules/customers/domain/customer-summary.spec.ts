@@ -18,6 +18,7 @@ describe('deriveCustomerSummary', () => {
       oldestOverdueDueDate: null,
       productDescriptions: [],
       units: [],
+      products: [],
       platforms: [],
       platformOpenAmount: 0,
       onlyPlatformDebt: false,
@@ -251,5 +252,21 @@ describe('deriveCustomerSummary — unidades', () => {
   it('lista as unidades das dívidas, sem repetir e aparando espaços', () => {
     const r = deriveCustomerSummary([title({ unit: 'Tribo' }), title({ unit: ' Tribo ' }), title({ unit: 'Aldeia' }), title({ unit: null })]);
     expect(r.units.sort()).toEqual(['Aldeia', 'Tribo']);
+  });
+});
+
+describe('deriveCustomerSummary — produto com unidade', () => {
+  it('junta cada produto com a unidade da dívida dele, sem repetir', () => {
+    const r = deriveCustomerSummary([
+      title({ costCenter: '0523 Mem', unit: 'Tribo' }),
+      title({ costCenter: '0523 Mem', unit: 'Tribo' }),
+      title({ costCenter: 'Aldeia 0225ALD', unit: 'Aldeia' }),
+      title({ costCenter: '0999X', unit: null }),
+    ]);
+    expect(r.products).toEqual([
+      { name: '0523 Mem', unit: 'Tribo' },
+      { name: 'Aldeia 0225ALD', unit: 'Aldeia' },
+      { name: '0999X', unit: null },
+    ]);
   });
 });
