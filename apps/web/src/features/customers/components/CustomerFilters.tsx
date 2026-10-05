@@ -135,6 +135,9 @@ export function CustomerFilters({
                 onClose={onToggleAdvancedFilters}
                 title="Filtros Avançados"
                 size="xl"
+                // Espaço para o calendário do Período de Inadimplência abrir inteiro
+                // (~400px abaixo do campo); antes ficava cortado na área de rolagem.
+                contentMinHeight="min(620px, 75vh)"
                 footer={
                     <ModalFooter>
                         <Button variant="outline" onClick={onClearFilters} disabled={!hasActiveFilters}>
