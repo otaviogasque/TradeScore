@@ -91,6 +91,8 @@ export interface Customer {
     productDescriptions: string[];
     // Unidades das dívidas (Tribo, Aldeia, Outro) — filtro "Produto" da lista.
     units?: string[];
+    // Cada produto com a unidade da dívida dele — "0523 Mem (Tribo)".
+    products?: Array<{ name: string; unit: string | null }>;
     // Dívida cobrada por plataforma (Provi, TMB, Hotmart): fora de openAmount e
     // do status, que são só da TradeStars — ver collection-platform.ts na API.
     platforms?: CollectionPlatform[];

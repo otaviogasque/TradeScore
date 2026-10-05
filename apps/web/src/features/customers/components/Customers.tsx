@@ -21,6 +21,7 @@ import { CustomerImportModal } from '@/features/customers/components/CustomerImp
 import { CreateNegotiation } from '@/features/negotiations/components/CreateNegotiation';
 import { PaymentLinks } from '@/features/payments/components/PaymentLinks';
 import { downloadCsv } from '@/lib/utils/csv';
+import { productLabel } from '../utils/product-label';
 
 interface CustomersProps {
     currentUser: User;
@@ -38,13 +39,16 @@ interface CustomersProps {
 const normalizeText = (s: string) =>
     (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
+const productKey = (name: string, unit: string | null | undefined) =>
+    `${normalizeText(name)}|${normalizeText(unit ?? '')}`;
+
 const EMPTY_FILTERS: AdvancedFilters = {
     status: [],
     tags: [],
     countries: [],
     cities: [],
     states: [],
-    units: [],
+    products: [],
     periodoInadimplencia: '',
     valorMin: '',
     valorMax: '',
@@ -149,20 +153,44 @@ export function Customers({
         return Math.ceil(Math.abs(today.getTime() - due.getTime()) / (1000 * 60 * 60 * 24));
     };
 
-    // Opções do filtro "Produto": as UNIDADES das dívidas dos alunos carregados
-    // (Tribo, Aldeia, Outro — FinancialTitle.unit). Decisão de 05/10/2026: o
-    // filtro vai pela unidade, e o produto específico (centro de custo, ex.
-    // "0523 Mem") aparece embaixo do nome do aluno na lista e entra na busca.
-    // Antes eram os 330 centros de custo, longos e com grafias repetidas.
-    const unitOptions = useMemo(() => {
-        const unidades = new Set<string>();
-        for (const c of customers) for (const u of c.units ?? []) unidades.add(u);
-        return Array.from(unidades).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    // Opções do filtro "Produto": cada produto (centro de custo do BigQuery ou
+    // texto do cadastro) com a unidade da dívida entre parênteses — "0523 Mem
+    // (Tribo)". Grafias do mesmo produto na mesma unidade ("0523 Mem" / "0523 mem")
+    // viram uma opção só, com a grafia mais comum; a chave é produto+unidade sem
+    // acento e sem caixa. Ordem: Tribo, depois Aldeia, depois o resto ("Outro",
+    // sem unidade) — as duas unidades principais ficam no topo da lista.
+    const { productOptions, productKeyByLabel } = useMemo(() => {
+        const porChave = new Map<string, Map<string, number>>();
+        const unidadePorChave = new Map<string, string | null>();
+        for (const c of customers) {
+            for (const p of c.products ?? []) {
+                const chave = productKey(p.name, p.unit);
+                if (!normalizeText(p.name)) continue;
+                const rotulo = productLabel(p.name, p.unit);
+                const contagem = porChave.get(chave) ?? new Map<string, number>();
+                contagem.set(rotulo, (contagem.get(rotulo) ?? 0) + 1);
+                porChave.set(chave, contagem);
+                unidadePorChave.set(chave, p.unit);
+            }
+        }
+        const keyByLabel = new Map<string, string>();
+        const ordemDaUnidade = (unit: string | null | undefined) => {
+            const u = normalizeText(unit ?? '');
+            return u === 'tribo' ? 0 : u === 'aldeia' ? 1 : 2;
+        };
+        const options: Array<{ rotulo: string; ordem: number }> = [];
+        for (const [chave, contagem] of porChave) {
+            const rotulo = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0][0];
+            keyByLabel.set(rotulo, chave);
+            options.push({ rotulo, ordem: ordemDaUnidade(unidadePorChave.get(chave)) });
+        }
+        options.sort((a, b) => a.ordem - b.ordem || a.rotulo.localeCompare(b.rotulo, 'pt-BR', { numeric: true }));
+        return { productOptions: options.map(o => o.rotulo), productKeyByLabel: keyByLabel };
     }, [customers]);
 
-    const selectedUnitKeys = useMemo(
-        () => new Set(advancedFilters.units.map(normalizeText)),
-        [advancedFilters.units],
+    const selectedProductKeys = useMemo(
+        () => new Set(advancedFilters.products.map(l => productKeyByLabel.get(l) ?? l)),
+        [advancedFilters.products, productKeyByLabel],
     );
 
     const filteredCustomers = useMemo(() => {
@@ -182,9 +210,9 @@ export function Customers({
             const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
             const matchesCity = advancedFilters.cities.length === 0 || (customer.city && advancedFilters.cities.includes(customer.city));
             const matchesState = advancedFilters.states.length === 0 || (customer.state && advancedFilters.states.includes(customer.state));
-            // Filtro "Produto" = unidade da dívida (ver unitOptions).
-            const matchesProduct = selectedUnitKeys.size === 0 ||
-                (customer.units ?? []).some(u => selectedUnitKeys.has(normalizeText(u)));
+            // Filtro "Produto" = produto + unidade (ver productOptions).
+            const matchesProduct = selectedProductKeys.size === 0 ||
+                (customer.products ?? []).some(p => selectedProductKeys.has(productKey(p.name, p.unit)));
 
             const matchesValorMin = !advancedFilters.valorMin || customer.openAmount >= parseFloat(advancedFilters.valorMin);
             const matchesValorMax = !advancedFilters.valorMax || customer.openAmount <= parseFloat(advancedFilters.valorMax);
@@ -213,7 +241,7 @@ export function Customers({
             return matchesPlatform && matchesSearch && matchesStatus && matchesTag && matchesCountry && matchesCity && matchesState && matchesProduct &&
                 matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos && matchesBlacklist;
         });
-    }, [customers, searchTerm, advancedFilters, selectedUnitKeys]);
+    }, [customers, searchTerm, advancedFilters, selectedProductKeys]);
 
     const cityOptions = useMemo(() => {
         const values = new Set<string>();
@@ -256,7 +284,7 @@ export function Customers({
         advancedFilters.countries.length > 0 ||
         advancedFilters.cities.length > 0 ||
         advancedFilters.states.length > 0 ||
-        advancedFilters.units.length > 0 ||
+        advancedFilters.products.length > 0 ||
         !!advancedFilters.periodoInadimplencia ||
         !!advancedFilters.valorMin ||
         !!advancedFilters.valorMax ||
@@ -532,7 +560,7 @@ export function Customers({
                         hasActiveFilters={hasActiveFilters}
                         cityOptions={cityOptions}
                         stateOptions={stateOptions}
-                        unitOptions={unitOptions}
+                        productOptions={productOptions}
                     />
                 }
                 customers={paginatedCustomers}

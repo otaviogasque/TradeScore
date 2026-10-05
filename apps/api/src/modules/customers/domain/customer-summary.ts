@@ -11,8 +11,11 @@ export interface CustomerSummary {
   // Produtos em que o cliente está em débito — ver productOfTitle.
   productDescriptions: string[];
   // Unidades das dívidas (Tribo, Aldeia, Outro — FinancialTitle.unit, vinda da
-  // `unidade` do BigQuery). É por elas que o filtro "Produto" da lista filtra.
+  // `unidade` do BigQuery).
   units: string[];
+  // Cada produto com a unidade da dívida dele — o filtro "Produto" e a lista
+  // mostram "0523 Mem (Tribo)". Par por título, sem repetir.
+  products: Array<{ name: string; unit: string | null }>;
   // Dívida cobrada por plataforma (Provi, TMB, Hotmart — ver collection-platform.ts).
   // NÃO entra em openAmount, oldestOverdueDueDate nem status: não é carteira da
   // cobrança. Fica separada para a tela poder mostrar "R$ X na Provi".
@@ -112,6 +115,7 @@ export function deriveCustomerSummary(
   let platformOpenAmount = 0;
   const productDescriptions = new Set<string>();
   const units = new Set<string>();
+  const products = new Map<string, { name: string; unit: string | null }>();
   const platforms = new Set<CollectionPlatform>();
 
   for (const title of financialTitles) {
@@ -119,6 +123,7 @@ export function deriveCustomerSummary(
     if (produto) productDescriptions.add(produto);
     const unidade = title.unit?.trim();
     if (unidade) units.add(unidade);
+    if (produto) products.set(`${produto}|${unidade ?? ''}`, { name: produto, unit: unidade || null });
 
     // Título de plataforma: só conta para o valor "na plataforma" — fica fora
     // do status e do valor devido à TradeStars.
@@ -155,6 +160,7 @@ export function deriveCustomerSummary(
     oldestOverdueDueDate,
     productDescriptions: [...productDescriptions],
     units: [...units],
+    products: [...products.values()],
     platforms: [...platforms],
     platformOpenAmount,
     onlyPlatformDebt: !hasAnyTitle && platforms.size > 0,
