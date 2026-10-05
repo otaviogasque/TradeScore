@@ -18,7 +18,6 @@ export interface PaymentSimulation {
   paymentMethodId: string;
   paymentMethodName: string;
   isInstant: boolean;
-  minEntrance: number;
   totalValue: number;
   installments: number;
   installmentValue: number;
@@ -84,7 +83,7 @@ export type FxRates = Partial<Record<PaypalCurrency, number>> | null;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ── Conversão de moeda (só exibição + valor da cobrança PayPal) ──────────────
-// O valor "âncora" guardado em cada sim (minEntrance/totalValue/...) é SEMPRE
+// O valor "âncora" guardado em cada sim (totalValue/installmentValue/...) é SEMPRE
 // em R$. toDisplay converte R$→moeda pra mostrar; toBRL converte de volta
 // quando o operador edita com uma moeda estrangeira selecionada. Sem cotação
 // (fxRates null) ou em BRL, ambas são identidade — nada muda.
@@ -108,7 +107,6 @@ export function createSimulation(paymentMethod: PaymentMethod): PaymentSimulatio
     paymentMethodId: paymentMethod.id,
     paymentMethodName: paymentMethod.name,
     isInstant: paymentMethod.isInstantPayment,
-    minEntrance: 0,
     totalValue: 0,
     installments: 1,
     installmentValue: 0,
