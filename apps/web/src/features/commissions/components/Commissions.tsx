@@ -481,7 +481,12 @@ export function Commissions({ currentUser }: CommissionsProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <FloatingLabelSelect label="Faz dupla com quem negocia" value={partnerDraft} onChange={(e) => setPartnerDraft(e.target.value)}>
                 <option value="">Ninguém (quem negocia fica com 100%)</option>
-                {[...users].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map(user => (
+                {/* Só a Cobrança, igual ao filtro de Usuário. A dupla já salva continua na
+                    lista mesmo se a pessoa mudou de setor, para o select não aparecer vazio. */}
+                {users
+                  .filter(u => collectionUsers.includes(u) || u.id === partnerDraft)
+                  .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+                  .map(user => (
                   <option key={user.id} value={user.id}>{user.name}</option>
                 ))}
               </FloatingLabelSelect>
