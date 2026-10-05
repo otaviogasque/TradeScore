@@ -117,6 +117,19 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
 
     if (!isOpen) return null;
 
+    // PayPal aparece como método próprio para o operador, mas no cadastro é um
+    // cartão de crédito com gateway PAYPAL — é isso que faz a negociação gerar o
+    // link do PayPal (buildChargePlanItems).
+    const isPaypal = formData.method === 'cartao_credito' && formData.gateway === 'PAYPAL';
+
+    const handleMethodChange = (value: string) => {
+        if (value === 'paypal') {
+            setFormData({ ...formData, method: 'cartao_credito', gateway: 'PAYPAL', type: 'automatico' });
+            return;
+        }
+        setFormData({ ...formData, method: value as PaymentMethodMethod, gateway: isPaypal ? '' : formData.gateway });
+    };
+
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (formData.method === 'cartao_credito' && !formData.gateway) {
@@ -167,14 +180,15 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
 
                             <FloatingLabelSelect
                                 label="Método"
-                                value={formData.method}
-                                onChange={(e) => setFormData({ ...formData, method: e.target.value as PaymentMethodMethod })}
+                                value={isPaypal ? 'paypal' : formData.method}
+                                onChange={(e) => handleMethodChange(e.target.value)}
                                 required
                             >
                                 <option value="transferencia_bancaria">Transferência Bancária</option>
                                 <option value="boleto">Boleto</option>
                                 <option value="cartao_credito">Cartão de Crédito</option>
                                 <option value="pix">PIX</option>
+                                <option value="paypal">PayPal</option>
                                 <option value="outro">Outro</option>
                             </FloatingLabelSelect>
                         </div>
@@ -187,7 +201,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             required
                         />
 
-                        {formData.method === 'cartao_credito' && (
+                        {formData.method === 'cartao_credito' && !isPaypal && (
                             <FloatingLabelSelect
                                 label="Gateway"
                                 value={formData.gateway}
@@ -197,7 +211,6 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                 <option value="" disabled hidden></option>
                                 <option value="ASAAS">Asaas (cobrança direta)</option>
                                 <option value="CIELO">Cielo (cliente preenche o cartão pelo link)</option>
-                                <option value="PAYPAL">PayPal (redirecionamento hospedado)</option>
                             </FloatingLabelSelect>
                         )}
 
