@@ -157,9 +157,11 @@ export function Customers({
     // texto do cadastro) com a unidade da dívida entre parênteses — "0523 Mem
     // (Tribo)". Grafias do mesmo produto na mesma unidade ("0523 Mem" / "0523 mem")
     // viram uma opção só, com a grafia mais comum; a chave é produto+unidade sem
-    // acento e sem caixa.
+    // acento e sem caixa. Ordem: Tribo, depois Aldeia, depois o resto ("Outro",
+    // sem unidade) — as duas unidades principais ficam no topo da lista.
     const { productOptions, productKeyByLabel } = useMemo(() => {
         const porChave = new Map<string, Map<string, number>>();
+        const unidadePorChave = new Map<string, string | null>();
         for (const c of customers) {
             for (const p of c.products ?? []) {
                 const chave = productKey(p.name, p.unit);
@@ -168,17 +170,22 @@ export function Customers({
                 const contagem = porChave.get(chave) ?? new Map<string, number>();
                 contagem.set(rotulo, (contagem.get(rotulo) ?? 0) + 1);
                 porChave.set(chave, contagem);
+                unidadePorChave.set(chave, p.unit);
             }
         }
         const keyByLabel = new Map<string, string>();
-        const options: string[] = [];
+        const ordemDaUnidade = (unit: string | null | undefined) => {
+            const u = normalizeText(unit ?? '');
+            return u === 'tribo' ? 0 : u === 'aldeia' ? 1 : 2;
+        };
+        const options: Array<{ rotulo: string; ordem: number }> = [];
         for (const [chave, contagem] of porChave) {
             const rotulo = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0][0];
             keyByLabel.set(rotulo, chave);
-            options.push(rotulo);
+            options.push({ rotulo, ordem: ordemDaUnidade(unidadePorChave.get(chave)) });
         }
-        options.sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
-        return { productOptions: options, productKeyByLabel: keyByLabel };
+        options.sort((a, b) => a.ordem - b.ordem || a.rotulo.localeCompare(b.rotulo, 'pt-BR', { numeric: true }));
+        return { productOptions: options.map(o => o.rotulo), productKeyByLabel: keyByLabel };
     }, [customers]);
 
     const selectedProductKeys = useMemo(
