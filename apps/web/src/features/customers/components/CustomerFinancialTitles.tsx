@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Edit2, Trash2, RotateCcw } from 'lucide-react';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
+import { platformOfPaymentMethod } from '../utils/collection-platform';
 import { FinancialTitle } from '@/features/customers/types/customer.types';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
@@ -113,6 +114,9 @@ export function CustomerFinancialTitles({
                                         {title.description?.trim() || title.costCenter?.trim() || `Título #${title.id.slice(0, 8)}`}
                                     </p>
                                     {title.unit && <p className="text-text-secondary text-caption">{title.unit}</p>}
+                                    {platformOfPaymentMethod(title.paymentMethod) && (
+                                        <Badge variant="purple" className="mt-1">Cobrada pela {platformOfPaymentMethod(title.paymentMethod)}</Badge>
+                                    )}
                                     <div className="flex items-center gap-2 mt-1">
                                         <Badge variant={STATUS_VARIANTS[title.status] ?? 'default'}>
                                             {STATUS_LABELS[title.status] ?? title.status}

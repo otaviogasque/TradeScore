@@ -52,6 +52,8 @@ const EMPTY_FILTERS: AdvancedFilters = {
     dataFim: '',
     somenteVencidos: false,
     blacklist: '',
+    // Padrão: quem só deve à plataforma fica fora da lista de trabalho.
+    platform: 'ocultar',
 };
 
 export function Customers({
@@ -213,7 +215,14 @@ export function Customers({
                 : advancedFilters.blacklist === 'ocultar' ? !naBlacklist
                 : true;
 
-            return matchesSearch && matchesStatus && matchesTag && matchesCountry && matchesCity && matchesState && matchesProduct &&
+            // Plataforma (Provi, TMB, Hotmart): ver PLATFORM_OPTIONS em CustomerFilters.
+            const soPlataforma = !!customer.onlyPlatformDebt;
+            const matchesPlatform =
+                advancedFilters.platform === 'somente' ? (customer.platforms?.length ?? 0) > 0
+                : advancedFilters.platform === 'mostrar' ? true
+                : !soPlataforma;
+
+            return matchesPlatform && matchesSearch && matchesStatus && matchesTag && matchesCountry && matchesCity && matchesState && matchesProduct &&
                 matchesValorMin && matchesValorMax && matchesDataInicio && matchesDataFim && matchesVencidos && matchesBlacklist;
         });
     }, [customers, searchTerm, advancedFilters, selectedProductKeys]);
@@ -266,7 +275,9 @@ export function Customers({
         !!advancedFilters.dataInicio ||
         !!advancedFilters.dataFim ||
         advancedFilters.somenteVencidos ||
-        !!advancedFilters.blacklist;
+        !!advancedFilters.blacklist ||
+        // 'ocultar' é o padrão, não um filtro que a pessoa aplicou.
+        advancedFilters.platform !== 'ocultar';
 
     const handleClearFilters = () => {
         setSearchTerm('');

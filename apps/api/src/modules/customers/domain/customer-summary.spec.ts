@@ -4,7 +4,7 @@ function installment(overrides: Partial<{ status: string; amount: any; dueDate: 
   return { status: 'PENDING', amount: 100, dueDate: new Date('2026-01-01'), ...overrides };
 }
 
-function title(overrides: Partial<{ status: string; isWrittenOff: boolean; installments: any[]; description: string | null; costCenter: string | null }> = {}) {
+function title(overrides: Partial<{ status: string; isWrittenOff: boolean; installments: any[]; description: string | null; costCenter: string | null; paymentMethod: string | null }> = {}) {
   return { status: 'OPEN', isWrittenOff: false, installments: [], ...overrides };
 }
 
@@ -17,6 +17,9 @@ describe('deriveCustomerSummary', () => {
       titlesCount: 0,
       oldestOverdueDueDate: null,
       productDescriptions: [],
+      platforms: [],
+      platformOpenAmount: 0,
+      onlyPlatformDebt: false,
     });
   });
 
@@ -188,5 +191,34 @@ describe('deriveCustomerSummary — productDescriptions', () => {
       title({ costCenter: null }),
     ]);
     expect(r.productDescriptions.sort()).toEqual(['0522 Member Tribe', '0523 Mem']);
+  });
+});
+
+// Provi, TMB e Hotmart cobram a dívida delas: fora do valor devido e do status.
+describe('deriveCustomerSummary — dívida de plataforma', () => {
+  const vencida = () => installment({ status: 'OVERDUE', amount: 100 });
+
+  it('aluno só com dívida Provi: valor devido zero, valor na plataforma separado, some por padrão', () => {
+    const r = deriveCustomerSummary([title({ paymentMethod: 'Provi MaaS', installments: [vencida(), vencida()] })]);
+    expect(r).toMatchObject({ openAmount: 0, oldestOverdueDueDate: null, status: 'inativo', platforms: ['Provi'], onlyPlatformDebt: true });
+    expect(r.platformOpenAmount).toBe(200);
+  });
+
+  it('misto: só a dívida da TradeStars entra no valor e no status; selo da plataforma', () => {
+    const r = deriveCustomerSummary([
+      title({ paymentMethod: 'BOLETO BANCÁRIO', installments: [installment({ amount: 50 })] }),
+      title({ paymentMethod: 'tmb', installments: [vencida()] }),
+    ]);
+    expect(r).toMatchObject({ openAmount: 50, status: 'ativo', platforms: ['TMB'], onlyPlatformDebt: false, platformOpenAmount: 100 });
+  });
+
+  it('título baixado (distrato) de plataforma não soma no valor da plataforma', () => {
+    const r = deriveCustomerSummary([title({ paymentMethod: 'Hotmart', isWrittenOff: true, installments: [vencida()] })]);
+    expect(r).toMatchObject({ platforms: ['Hotmart'], platformOpenAmount: 0, onlyPlatformDebt: true });
+  });
+
+  it('produto da dívida de plataforma continua aparecendo no filtro de produto', () => {
+    const r = deriveCustomerSummary([title({ paymentMethod: 'Provi MaaS', costCenter: '0920PRO' })]);
+    expect(r.productDescriptions).toEqual(['0920PRO']);
   });
 });

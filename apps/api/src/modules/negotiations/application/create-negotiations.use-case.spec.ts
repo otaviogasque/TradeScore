@@ -123,6 +123,23 @@ describe('CreateNegotiationsUseCase', () => {
   // VULN-007: este teste afirmava o contrário — que o status enviado era gravado.
   // O DTO já recusa tudo que não é `pendente`; o caso de uso não lê o campo, para
   // não depender só da validação de borda.
+  // Dívida de plataforma (05/10/2026): a tela não oferece, e a API recusa.
+  it.each(['Provi MaaS', 'tmb', 'Hotmart Recorrente'])('recusa negociar parcela cobrada pela plataforma (%s)', async (forma) => {
+    (mockFinancialTitlesRepo.findInstallmentsByIds as jest.Mock).mockResolvedValue(
+      mockInstallments.map((i) => ({ ...i, financialTitle: { ...i.financialTitle, paymentMethod: forma } })),
+    );
+    await expect(useCase.execute(baseDto as any, 'usr-001', 'OPERATOR')).rejects.toThrow(/não podem ser negociadas pela TradeStars/);
+    expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+  });
+
+  it('forma de recebimento comum (boleto) segue negociável', async () => {
+    (mockFinancialTitlesRepo.findInstallmentsByIds as jest.Mock).mockResolvedValue(
+      mockInstallments.map((i) => ({ ...i, financialTitle: { ...i.financialTitle, paymentMethod: 'BOLETO BANCÁRIO' } })),
+    );
+    await useCase.execute(baseDto as any, 'usr-001', 'OPERATOR');
+    expect(mockRepo.createWithInstallments).toHaveBeenCalled();
+  });
+
   // VULN-006. Parcelas do teste somam R$ 1.500; o teto padrão é 15%.
   describe('desconto calculado no servidor (VULN-006)', () => {
     const gravado = () => (mockRepo.createWithInstallments as jest.Mock).mock.calls[0][0];

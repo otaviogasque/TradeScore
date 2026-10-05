@@ -25,6 +25,16 @@ const BLACKLIST_OPTIONS = [
     { value: 'ocultar', label: 'Ocultar quem está na blacklist' },
     { value: 'somente', label: 'Somente quem está na blacklist' },
 ];
+
+// Dívida cobrada por Provi, TMB ou Hotmart não é carteira da cobrança (decisão
+// de 05/10/2026). O padrão OCULTA quem só deve à plataforma — o contrário da
+// blacklist, de propósito: aqui a lista de trabalho tem de vir limpa. Quem deve
+// à TradeStars e também à plataforma aparece sempre, com selo.
+const PLATFORM_OPTIONS = [
+    { value: 'ocultar', label: 'Ocultar quem só deve à plataforma' },
+    { value: 'mostrar', label: 'Mostrar todos' },
+    { value: 'somente', label: 'Somente dívida de plataforma' },
+];
 // 'acordado' deixou de existir no status derivado de Customer (agora vem só
 // do agregado FinancialTitle/Installment) — negociações "acordadas" são um
 // conceito de Negotiation.status, filtrado na tela de negociações.
@@ -54,6 +64,8 @@ export interface AdvancedFilters {
     somenteVencidos: boolean;
     // '' (todos), 'ocultar' ou 'somente' — compara contra blacklistedAt.
     blacklist: string;
+    // 'ocultar' (padrão), 'mostrar' ou 'somente' — Provi, TMB, Hotmart.
+    platform: string;
 }
 
 interface CustomerFiltersProps {
@@ -199,8 +211,8 @@ export function CustomerFilters({
                             />
                         </div>
 
-                        {/* Row 1.5: Cidade, Estado, Blacklist */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Row 1.5: Cidade, Estado, Blacklist, Plataforma */}
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <MultiSelect
                                 label="Cidade"
                                 options={cityOptions}
@@ -227,6 +239,15 @@ export function CustomerFilters({
                                 onChange={(e) => setFilter('blacklist', e.target.value)}
                             >
                                 {BLACKLIST_OPTIONS.map(opt => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                            </FloatingLabelSelect>
+                            <FloatingLabelSelect
+                                label="Plataforma (Provi, TMB, Hotmart)"
+                                value={advancedFilters.platform}
+                                onChange={(e) => setFilter('platform', e.target.value)}
+                            >
+                                {PLATFORM_OPTIONS.map(opt => (
                                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                                 ))}
                             </FloatingLabelSelect>

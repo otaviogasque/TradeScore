@@ -5,6 +5,22 @@ import { Customer } from '@/features/customers/types/customer.types';
 import { formatCurrency, formatDate, formatPhone, getStatusVariant, getStatusLabel } from '@/lib/utils/formatters';
 import { TableFrame, TableColumn } from '@/components/layout/PageShell';
 import { Badge } from '@/components/ui/Badge';
+import { PlatformBadges } from './PlatformBadges';
+
+// Valor devido à TradeStars. Quem só deve à plataforma tem openAmount zero — ali
+// o número que interessa é quanto deve na plataforma, mostrado como tal, para
+// "R$ 0,00" não parecer dívida quitada.
+function CustomerAmount({ customer }: { customer: Customer }) {
+    if (customer.onlyPlatformDebt) {
+        return (
+            <span className="text-text-secondary" title="Cobrado pela plataforma — fora do valor devido à TradeStars">
+                {formatCurrency(customer.platformOpenAmount ?? 0)}{' '}
+                <span className="text-caption">na {customer.platforms?.join('/')}</span>
+            </span>
+        );
+    }
+    return <>{formatCurrency(customer.openAmount)}</>;
+}
 
 interface CustomerTableProps {
     customers: Customer[];
@@ -107,9 +123,15 @@ export function CustomerTable({
                             {customers.map(customer => (
                                 <tr key={customer.id} className="hover:bg-light-200">
                                     <td className="px-6 py-4">
-                                        <Badge variant={getStatusVariant(customer.status)}>
-                                            {getStatusLabel(customer.status)}
-                                        </Badge>
+                                        {/* Só dívida de plataforma: o status da TradeStars não se
+                                            aplica ("inativo" enganaria) — mostra de quem é a cobrança. */}
+                                        {customer.onlyPlatformDebt ? (
+                                            <Badge variant="purple">Plataforma</Badge>
+                                        ) : (
+                                            <Badge variant={getStatusVariant(customer.status)}>
+                                                {getStatusLabel(customer.status)}
+                                            </Badge>
+                                        )}
                                     </td>
                                     {/* Ícone dentro da célula do nome, não coluna nova: esta é a
                                         coluna que absorve a sobra de largura, então o marcador
@@ -128,6 +150,7 @@ export function CustomerTable({
                                                 </span>
                                             )}
                                             <span className="truncate" title={customer.name}>{customer.name}</span>
+                                            <PlatformBadges platforms={customer.platforms} />
                                         </div>
                                     </td>
                                     {/* truncate: a coluna tem largura fixa (table-fixed) e e-mail não
@@ -136,7 +159,9 @@ export function CustomerTable({
                                         inteiro fica no title, para quem precisar ler. */}
                                     <td className="px-6 py-4 text-text-secondary truncate" title={customer.email ?? undefined}>{customer.email ?? '—'}</td>
                                     <td className="px-6 py-4 text-text-secondary">{customer.phone ? formatPhone(customer.phone) : '—'}</td>
-                                    <td className="px-6 py-4 text-text-primary">{formatCurrency(customer.openAmount)}</td>
+                                    <td className="px-6 py-4 text-text-primary">
+                                        <CustomerAmount customer={customer} />
+                                    </td>
                                     <td className="px-6 py-4 text-text-secondary">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</td>
                                     <td className="px-6 py-4 text-text-secondary">{formatDate(customer.updatedAt)}</td>
                                     <td className="px-6 py-4 text-text-secondary">{customer.createdBy?.name ?? '—'}</td>
@@ -176,9 +201,14 @@ export function CustomerTable({
                             <div className="flex-1">
                                 <h3 className="text-body-md-semi text-text-primary mb-1">{customer.name}</h3>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <Badge variant={getStatusVariant(customer.status)}>
-                                        {getStatusLabel(customer.status)}
-                                    </Badge>
+                                    {customer.onlyPlatformDebt ? (
+                                        <Badge variant="purple">Plataforma</Badge>
+                                    ) : (
+                                        <Badge variant={getStatusVariant(customer.status)}>
+                                            {getStatusLabel(customer.status)}
+                                        </Badge>
+                                    )}
+                                    <PlatformBadges platforms={customer.platforms} />
                                     {/* No cartão há espaço para a etiqueta inteira — no celular
                                         não existe hover para revelar o title de um ícone. */}
                                     {customer.blacklistedAt && (
@@ -218,7 +248,7 @@ export function CustomerTable({
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-text-secondary">Valor:</span>
-                                <span className="text-text-primary text-body-md-semi">{formatCurrency(customer.openAmount)}</span>
+                                <span className="text-text-primary text-body-md-semi"><CustomerAmount customer={customer} /></span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-text-secondary">Vencido há:</span>
