@@ -188,7 +188,7 @@ export function CustomerFilters({
                                 label="Produto"
                                 value={advancedFilters.product}
                                 onChange={(e) => setFilter('product', e.target.value)}
-                                placeholder="Digite parte do nome do produto"
+                                placeholder="Ex.: 0523 Mem"
                             />
                         </div>
 
