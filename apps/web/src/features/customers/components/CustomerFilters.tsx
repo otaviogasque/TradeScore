@@ -180,13 +180,10 @@ export function CustomerFilters({
                                 onChange={(values) => setFilter('tags', values)}
                                 placeholder="Todas as etiquetas"
                             />
-                            {/* Campo digitado, não lista de opções. Produto é texto livre
-                                preenchido na criação do inadimplente, então não existe
-                                catálogo para listar — e listar todos os valores existentes
-                                trazia os 8864 nomes de cliente que o sync gravou nesse
-                                campo antes da correção. Digitando, casa por trecho: os
-                                produtos preenchidos de verdade aparecem, o lixo histórico
-                                nunca é oferecido. */}
+                            {/* Campo digitado, casando por trecho. O produto vem do centro de
+                                custo do BigQuery ("0523 Mem", "Aldeia 0225ALD" — 353
+                                valores, com variações de grafia) ou do texto digitado no
+                                cadastro manual; ver productOfTitle na API. */}
                             <FloatingLabelInput
                                 label="Produto"
                                 value={advancedFilters.product}

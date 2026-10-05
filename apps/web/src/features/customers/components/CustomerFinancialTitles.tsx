@@ -105,7 +105,14 @@ export function CustomerFinancialTitles({
                         visibleTitles.map(title => (
                             <div key={title.id} className="p-4 md:p-6 flex items-center justify-between gap-4">
                                 <div>
-                                    <p className="text-text-primary">{title.description || `Título #${title.id.slice(0, 8)}`}</p>
+                                    {/* Produto da dívida: o digitado no cadastro ou, nos títulos do
+                                        BigQuery, o centro de custo — mesma regra de productOfTitle na
+                                        API. Antes só olhava description, vazia em todo título
+                                        sincronizado, e o aluno não dizia de qual produto era a dívida. */}
+                                    <p className="text-text-primary">
+                                        {title.description?.trim() || title.costCenter?.trim() || `Título #${title.id.slice(0, 8)}`}
+                                    </p>
+                                    {title.unit && <p className="text-text-secondary text-caption">{title.unit}</p>}
                                     <div className="flex items-center gap-2 mt-1">
                                         <Badge variant={STATUS_VARIANTS[title.status] ?? 'default'}>
                                             {STATUS_LABELS[title.status] ?? title.status}

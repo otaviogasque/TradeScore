@@ -161,9 +161,9 @@ export function Customers({
             const matchesCountry = advancedFilters.countries.length === 0 || (customer.country && advancedFilters.countries.includes(customer.country));
             const matchesCity = advancedFilters.cities.length === 0 || (customer.city && advancedFilters.cities.includes(customer.city));
             const matchesState = advancedFilters.states.length === 0 || (customer.state && advancedFilters.states.includes(customer.state));
-            // Produto é busca por trecho, sem acento e sem caixa: o campo é texto
-            // livre digitado no cadastro, então casar exato exigiria o operador
-            // lembrar a grafia inteira.
+            // Produto é busca por trecho, sem acento e sem caixa: vem do centro de
+            // custo da origem ("0523 Mem" e "0523 mem" coexistem) ou do texto
+            // digitado no cadastro, então casar exato exigiria lembrar a grafia.
             const productTerm = normalizeText(advancedFilters.product);
             const matchesProduct = !productTerm ||
                 customer.productDescriptions.some(p => normalizeText(p).includes(productTerm));

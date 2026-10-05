@@ -1,10 +1,10 @@
-import { deriveCustomerSummary } from './customer-summary';
+import { deriveCustomerSummary, productOfTitle } from './customer-summary';
 
 function installment(overrides: Partial<{ status: string; amount: any; dueDate: Date }> = {}) {
   return { status: 'PENDING', amount: 100, dueDate: new Date('2026-01-01'), ...overrides };
 }
 
-function title(overrides: Partial<{ status: string; isWrittenOff: boolean; installments: any[] }> = {}) {
+function title(overrides: Partial<{ status: string; isWrittenOff: boolean; installments: any[]; description: string | null; costCenter: string | null }> = {}) {
   return { status: 'OPEN', isWrittenOff: false, installments: [], ...overrides };
 }
 
@@ -155,5 +155,38 @@ describe('deriveCustomerSummary', () => {
       );
       expect(result.openAmount).toBeCloseTo(3093, 2);
     });
+  });
+});
+
+// Produto: o filtro e o cadastro do aluno ficavam vazios porque só description
+// contava, e ela é nula em todo título do BigQuery (lá 'descricao' é o nome do
+// aluno). O produto vem do centro de custo.
+describe('productOfTitle', () => {
+  it('título do BigQuery: produto = centro de custo', () => {
+    expect(productOfTitle({ description: null, costCenter: '0523 Mem' })).toBe('0523 Mem');
+  });
+
+  it('produto digitado no cadastro manual vence o centro de custo', () => {
+    expect(productOfTitle({ description: 'Mentoria', costCenter: '0523 Mem' })).toBe('Mentoria');
+  });
+
+  it.each([[null, null], ['   ', '  '], [undefined, undefined]])('sem nenhum dos dois (%p, %p): null', (d, c) => {
+    expect(productOfTitle({ description: d as any, costCenter: c as any })).toBeNull();
+  });
+
+  it('apara espaços', () => {
+    expect(productOfTitle({ description: '  ', costCenter: ' Aldeia 0225ALD ' })).toBe('Aldeia 0225ALD');
+  });
+});
+
+describe('deriveCustomerSummary — productDescriptions', () => {
+  it('lista os produtos dos títulos, sem repetir, vindos do centro de custo', () => {
+    const r = deriveCustomerSummary([
+      title({ costCenter: '0523 Mem' }),
+      title({ costCenter: '0523 Mem' }),
+      title({ costCenter: '0522 Member Tribe' }),
+      title({ costCenter: null }),
+    ]);
+    expect(r.productDescriptions.sort()).toEqual(['0522 Member Tribe', '0523 Mem']);
   });
 });
