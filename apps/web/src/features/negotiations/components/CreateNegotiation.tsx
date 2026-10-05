@@ -26,6 +26,7 @@ import {
   GenerateChargesResult,
 } from '../utils/payment-simulation';
 import { useFxRates } from '../hooks/useFxRates';
+import { platformOfPaymentMethod } from '@/features/customers/utils/collection-platform';
 import { NegotiationNotes } from './NegotiationNotes';
 import { settingsService } from '@/features/settings/services/settings.service';
 import { campaignsService } from '@/features/campaigns/services/campaigns.service';
@@ -95,14 +96,20 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
 
   // Só parcelas ainda em aberto podem ser negociadas — o backend rejeita qualquer
   // outro status (ver CreateNegotiationsUseCase).
+  //
+  // Cada parcela carrega a plataforma do título (Provi, TMB, Hotmart): essas
+  // aparecem, para o operador ver por que não entram, mas não podem ser marcadas —
+  // a cobrança é da plataforma, e o servidor recusa (CreateNegotiationsUseCase).
   const openInstallments = useMemo(
-    () => titles.flatMap(t => t.installments ?? []).filter(i => OPEN_INSTALLMENT_STATUSES.includes(i.status)),
+    () => titles.flatMap(t => (t.installments ?? []).map(i => ({ ...i, plataforma: platformOfPaymentMethod(t.paymentMethod) })))
+      .filter(i => OPEN_INSTALLMENT_STATUSES.includes(i.status)),
     [titles],
   );
+  const negotiableInstallments = useMemo(() => openInstallments.filter(i => !i.plataforma), [openInstallments]);
 
   const selectedInstallments = useMemo(
-    () => openInstallments.filter(i => selectedInstallmentIds.has(i.id)),
-    [openInstallments, selectedInstallmentIds],
+    () => negotiableInstallments.filter(i => selectedInstallmentIds.has(i.id)),
+    [negotiableInstallments, selectedInstallmentIds],
   );
 
   // Dívida negociada = soma das parcelas selecionadas, não o total em aberto do
@@ -123,7 +130,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
 
   const toggleAllInstallments = () => {
     setSelectedInstallmentIds(prev =>
-      prev.size === openInstallments.length ? new Set() : new Set(openInstallments.map(i => i.id)),
+      prev.size === negotiableInstallments.length ? new Set() : new Set(negotiableInstallments.map(i => i.id)),
     );
   };
 
@@ -372,7 +379,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                   <th className="px-4 py-3 text-left">
                     <input
                       type="checkbox"
-                      checked={selectedInstallmentIds.size === openInstallments.length}
+                      checked={negotiableInstallments.length > 0 && selectedInstallmentIds.size === negotiableInstallments.length}
+                      disabled={negotiableInstallments.length === 0}
                       onChange={toggleAllInstallments}
                     />
                   </th>
@@ -384,20 +392,28 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
               </thead>
               <tbody className="divide-y divide-light-400">
                 {openInstallments.map((installment) => (
-                  <tr key={installment.id} className="hover:bg-light-200">
+                  <tr key={installment.id} className={installment.plataforma ? 'opacity-60' : 'hover:bg-light-200'}>
                     <td className="px-4 py-3">
                       <input
                         type="checkbox"
-                        checked={selectedInstallmentIds.has(installment.id)}
+                        checked={!installment.plataforma && selectedInstallmentIds.has(installment.id)}
+                        disabled={!!installment.plataforma}
+                        title={installment.plataforma ? `Cobrada pela ${installment.plataforma} — não é negociada pela TradeStars` : undefined}
                         onChange={() => toggleInstallment(installment.id)}
                       />
                     </td>
                     <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber}</td>
                     <td className="px-4 py-3 text-text-primary">{formatDate(installment.dueDate)}</td>
                     <td className="px-4 py-3">
-                      <Badge variant={installment.status === 'OVERDUE' ? 'danger' : 'warning'}>
-                        {installment.status === 'OVERDUE' ? 'Vencida' : 'Pendente'}
-                      </Badge>
+                      {installment.plataforma ? (
+                        <Badge variant="purple">Cobrada pela {installment.plataforma}</Badge>
+                      ) : (
+                        // "A vencer": parcela futura do cronograma (sync de 05/10/2026). Pode
+                        // entrar no acordo — ex.: quitação do contrato inteiro.
+                        <Badge variant={installment.status === 'OVERDUE' ? 'danger' : new Date(installment.dueDate) >= new Date(new Date().toDateString()) ? 'info' : 'warning'}>
+                          {installment.status === 'OVERDUE' ? 'Vencida' : new Date(installment.dueDate) >= new Date(new Date().toDateString()) ? 'A vencer' : 'Pendente'}
+                        </Badge>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-text-primary">{formatCurrency(installment.amount ?? 0)}</td>
                   </tr>
@@ -558,6 +574,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           <p className="text-text-secondary text-body-md text-right mt-2">
             {openInstallments.length === 0
               ? 'Este aluno não tem parcela em aberto, então não há o que negociar. Cadastre a dívida no perfil dele, em "Nova Dívida".'
+              : negotiableInstallments.length === 0
+                ? 'As parcelas em aberto deste aluno são cobradas pela plataforma (Provi, TMB ou Hotmart) — não há dívida da TradeStars para negociar.'
               : selectedInstallmentIds.size === 0
                 ? 'Marque em "Parcelas a Negociar" quais parcelas entram neste acordo.'
                 : paymentSimulations.length === 0

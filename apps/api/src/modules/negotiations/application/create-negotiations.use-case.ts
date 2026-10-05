@@ -12,6 +12,7 @@ import { toNegotiationResponse } from '../domain/negotiations.entity';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
 import { calculateDiscount, validateInstallments, validateProposedAmount } from '../domain/negotiation-rules';
 import { resolveMaxDiscountPercent } from '../domain/discount-approval-config';
+import { platformOfPaymentMethod } from '../../financial-titles/domain/collection-platform';
 
 const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
 
@@ -58,6 +59,19 @@ export class CreateNegotiationsUseCase {
     if (fromOtherCustomer.length > 0) {
       throw new ConflictException(
         `Parcelas não pertencem ao cliente informado: ${fromOtherCustomer.map((i) => i.id).join(', ')}`,
+      );
+    }
+
+    // Dívida de plataforma (Provi, TMB, Hotmart) não é da TradeStars: quem cobra é
+    // a plataforma. A tela já não oferece essas parcelas; isto vale para a API
+    // chamada direto. Ver financial-titles/domain/collection-platform.ts.
+    const deplataforma = installments
+      .map((i) => ({ id: i.id, plataforma: platformOfPaymentMethod((i as any).financialTitle?.paymentMethod) }))
+      .filter((i) => i.plataforma);
+    if (deplataforma.length > 0) {
+      const nomes = [...new Set(deplataforma.map((i) => i.plataforma))].join(', ');
+      throw new ConflictException(
+        `Parcelas cobradas pela ${nomes} não podem ser negociadas pela TradeStars: ${deplataforma.map((i) => i.id).join(', ')}`,
       );
     }
 

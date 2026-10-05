@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { SyncRecordAction } from '@prisma/client';
+import { syncFinancialTitleStatuses } from '../../negotiations/domain/negotiation-installments';
 
 export interface SyncSourceRecordInput {
   syncRunId: string;
@@ -47,6 +48,64 @@ export class SyncSourceRecordsRepository {
   }
 
   /** externalIds já processados com sucesso em qualquer execução anterior — base da idempotência por linha. */
+  /** Parcelas criadas pelo sync para estes ids de origem (só as que ainda existem). */
+  private async installmentIdsFor(sourceSystem: string, externalIds: string[]): Promise<string[]> {
+    const ids: string[] = [];
+    for (const lote of chunk(externalIds, IN_CLAUSE_BATCH_SIZE)) {
+      const rows = await this.prisma.syncSourceRecord.findMany({
+        where: { sourceSystem, externalId: { in: lote }, action: 'CREATED', installmentId: { not: null } },
+        select: { installmentId: true },
+      });
+      for (const r of rows) if (r.installmentId) ids.push(r.installmentId);
+    }
+    return ids;
+  }
+
+  /**
+   * Parcela futura (PENDING, vinda de parcelas_recebimento) que passou a constar
+   * em `inadimplentes` venceu: vira OVERDUE. O sync só acrescenta parcela nova —
+   * sem isto ela ficaria PENDING para sempre, fora do valor vencido do aluno.
+   * Só mexe em PENDING: parcela renegociada, paga ou cancelada fica como está.
+   */
+  async promotePendingToOverdue(sourceSystem: string, externalIds: string[]): Promise<number> {
+    const installmentIds = await this.installmentIdsFor(sourceSystem, externalIds);
+    let total = 0;
+    for (const lote of chunk(installmentIds, IN_CLAUSE_BATCH_SIZE)) {
+      const { count } = await this.prisma.installment.updateMany({
+        where: { id: { in: lote }, status: 'PENDING', deletedAt: null },
+        data: { status: 'OVERDUE' },
+      });
+      total += count;
+    }
+    return total;
+  }
+
+  /**
+   * Parcela futura que a origem deu como paga (parcelas_recebimento.pago): vira
+   * PAID e o título é recalculado, com a mesma regra da baixa por negociação.
+   * Sem isto, paga antes de vencer ela continuaria PENDING e, passado o
+   * vencimento, pareceria dívida. Só mexe em PENDING.
+   */
+  async markPendingAsPaid(sourceSystem: string, externalIds: string[]): Promise<number> {
+    const installmentIds = await this.installmentIdsFor(sourceSystem, externalIds);
+    let total = 0;
+    for (const lote of chunk(installmentIds, IN_CLAUSE_BATCH_SIZE)) {
+      total += await this.prisma.$transaction(async (tx) => {
+        const pendentes = await tx.installment.findMany({
+          where: { id: { in: lote }, status: 'PENDING', deletedAt: null },
+          select: { id: true, amount: true, financialTitleId: true },
+        });
+        const agora = new Date();
+        for (const i of pendentes) {
+          await tx.installment.update({ where: { id: i.id }, data: { status: 'PAID', paidAmount: i.amount, paidAt: agora } });
+        }
+        await syncFinancialTitleStatuses(tx, [...new Set(pendentes.map((i) => i.financialTitleId))]);
+        return pendentes.length;
+      }, { timeout: 60_000 });
+    }
+    return total;
+  }
+
   async findCreatedExternalIds(sourceSystem: string, externalIds: string[]): Promise<Set<string>> {
     if (externalIds.length === 0) return new Set();
     const result = new Set<string>();

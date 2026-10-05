@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { PLATFORM_SQL_REGEX } from '../../financial-titles/domain/collection-platform';
 import { LateFeeConfig } from '../domain/late-fee-config';
 import { tabela } from '../../../infra/prisma/schema-qualificado';
 
@@ -120,6 +121,10 @@ export function montarConsultaStats(
   const financialTitles = tabela('financial_titles');
   const installments = tabela('installments');
   const escopo = condicaoEscopo(createdById);
+  // Dívida de plataforma (Provi, TMB, Hotmart) não é carteira da cobrança — fica
+  // fora do valor e do status, como em deriveCustomerSummary. A mesma regra nos
+  // dois lados: ver financial-titles/domain/collection-platform.ts.
+  const foraDePlataforma = Prisma.sql`AND NOT (coalesce(t."paymentMethod", '') ~* ${PLATFORM_SQL_REGEX})`;
 
   const juros = expressaoJuros(config);
   const multa = `valor * ${config.penaltyPercent / 100}`;
@@ -141,7 +146,10 @@ export function montarConsultaStats(
         JOIN ${installments} i ON i."financialTitleId" = t.id AND i."deletedAt" IS NULL
        WHERE c."deletedAt" IS NULL
          AND t."isWrittenOff" = false
-         AND i.status IN ('PENDING', 'OVERDUE')
+         -- Só o que já venceu: PENDING com vencimento futuro é "a vencer", não
+         -- inadimplência (mesmo corte de openAmountOf em customer-summary.ts).
+         AND (i.status = 'OVERDUE' OR (i.status = 'PENDING' AND i."dueDate" < ${today}::timestamp))
+         ${foraDePlataforma}
          ${escopo}
     ),
     somas AS (
@@ -166,6 +174,7 @@ export function montarConsultaStats(
         FROM ${customers} c
         JOIN ${financialTitles} t ON t."customerId" = c.id AND t."deletedAt" IS NULL
        WHERE c."deletedAt" IS NULL
+         ${foraDePlataforma}
          ${escopo}
        GROUP BY c.id
     )

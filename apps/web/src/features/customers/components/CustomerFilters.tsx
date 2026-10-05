@@ -4,7 +4,7 @@ import { Filter, FilterX } from 'lucide-react';
 import { IconButton } from '@/components/ui/IconButton';
 import { Button } from '@/components/ui/Button';
 import { COUNTRIES } from '@/lib/constants/countries';
-import { FloatingLabelSelect, FloatingLabelInput } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { FloatingLabelCurrencyInput } from '@/components/ui/CurrencyInput';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { MultiSelect } from '@/components/ui/MultiSelect';
@@ -25,6 +25,16 @@ const BLACKLIST_OPTIONS = [
     { value: 'ocultar', label: 'Ocultar quem está na blacklist' },
     { value: 'somente', label: 'Somente quem está na blacklist' },
 ];
+
+// Dívida cobrada por Provi, TMB ou Hotmart não é carteira da cobrança (decisão
+// de 05/10/2026). O padrão OCULTA quem só deve à plataforma — o contrário da
+// blacklist, de propósito: aqui a lista de trabalho tem de vir limpa. Quem deve
+// à TradeStars e também à plataforma aparece sempre, com selo.
+const PLATFORM_OPTIONS = [
+    { value: 'ocultar', label: 'Ocultar quem só deve à plataforma' },
+    { value: 'mostrar', label: 'Mostrar todos' },
+    { value: 'somente', label: 'Somente dívida de plataforma' },
+];
 // 'acordado' deixou de existir no status derivado de Customer (agora vem só
 // do agregado FinancialTitle/Installment) — negociações "acordadas" são um
 // conceito de Negotiation.status, filtrado na tela de negociações.
@@ -40,8 +50,8 @@ export interface AdvancedFilters {
     countries: string[];
     cities: string[];
     states: string[];
-    // Texto livre: casa por trecho contra qualquer produto do cliente (ver Customers.tsx).
-    product: string;
+    // Unidades escolhidas no filtro "Produto" (Tribo, Aldeia, Outro — ver unitOptions).
+    units: string[];
     // NÃO é filtro: ordena a lista por oldestOverdueDueDate ("recente"/"antigo").
     // O filtro por período são dataInicio/dataFim abaixo.
     periodoInadimplencia: string;
@@ -54,6 +64,8 @@ export interface AdvancedFilters {
     somenteVencidos: boolean;
     // '' (todos), 'ocultar' ou 'somente' — compara contra blacklistedAt.
     blacklist: string;
+    // 'ocultar' (padrão), 'mostrar' ou 'somente' — Provi, TMB, Hotmart.
+    platform: string;
 }
 
 interface CustomerFiltersProps {
@@ -67,6 +79,7 @@ interface CustomerFiltersProps {
     hasActiveFilters: boolean;
     cityOptions: string[];
     stateOptions: string[];
+    unitOptions: string[];
 }
 
 export function CustomerFilters({
@@ -80,6 +93,7 @@ export function CustomerFilters({
     hasActiveFilters,
     cityOptions,
     stateOptions,
+    unitOptions,
 }: CustomerFiltersProps) {
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
@@ -133,6 +147,9 @@ export function CustomerFilters({
                 onClose={onToggleAdvancedFilters}
                 title="Filtros Avançados"
                 size="xl"
+                // Espaço para o calendário do Período de Inadimplência abrir inteiro
+                // (~400px abaixo do campo); antes ficava cortado na área de rolagem.
+                contentMinHeight="min(620px, 75vh)"
                 footer={
                     <ModalFooter>
                         <Button variant="outline" onClick={onClearFilters} disabled={!hasActiveFilters}>
@@ -180,20 +197,20 @@ export function CustomerFilters({
                                 onChange={(values) => setFilter('tags', values)}
                                 placeholder="Todas as etiquetas"
                             />
-                            {/* Campo digitado, casando por trecho. O produto vem do centro de
-                                custo do BigQuery ("0523 Mem", "Aldeia 0225ALD" — 353
-                                valores, com variações de grafia) ou do texto digitado no
-                                cadastro manual; ver productOfTitle na API. */}
-                            <FloatingLabelInput
+                            {/* "Produto" filtra pela unidade da dívida (Tribo, Aldeia, Outro).
+                                O produto específico (centro de custo) aparece embaixo do nome
+                                do aluno na lista e entra na busca — ver unitOptions. */}
+                            <MultiSelect
                                 label="Produto"
-                                value={advancedFilters.product}
-                                onChange={(e) => setFilter('product', e.target.value)}
-                                placeholder="Digite parte do nome do produto"
+                                options={unitOptions}
+                                selectedValues={advancedFilters.units}
+                                onChange={(values) => setFilter('units', values)}
+                                placeholder="Todas as unidades"
                             />
                         </div>
 
-                        {/* Row 1.5: Cidade, Estado, Blacklist */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Row 1.5: Cidade, Estado, Blacklist, Plataforma */}
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <MultiSelect
                                 label="Cidade"
                                 options={cityOptions}
@@ -220,6 +237,15 @@ export function CustomerFilters({
                                 onChange={(e) => setFilter('blacklist', e.target.value)}
                             >
                                 {BLACKLIST_OPTIONS.map(opt => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                            </FloatingLabelSelect>
+                            <FloatingLabelSelect
+                                label="Plataforma (Provi, TMB, Hotmart)"
+                                value={advancedFilters.platform}
+                                onChange={(e) => setFilter('platform', e.target.value)}
+                            >
+                                {PLATFORM_OPTIONS.map(opt => (
                                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                                 ))}
                             </FloatingLabelSelect>

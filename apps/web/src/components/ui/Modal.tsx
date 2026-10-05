@@ -12,6 +12,13 @@ interface ModalProps {
     size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
     footer?: ReactNode;
     closeOnOverlay?: boolean;
+    /**
+     * Altura mínima da área de conteúdo (valor CSS). O modal cresce até caber o
+     * conteúdo; quando o conteúdo é curto mas abre um popover para baixo (o
+     * calendário de um DateRangePicker), o popover fica dentro da área com
+     * rolagem e aparece cortado. Isto reserva o espaço dele.
+     */
+    contentMinHeight?: string;
 }
 
 export function Modal({
@@ -22,6 +29,7 @@ export function Modal({
     size = 'md',
     footer,
     closeOnOverlay = true,
+    contentMinHeight,
 }: ModalProps) {
     useEffect(() => {
         if (isOpen) {
@@ -71,7 +79,7 @@ export function Modal({
                     </button>
                 </div>
                 {/* Content */}
-                <div className="flex-1 overflow-y-auto px-4 md:px-6 py-4 md:py-6">
+                <div className="flex-1 overflow-y-auto px-4 md:px-6 py-4 md:py-6" style={contentMinHeight ? { minHeight: contentMinHeight } : undefined}>
                     {children}
                 </div>
                 {/* Footer */}

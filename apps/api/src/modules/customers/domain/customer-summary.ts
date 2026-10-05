@@ -1,4 +1,5 @@
 import { LateFeeConfig, NO_LATE_FEE_CONFIG } from './late-fee-config';
+import { CollectionPlatform, platformOfPaymentMethod } from '../../financial-titles/domain/collection-platform';
 
 export type CustomerDerivedStatus = 'ativo' | 'em_negociacao' | 'quitado' | 'inativo';
 
@@ -9,6 +10,16 @@ export interface CustomerSummary {
   oldestOverdueDueDate: Date | null;
   // Produtos em que o cliente está em débito — ver productOfTitle.
   productDescriptions: string[];
+  // Unidades das dívidas (Tribo, Aldeia, Outro — FinancialTitle.unit, vinda da
+  // `unidade` do BigQuery). É por elas que o filtro "Produto" da lista filtra.
+  units: string[];
+  // Dívida cobrada por plataforma (Provi, TMB, Hotmart — ver collection-platform.ts).
+  // NÃO entra em openAmount, oldestOverdueDueDate nem status: não é carteira da
+  // cobrança. Fica separada para a tela poder mostrar "R$ X na Provi".
+  platforms: CollectionPlatform[];
+  platformOpenAmount: number;
+  // Tem dívida e toda ela é de plataforma: some da lista por padrão.
+  onlyPlatformDebt: boolean;
 }
 
 interface InstallmentLike {
@@ -22,6 +33,8 @@ interface FinancialTitleLike {
   isWrittenOff: boolean;
   description?: string | null;
   costCenter?: string | null;
+  unit?: string | null;
+  paymentMethod?: string | null;
   installments?: InstallmentLike[];
 }
 
@@ -96,26 +109,36 @@ export function deriveCustomerSummary(
   let hasInNegotiation = false;
   let hasActive = false;
   let hasAnyTitle = false;
+  let platformOpenAmount = 0;
   const productDescriptions = new Set<string>();
+  const units = new Set<string>();
+  const platforms = new Set<CollectionPlatform>();
 
   for (const title of financialTitles) {
-    hasAnyTitle = true;
     const produto = productOfTitle(title);
     if (produto) productDescriptions.add(produto);
+    const unidade = title.unit?.trim();
+    if (unidade) units.add(unidade);
+
+    // Título de plataforma: só conta para o valor "na plataforma" — fica fora
+    // do status e do valor devido à TradeStars.
+    const plataforma = platformOfPaymentMethod(title.paymentMethod);
+    if (plataforma) {
+      platforms.add(plataforma);
+      if (!title.isWrittenOff) platformOpenAmount += openAmountOf(title, today, lateFeeConfig).amount;
+      continue;
+    }
+
+    hasAnyTitle = true;
     if (title.status === 'IN_NEGOTIATION') hasInNegotiation = true;
     else if (ACTIVE_TITLE_STATUSES.has(title.status)) hasActive = true;
 
     if (title.isWrittenOff) continue;
 
-    for (const installment of title.installments ?? []) {
-      if (!OPEN_INSTALLMENT_STATUSES.has(installment.status)) continue;
-      const baseAmount = installment.amount != null ? Number(installment.amount) : 0;
-      openAmount += baseAmount;
-      if (installment.status === 'OVERDUE') {
-        const dueDate = new Date(installment.dueDate);
-        openAmount += calculateLateFee(baseAmount, dueDate, today, lateFeeConfig);
-        if (!oldestOverdueDueDate || dueDate < oldestOverdueDueDate) oldestOverdueDueDate = dueDate;
-      }
+    const aberto = openAmountOf(title, today, lateFeeConfig);
+    openAmount += aberto.amount;
+    if (aberto.oldestOverdue && (!oldestOverdueDueDate || aberto.oldestOverdue < oldestOverdueDueDate)) {
+      oldestOverdueDueDate = aberto.oldestOverdue;
     }
   }
 
@@ -131,5 +154,36 @@ export function deriveCustomerSummary(
     titlesCount: financialTitles.length,
     oldestOverdueDueDate,
     productDescriptions: [...productDescriptions],
+    units: [...units],
+    platforms: [...platforms],
+    platformOpenAmount,
+    onlyPlatformDebt: !hasAnyTitle && platforms.size > 0,
   };
+}
+
+// Valor em aberto de um título (com multa e juros nas parcelas vencidas) e a
+// parcela vencida mais antiga. Mesma conta para a dívida da TradeStars e para a
+// de plataforma.
+//
+// Só o que JÁ VENCEU (decisão de 05/10/2026): parcela PENDING com vencimento a
+// partir de hoje é "a vencer" — aparece no histórico do aluno, mas não é
+// inadimplência. Antes não fazia diferença: a origem só mandava parcela vencida.
+// Desde então o sync traz também as futuras (parcelas_recebimento), e somá-las
+// inflaria o valor devido do aluno e o dashboard. O SQL do dashboard aplica o
+// mesmo corte (customer-stats.sql.ts).
+function openAmountOf(title: FinancialTitleLike, today: Date, lateFeeConfig: LateFeeConfig) {
+  let amount = 0;
+  let oldestOverdue: Date | null = null;
+  for (const installment of title.installments ?? []) {
+    if (!OPEN_INSTALLMENT_STATUSES.has(installment.status)) continue;
+    if (installment.status === 'PENDING' && new Date(installment.dueDate) >= today) continue;
+    const baseAmount = installment.amount != null ? Number(installment.amount) : 0;
+    amount += baseAmount;
+    if (installment.status === 'OVERDUE') {
+      const dueDate = new Date(installment.dueDate);
+      amount += calculateLateFee(baseAmount, dueDate, today, lateFeeConfig);
+      if (!oldestOverdue || dueDate < oldestOverdue) oldestOverdue = dueDate;
+    }
+  }
+  return { amount, oldestOverdue };
 }

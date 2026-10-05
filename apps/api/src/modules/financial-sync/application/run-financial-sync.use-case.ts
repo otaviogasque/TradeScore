@@ -13,7 +13,8 @@ import {
   InstallmentDraft,
   groupInadimplenteRows,
 } from '../domain/financial-sync.mapper';
-import { BIGQUERY_INADIMPLENTES_SOURCE } from '../domain/inadimplente-source-row';
+import { BIGQUERY_INADIMPLENTES_SOURCE, InadimplenteSourceRow } from '../domain/inadimplente-source-row';
+import { attachUpcomingInstallments } from '../domain/upcoming-installments';
 import { toSyncRunResponse } from '../domain/sync-run.entity';
 
 /**
@@ -129,7 +130,28 @@ export class RunFinancialSyncUseCase {
 
     try {
       const rows = await this.adapter.fetchAll();
-      const { groups, rejections } = groupInadimplenteRows(rows);
+
+      // Parcelas futuras das mesmas dívidas (parcelas_recebimento), para o
+      // histórico do aluno mostrar o cronograma inteiro e não só o que atrasou.
+      // Entram como PENDING e herdam a identidade da dívida vencida — ver
+      // upcoming-installments.ts. Falha aqui não derruba a carga dos vencidos:
+      // as futuras são complemento, os vencidos são o que a cobrança usa.
+      let upcomingRows: InadimplenteSourceRow[] = [];
+      let paidExternalIds: string[] = [];
+      try {
+        const futuras = await this.adapter.fetchUpcomingForDebtors();
+        const encaixe = attachUpcomingInstallments(rows, futuras.upcoming);
+        upcomingRows = encaixe.attached;
+        paidExternalIds = futuras.paidExternalIds;
+        this.logger.log(
+          `Parcelas futuras: ${encaixe.attached.length} encaixadas, ${encaixe.unmatched} sem dívida vencida, ` +
+            `${encaixe.ambiguous} ambíguas (homônimos); ${paidExternalIds.length} pagas na janela.`,
+        );
+      } catch (error: any) {
+        this.logger.warn(`Parcelas futuras não carregadas nesta execução: ${error?.message ?? error}`);
+      }
+
+      const { groups, rejections } = groupInadimplenteRows([...rows, ...upcomingRows]);
 
       // Rejeições vão para o ledger já, e não no fim: é a quarentena que a tela
       // de execuções mostra, e ela não pode sumir se a execução morrer depois.
@@ -194,9 +216,23 @@ export class RunFinancialSyncUseCase {
         createdCount += newInstallments.length;
       }
 
+      // O sync só acrescenta parcela nova. Estas duas atualizam as que vieram como
+      // futuras: a que venceu (está agora em `inadimplentes`) vira OVERDUE, e a que
+      // a origem deu como paga vira PAID. Ambas só tocam parcela PENDING.
+      const promovidas = await this.syncSourceRecordsRepository.promotePendingToOverdue(
+        BIGQUERY_INADIMPLENTES_SOURCE,
+        rows.map((row) => externalIdFor(row)),
+      );
+      const baixadas = paidExternalIds.length
+        ? await this.syncSourceRecordsRepository.markPendingAsPaid(BIGQUERY_INADIMPLENTES_SOURCE, paidExternalIds)
+        : 0;
+      if (promovidas || baixadas) {
+        this.logger.log(`Parcelas futuras atualizadas: ${promovidas} venceram, ${baixadas} foram pagas.`);
+      }
+
       const finished = await this.syncRunsRepository.finish(syncRun.id, {
         status: 'COMPLETED',
-        totalRecords: rows.length,
+        totalRecords: rows.length + upcomingRows.length,
         createdCount,
         skippedCount,
         errorCount,

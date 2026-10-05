@@ -118,7 +118,7 @@ export class FinancialTitlesRepository {
   findInstallmentsByIds(ids: string[]) {
     return this.prisma.installment.findMany({
       where: { id: { in: ids }, deletedAt: null },
-      include: { financialTitle: { select: { customerId: true } } },
+      include: { financialTitle: { select: { customerId: true, paymentMethod: true } } },
     });
   }
 
