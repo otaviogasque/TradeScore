@@ -52,7 +52,10 @@ describe('RunFinancialSyncUseCase', () => {
   let useCase: RunFinancialSyncUseCase;
 
   beforeEach(() => {
-    adapter = { fetchAll: jest.fn().mockResolvedValue([]) };
+    adapter = {
+      fetchAll: jest.fn().mockResolvedValue([]),
+      fetchUpcomingForDebtors: jest.fn().mockResolvedValue({ upcoming: [], paidExternalIds: [] }),
+    };
     syncRunsRepository = {
       findRunning: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'run-1' }),
@@ -63,6 +66,8 @@ describe('RunFinancialSyncUseCase', () => {
       findCreatedExternalIds: jest.fn().mockResolvedValue(new Set()),
       findFinancialTitleIdsByGroupKeys: jest.fn().mockResolvedValue(new Map()),
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
+      promotePendingToOverdue: jest.fn().mockResolvedValue(0),
+      markPendingAsPaid: jest.fn().mockResolvedValue(0),
     };
     syncLockRepository = {
       tryAcquire: jest.fn().mockResolvedValue(true),
@@ -453,5 +458,56 @@ describe('RunFinancialSyncUseCase', () => {
     expect(notifications.notifyManagers).toHaveBeenCalledWith(
       'ERROR', expect.stringMatching(/falhou/i), expect.stringContaining('BigQuery fora do ar'), ['ADMIN', 'DEV'], expect.any(String),
     );
+  });
+  // Parcelas futuras (05/10/2026): a tabela inadimplentes só tem vencidas.
+  describe('parcelas futuras de parcelas_recebimento', () => {
+    const vencida = () => makeRow({ id: 'r1', daysOverdue: 30, installmentNumber: '1', dueDate: '2026-09-01' });
+    // parcelas_recebimento não tem e-mail nem telefone.
+    const futura = (o: Record<string, unknown> = {}) =>
+      makeRow({ id: 'f2', daysOverdue: 0, installmentNumber: '2', dueDate: '2026-12-01', email: null, phone: null, ...o });
+
+    it('entra no MESMO título da dívida vencida, como PENDING', async () => {
+      (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+      (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({ upcoming: [futura()], paidExternalIds: [] });
+
+      await useCase.execute('MANUAL' as any);
+
+      const [dados] = (financialTitlesRepository.create as jest.Mock).mock.calls[0];
+      expect(financialTitlesRepository.create).toHaveBeenCalledTimes(1);
+      expect(dados.installments.map((i: any) => [i.sequenceNumber, i.status])).toEqual([[1, 'OVERDUE'], [2, 'PENDING']]);
+    });
+
+    it('sem dívida vencida correspondente, a futura não entra (aluno em dia não é inadimplente)', async () => {
+      (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+      (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({
+        upcoming: [futura({ customerName: 'Outra Pessoa' })],
+        paidExternalIds: [],
+      });
+
+      await useCase.execute('MANUAL' as any);
+
+      const [dados] = (financialTitlesRepository.create as jest.Mock).mock.calls[0];
+      expect(dados.installments).toHaveLength(1);
+    });
+
+    it('falha ao buscar as futuras não derruba a carga dos vencidos', async () => {
+      (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+      (adapter.fetchUpcomingForDebtors as jest.Mock).mockRejectedValue(new Error('BigQuery fora'));
+
+      await useCase.execute('MANUAL' as any);
+
+      expect(financialTitlesRepository.create).toHaveBeenCalled();
+      expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+    });
+
+    it('promove a OVERDUE as futuras que agora estão em inadimplentes, e dá baixa nas pagas', async () => {
+      (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+      (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({ upcoming: [], paidExternalIds: ['f9'] });
+
+      await useCase.execute('MANUAL' as any);
+
+      expect(syncSourceRecordsRepository.promotePendingToOverdue).toHaveBeenCalledWith('bigquery_inadimplentes', ['r1']);
+      expect(syncSourceRecordsRepository.markPendingAsPaid).toHaveBeenCalledWith('bigquery_inadimplentes', ['f9']);
+    });
   });
 });

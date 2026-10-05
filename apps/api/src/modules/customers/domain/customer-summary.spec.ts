@@ -95,13 +95,36 @@ describe('deriveCustomerSummary', () => {
       expect(result.openAmount).toBe(100);
     });
 
-    it('nunca aplica multa/juros em parcela PENDING (ainda não vencida)', () => {
+    // Decisão de 05/10/2026: só o que já venceu é valor devido. Parcela PENDING com
+    // vencimento futuro é "a vencer" — fica no histórico, fora do valor.
+    it('parcela PENDING ainda não vencida não entra no valor devido', () => {
       const result = deriveCustomerSummary(
         [title({ installments: [installment({ status: 'PENDING', amount: 100, dueDate: new Date('2026-05-01') })] })],
         { penaltyPercent: 2, monthlyInterestRate: 1 },
         today,
       );
+      expect(result.openAmount).toBe(0);
+    });
+
+    it('parcela PENDING já vencida conta no valor, sem multa/juros (multa é de OVERDUE)', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [installment({ status: 'PENDING', amount: 100, dueDate: new Date('2026-01-10') })] })],
+        { penaltyPercent: 2, monthlyInterestRate: 1 },
+        today,
+      );
       expect(result.openAmount).toBe(100);
+    });
+
+    it('vencida + a vencer: só a vencida soma', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [
+          installment({ status: 'OVERDUE', amount: 50, dueDate: today }),
+          installment({ status: 'PENDING', amount: 999, dueDate: new Date('2026-03-01') }),
+        ] })],
+        { penaltyPercent: 0, monthlyInterestRate: 0 },
+        today,
+      );
+      expect(result.openAmount).toBe(50);
     });
 
     it('aplica multa fixa uma única vez ao entrar em atraso', () => {

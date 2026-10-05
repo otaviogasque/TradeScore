@@ -146,7 +146,9 @@ export function montarConsultaStats(
         JOIN ${installments} i ON i."financialTitleId" = t.id AND i."deletedAt" IS NULL
        WHERE c."deletedAt" IS NULL
          AND t."isWrittenOff" = false
-         AND i.status IN ('PENDING', 'OVERDUE')
+         -- Só o que já venceu: PENDING com vencimento futuro é "a vencer", não
+         -- inadimplência (mesmo corte de openAmountOf em customer-summary.ts).
+         AND (i.status = 'OVERDUE' OR (i.status = 'PENDING' AND i."dueDate" < ${today}::timestamp))
          ${foraDePlataforma}
          ${escopo}
     ),

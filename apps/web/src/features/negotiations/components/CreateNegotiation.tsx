@@ -408,8 +408,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       {installment.plataforma ? (
                         <Badge variant="purple">Cobrada pela {installment.plataforma}</Badge>
                       ) : (
-                        <Badge variant={installment.status === 'OVERDUE' ? 'danger' : 'warning'}>
-                          {installment.status === 'OVERDUE' ? 'Vencida' : 'Pendente'}
+                        // "A vencer": parcela futura do cronograma (sync de 05/10/2026). Pode
+                        // entrar no acordo — ex.: quitação do contrato inteiro.
+                        <Badge variant={installment.status === 'OVERDUE' ? 'danger' : new Date(installment.dueDate) >= new Date(new Date().toDateString()) ? 'info' : 'warning'}>
+                          {installment.status === 'OVERDUE' ? 'Vencida' : new Date(installment.dueDate) >= new Date(new Date().toDateString()) ? 'A vencer' : 'Pendente'}
                         </Badge>
                       )}
                     </td>

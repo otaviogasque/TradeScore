@@ -12,7 +12,14 @@ interface CustomerInstallmentsProps {
     installmentStats: InstallmentStats;
 }
 
-function getStatusBadge(status: string) {
+// PENDING com vencimento a partir de hoje é "A vencer": desde 05/10/2026 o sync
+// traz o cronograma inteiro da dívida (parcelas_recebimento), não só o que já
+// atrasou. PENDING com vencimento passado (dívida manual sem atualizar) segue
+// "Pendente".
+function getStatusBadge(status: string, dueDate?: string | null) {
+    if (status === 'PENDING' && dueDate && new Date(dueDate) >= startOfToday()) {
+        return <Badge variant="info">A vencer</Badge>;
+    }
     const variants: Record<string, BadgeVariant> = {
         PENDING: 'warning',
         PAID: 'success',
@@ -26,15 +33,27 @@ function getStatusBadge(status: string) {
     return <Badge variant={variants[status] ?? 'default'}>{labels[status] || status}</Badge>;
 }
 
+function startOfToday(): Date {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+}
+
 export function CustomerInstallments({ installments, installmentStats }: CustomerInstallmentsProps) {
     const [showSection, setShowSection] = useState(false);
 
     if (!installments || installments.length === 0) return null;
 
-    // Total em Aberto = tudo que ainda não foi pago (pendente + vencido) menos o
-    // que já foi pago — derivado das mesmas linhas exibidas na tabela.
-    const totalEmAberto =
-        installmentStats.totalPending + installmentStats.totalOverdue - installmentStats.totalPaid;
+    // Cronograma em ordem de vencimento: com as parcelas futuras, a ordem de
+    // chegada misturava vencidas e a vencer.
+    const ordenadas = [...installments].sort(
+        (a, b) => new Date(a.dueDate ?? 0).getTime() - new Date(b.dueDate ?? 0).getTime(),
+    );
+
+    // Total em Aberto = o que ainda não foi pago: a pagar (inclui a vencer) +
+    // vencido. Antes subtraía também o já pago — que nunca está em nenhuma das
+    // duas parcelas da soma —, e quem tinha parcela paga aparecia devendo menos.
+    const totalEmAberto = installmentStats.totalPending + installmentStats.totalOverdue;
 
     return (
         <div className="bg-white rounded-sm border-2 border-light-400 mb-6">
@@ -59,9 +78,9 @@ export function CustomerInstallments({ installments, installmentStats }: Custome
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-light-400">
-                                {installments.map(installment => (
+                                {ordenadas.map(installment => (
                                     <tr key={installment.id} className="hover:bg-light-200">
-                                        <td className="px-4 py-3">{getStatusBadge(installment.status)}</td>
+                                        <td className="px-4 py-3">{getStatusBadge(installment.status, installment.dueDate)}</td>
                                         <td className="px-4 py-3 text-text-primary">{installment.dueDate ? formatDate(installment.dueDate) : '-'}</td>
                                         <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber || '—'}</td>
                                         <td className="px-4 py-3 text-text-primary">{formatCurrency(installment.amount)}</td>

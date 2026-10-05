@@ -79,7 +79,9 @@ export async function recoverInstallmentsTx(
   await syncFinancialTitleStatuses(tx, [...new Set(installments.map((i) => i.financialTitleId))]);
 }
 
-async function syncFinancialTitleStatuses(
+// Exportada para a sincronização financeira, que dá parcela futura como paga
+// (RunFinancialSyncUseCase) e precisa recalcular o título com a mesma regra.
+export async function syncFinancialTitleStatuses(
   tx: Prisma.TransactionClient,
   financialTitleIds: string[],
 ): Promise<void> {

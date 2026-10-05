@@ -156,11 +156,19 @@ export function deriveCustomerSummary(
 // Valor em aberto de um título (com multa e juros nas parcelas vencidas) e a
 // parcela vencida mais antiga. Mesma conta para a dívida da TradeStars e para a
 // de plataforma.
+//
+// Só o que JÁ VENCEU (decisão de 05/10/2026): parcela PENDING com vencimento a
+// partir de hoje é "a vencer" — aparece no histórico do aluno, mas não é
+// inadimplência. Antes não fazia diferença: a origem só mandava parcela vencida.
+// Desde então o sync traz também as futuras (parcelas_recebimento), e somá-las
+// inflaria o valor devido do aluno e o dashboard. O SQL do dashboard aplica o
+// mesmo corte (customer-stats.sql.ts).
 function openAmountOf(title: FinancialTitleLike, today: Date, lateFeeConfig: LateFeeConfig) {
   let amount = 0;
   let oldestOverdue: Date | null = null;
   for (const installment of title.installments ?? []) {
     if (!OPEN_INSTALLMENT_STATUSES.has(installment.status)) continue;
+    if (installment.status === 'PENDING' && new Date(installment.dueDate) >= today) continue;
     const baseAmount = installment.amount != null ? Number(installment.amount) : 0;
     amount += baseAmount;
     if (installment.status === 'OVERDUE') {
