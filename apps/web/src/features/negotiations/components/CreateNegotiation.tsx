@@ -19,10 +19,13 @@ import { AddPaymentMethodModal } from './AddPaymentMethodModal';
 import { PaymentSimulationsTable, HARD_DISCOUNT_CAP } from './PaymentSimulationsTable';
 import {
   PaymentSimulation,
-  applySimulationField,
   buildChargePlanItems,
   createFx,
   createSimulation,
+  addEntranceSimulation,
+  updateSimulations,
+  removeSimulation,
+  ENTRANCE_MODAL_HINT,
   GenerateChargesResult,
 } from '../utils/payment-simulation';
 import { useFxRates } from '../hooks/useFxRates';
@@ -179,17 +182,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   const handleAddPaymentMethod = (paymentMethod: PaymentMethod) => {
-    const nova = createSimulation(paymentMethod);
-    if (entranceTargetId) {
-      // Entrada: 1x, logo acima da forma parcelada, ligada a ela.
-      const entrada = { ...nova, installments: 1, entranceFor: entranceTargetId };
-      const idx = paymentSimulations.findIndex(sim => sim.id === entranceTargetId);
-      const next = [...paymentSimulations];
-      next.splice(idx < 0 ? next.length : idx, 0, entrada);
-      setPaymentSimulations(next);
-    } else {
-      setPaymentSimulations([...paymentSimulations, nova]);
-    }
+    setPaymentSimulations(entranceTargetId
+      ? addEntranceSimulation(paymentSimulations, entranceTargetId, paymentMethod)
+      : [...paymentSimulations, createSimulation(paymentMethod)]);
     closeAddPaymentMethodModal();
   };
 
@@ -199,20 +194,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   const handleRemoveSimulation = (id: string) => {
-    const removida = paymentSimulations.find(sim => sim.id === id);
-    setPaymentSimulations(
-      paymentSimulations
-        .filter(sim => sim.id !== id)
-        .map(sim => {
-          // Removeu a entrada: o valor dela volta para a forma parcelada.
-          if (removida?.entranceFor && sim.id === removida.entranceFor) {
-            return applySimulationField(sim, 'totalValue', sim.totalValue + removida.totalValue);
-          }
-          // Removeu a forma parcelada: a entrada fica, só perde o vínculo.
-          if (sim.entranceFor === id) return { ...sim, entranceFor: undefined };
-          return sim;
-        }),
-    );
+    setPaymentSimulations(removeSimulation(paymentSimulations, id));
     setSimulationErrors(prev => { const next = { ...prev }; delete next[id]; return next; });
   };
 
@@ -223,17 +205,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   const handleUpdateSimulation = (id: string, field: keyof PaymentSimulation, value: string | number | boolean) => {
-    const atual = paymentSimulations.find(sim => sim.id === id);
-    // Valor da entrada sai do total da forma parcelada (e volta se diminuir), para
-    // a parcela já sair certa: (total - entrada) ÷ parcelas.
-    const delta = atual?.entranceFor && field === 'totalValue' ? (value as number) - atual.totalValue : 0;
-    setPaymentSimulations(paymentSimulations.map(sim => {
-      if (sim.id === id) return applySimulationField(sim, field, value);
-      if (delta && sim.id === atual?.entranceFor) {
-        return applySimulationField(sim, 'totalValue', Math.max(0, Math.round((sim.totalValue - delta) * 100) / 100));
-      }
-      return sim;
-    }));
+    setPaymentSimulations(updateSimulations(paymentSimulations, id, field, value));
     const errorKey = FIELD_TO_ERROR_KEY[field];
     if (errorKey) {
       setSimulationErrors(prev => {
@@ -650,7 +622,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         onClose={closeAddPaymentMethodModal}
         onAdd={handleAddPaymentMethod}
         title={entranceTargetId ? 'Adicionar Entrada' : undefined}
-        hint={entranceTargetId ? 'Escolha como a entrada será paga (ex.: PIX). Ela entra como 1x, e o valor digitado sai do total parcelado.' : undefined}
+        hint={entranceTargetId ? ENTRANCE_MODAL_HINT : undefined}
       />
     </div>
   );

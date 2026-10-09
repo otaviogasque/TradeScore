@@ -96,7 +96,7 @@ interface PaymentSimulationsTableProps {
   };
   /**
    * Coluna "Entrada": o botão cria uma forma de pagamento à parte (1x) para a
-   * entrada, e o valor dela sai do total desta forma. Só na criação.
+   * entrada, e o valor dela sai do total desta forma.
    */
   entrance?: {
     onAdd: (id: string) => void;
@@ -322,9 +322,8 @@ export function PaymentSimulationsTable({
           Entrada" não entrava no cálculo nem na cobrança e induzia ao erro. */}
       {simulations.length > 0 && (
         <p className="px-4 py-3 text-caption text-text-secondary">
-          {entrance
-            ? 'Tem entrada? Clique em "+ Entrada" na forma que será parcelada: a entrada vira uma linha própria (1x) e o valor dela é descontado do total parcelado.'
-            : 'Tem entrada? Adicione-a como uma forma de pagamento separada (ex.: PIX, 1x, com o valor da entrada) e informe nesta forma só o restante a parcelar.'}
+          Tem entrada? Clique em &quot;+ Entrada&quot; na forma que será parcelada: a entrada vira uma linha própria (1x) e o
+          valor dela é descontado do total parcelado.
         </p>
       )}
     </div>
