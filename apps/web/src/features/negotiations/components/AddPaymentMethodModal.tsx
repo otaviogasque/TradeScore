@@ -12,9 +12,11 @@ interface AddPaymentMethodModalProps {
     availablePaymentMethods: PaymentMethod[];
     onClose: () => void;
     onAdd: (paymentMethod: PaymentMethod) => void;
+    title?: string;
+    hint?: string;
 }
 
-export function AddPaymentMethodModal({ isOpen, availablePaymentMethods, onClose, onAdd }: AddPaymentMethodModalProps) {
+export function AddPaymentMethodModal({ isOpen, availablePaymentMethods, onClose, onAdd, title = 'Adicionar Forma de Pagamento', hint }: AddPaymentMethodModalProps) {
     const [selectedId, setSelectedId] = useState('');
 
     if (!isOpen) return null;
@@ -35,7 +37,8 @@ export function AddPaymentMethodModal({ isOpen, availablePaymentMethods, onClose
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
             <div className="bg-white rounded-sm shadow-xl w-full max-w-md p-6">
-                <h2 className="text-text-primary mb-6">Adicionar Forma de Pagamento</h2>
+                <h2 className="text-text-primary mb-2">{title}</h2>
+                {hint ? <p className="text-body-md text-text-secondary mb-4">{hint}</p> : <div className="mb-4" />}
                 <FloatingLabelSelect
                     label="Forma de Pagamento"
                     value={selectedId}

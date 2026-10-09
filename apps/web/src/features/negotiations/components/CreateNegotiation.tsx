@@ -19,10 +19,13 @@ import { AddPaymentMethodModal } from './AddPaymentMethodModal';
 import { PaymentSimulationsTable, HARD_DISCOUNT_CAP } from './PaymentSimulationsTable';
 import {
   PaymentSimulation,
-  applySimulationField,
   buildChargePlanItems,
   createFx,
   createSimulation,
+  addEntranceSimulation,
+  updateSimulations,
+  removeSimulation,
+  ENTRANCE_MODAL_HINT,
   GenerateChargesResult,
 } from '../utils/payment-simulation';
 import { useFxRates } from '../hooks/useFxRates';
@@ -54,6 +57,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const [paymentSimulations, setPaymentSimulations] = useState<PaymentSimulation[]>([]);
   const [simulationErrors, setSimulationErrors] = useState<Record<string, NegotiationFormErrors>>({});
   const [showAddPaymentMethodModal, setShowAddPaymentMethodModal] = useState(false);
+  // Forma de pagamento que vai receber uma entrada (botão "+ Entrada" da tabela).
+  const [entranceTargetId, setEntranceTargetId] = useState<string | null>(null);
   const [savedNegotiationId, setSavedNegotiationId] = useState<string | null>(null);
   // Destaque temporário no botão "Salvar Rascunho" quando o usuário tenta gerar
   // links sem ter salvo o rascunho antes (indicação da ação necessária).
@@ -171,13 +176,25 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     return foreign.length === 1 ? foreign[0] : 'BRL';
   }, [paymentSimulations]);
 
-  const handleAddPaymentMethod = (paymentMethod: PaymentMethod) => {
-    setPaymentSimulations([...paymentSimulations, createSimulation(paymentMethod)]);
+  const closeAddPaymentMethodModal = () => {
     setShowAddPaymentMethodModal(false);
+    setEntranceTargetId(null);
+  };
+
+  const handleAddPaymentMethod = (paymentMethod: PaymentMethod) => {
+    setPaymentSimulations(entranceTargetId
+      ? addEntranceSimulation(paymentSimulations, entranceTargetId, paymentMethod)
+      : [...paymentSimulations, createSimulation(paymentMethod)]);
+    closeAddPaymentMethodModal();
+  };
+
+  const handleOpenEntrance = (id: string) => {
+    setEntranceTargetId(id);
+    setShowAddPaymentMethodModal(true);
   };
 
   const handleRemoveSimulation = (id: string) => {
-    setPaymentSimulations(paymentSimulations.filter(sim => sim.id !== id));
+    setPaymentSimulations(removeSimulation(paymentSimulations, id));
     setSimulationErrors(prev => { const next = { ...prev }; delete next[id]; return next; });
   };
 
@@ -188,7 +205,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   const handleUpdateSimulation = (id: string, field: keyof PaymentSimulation, value: string | number | boolean) => {
-    setPaymentSimulations(paymentSimulations.map(sim => (sim.id === id ? applySimulationField(sim, field, value) : sim)));
+    setPaymentSimulations(updateSimulations(paymentSimulations, id, field, value));
     const errorKey = FIELD_TO_ERROR_KEY[field];
     if (errorKey) {
       setSimulationErrors(prev => {
@@ -504,6 +521,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             onUpdate={handleUpdateSimulation}
             onRemove={handleRemoveSimulation}
             discount={{ autoApprovalLimit, onApply: handleApplyDiscountToSimulation }}
+            entrance={{ onAdd: handleOpenEntrance }}
           />
         ) : (
           <div className="text-center py-12 text-text-secondary">
@@ -601,8 +619,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       <AddPaymentMethodModal
         isOpen={showAddPaymentMethodModal}
         availablePaymentMethods={availablePaymentMethods}
-        onClose={() => setShowAddPaymentMethodModal(false)}
+        onClose={closeAddPaymentMethodModal}
         onAdd={handleAddPaymentMethod}
+        title={entranceTargetId ? 'Adicionar Entrada' : undefined}
+        hint={entranceTargetId ? ENTRANCE_MODAL_HINT : undefined}
       />
     </div>
   );

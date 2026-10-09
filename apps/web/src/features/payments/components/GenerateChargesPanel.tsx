@@ -16,10 +16,13 @@ import { PaymentSimulationsTable } from '@/features/negotiations/components/Paym
 import { useFxRates } from '@/features/negotiations/hooks/useFxRates';
 import {
     PaymentSimulation,
-    applySimulationField,
     buildChargePlanItems,
     createFx,
     createSimulation,
+    addEntranceSimulation,
+    updateSimulations,
+    removeSimulation,
+    ENTRANCE_MODAL_HINT,
     GenerateChargesResult,
 } from '@/features/negotiations/utils/payment-simulation';
 
@@ -53,6 +56,8 @@ export function GenerateChargesPanel({
     const [simulations, setSimulations] = useState<PaymentSimulation[]>([]);
     const [errors, setErrors] = useState<Record<string, NegotiationFormErrors>>({});
     const [showAddModal, setShowAddModal] = useState(false);
+    // Forma que vai receber uma entrada (botão "+ Entrada" da tabela).
+    const [entranceTargetId, setEntranceTargetId] = useState<string | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const fxRates = useFxRates();
     const fx = useMemo(() => createFx(fxRates), [fxRates]);
@@ -76,7 +81,7 @@ export function GenerateChargesPanel({
     const diferenca = emCentavos(alvo) - emCentavos(distribuido);
 
     const handleUpdate = (id: string, field: keyof PaymentSimulation, value: string | number | boolean) => {
-        setSimulations((prev) => prev.map((s) => (s.id === id ? applySimulationField(s, field, value) : s)));
+        setSimulations((prev) => updateSimulations(prev, id, field, value));
         setErrors((prev) => {
             const chave = field === 'totalValue' ? 'proposedAmount' : field;
             if (!prev[id]?.[chave as keyof NegotiationFormErrors]) return prev;
@@ -85,7 +90,7 @@ export function GenerateChargesPanel({
     };
 
     const handleRemove = (id: string) => {
-        setSimulations((prev) => prev.filter((s) => s.id !== id));
+        setSimulations((prev) => removeSimulation(prev, id));
         setErrors((prev) => { const next = { ...prev }; delete next[id]; return next; });
     };
 
@@ -163,6 +168,7 @@ export function GenerateChargesPanel({
                         fx={fx}
                         onUpdate={handleUpdate}
                         onRemove={handleRemove}
+                        entrance={{ onAdd: (id) => { setEntranceTargetId(id); setShowAddModal(true); } }}
                     />
                 </div>
             ) : (
@@ -197,8 +203,14 @@ export function GenerateChargesPanel({
             <AddPaymentMethodModal
                 isOpen={showAddModal}
                 availablePaymentMethods={availablePaymentMethods}
-                onClose={() => setShowAddModal(false)}
-                onAdd={(pm) => { setSimulations((prev) => [...prev, createSimulation(pm)]); setShowAddModal(false); }}
+                onClose={() => { setShowAddModal(false); setEntranceTargetId(null); }}
+                onAdd={(pm) => {
+                    setSimulations((prev) => (entranceTargetId ? addEntranceSimulation(prev, entranceTargetId, pm) : [...prev, createSimulation(pm)]));
+                    setShowAddModal(false);
+                    setEntranceTargetId(null);
+                }}
+                title={entranceTargetId ? 'Adicionar Entrada' : undefined}
+                hint={entranceTargetId ? ENTRANCE_MODAL_HINT : undefined}
             />
         </div>
     );

@@ -21,6 +21,11 @@ export interface PaymentSimulation {
   totalValue: number;
   installments: number;
   installmentValue: number;
+  /**
+   * Linha criada pelo botão "+ Entrada" de outra forma de pagamento (id dela).
+   * O valor digitado aqui sai do total da forma de origem (ver CreateNegotiation).
+   */
+  entranceFor?: string;
   firstInstallmentDate: string;
   maxInstallments: number;
   discountPercent: number;
@@ -139,6 +144,60 @@ export function applySimulationField(
   }
   return updated;
 }
+
+// ── Entrada (botão "+ Entrada" da tabela) ──────────────────────────────────
+// A entrada é uma forma de pagamento própria (1x), ligada à forma parcelada por
+// `entranceFor`. O valor dela sai do total da parcelada, para a parcela sair
+// (total - entrada) ÷ parcelas. Usado na criação e na geração tardia.
+
+/** Insere a entrada (1x) logo acima da forma parcelada. */
+export function addEntranceSimulation(
+  sims: PaymentSimulation[],
+  targetId: string,
+  paymentMethod: PaymentMethod,
+): PaymentSimulation[] {
+  const entrada: PaymentSimulation = { ...createSimulation(paymentMethod), installments: 1, entranceFor: targetId };
+  const idx = sims.findIndex((sim) => sim.id === targetId);
+  const next = [...sims];
+  next.splice(idx < 0 ? next.length : idx, 0, entrada);
+  return next;
+}
+
+/** applySimulationField + mudança no valor da entrada desconta/devolve na parcelada. */
+export function updateSimulations(
+  sims: PaymentSimulation[],
+  id: string,
+  field: keyof PaymentSimulation,
+  value: string | number | boolean,
+): PaymentSimulation[] {
+  const atual = sims.find((sim) => sim.id === id);
+  const delta = atual?.entranceFor && field === 'totalValue' ? (value as number) - atual.totalValue : 0;
+  return sims.map((sim) => {
+    if (sim.id === id) return applySimulationField(sim, field, value);
+    if (delta && sim.id === atual?.entranceFor) {
+      return applySimulationField(sim, 'totalValue', Math.max(0, round2(sim.totalValue - delta)));
+    }
+    return sim;
+  });
+}
+
+/** Remove a forma; se era entrada, o valor volta para a parcelada. */
+export function removeSimulation(sims: PaymentSimulation[], id: string): PaymentSimulation[] {
+  const removida = sims.find((sim) => sim.id === id);
+  return sims
+    .filter((sim) => sim.id !== id)
+    .map((sim) => {
+      if (removida?.entranceFor && sim.id === removida.entranceFor) {
+        return applySimulationField(sim, 'totalValue', round2(sim.totalValue + removida.totalValue));
+      }
+      // Removeu a parcelada: a entrada fica, só perde o vínculo.
+      if (sim.entranceFor === id) return { ...sim, entranceFor: undefined };
+      return sim;
+    });
+}
+
+export const ENTRANCE_MODAL_HINT =
+  'Escolha como a entrada será paga (ex.: PIX). Ela entra como 1x, e o valor digitado sai do total parcelado.';
 
 /**
  * Traduz as formas de pagamento no pedido de cobrança. Forma sem método
