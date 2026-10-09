@@ -21,6 +21,11 @@ export interface PaymentSimulation {
   totalValue: number;
   installments: number;
   installmentValue: number;
+  /**
+   * Linha criada pelo botão "+ Entrada" de outra forma de pagamento (id dela).
+   * O valor digitado aqui sai do total da forma de origem (ver CreateNegotiation).
+   */
+  entranceFor?: string;
   firstInstallmentDate: string;
   maxInstallments: number;
   discountPercent: number;

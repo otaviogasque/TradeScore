@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Trash2, Calculator } from 'lucide-react';
+import { Trash2, Calculator, Plus } from 'lucide-react';
 import { PaymentMethod } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { DatePicker } from '@/components/ui/DatePicker';
@@ -94,6 +94,13 @@ interface PaymentSimulationsTableProps {
     autoApprovalLimit: number;
     onApply: (id: string) => void;
   };
+  /**
+   * Coluna "Entrada": o botão cria uma forma de pagamento à parte (1x) para a
+   * entrada, e o valor dela sai do total desta forma. Só na criação.
+   */
+  entrance?: {
+    onAdd: (id: string) => void;
+  };
 }
 
 /**
@@ -108,6 +115,7 @@ export function PaymentSimulationsTable({
   onUpdate,
   onRemove,
   discount,
+  entrance,
 }: PaymentSimulationsTableProps) {
   const { toDisplay, toBRL, formatMoney } = fx;
 
@@ -119,6 +127,9 @@ export function PaymentSimulationsTable({
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Forma de Pagamento</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Gateway</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">À vista</th>
+            {entrance && (
+              <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Entrada</th>
+            )}
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Total (R$)</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Parcelas</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Parcela (R$)</th>
@@ -216,6 +227,24 @@ export function PaymentSimulationsTable({
                   {sim.isInstant ? 'SIM' : 'NÃO'}
                 </Badge>
               </td>
+              {entrance && (
+                <td className="px-4 py-3">
+                  {sim.entranceFor ? (
+                    <Badge variant="info">Entrada</Badge>
+                  ) : simulations.some((other) => other.entranceFor === sim.id) ? (
+                    <span className="text-caption text-text-secondary">com entrada</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => entrance.onAdd(sim.id)}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-brand border border-brand rounded-sm hover:bg-brand/10 transition-colors whitespace-nowrap"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Entrada
+                    </button>
+                  )}
+                </td>
+              )}
               <td className="px-4 py-3">
                 {/* key inclui a moeda: ao trocar, o input remonta e re-exibe
                     o valor convertido (o componente guarda estado interno). */}
@@ -293,8 +322,9 @@ export function PaymentSimulationsTable({
           Entrada" não entrava no cálculo nem na cobrança e induzia ao erro. */}
       {simulations.length > 0 && (
         <p className="px-4 py-3 text-caption text-text-secondary">
-          Tem entrada? Adicione-a como uma forma de pagamento separada (ex.: PIX, 1x, com o valor da entrada) e informe nesta
-          forma só o restante a parcelar.
+          {entrance
+            ? 'Tem entrada? Clique em "+ Entrada" na forma que será parcelada: a entrada vira uma linha própria (1x) e o valor dela é descontado do total parcelado.'
+            : 'Tem entrada? Adicione-a como uma forma de pagamento separada (ex.: PIX, 1x, com o valor da entrada) e informe nesta forma só o restante a parcelar.'}
         </p>
       )}
     </div>
