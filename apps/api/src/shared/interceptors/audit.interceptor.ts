@@ -127,6 +127,7 @@ const SUBACTION_TEMPLATES: Record<string, string> = {
   'flush-manual': 'Enviou manualmente os status pendentes ao BigQuery',
   config: 'Atualizou a configuração de {e}',
   title: 'Renomeou {a} {e}',
+  'bank-details': 'Alterou os dados bancários {do} {e}',
   'POST sections': 'Criou uma seção do guia',
 };
 

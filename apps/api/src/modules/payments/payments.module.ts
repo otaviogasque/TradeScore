@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { NegotiationsModule } from '../negotiations/negotiations.module';
 import { ReceiptsModule } from '../receipts/receipts.module';
+import { AuditModule } from '../audit/audit.module';
+import { BankDetailsGuardService } from './application/bank-details-guard.service';
+import { UpdatePaymentMethodBankDetailsUseCase } from './application/update-payment-method-bank-details.use-case';
 import { PaymentsController } from './presentation/payments.controller';
 import { PaymentMethodsController } from './presentation/payment-methods.controller';
 import { ListPaymentsUseCase } from './application/list-payments.use-case';
@@ -15,7 +18,7 @@ import { PaymentsRepository } from './infra/payments.repository';
 import { PaymentMethodsRepository } from './infra/payment-methods.repository';
 
 @Module({
-  imports: [NotificationsModule, NegotiationsModule, ReceiptsModule],
+  imports: [NotificationsModule, NegotiationsModule, ReceiptsModule, AuditModule],
   controllers: [PaymentsController, PaymentMethodsController],
   providers: [
     ListPaymentsUseCase,
@@ -25,6 +28,8 @@ import { PaymentMethodsRepository } from './infra/payment-methods.repository';
     CreatePaymentMethodUseCase,
     UpdatePaymentMethodUseCase,
     DeletePaymentMethodUseCase,
+    BankDetailsGuardService,
+    UpdatePaymentMethodBankDetailsUseCase,
     PaymentsRepository,
     PaymentMethodsRepository,
   ],

@@ -156,10 +156,12 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                 ...formData,
                 gateway: formData.method === 'cartao_credito' && formData.gateway ? formData.gateway : undefined,
                 exclusiveToCountry: formData.exclusiveToCountry || undefined,
-                bankName: formData.bankName || undefined,
-                bankAccount: formData.bankAccount || undefined,
-                bankAgency: formData.bankAgency || undefined,
-                pixKey: formData.pixKey || undefined,
+                // Dados bancários não vão por aqui: só o líder da Cobrança altera,
+                // pelo botão "Dados bancários" da lista (rota própria, com log).
+                bankName: undefined,
+                bankAccount: undefined,
+                bankAgency: undefined,
+                pixKey: undefined,
                 externalAccount: formData.externalAccount || undefined,
                 externalSubCategory: formData.externalSubCategory || undefined,
                 externalTypePayment: formData.externalTypePayment || undefined,
@@ -336,7 +338,10 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                         </FloatingLabelSelect>
 
                         <div className="pt-2 border-t">
-                            <p className="text-text-secondary text-label uppercase tracking-wide mb-3">Dados Bancários</p>
+                            <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Dados Bancários</p>
+                            <p className="text-caption text-text-secondary mb-3">
+                                Só leitura aqui. Quem altera é o líder da Cobrança, pelo botão &quot;Dados bancários&quot; na lista.
+                            </p>
                         </div>
 
                         <FloatingLabelInput
@@ -344,6 +349,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             type="text"
                             value={formData.bankName}
                             onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
+                            disabled
                         />
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -352,6 +358,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                 type="text"
                                 value={formData.bankAccount}
                                 onChange={(e) => setFormData({ ...formData, bankAccount: e.target.value })}
+                                disabled
                                 placeholder="IBAN AO06005100003432974315148"
                             />
                             <FloatingLabelInput
@@ -359,6 +366,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                                 type="text"
                                 value={formData.bankAgency}
                                 onChange={(e) => setFormData({ ...formData, bankAgency: e.target.value })}
+                                disabled
                                 placeholder="NIB 0051000034329743151485"
                             />
                         </div>
@@ -368,6 +376,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             type="text"
                             value={formData.pixKey}
                             onChange={(e) => setFormData({ ...formData, pixKey: e.target.value })}
+                            disabled
                         />
 
                         <div className="flex gap-3 justify-end pt-4 border-t">

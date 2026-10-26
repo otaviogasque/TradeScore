@@ -45,4 +45,8 @@ export const paymentMethodsService = {
     }>) => api.put(`/payment-methods/${id}`, data),
 
     remove: (id: string) => api.delete(`/payment-methods/${id}`),
+
+    // Só o líder da Cobrança (a API recusa os demais e registra nos Logs).
+    updateBankDetails: (id: string, data: { bankName?: string; bankAgency?: string; bankAccount?: string; pixKey?: string }) =>
+        api.patch(`/payment-methods/${id}/bank-details`, data),
 };

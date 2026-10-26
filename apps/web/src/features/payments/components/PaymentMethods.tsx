@@ -5,11 +5,12 @@ import { User, PaymentMethod } from '@/types';
 import { paymentMethodsService } from '@/features/payments/services/payment-methods.service';
 import { canCreateInModule, canDeleteInModule, canEditInModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Plus, CheckCircle, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, CheckCircle, XCircle, ChevronLeft, ChevronRight, Landmark } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { PaymentMethodModal, PaymentMethodPayload } from './PaymentMethodModal';
+import { BankDetailsModal } from './BankDetailsModal';
 import { PageShell, PageBar, TableFrame, TableColumn } from '@/components/layout/PageShell';
 
 interface PaymentMethodsProps {
@@ -39,7 +40,8 @@ const PAYMENT_METHOD_COLUMNS: TableColumn[] = [
         // 215px: 'EDITAR' e 'REMOVER' são botões de TEXTO e somam ~186px. A 165px eles
     // não caíam na célula e, por estarem alinhados à direita, o excesso escorria
     // para a ESQUERDA — a etiqueta de gateway ficava com 'EDITAR' escrito em cima.
-    { label: 'Ações', width: '215px', className: 'text-right' },
+    // +40px para o botão de dados bancários (só o líder da Cobrança vê).
+    { label: 'Ações', width: '255px', className: 'text-right' },
 ];
 
 const GATEWAY_LABELS: Record<'ASAAS' | 'CIELO' | 'PAYPAL', string> = {
@@ -55,6 +57,9 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(25);
     const [loadError, setLoadError] = useState(false);
+    const [bankMethod, setBankMethod] = useState<PaymentMethod | null>(null);
+    // Mesma regra da API (bank-details.ts): líder ativo do setor Cobrança.
+    const isCollectionsLead = !!currentUser.isSectorLead && (currentUser.department ?? '').toLowerCase().includes('cobrança');
 
     useEffect(() => {
         paymentMethodsService.list().then((data: PaymentMethod[]) => {
@@ -217,6 +222,16 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                                            {isCollectionsLead && (
+                                                <button
+                                                    onClick={() => setBankMethod(method)}
+                                                    className="p-2 text-black hover:bg-light-200 rounded-sm transition-colors"
+                                                    title="Dados bancários (só o líder da Cobrança)"
+                                                    aria-label="Dados bancários"
+                                                >
+                                                    <Landmark className="w-4 h-4" />
+                                                </button>
+                                            )}
                                             {canEditInModule(currentUser.role, 'payment_methods') && (
                                                 <button
                                                     onClick={() => handleEdit(method)}
@@ -245,6 +260,15 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
                 editingMethod={editingMethod}
                 onClose={() => setShowModal(false)}
                 onSave={handleSave}
+            />
+
+            <BankDetailsModal
+                method={bankMethod}
+                onClose={() => setBankMethod(null)}
+                onSaved={async () => {
+                    setBankMethod(null);
+                    setPaymentMethodsState(await paymentMethodsService.list());
+                }}
             />
         </PageShell>
     );

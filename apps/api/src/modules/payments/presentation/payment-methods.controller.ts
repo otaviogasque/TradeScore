@@ -1,10 +1,12 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { ListPaymentMethodsUseCase } from '../application/list-payment-methods.use-case';
 import { CreatePaymentMethodUseCase } from '../application/create-payment-method.use-case';
 import { UpdatePaymentMethodUseCase } from '../application/update-payment-method.use-case';
 import { DeletePaymentMethodUseCase } from '../application/delete-payment-method.use-case';
+import { UpdatePaymentMethodBankDetailsUseCase } from '../application/update-payment-method-bank-details.use-case';
+import { UpdateBankDetailsDto } from './update-bank-details.dto';
 import { CreatePaymentMethodDto } from './create-payment-method.dto';
 import { UpdatePaymentMethodDto } from './update-payment-method.dto';
 
@@ -15,6 +17,7 @@ export class PaymentMethodsController {
     private readonly createUseCase: CreatePaymentMethodUseCase,
     private readonly updateUseCase: UpdatePaymentMethodUseCase,
     private readonly deleteUseCase: DeletePaymentMethodUseCase,
+    private readonly bankDetailsUseCase: UpdatePaymentMethodBankDetailsUseCase,
   ) {}
 
   @Get()
@@ -30,8 +33,17 @@ export class PaymentMethodsController {
 
   @Put(':id')
   @Roles('ADMIN', 'DEV')
-  update(@Param('id') id: string, @Body() dto: UpdatePaymentMethodDto) {
-    return this.updateUseCase.execute(id, dto);
+  update(@Param('id') id: string, @Body() dto: UpdatePaymentMethodDto, @CurrentUser() user: { id: string }) {
+    return this.updateUseCase.execute(id, dto, user?.id);
+  }
+
+  // Só os dados bancários. MANAGER entra no guard de papel porque o líder da
+  // Cobrança é gestor; quem decide de fato é BankDetailsGuardService (líder
+  // ativo do setor Cobrança) — admin/dev sem ser líder recebe 403.
+  @Patch(':id/bank-details')
+  @Roles('ADMIN', 'DEV', 'MANAGER')
+  updateBankDetails(@Param('id') id: string, @Body() dto: UpdateBankDetailsDto, @CurrentUser() user: { id: string }) {
+    return this.bankDetailsUseCase.execute(id, dto, user.id);
   }
 
   @Delete(':id')

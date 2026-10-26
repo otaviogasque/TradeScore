@@ -15,6 +15,9 @@ export interface User {
     role: UserRole;
     status?: string;
     department?: string;
+    // Líder do setor (vem do RH). Líder da Cobrança aprova descontos/24x e é o
+    // único que altera dados bancários das formas de pagamento.
+    isSectorLead?: boolean;
     ddi?: string;
     phone?: string;
     createdAt: string;
