@@ -7,7 +7,7 @@
  * falha em qualquer outro schema, e o Prisma sobrescreve o search_path com o
  * valor de `?schema=`. Em vez de alterar a migration (que esta aplicada em
  * producao e nao deve mudar), o schema de teste recebe os indices por aqui e a
- * migration e marcada como aplicada.
+ * migration e marcada como aplicada..
  */
 require('dotenv/config');
 const { PrismaClient } = require('@prisma/client');
