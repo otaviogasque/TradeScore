@@ -7,7 +7,7 @@
 -- título real; senão é mock, e tudo pendurado nele (negociação, pagamento,
 -- cobrança, comprovante, comissão) também é.
 --
--- Nomes: tabelas snake_case (@@map), colunas camelCase entre aspas duplas.
+-- Nomes: tabelas snake_case (@@map), colunas camelCase entre aspas duplas..
 
 with titulos as (
   select
