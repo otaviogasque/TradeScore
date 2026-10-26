@@ -18,6 +18,9 @@ import { attachUpcomingInstallments } from '../domain/upcoming-installments';
 import { countryFromPhone } from '../../customers/domain/country-from-phone';
 import { toSyncRunResponse } from '../domain/sync-run.entity';
 
+/** Teto de parcelas do histórico pago por carga — ver FINANCIAL_SYNC_PAID_HISTORY_BATCH. */
+const DEFAULT_PAID_HISTORY_BATCH = 2000;
+
 /**
  * Correlaciona um installment recém-persistido de volta ao seu draft de
  * origem. sequenceNumber sozinho não é único dentro do grupo quando a linha
@@ -142,19 +145,42 @@ export class RunFinancialSyncUseCase {
       // dívidas também entram (como PAID), para o histórico mostrar o que o aluno
       // pagou antes de atrasar. Desligado por padrão: aumenta o volume da carga.
       const importPaidHistory = process.env.FINANCIAL_SYNC_IMPORT_PAID_HISTORY === 'true';
+      // Histórico pago entra em LOTES: a carga diária leva ~110 s e cada parcela
+      // gravada ~25 ms; sem teto, a primeira carga (15,7 mil pagas em 26/10/2026)
+      // passaria do limite de 300 s da função. 2.000 por dia ≈ +50 s; o resto entra
+      // nas cargas seguintes (o que já foi importado é pulado).
+      const paidHistoryBatch = Number(process.env.FINANCIAL_SYNC_PAID_HISTORY_BATCH) > 0
+        ? Number(process.env.FINANCIAL_SYNC_PAID_HISTORY_BATCH)
+        : DEFAULT_PAID_HISTORY_BATCH;
       let upcomingRows: InadimplenteSourceRow[] = [];
       let paidExternalIds: string[] = [];
       try {
         const futuras = importPaidHistory
           ? await this.adapter.fetchUpcomingForDebtors({ includePaidHistory: true })
           : await this.adapter.fetchUpcomingForDebtors();
-        const encaixe = attachUpcomingInstallments(rows, [...futuras.upcoming, ...(futuras.paidHistory ?? [])]);
+        let paidHistory = futuras.paidHistory ?? [];
+        let paidHistoryPending = 0;
+        if (paidHistory.length > 0) {
+          const jaImportadas = await this.syncSourceRecordsRepository.findCreatedExternalIds(
+            BIGQUERY_INADIMPLENTES_SOURCE,
+            paidHistory.map((row) => externalIdFor(row)),
+          );
+          // Das mais antigas para as mais novas: ordem estável entre as cargas.
+          const novas = paidHistory
+            .filter((row) => !jaImportadas.has(externalIdFor(row)))
+            .sort((a, b) => String(a.dueDate ?? '').localeCompare(String(b.dueDate ?? '')));
+          paidHistory = novas.slice(0, paidHistoryBatch);
+          paidHistoryPending = novas.length - paidHistory.length;
+        }
+        const encaixe = attachUpcomingInstallments(rows, [...futuras.upcoming, ...paidHistory]);
         upcomingRows = encaixe.attached;
         paidExternalIds = futuras.paidExternalIds;
         this.logger.log(
           `Parcelas futuras: ${encaixe.attached.length} encaixadas, ${encaixe.unmatched} sem dívida vencida, ` +
             `${encaixe.ambiguous} ambíguas (homônimos); ${paidExternalIds.length} pagas na janela` +
-            (importPaidHistory ? ` (histórico pago: ${futuras.paidHistory?.length ?? 0} linhas).` : '.'),
+            (importPaidHistory
+              ? ` (histórico pago: ${paidHistory.length} nesta carga, ${paidHistoryPending} para as próximas).`
+              : '.'),
         );
       } catch (error: any) {
         this.logger.warn(`Parcelas futuras não carregadas nesta execução: ${error?.message ?? error}`);
@@ -239,6 +265,9 @@ export class RunFinancialSyncUseCase {
         : importPaidHistory
           ? await this.syncSourceRecordsRepository.markPendingAsPaid(BIGQUERY_INADIMPLENTES_SOURCE, paidExternalIds, {
               includeOverdue: true,
+              // Mesmo teto do histórico: baixar milhares de vencidas de uma vez
+              // também estouraria o tempo.
+              limit: paidHistoryBatch,
             })
           : await this.syncSourceRecordsRepository.markPendingAsPaid(BIGQUERY_INADIMPLENTES_SOURCE, paidExternalIds);
       if (promovidas || baixadas) {

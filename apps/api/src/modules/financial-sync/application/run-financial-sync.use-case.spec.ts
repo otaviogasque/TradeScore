@@ -543,7 +543,31 @@ describe('RunFinancialSyncUseCase', () => {
         expect(paga).toEqual(expect.objectContaining({ status: 'PAID', paidAmount: paga.amount }));
         expect(syncSourceRecordsRepository.markPendingAsPaid).toHaveBeenCalledWith('bigquery_inadimplentes', ['p0'], {
           includeOverdue: true,
+          limit: 2000,
         });
+      });
+
+      it('entra em lotes: pula o que já foi importado e respeita o teto por carga', async () => {
+        process.env.FINANCIAL_SYNC_IMPORT_PAID_HISTORY = 'true';
+        process.env.FINANCIAL_SYNC_PAID_HISTORY_BATCH = '2';
+        const paga = (id: string, n: string, due: string) => futura({ id, installmentNumber: n, dueDate: due, paid: true });
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+        (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({
+          upcoming: [],
+          paidExternalIds: [],
+          paidHistory: [paga('p3', '7', '2026-05-01'), paga('p1', '5', '2026-03-01'), paga('p2', '6', '2026-04-01'), paga('p0', '4', '2026-02-01')],
+        });
+        // p0 já entrou numa carga anterior.
+        (syncSourceRecordsRepository.findCreatedExternalIds as jest.Mock)
+          .mockImplementation(async (_s: string, ids: string[]) => new Set(ids.filter((i) => i === 'p0')));
+
+        await useCase.execute('MANUAL' as any);
+        delete process.env.FINANCIAL_SYNC_PAID_HISTORY_BATCH;
+
+        const [dados] = (financialTitlesRepository.create as jest.Mock).mock.calls[0];
+        const pagas = dados.installments.filter((i: any) => i.status === 'PAID').map((i: any) => i.sequenceNumber);
+        // As 2 mais antigas que ainda não entraram: p1 (5) e p2 (6). p3 fica para a próxima.
+        expect(pagas).toEqual([5, 6]);
       });
     });
   });

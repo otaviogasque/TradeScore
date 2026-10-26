@@ -91,16 +91,21 @@ export class SyncSourceRecordsRepository {
   async markPendingAsPaid(
     sourceSystem: string,
     externalIds: string[],
-    options: { includeOverdue?: boolean } = {},
+    options: { includeOverdue?: boolean; limit?: number } = {},
   ): Promise<number> {
     const statuses: ('PENDING' | 'OVERDUE')[] = options.includeOverdue ? ['PENDING', 'OVERDUE'] : ['PENDING'];
+    // Teto de baixas por carga (histórico pago): a primeira carga com o histórico
+    // podia ter milhares de vencidas a baixar e estourar o tempo da função.
+    const limit = options.limit ?? Infinity;
     const installmentIds = await this.installmentIdsFor(sourceSystem, externalIds);
     let total = 0;
     for (const lote of chunk(installmentIds, IN_CLAUSE_BATCH_SIZE)) {
+      if (total >= limit) break;
       total += await this.prisma.$transaction(async (tx) => {
         const pendentes = await tx.installment.findMany({
           where: { id: { in: lote }, status: { in: statuses }, deletedAt: null },
           select: { id: true, amount: true, financialTitleId: true },
+          ...(Number.isFinite(limit) && { take: limit - total }),
         });
         const agora = new Date();
         for (const i of pendentes) {
