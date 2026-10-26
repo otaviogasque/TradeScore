@@ -20,6 +20,20 @@ export interface UpcomingInstallmentsFetch {
   upcoming: InadimplenteSourceRow[];
   /** Ids de origem pagos na janela recente — para dar baixa na parcela futura. */
   paidExternalIds: string[];
+  /**
+   * Parcelas já pagas das mesmas dívidas, com `paid: true`, para o histórico do
+   * aluno. Vazio a menos que `includePaidHistory` seja pedido.
+   */
+  paidHistory: InadimplenteSourceRow[];
+}
+
+export interface FetchUpcomingOptions {
+  /**
+   * Traz TODAS as parcelas pagas das dívidas em atraso (não só a janela de
+   * JANELA_PAGAS_DIAS), como linhas completas. Desligado por padrão: aumenta o
+   * volume da carga, que já roda perto do limite de tempo da função na Vercel.
+   */
+  includePaidHistory?: boolean;
 }
 
 // O SDK do BigQuery devolve DATE/TIMESTAMP como wrappers (BigQueryDate,
@@ -63,7 +77,13 @@ export class BigQueryInadimplentesAdapter {
    * tem 223 mil parcelas e o sync roda perto do limite de tempo da função na
    * Vercel. Filtrado, volta ~11 mil linhas em ~3 s (medido em 05/10/2026).
    */
-  async fetchUpcomingForDebtors(): Promise<UpcomingInstallmentsFetch> {
+  async fetchUpcomingForDebtors(options: FetchUpcomingOptions = {}): Promise<UpcomingInstallmentsFetch> {
+    const { includePaidHistory = false } = options;
+    // Com o histórico pago, toda parcela paga dessas dívidas vem; sem ele, só a
+    // janela recente (o comportamento de sempre).
+    const filtroPagas = includePaidHistory
+      ? 'p.pago'
+      : `(p.pago AND p.data_vencimento >= DATE_SUB(CURRENT_DATE(), INTERVAL ${JANELA_PAGAS_DIAS} DAY))`;
     const client = this.bigQueryService.getClient();
     const [rows] = await client.query({
       query: `
@@ -80,16 +100,27 @@ export class BigQueryInadimplentesAdapter {
           ON ${n('p.cliente')} = dv.c AND ${n('p.descricao')} = dv.d AND ${n('p.centro_custo')} = dv.cc
          AND ${n('p.unidade')} = dv.u AND ${n('p.parcelas_total')} = dv.t
         WHERE (NOT p.pago AND p.data_vencimento > CURRENT_DATE())
-           OR (p.pago AND p.data_vencimento >= DATE_SUB(CURRENT_DATE(), INTERVAL ${JANELA_PAGAS_DIAS} DAY))
+           OR ${filtroPagas}
       `,
     });
 
     const upcoming: InadimplenteSourceRow[] = [];
     const paidExternalIds: string[] = [];
+    const paidHistory: InadimplenteSourceRow[] = [];
     for (const row of rows as any[]) {
       if (row.pago) {
         const id = extractValue(row.id) ?? extractValue(row.real_id);
         if (id) paidExternalIds.push(String(id));
+        if (includePaidHistory) {
+          paidHistory.push({
+            ...this.normalize(row),
+            daysOverdue: 0,
+            isWrittenOff: null,
+            email: null,
+            phone: null,
+            paid: true,
+          });
+        }
       } else {
         upcoming.push({
           ...this.normalize(row),
@@ -101,7 +132,7 @@ export class BigQueryInadimplentesAdapter {
         });
       }
     }
-    return { upcoming, paidExternalIds };
+    return { upcoming, paidExternalIds, paidHistory };
   }
 
   private normalize(row: any): InadimplenteSourceRow {

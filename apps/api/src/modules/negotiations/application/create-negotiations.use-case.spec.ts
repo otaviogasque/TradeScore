@@ -325,6 +325,41 @@ describe('CreateNegotiationsUseCase', () => {
     });
   });
 
+  describe('aprovação de parcelamento em 24x ou mais', () => {
+    // Desconto de 20% dentro de um teto de 25%: só o parcelamento decide.
+    beforeEach(() => {
+      (mockSettingsRepo.findAll as jest.Mock).mockResolvedValue([{ key: 'max_discount_percent', value: '25' }]);
+    });
+
+    it('24x salva a negociação como PENDING e notifica a liderança de Cobrança', async () => {
+      await useCase.execute({ ...baseDto, plannedInstallments: 24 } as any, 'usr-001', 'OPERATOR');
+      await flushMicrotasks();
+
+      expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ discountApprovalStatus: 'PENDING', plannedInstallments: 24 }),
+        expect.anything(),
+      );
+      expect(mockNotificationsService.notifySectorLeads).toHaveBeenCalledWith(
+        'WARNING',
+        'Negociação aguardando aprovação',
+        expect.stringContaining('parcelamento em 24x'),
+        'Cobrança',
+        '/negotiations',
+      );
+    });
+
+    it('23x não exige aprovação', async () => {
+      await useCase.execute({ ...baseDto, plannedInstallments: 23 } as any, 'usr-001', 'OPERATOR');
+      await flushMicrotasks();
+
+      expect(mockRepo.createWithInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ discountApprovalStatus: undefined }),
+        expect.anything(),
+      );
+      expect(mockNotificationsService.notifySectorLeads).not.toHaveBeenCalled();
+    });
+  });
+
   describe('campanha com condição especial de desconto', () => {
     // originalAmount = 1500; proposedAmount = 1200 => desconto de 20%.
     const dtoWithCampaign = { ...baseDto, campaignId: 'camp-001' };

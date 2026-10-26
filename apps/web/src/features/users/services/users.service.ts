@@ -1,5 +1,13 @@
 import { api } from '@/lib/api/client';
 
+/** Resposta de POST /users/sync-rh (SyncRhUsersUseCase). */
+export interface SyncRhResult {
+    criados: number;
+    atualizados: number;
+    desativados: number;
+    semAcesso: number;
+}
+
 export const usersService = {
     list: (page = 1, limit = 25, search?: string) => {
         const params = new URLSearchParams({ page: String(page), limit: String(limit) });
@@ -41,9 +49,14 @@ export const usersService = {
         return acumulado;
     },
 
-    // Contas só nascem no primeiro login via Google/SAML — não existe criação
-    // manual de usuário aqui.
+    // Contas nascem no login via Google/SAML ou pela sincronização com o RH
+    // (syncRh abaixo e o cron diário) — não existe criação manual de usuário aqui.
     update: (id: string, data: any) => api.put(`/users/${id}`, data),
+
+    // Só ADMIN/DEV (backend rejeita os demais). `desativar` também desativa quem
+    // perdeu acesso no RH — o cron diário nunca faz isso.
+    syncRh: (desativar = false): Promise<SyncRhResult> =>
+        api.post(`/users/sync-rh${desativar ? '?desativar=true' : ''}`, {}),
 
     // Só DEV/ADMIN conseguem chamar isso de verdade (backend rejeita qualquer
     // outro papel com 403) — ver PermissionKey em user.types.ts pelas 6 chaves válidas.

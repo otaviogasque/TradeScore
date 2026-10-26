@@ -57,15 +57,54 @@ export function validateInstallments(installments: number, proposedAmount: numbe
 // recusado liberava a cobrança no valor recusado — passava despercebido porque não
 // havia tela para gerar depois da decisão. A tela de cobranças da negociação passou
 // a ter esse botão, e o buraco ficaria à vista de quem usa.
-export function assertDiscountApproved(negotiation: { discountApprovalStatus?: string | null }): void {
+//
+// Parcelamento em 24x ou mais (LONG_INSTALLMENTS_APPROVAL_THRESHOLD) usa a MESMA
+// aprovação (discountApprovalStatus): a negociação pode ser salva, mas a cobrança
+// fica travada até a liderança de Cobrança aprovar — só a mensagem muda.
+export function assertDiscountApproved(negotiation: {
+  discountApprovalStatus?: string | null;
+  plannedInstallments?: number | null;
+}): void {
+  const longInstallments = requiresInstallmentsApproval(negotiation.plannedInstallments ?? 0);
   if (negotiation.discountApprovalStatus === 'PENDING') {
     throw new InvalidOperationException(
-      'Desconto acima do limite permitido aguardando aprovação de um gestor',
+      longInstallments
+        ? `Negociação com parcelamento em ${negotiation.plannedInstallments}x aguardando aprovação de um gestor`
+        : 'Desconto acima do limite permitido aguardando aprovação de um gestor',
     );
   }
   if (negotiation.discountApprovalStatus === 'REJECTED') {
     throw new InvalidOperationException(
-      'O desconto desta negociação foi recusado. Crie uma nova negociação com outro valor.',
+      longInstallments
+        ? 'Esta negociação foi recusada. Crie uma nova negociação com outro valor ou parcelamento.'
+        : 'O desconto desta negociação foi recusado. Crie uma nova negociação com outro valor.',
     );
   }
+}
+
+// A partir de quantas parcelas (somando todas as formas de pagamento da
+// negociação, entrada inclusa) o acordo exige aprovação da liderança de Cobrança.
+export const LONG_INSTALLMENTS_APPROVAL_THRESHOLD = 24;
+
+export function requiresInstallmentsApproval(installments: number): boolean {
+  return installments >= LONG_INSTALLMENTS_APPROVAL_THRESHOLD;
+}
+
+/**
+ * Parcelamento longo decidido DEPOIS de salvar a negociação (edição do número de
+ * parcelas ou geração de cobranças com mais parcelas que o rascunho) também tem de
+ * passar pela aprovação — senão bastava salvar com 12x e cobrar em 48x.
+ *
+ * PENDING/REJECTED não pedem nova aprovação: já estão travadas. APPROVED só cobre
+ * até o número de parcelas que estava na negociação quando foi aprovada.
+ */
+export function needsInstallmentsApproval(
+  negotiation: { discountApprovalStatus?: string | null; plannedInstallments?: number | null },
+  installments: number,
+): boolean {
+  if (!requiresInstallmentsApproval(installments)) return false;
+  const status = negotiation.discountApprovalStatus;
+  if (status === 'PENDING' || status === 'REJECTED') return false;
+  if (status === 'APPROVED' && (negotiation.plannedInstallments ?? 0) >= installments) return false;
+  return true;
 }

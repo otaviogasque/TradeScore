@@ -4,7 +4,9 @@ export const receiptsService = {
     // Desembrulha `.data` — a API agora pagina e retorna
     // { data, total, page, limit, totalPages }. Mantido retornando array pros
     // consumidores escopados por negociação (modais), que trazem poucas linhas.
-    list: async (params?: { negotiationId?: string; status?: string }): Promise<any[]> => {
+    // customerId/installmentId: comprovantes de PARCELA (baixa de parcela já paga
+    // por fora) — os de negociação vêm por negotiationId.
+    list: async (params?: { negotiationId?: string; status?: string; customerId?: string; installmentId?: string; limit?: string }): Promise<any[]> => {
         const query = new URLSearchParams(params as any).toString();
         const res = await api.get(`/receipts${query ? `?${query}` : ''}`);
         return Array.isArray(res) ? res : (res?.data ?? []);
@@ -17,7 +19,8 @@ export const receiptsService = {
         return api.get(`/receipts?${query}`);
     },
 
-    create: (data: { negotiationId: string; fileUrl: string; fileName: string }) =>
+    // Exatamente um alvo: negotiationId OU installmentId.
+    create: (data: { negotiationId?: string; installmentId?: string; fileUrl: string; fileName: string }) =>
         api.post('/receipts', data),
 
     updateStatus: (id: string, status: string) =>

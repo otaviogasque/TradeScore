@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { MAX_RECEIPT_BYTES } from '../domain/receipt-file-rules';
 
 // Corte barato por comprimento do texto, antes de qualquer decodificação: base64
@@ -6,9 +6,17 @@ import { MAX_RECEIPT_BYTES } from '../domain/receipt-file-rules';
 // extensão, tipo, tamanho exato e conteúdo — está em receipt-file-rules.ts.
 const MAX_DATA_URI_LENGTH = Math.ceil((MAX_RECEIPT_BYTES * 4) / 3) + 200;
 
+// Alvo do comprovante: uma negociação (fluxo de cobrança) OU uma parcela original
+// já paga por fora. Exatamente um dos dois — conferido em CreateReceiptsUseCase
+// (e por CHECK no banco).
 export class CreateReceiptDto {
+  @IsOptional()
   @IsUUID()
-  negotiationId: string;
+  negotiationId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  installmentId?: string;
 
   @IsString()
   @IsNotEmpty()

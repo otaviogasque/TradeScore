@@ -4,7 +4,7 @@ import {
   FinancialTitleGroupingStrategy,
 } from './financial-title-grouping.strategy';
 
-export type InstallmentStatusDraft = 'PENDING' | 'OVERDUE';
+export type InstallmentStatusDraft = 'PENDING' | 'OVERDUE' | 'PAID';
 
 export interface InstallmentDraft {
   sourceRow: InadimplenteSourceRow;
@@ -117,7 +117,9 @@ export function mapRowToInstallmentDraft(row: InadimplenteSourceRow): Installmen
     return { ok: false, rejection: { sourceRow: row, reason: 'valor ausente' } };
   }
 
-  const status: InstallmentStatusDraft = (row.daysOverdue ?? 0) > 0 ? 'OVERDUE' : 'PENDING';
+  // Parcela já paga na origem (histórico pago, ver inadimplente-source-row.ts)
+  // entra como PAID para aparecer no histórico do aluno sem contar como dívida.
+  const status: InstallmentStatusDraft = row.paid ? 'PAID' : (row.daysOverdue ?? 0) > 0 ? 'OVERDUE' : 'PENDING';
 
   return {
     ok: true,

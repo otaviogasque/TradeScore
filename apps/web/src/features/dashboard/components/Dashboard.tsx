@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
 import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { downloadCsv, CsvValue } from '@/lib/utils/csv';
+import { auditService } from '@/features/audit/services/audit.service';
 
 interface DashboardProps {
   currentUser: User;
@@ -100,6 +101,7 @@ export function Dashboard({ currentUser, onCreateCustomer }: DashboardProps) {
 
     // Escapa cada célula — nome de usuário e de status entram aqui (lib/utils/csv.ts).
     downloadCsv(`metricas_dashboard_${new Date().toISOString().split('T')[0]}.csv`, csvContent, ';');
+    auditService.create({ action: 'Exportar', module: 'relatórios', details: 'Exportou as métricas do Dashboard' });
   };
 
   return (

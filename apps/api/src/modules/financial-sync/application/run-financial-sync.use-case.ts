@@ -137,16 +137,24 @@ export class RunFinancialSyncUseCase {
       // Entram como PENDING e herdam a identidade da dívida vencida — ver
       // upcoming-installments.ts. Falha aqui não derruba a carga dos vencidos:
       // as futuras são complemento, os vencidos são o que a cobrança usa.
+      //
+      // Com FINANCIAL_SYNC_IMPORT_PAID_HISTORY=true, as parcelas JÁ PAGAS dessas
+      // dívidas também entram (como PAID), para o histórico mostrar o que o aluno
+      // pagou antes de atrasar. Desligado por padrão: aumenta o volume da carga.
+      const importPaidHistory = process.env.FINANCIAL_SYNC_IMPORT_PAID_HISTORY === 'true';
       let upcomingRows: InadimplenteSourceRow[] = [];
       let paidExternalIds: string[] = [];
       try {
-        const futuras = await this.adapter.fetchUpcomingForDebtors();
-        const encaixe = attachUpcomingInstallments(rows, futuras.upcoming);
+        const futuras = importPaidHistory
+          ? await this.adapter.fetchUpcomingForDebtors({ includePaidHistory: true })
+          : await this.adapter.fetchUpcomingForDebtors();
+        const encaixe = attachUpcomingInstallments(rows, [...futuras.upcoming, ...(futuras.paidHistory ?? [])]);
         upcomingRows = encaixe.attached;
         paidExternalIds = futuras.paidExternalIds;
         this.logger.log(
           `Parcelas futuras: ${encaixe.attached.length} encaixadas, ${encaixe.unmatched} sem dívida vencida, ` +
-            `${encaixe.ambiguous} ambíguas (homônimos); ${paidExternalIds.length} pagas na janela.`,
+            `${encaixe.ambiguous} ambíguas (homônimos); ${paidExternalIds.length} pagas na janela` +
+            (importPaidHistory ? ` (histórico pago: ${futuras.paidHistory?.length ?? 0} linhas).` : '.'),
         );
       } catch (error: any) {
         this.logger.warn(`Parcelas futuras não carregadas nesta execução: ${error?.message ?? error}`);
@@ -224,9 +232,15 @@ export class RunFinancialSyncUseCase {
         BIGQUERY_INADIMPLENTES_SOURCE,
         rows.map((row) => externalIdFor(row)),
       );
-      const baixadas = paidExternalIds.length
-        ? await this.syncSourceRecordsRepository.markPendingAsPaid(BIGQUERY_INADIMPLENTES_SOURCE, paidExternalIds)
-        : 0;
+      // Com o histórico pago ligado, a vencida que a origem deu como paga também
+      // sai da dívida (senão ficaria OVERDUE para sempre).
+      const baixadas = !paidExternalIds.length
+        ? 0
+        : importPaidHistory
+          ? await this.syncSourceRecordsRepository.markPendingAsPaid(BIGQUERY_INADIMPLENTES_SOURCE, paidExternalIds, {
+              includeOverdue: true,
+            })
+          : await this.syncSourceRecordsRepository.markPendingAsPaid(BIGQUERY_INADIMPLENTES_SOURCE, paidExternalIds);
       if (promovidas || baixadas) {
         this.logger.log(`Parcelas futuras atualizadas: ${promovidas} venceram, ${baixadas} foram pagas.`);
       }
@@ -338,6 +352,8 @@ export class RunFinancialSyncUseCase {
         dueDate: installment.dueDate,
         amount: installment.amount,
         status: installment.status,
+        // Histórico pago: a origem não informa data nem valor pago — vale o da parcela.
+        ...(installment.status === 'PAID' && { paidAmount: installment.amount }),
       })),
     );
     if (group.title.isWrittenOff) {
@@ -410,6 +426,7 @@ export class RunFinancialSyncUseCase {
         dueDate: installment.dueDate,
         amount: installment.amount,
         status: installment.status,
+        ...(installment.status === 'PAID' && { paidAmount: installment.amount }),
       })),
     });
     if (group.title.isWrittenOff) {

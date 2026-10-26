@@ -10,15 +10,17 @@ import { isCampaignApplicable } from '../../campaigns/domain/campaign-rules';
 import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
 import { toNegotiationResponse } from '../domain/negotiations.entity';
 import { toSettingsMap } from '../../settings/domain/settings.entity';
-import { calculateDiscount, validateInstallments, validateProposedAmount } from '../domain/negotiation-rules';
+import {
+  calculateDiscount,
+  requiresInstallmentsApproval,
+  validateInstallments,
+  validateProposedAmount,
+} from '../domain/negotiation-rules';
 import { resolveMaxDiscountPercent } from '../domain/discount-approval-config';
 import { platformOfPaymentMethod } from '../../financial-titles/domain/collection-platform';
+import { notifyApprovers } from './negotiation-approval.service';
 
 const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
-
-// Setor responsável por aprovar descontos acima do limite. Casado por ILIKE
-// parcial contra User.department (ver NotificationsService.notifySectorLeads).
-const COLLECTIONS_SECTOR = 'Cobrança';
 
 @Injectable()
 export class CreateNegotiationsUseCase {
@@ -125,7 +127,10 @@ export class CreateNegotiationsUseCase {
       const settings = await this.settingsRepository.findAll();
       maxDiscountPercent = resolveMaxDiscountPercent(toSettingsMap(settings));
     }
-    const needsApproval = discountPercent > maxDiscountPercent;
+    const discountNeedsApproval = discountPercent > maxDiscountPercent;
+    // 24x ou mais pode ser salvo, mas passa pela mesma aprovação do desconto.
+    const installmentsNeedApproval = requiresInstallmentsApproval(plannedInstallments);
+    const needsApproval = discountNeedsApproval || installmentsNeedApproval;
 
     const negotiation = await this.negotiationsRepository.createWithInstallments(
       {
@@ -145,19 +150,13 @@ export class CreateNegotiationsUseCase {
     );
 
     if (needsApproval) {
-      const title = 'Desconto acima do limite aguardando aprovação';
-      const body = `${customer.name}: desconto de ${discountPercent.toFixed(2)}% acima do limite de ${maxDiscountPercent}%.`;
-      // Pedido de aprovação vai para o LÍDER do setor de Cobrança. Se não houver
-      // líder cadastrado nesse setor, cai no fallback de avisar os gestores/admins
-      // para a aprovação não ficar travada.
-      this.notificationsService
-        .notifySectorLeads('WARNING', title, body, COLLECTIONS_SECTOR, '/negotiations')
-        .then((notified) => {
-          if (notified === 0) {
-            return this.notificationsService.notifyManagers('WARNING', title, body, ['ADMIN', 'MANAGER', 'DEV'], '/negotiations');
-          }
-        })
-        .catch(() => {});
+      const motivos: string[] = [];
+      if (discountNeedsApproval) motivos.push(`desconto de ${discountPercent.toFixed(2)}% acima do limite de ${maxDiscountPercent}%`);
+      if (installmentsNeedApproval) motivos.push(`parcelamento em ${plannedInstallments}x`);
+      const title = discountNeedsApproval && !installmentsNeedApproval
+        ? 'Desconto acima do limite aguardando aprovação'
+        : 'Negociação aguardando aprovação';
+      notifyApprovers(this.notificationsService, title, `${customer.name}: ${motivos.join(' e ')}.`);
     }
 
     return toNegotiationResponse(negotiation);

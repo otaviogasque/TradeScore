@@ -22,7 +22,7 @@ export function useFxRates(): FxRates {
       .then((r) => r.json())
       .then((d) => {
         if (cancelled || d?.result !== 'success' || !d.rates) return;
-        setFxRates({ BRL: 1, USD: d.rates.USD, EUR: d.rates.EUR, GBP: d.rates.GBP });
+        setFxRates({ BRL: 1, USD: d.rates.USD, EUR: d.rates.EUR, GBP: d.rates.GBP, AOA: d.rates.AOA });
       })
       .catch(() => {});
     return () => { cancelled = true; };

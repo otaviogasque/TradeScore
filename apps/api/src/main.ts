@@ -10,6 +10,7 @@ import { json, urlencoded } from 'express';
 import express = require('express');
 import { AppModule } from './app.module';
 import { getAllowedOrigins, getDiscardedOrigins } from './shared/utils/allowed-origins';
+import { GATEWAY_ENV_GROUPS, GatewayGroup, gatewayEnv, gatewayEnvName, gatewayMode } from './shared/utils/gateway-env';
 
 const logger = WinstonModule.createLogger({
   transports: [
@@ -29,8 +30,17 @@ const logger = WinstonModule.createLogger({
 // travar a aplicação inteira por causa de uma integração de webhook seria pior que
 // o problema original (quebraria ambientes de dev sem essas chaves configuradas).
 function warnAboutMissingWebhookSecrets(): void {
-  const required = ['ASAAS_WEBHOOK_TOKEN_SANDBOX', 'PAYPAL_WEBHOOK_ID'];
-  const missing = required.filter((key) => !process.env[key]);
+  // Diz no log, a cada subida, em que ambiente cada gateway está — é a resposta
+  // rápida para "os links estão saindo no sandbox?" (ver gateway-env.ts).
+  for (const group of Object.keys(GATEWAY_ENV_GROUPS) as GatewayGroup[]) {
+    logger.log(`Gateway ${group}: ${gatewayMode(group) === 'producao' ? 'PRODUÇÃO' : 'sandbox'}`);
+  }
+  // Antes conferia PAYPAL_WEBHOOK_ID sem sufixo, que o código nem lia — o aviso
+  // aparecia sempre, e a falta real passava despercebida.
+  const missing = [
+    gatewayEnv('asaas', 'ASAAS_WEBHOOK_TOKEN') ? null : gatewayEnvName('asaas', 'ASAAS_WEBHOOK_TOKEN'),
+    gatewayEnv('paypal', 'PAYPAL_WEBHOOK_ID') ? null : gatewayEnvName('paypal', 'PAYPAL_WEBHOOK_ID'),
+  ].filter(Boolean);
   if (missing.length > 0) {
     logger.warn(
       `Variáveis de ambiente ausentes: ${missing.join(', ')} — o(s) webhook(s) correspondente(s) vão falhar até serem configuradas.`,

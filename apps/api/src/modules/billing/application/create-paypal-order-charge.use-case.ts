@@ -10,6 +10,7 @@ import { PaypalOrdersAdapter } from '../infra/paypal-orders.adapter';
 import { generateCheckoutLinkToken } from '../domain/checkout-link-token';
 import { mapPaypalErrorToHttpException } from '../../../infra/paypal/paypal-errors';
 import { CreateGatewayChargeDto } from '../presentation/create-gateway-charge.dto';
+import { gatewayEnv } from '../../../shared/utils/gateway-env';
 
 // Cartão via PayPal à vista (Orders API) — modelo de redirecionamento hospedado,
 // igual ao cartão Asaas: a Charge é criada e o link de pagamento já sai pronto (sem
@@ -49,6 +50,7 @@ export class CreatePaypalOrderChargeUseCase {
       totalAmount: dto.amount,
       gateway: 'PAYPAL',
       currency: dto.currency,
+      totalAmountBrl: dto.amountBrl,
       charge: {
         method: 'CREDIT_CARD',
         amount: dto.amount,
@@ -61,7 +63,7 @@ export class CreatePaypalOrderChargeUseCase {
     });
 
     const { token } = generateCheckoutLinkToken(charge.id);
-    const baseUrl = process.env.CHECKOUT_PUBLIC_URL_SANDBOX ?? 'http://localhost:3002';
+    const baseUrl = gatewayEnv('checkout', 'CHECKOUT_PUBLIC_URL') ?? 'http://localhost:3002';
 
     let result;
     try {

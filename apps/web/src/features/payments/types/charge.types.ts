@@ -18,8 +18,11 @@ export type ChargeMethod = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'BA
 
 export type ChargeGateway = 'ASAAS' | 'MERCADO_PAGO' | 'MANUAL' | 'CIELO' | 'PAYPAL';
 
-/** Só usado quando gateway=PAYPAL — ver NegotiationChargePlanItem.currency. */
-export type PaypalCurrency = 'BRL' | 'USD' | 'EUR' | 'GBP';
+/**
+ * Moeda da cobrança — ver NegotiationChargePlanItem.currency. PayPal aceita
+ * BRL/USD/EUR/GBP; AOA (kwanza) só nas formas manuais internacionais (Bic Angola).
+ */
+export type PaypalCurrency = 'BRL' | 'USD' | 'EUR' | 'GBP' | 'AOA';
 
 export interface Charge {
     id: string;
@@ -29,7 +32,12 @@ export interface Charge {
     status: ChargeStatus;
     method: ChargeMethod;
     gateway: ChargeGateway;
+    /** Na moeda do Payment pai (currency) — em PayPal estrangeiro, NÃO é real. */
     amount: number;
+    /** Anexados no overview a partir do Payment pai (ver GetCustomerPaymentsOverviewUseCase). */
+    currency?: string;
+    /** Parte em R$ da cobrança quando currency != BRL; nulo em reais. */
+    amountBrl?: number | null;
     dueDate: string;
     externalChargeId?: string | null;
     pixCopyPaste?: string | null;
@@ -91,6 +99,11 @@ export interface NegotiationChargePlanItem {
      * é enviado ao PayPal já na moeda escolhida.
      */
     currency?: PaypalCurrency;
+    /**
+     * Valor em R$ do item quando currency != BRL. O link sai na moeda (totalValue
+     * convertido); este é o valor que abate da negociação quando o pagamento entra.
+     */
+    totalValueBrl?: number;
 }
 
 export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 'FAILED';
@@ -106,7 +119,10 @@ export interface NegotiationChargePlanRecord {
     id: string;
     negotiationId: string;
     method: ChargeMethod;
+    /** Na moeda do plano (currency). */
     totalValue: number;
+    currency?: string;
+    totalValueBrl?: number | null;
     installments: number;
     firstDueDate: string;
     status: NegotiationChargePlanStatus;

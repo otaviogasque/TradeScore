@@ -124,9 +124,9 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
 
     const handleMethodChange = (value: string) => {
         if (value === 'paypal') {
-            // Num cadastro novo, já deixa o PayPal parcelado pronto (o mesmo dos
-            // demais cartões: até 18x, parcela mínima de R$ 200); na edição, só
-            // troca o método e mantém o que o operador já tinha.
+            // Num cadastro novo, já deixa o PayPal parcelado pronto (até 48x,
+            // parcela mínima de R$ 200); na edição, só troca o método e mantém o
+            // que o operador já tinha.
             const novo = !editingMethod;
             setFormData({
                 ...formData,
@@ -135,7 +135,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                 type: 'automatico',
                 ...(novo && {
                     name: formData.name || 'PayPal Parcelado',
-                    maxInstallments: formData.maxInstallments > 1 ? formData.maxInstallments : 18,
+                    maxInstallments: formData.maxInstallments > 1 ? formData.maxInstallments : 48,
                     minInstallmentValue: formData.minInstallmentValue > 1 ? formData.minInstallmentValue : 200,
                 }),
             });
@@ -181,7 +181,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                     </h2>
 
                     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <FloatingLabelSelect
                                 label="Tipo"
                                 value={formData.type}
@@ -228,7 +228,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             </FloatingLabelSelect>
                         )}
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <FloatingLabelInput
                                 label="Máx. de Parcelas"
                                 type="number"
@@ -346,7 +346,7 @@ export function PaymentMethodModal({ isOpen, editingMethod, onClose, onSave }: P
                             onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <FloatingLabelInput
                                 label="Conta do Banco"
                                 type="text"

@@ -71,7 +71,7 @@ export const TOLERANCIA_CAMBIO = 0.02;
 
 export function assertChargesMatchProposedAmount(
   proposedAmount: number | string | { toString(): string } | null | undefined,
-  items: Array<{ totalValue: number; currency?: string }>,
+  items: Array<{ totalValue: number; currency?: string; totalValueBrl?: number }>,
   rates: Partial<Record<string, number>> | null = null,
 ): void {
   if (proposedAmount === null || proposedAmount === undefined) {
@@ -93,6 +93,14 @@ export function assertChargesMatchProposedAmount(
       );
     }
     const emReais = emCentavos(item.totalValue / taxa);
+    // Valor em R$ informado pela equipe: é ele que abate da negociação, então não
+    // pode fugir da cotação além da mesma folga — senão bastava declarar R$ 10
+    // para um link de US$ 200 (ou o contrário) e mexer no valor recuperado.
+    if (item.totalValueBrl != null && Math.abs(emCentavos(item.totalValueBrl) - emReais) > Math.ceil(emReais * TOLERANCIA_CAMBIO)) {
+      throw new InvalidOperationException(
+        `O valor em reais informado para ${item.currency} está muito diferente da cotação do dia. Confira o valor em R$.`,
+      );
+    }
     pedido += emReais;
     folga += Math.ceil(emReais * TOLERANCIA_CAMBIO);
   }

@@ -10,6 +10,18 @@ import { CustomersRepository } from '../../customers/infra/customers.repository'
 // negociação) POR negociação — um cliente com 15 negociações virava 60-100+
 // requisições pra abrir uma tela. Aqui é sempre exatamente 3 consultas,
 // não importa quantas negociações o cliente tenha.
+// Parte em R$ de uma cobrança de pagamento estrangeiro: o equivalente do Payment
+// rateado pelo valor da parcela. Nulo em reais ou sem equivalente gravado.
+function chargeAmountBrl(
+  payment: { currency: string; totalAmount: unknown; totalAmountBrl: unknown },
+  charge: { amount: unknown },
+): number | null {
+  if (payment.currency === 'BRL' || payment.totalAmountBrl == null) return null;
+  const total = Number(payment.totalAmount);
+  if (!(total > 0)) return null;
+  return Math.round(((Number(payment.totalAmountBrl) * Number(charge.amount)) / total) * 100) / 100;
+}
+
 @Injectable()
 export class GetCustomerPaymentsOverviewUseCase {
   constructor(
@@ -47,13 +59,20 @@ export class GetCustomerPaymentsOverviewUseCase {
         ...charge,
         metadata: redactChargeMetadata(charge.metadata),
         negotiationId: payment.negotiationId,
+        // A moeda mora no Payment; sem ela a tela mostrava US$ 200 como R$ 200.
+        currency: payment.currency,
+        amountBrl: chargeAmountBrl(payment, charge),
       })),
     );
 
     return {
       links,
       charges,
-      chargePlans: chargePlans.map((plan) => ({ ...plan, totalValue: Number(plan.totalValue) })),
+      chargePlans: chargePlans.map((plan) => ({
+        ...plan,
+        totalValue: Number(plan.totalValue),
+        totalValueBrl: plan.totalValueBrl != null ? Number(plan.totalValueBrl) : null,
+      })),
     };
   }
 }

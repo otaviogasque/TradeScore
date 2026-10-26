@@ -7,6 +7,8 @@ interface CreatePaymentWithChargeInput {
   negotiationId: string;
   totalAmount: number;
   currency?: string;
+  /** Equivalente em R$ quando currency != BRL — ver Payment.totalAmountBrl. */
+  totalAmountBrl?: number;
   gateway?: PaymentGateway;
   charge: {
     method: ChargeMethod;
@@ -29,6 +31,8 @@ interface CreatePaymentWithChargesInput {
   negotiationId: string;
   totalAmount: number;
   currency?: string;
+  /** Equivalente em R$ quando currency != BRL — ver Payment.totalAmountBrl. */
+  totalAmountBrl?: number;
   gateway?: PaymentGateway;
   charges: Array<{
     method: ChargeMethod;
@@ -56,6 +60,7 @@ export class PaymentsRepository {
           negotiationId: input.negotiationId,
           totalAmount: input.totalAmount,
           currency: input.currency,
+          totalAmountBrl: input.totalAmountBrl,
           gateway: input.gateway,
         },
       });
@@ -82,6 +87,7 @@ export class PaymentsRepository {
           negotiationId: input.negotiationId,
           totalAmount: input.totalAmount,
           currency: input.currency,
+          totalAmountBrl: input.totalAmountBrl,
           gateway: input.gateway,
         },
       });

@@ -415,6 +415,7 @@ model Installment {
   financialTitle      FinancialTitle           @relation(fields: [financialTitleId], references: [id])
   negotiationCoverage NegotiationInstallment[]
   syncSourceRecords   SyncSourceRecord[]
+  receipts            Receipt[]
 
   @@index([financialTitleId])
   @@index([dueDate])
@@ -572,6 +573,9 @@ model Payment {
   status            PaymentStatus  @default(PENDING)
   totalAmount       Decimal        @db.Decimal(12, 2)
   currency          String         @default("BRL")
+  // Equivalente em R$ quando currency != BRL (PayPal em USD/EUR/GBP). É o que
+  // entra no valor recuperado da negociação — totalAmount fica na moeda do link.
+  totalAmountBrl Decimal? @db.Decimal(12, 2)
   gateway           PaymentGateway @default(MANUAL)
   externalPaymentId String?
   paidAt            DateTime?
@@ -681,6 +685,10 @@ model NegotiationChargePlan {
   negotiationId String
   method        ChargeMethod
   totalValue    Decimal                     @db.Decimal(12, 2)
+  // totalValue está na moeda da cobrança; totalValueBrl é o equivalente em R$
+  // informado na negociação (nulo para itens em reais).
+  currency      String   @default("BRL")
+  totalValueBrl Decimal? @db.Decimal(12, 2)
   installments  Int                         @default(1)
   firstDueDate  DateTime
   status        NegotiationChargePlanStatus @default(PENDING)
@@ -694,9 +702,13 @@ model NegotiationChargePlan {
   @@map("negotiation_charge_plans")
 }
 
+// Comprovante de UMA negociação (fluxo de cobrança) OU de UMA parcela original
+// já paga por fora (installmentId — validar dá baixa nela). Exatamente um dos
+// dois: CHECK receipts_target_check na migração 20261021120000.
 model Receipt {
   id            String        @id @default(uuid())
-  negotiationId String
+  negotiationId String?
+  installmentId String?
   uploadedById  String?
   fileUrl       String
   fileName      String
@@ -706,10 +718,14 @@ model Receipt {
   updatedAt     DateTime      @updatedAt
   deletedAt     DateTime?
 
-  negotiation Negotiation @relation(fields: [negotiationId], references: [id])
-  uploadedBy  User?       @relation("ReceiptUploadedBy", fields: [uploadedById], references: [id])
+  // onDelete: Restrict explícito — é o que a FK já faz no banco desde a criação
+  // (campo era obrigatório); opcional, o Prisma passaria a supor SET NULL.
+  negotiation Negotiation? @relation(fields: [negotiationId], references: [id], onDelete: Restrict)
+  installment Installment? @relation(fields: [installmentId], references: [id], onDelete: Restrict)
+  uploadedBy  User?        @relation("ReceiptUploadedBy", fields: [uploadedById], references: [id])
 
   @@index([negotiationId])
+  @@index([installmentId])
   @@index([uploadedById])
   @@index([deletedAt])
   @@map("receipts")

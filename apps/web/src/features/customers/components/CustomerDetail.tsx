@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useCustomerDetail } from '@/features/customers/hooks/useCustomerDetail';
 import { CustomerInstallments } from '@/features/customers/components/CustomerInstallments';
+import { useInstallmentReceipts } from '@/features/customers/hooks/useInstallmentReceipts';
+import { customersService } from '@/features/customers/services/customers.service';
 import { CustomerNegotiations } from '@/features/customers/components/CustomerNegotiations';
 import { CustomerNotesModal } from '@/features/customers/components/CustomerNotesModal';
 import { CustomerReceiptUploadModal } from '@/features/customers/components/CustomerReceiptUploadModal';
@@ -47,8 +49,14 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
         handleCreateFinancialTitle, handleUpdateFinancialTitle, handleDeleteFinancialTitle, handleRestoreFinancialTitle,
         getRoleColor,
         blacklist, blacklistSaving, handleAddToBlacklist, handleRemoveFromBlacklist,
-        lastChargeAt, lastChargeLoaded,
+        lastChargeAt, lastChargeLoaded, reloadTitles,
     } = useCustomerDetail(customer, currentUser, onBack, onCustomerChanged);
+    // Comprovante de parcela já paga por fora: validar dá baixa na parcela, então
+    // recarrega as parcelas e avisa a lista (o valor em aberto do aluno muda).
+    const installmentReceipts = useInstallmentReceipts(customer.id, customer.name, () => {
+        reloadTitles();
+        customersService.get(customer.id).then((updated: Customer) => onCustomerChanged?.(updated)).catch(() => {});
+    });
 
     const isOperator = currentUser.role === 'operador';
     const lockedByOther = isOperator && !!lockInfo.lockedById && lockInfo.lockedById !== currentUser.id;
@@ -169,6 +177,14 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                                 className="flex-1 sm:flex-initial"
                             >
                                 {isBlacklisted ? 'Remover da Blacklist' : 'Blacklist'}
+                            </Button>
+                        )}
+                        {/* Também no topo, ao lado de Registrar Negociação: lá embaixo, no
+                            Resumo de Títulos (que segue com o botão), ficava abaixo de
+                            cards, dados pessoais e endereços — difícil de achar. */}
+                        {canCreateFinancialTitle && (
+                            <Button variant="outline" icon={Receipt} onClick={() => setShowFinancialTitleModal(true)} className="flex-1 sm:flex-initial">
+                                Nova Dívida
                             </Button>
                         )}
                         <div className="flex flex-col items-end gap-1">
@@ -325,6 +341,13 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
             <CustomerInstallments
                 installments={allInstallments}
                 installmentStats={installmentStats}
+                receiptActions={{
+                    ...installmentReceipts,
+                    // Mesmas regras do comprovante de negociação: qualquer um envia
+                    // (POST /receipts), só ADMIN/DEV/MANAGER valida (PATCH :id/status).
+                    canUpload: true,
+                    canReview: ['admin', 'dev', 'gestor'].includes(currentUser.role),
+                }}
             />
 
             <CustomerNegotiations

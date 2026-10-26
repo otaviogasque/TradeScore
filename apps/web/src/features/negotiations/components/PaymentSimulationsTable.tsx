@@ -15,8 +15,11 @@ import {
   GATEWAY_LABELS,
   GATEWAY_VARIANTS,
   PAYPAL_CURRENCY_OPTIONS,
+  MANUAL_CURRENCY_OPTIONS,
+  acceptsForeignCurrency,
   PaymentSimulation,
 } from '../utils/payment-simulation';
+import { LONG_INSTALLMENTS_APPROVAL_THRESHOLD, requiresInstallmentsApproval } from '../utils/installments-approval';
 
 // Teto ABSOLUTO que o operador consegue digitar no campo de desconto (limite de
 // sanidade). Não confundir com o limite de APROVAÇÃO AUTOMÁTICA (autoApprovalLimit):
@@ -118,6 +121,17 @@ export function PaymentSimulationsTable({
   entrance,
 }: PaymentSimulationsTableProps) {
   const { toDisplay, toBRL, formatMoney } = fx;
+  // Em moeda estrangeira há dois campos ligados pela cotação (valor do link e
+  // valor em R$). O input guarda o que foi digitado, então o campo "irmão" é
+  // remontado (key) a cada edição do outro para mostrar o valor recalculado.
+  const [linkedEdits, setLinkedEdits] = useState<Record<string, { foreign: number; brl: number }>>({});
+  const bumpLinked = (id: string, field: 'foreign' | 'brl') =>
+    setLinkedEdits(prev => {
+      const cur = prev[id] ?? { foreign: 0, brl: 0 };
+      return { ...prev, [id]: { ...cur, [field]: cur[field] + 1 } };
+    });
+  // Mesma soma que vai como plannedInstallments na criação da negociação.
+  const totalInstallments = simulations.reduce((sum, sim) => sum + sim.installments, 0);
 
   return (
     <div className="overflow-x-auto">
@@ -130,7 +144,8 @@ export function PaymentSimulationsTable({
             {entrance && (
               <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Entrada</th>
             )}
-            <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Total (R$)</th>
+            {/* Linha em moeda estrangeira mostra o valor na moeda do link e, abaixo, em R$. */}
+            <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Total</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Parcelas</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Valor Parcela (R$)</th>
             <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Primeira Parcela</th>
@@ -214,12 +229,35 @@ export function PaymentSimulationsTable({
                     )}
                   </div>
                 ) : (
-                  <span
-                    className="text-status-orange text-caption"
-                    title='Esta forma de pagamento não gera cobrança automática (marcada como "Manual" no catálogo, ou método sem gateway configurado) — ao gerar os links ela cria uma cobrança manual, que precisa de comprovante enviado e validado antes de poder ser confirmada.'
-                  >
-                    Manual — confirmação via comprovante
-                  </span>
+                  <div className="flex flex-col gap-1">
+                    <span
+                      className="text-status-orange text-caption"
+                      title='Esta forma de pagamento não gera cobrança automática (marcada como "Manual" no catálogo, ou método sem gateway configurado) — ao gerar os links ela cria uma cobrança manual, que precisa de comprovante enviado e validado antes de poder ser confirmada.'
+                    >
+                      Manual — confirmação via comprovante
+                    </span>
+                    {/* Forma internacional (Bic Angola, transferência, PayPal manual):
+                        a cobrança pode sair em outra moeda; o valor em R$ fica ao lado. */}
+                    {acceptsForeignCurrency(chargeMethod, true) && (
+                      <select
+                        value={sim.paypalCurrency}
+                        onChange={(e) => {
+                          const cur = e.target.value as PaypalCurrency;
+                          if (cur !== 'BRL' && !fx.available) {
+                            toast.error('Cotação de câmbio indisponível no momento. Tente novamente em instantes.');
+                            return;
+                          }
+                          onUpdate(sim.id, 'paypalCurrency', cur);
+                        }}
+                        className="text-caption border border-light-400 rounded-sm px-1 py-0.5 w-fit focus:outline-none focus:border-[#0066ff]"
+                        title="Moeda da cobrança. Os valores são convertidos pela cotação do dia; o valor em R$ fica registrado na negociação."
+                      >
+                        {MANUAL_CURRENCY_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 )}
               </td>
               <td className="px-4 py-3">
@@ -248,12 +286,34 @@ export function PaymentSimulationsTable({
               <td className="px-4 py-3">
                 {/* key inclui a moeda: ao trocar, o input remonta e re-exibe
                     o valor convertido (o componente guarda estado interno). */}
+                {sim.paypalCurrency && sim.paypalCurrency !== 'BRL' && (
+                  <span className="block text-caption text-text-secondary mb-1">Cobrança em {sim.paypalCurrency}</span>
+                )}
                 <CurrencyFormattedInput
-                  key={`${sim.id}-totalValue-${sim.paypalCurrency}`}
+                  key={`${sim.id}-totalValue-${sim.paypalCurrency}-${linkedEdits[sim.id]?.foreign ?? 0}`}
                   value={toDisplay(sim.totalValue, sim.paypalCurrency)}
-                  onChange={(value) => onUpdate(sim.id, 'totalValue', toBRL(value, sim.paypalCurrency))}
+                  onChange={(value) => {
+                    onUpdate(sim.id, 'totalValue', toBRL(value, sim.paypalCurrency));
+                    bumpLinked(sim.id, 'brl');
+                  }}
                   className={`w-28 px-2 py-1 border rounded-sm focus:outline-none focus:border-[#0066ff] ${errors[sim.id]?.proposedAmount ? 'border-status-red' : 'border-light-400'}`}
                 />
+                {/* Valor em reais da negociação em moeda estrangeira: a equipe
+                    informa aqui; o link continua sendo gerado na moeda acima. */}
+                {sim.paypalCurrency && sim.paypalCurrency !== 'BRL' && (
+                  <label className="block mt-2">
+                    <span className="block text-caption text-text-secondary mb-1">Valor em R$</span>
+                    <CurrencyFormattedInput
+                      key={`${sim.id}-totalValueBrl-${linkedEdits[sim.id]?.brl ?? 0}`}
+                      value={sim.totalValue}
+                      onChange={(value) => {
+                        onUpdate(sim.id, 'totalValue', value);
+                        bumpLinked(sim.id, 'foreign');
+                      }}
+                      className="w-28 px-2 py-1 border border-light-400 rounded-sm focus:outline-none focus:border-[#0066ff]"
+                    />
+                  </label>
+                )}
                 {errors[sim.id]?.proposedAmount && (
                   <p className="text-caption text-status-red mt-1 w-28">{errors[sim.id].proposedAmount}</p>
                 )}
@@ -320,6 +380,12 @@ export function PaymentSimulationsTable({
       {/* A entrada é uma forma de pagamento como outra qualquer — muitas vezes por
           outro meio (PIX de entrada + boleto parcelado). A antiga coluna "Mín.
           Entrada" não entrava no cálculo nem na cobrança e induzia ao erro. */}
+      {requiresInstallmentsApproval(totalInstallments) && (
+        <p className="px-4 pt-3 text-caption text-status-orange">
+          Parcelamento em {totalInstallments}x ({LONG_INSTALLMENTS_APPROVAL_THRESHOLD}x ou mais, somando todas as formas) — pode ser salvo,
+          mas exige aprovação da Líder do Setor de Cobrança antes de gerar as cobranças.
+        </p>
+      )}
       {simulations.length > 0 && (
         <p className="px-4 py-3 text-caption text-text-secondary">
           Tem entrada? Clique em &quot;+ Entrada&quot; na forma que será parcelada: a entrada vira uma linha própria (1x) e o

@@ -3,6 +3,7 @@ import { UpdateNegotiationUseCase } from './update-negotiation.use-case';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { UpdateNegotiationDto } from '../presentation/update-negotiation.dto';
 import { CreateNegotiationDto } from '../presentation/create-negotiation.dto';
+import { NegotiationApprovalService } from './negotiation-approval.service';
 
 /**
  * VULN-007 (01/10/2026): status de negociação não era validado no servidor.
@@ -60,6 +61,7 @@ describe('PUT /negotiations/:id — o que a edição genérica aceita (VULN-007)
 
 describe('UpdateNegotiationUseCase', () => {
   let repo: { findById: jest.Mock; update: jest.Mock };
+  let approval: { requestInstallmentsApproval: jest.Mock };
   let useCase: UpdateNegotiationUseCase;
 
   beforeEach(() => {
@@ -67,7 +69,11 @@ describe('UpdateNegotiationUseCase', () => {
       findById: jest.fn().mockResolvedValue({ id: 'neg-1', status: 'PENDING' }),
       update: jest.fn().mockResolvedValue({ id: 'neg-1', status: 'PENDING' }),
     };
-    useCase = new UpdateNegotiationUseCase(repo as unknown as NegotiationsRepository);
+    approval = { requestInstallmentsApproval: jest.fn().mockResolvedValue({}) };
+    useCase = new UpdateNegotiationUseCase(
+      repo as unknown as NegotiationsRepository,
+      approval as unknown as NegotiationApprovalService,
+    );
   });
 
   it('grava só os campos permitidos, mesmo se chegar algo a mais', async () => {
@@ -78,5 +84,31 @@ describe('UpdateNegotiationUseCase', () => {
   it('negociação inexistente: 404', async () => {
     repo.findById.mockResolvedValue(null);
     await expect(useCase.execute('neg-x', { notes: 'x' })).rejects.toThrow('não encontrada');
+  });
+
+  describe('parcelamento em 24x ou mais', () => {
+    it('aumentar para 24x pede aprovação', async () => {
+      repo.findById.mockResolvedValue({ id: 'neg-1', status: 'PENDING', plannedInstallments: 12, discountApprovalStatus: null, customer: { name: 'Ana' } });
+      await useCase.execute('neg-1', { plannedInstallments: 24 });
+      expect(approval.requestInstallmentsApproval).toHaveBeenCalledWith('neg-1', 24, 'Ana');
+    });
+
+    it('abaixo de 24x não pede aprovação', async () => {
+      repo.findById.mockResolvedValue({ id: 'neg-1', status: 'PENDING', plannedInstallments: 12, discountApprovalStatus: null });
+      await useCase.execute('neg-1', { plannedInstallments: 23 });
+      expect(approval.requestInstallmentsApproval).not.toHaveBeenCalled();
+    });
+
+    it('já aprovada para 30x: reduzir ou manter não pede de novo', async () => {
+      repo.findById.mockResolvedValue({ id: 'neg-1', status: 'PENDING', plannedInstallments: 30, discountApprovalStatus: 'APPROVED' });
+      await useCase.execute('neg-1', { plannedInstallments: 30 });
+      expect(approval.requestInstallmentsApproval).not.toHaveBeenCalled();
+    });
+
+    it('já aprovada para 30x: subir para 48x pede de novo', async () => {
+      repo.findById.mockResolvedValue({ id: 'neg-1', status: 'PENDING', plannedInstallments: 30, discountApprovalStatus: 'APPROVED' });
+      await useCase.execute('neg-1', { plannedInstallments: 48 });
+      expect(approval.requestInstallmentsApproval).toHaveBeenCalledWith('neg-1', 48, undefined);
+    });
   });
 });

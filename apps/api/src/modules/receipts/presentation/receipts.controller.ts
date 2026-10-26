@@ -32,6 +32,10 @@ export class ReceiptsController {
   // mesma regra de GET /negotiations/:id. Sem isso, o id de uma negociação alheia
   // (UUID, não enumerável pela interface, mas ainda assim um id) devolvia os
   // comprovantes dela com a URL do arquivo resolvida.
+  //
+  // customerId/installmentId (comprovantes de PARCELA, mostrados no histórico de
+  // parcelas do aluno) seguem a mesma lógica do negotiationId: abertos a quem já
+  // enxerga o aluno, porque alimentam a tela dele.
   @Get()
   list(
     @CurrentUser() user: { id: string; role: string },
@@ -39,19 +43,24 @@ export class ReceiptsController {
     @Query('status') status?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('installmentId') installmentId?: string,
+    @Query('customerId') customerId?: string,
   ) {
-    if (!negotiationId && !['ADMIN', 'DEV', 'MANAGER'].includes(user.role)) {
+    const escopado = negotiationId || installmentId || customerId;
+    if (!escopado && !['ADMIN', 'DEV', 'MANAGER'].includes(user.role)) {
       throw new ForbiddenException('Acesso negado: permissão insuficiente');
     }
     const p = Math.max(1, parseInt(page ?? '1', 10) || 1);
     const l = Math.min(100, Math.max(1, parseInt(limit ?? '25', 10) || 25));
     const scopeToCreatedById = user.role === 'OPERATOR' ? user.id : undefined;
-    return this.listReceiptsUseCase.execute(negotiationId, status, p, l, scopeToCreatedById);
+    return installmentId || customerId
+      ? this.listReceiptsUseCase.execute(negotiationId, status, p, l, scopeToCreatedById, { installmentId, customerId })
+      : this.listReceiptsUseCase.execute(negotiationId, status, p, l, scopeToCreatedById);
   }
 
   @Post()
-  create(@Body() dto: CreateReceiptDto) {
-    return this.createReceiptsUseCase.execute(dto);
+  create(@Body() dto: CreateReceiptDto, @CurrentUser() user: { id: string }) {
+    return this.createReceiptsUseCase.execute(dto, user?.id);
   }
 
   @Patch(':id/status')

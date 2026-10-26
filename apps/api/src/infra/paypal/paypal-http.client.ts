@@ -4,6 +4,7 @@ import {
   PaypalTransientError,
   classifyPaypalStatus,
 } from './paypal-errors';
+import { gatewayEnv, gatewayEnvName } from '../../shared/utils/gateway-env';
 
 const RETRY_DELAYS_MS = [300, 900];
 // Token do PayPal dura ~9h (32400s) — renova com folga de 60s antes de expirar, pra
@@ -24,13 +25,14 @@ export class PaypalHttpClient {
   private cachedToken: CachedToken | null = null;
 
   private getConfig(): { clientId: string; clientSecret: string; baseUrl: string } {
-    const clientId = process.env.PAYPAL_CLIENT_ID_SANDBOX;
-    const clientSecret = process.env.PAYPAL_CLIENT_SECRET_SANDBOX;
-    const baseUrl = process.env.PAYPAL_BASE_URL_SANDBOX;
+    // Produção quando o grupo está completo; senão sandbox — ver gateway-env.ts.
+    const clientId = gatewayEnv('paypal', 'PAYPAL_CLIENT_ID');
+    const clientSecret = gatewayEnv('paypal', 'PAYPAL_CLIENT_SECRET');
+    const baseUrl = gatewayEnv('paypal', 'PAYPAL_BASE_URL');
 
     if (!clientId || !clientSecret || !baseUrl) {
       throw new Error(
-        'PayPal não configurado — defina PAYPAL_CLIENT_ID_SANDBOX, PAYPAL_CLIENT_SECRET_SANDBOX e PAYPAL_BASE_URL_SANDBOX.',
+        `PayPal não configurado — defina ${gatewayEnvName('paypal', 'PAYPAL_CLIENT_ID')}, ${gatewayEnvName('paypal', 'PAYPAL_CLIENT_SECRET')} e ${gatewayEnvName('paypal', 'PAYPAL_BASE_URL')}.`,
       );
     }
 

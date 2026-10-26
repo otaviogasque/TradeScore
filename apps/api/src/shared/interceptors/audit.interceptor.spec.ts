@@ -64,6 +64,62 @@ describe('AuditInterceptor — origem da ação (VULN-005)', () => {
   });
 });
 
+describe('AuditInterceptor — o que entra na trilha', () => {
+  let audit: { create: jest.Mock };
+  let interceptor: AuditInterceptor;
+  const registrar = async (req: Record<string, unknown>, resposta: unknown = {}) => {
+    await lastValueFrom(
+      interceptor.intercept(
+        contexto({ params: {}, headers: {}, user: { id: 'usr-1' }, ...req }),
+        { handle: () => of(resposta) },
+      ),
+    );
+    return audit.create.mock.calls[0]?.[0];
+  };
+  const ID = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+
+  beforeEach(() => {
+    audit = { create: jest.fn().mockResolvedValue(undefined) };
+    interceptor = new AuditInterceptor(audit as unknown as AuditRepository);
+  });
+
+  it('rota fora do mapa também é registrada, com o segmento como módulo', async () => {
+    const log = await registrar({ method: 'POST', url: '/api/rota-nova/x' });
+    expect(log).toEqual(expect.objectContaining({ module: 'rota-nova', action: 'Criação' }));
+  });
+
+  it('guia e envio ao BigQuery entram com nome legível', async () => {
+    expect(await registrar({ method: 'PATCH', url: '/api/guide/sections/negociacao/title', params: { sectionId: 'negociacao' } }))
+      .toEqual(expect.objectContaining({ module: 'guia', entityId: 'negociacao', details: 'Renomeou a seção do guia' }));
+    audit.create.mockClear();
+    expect(await registrar({ method: 'POST', url: '/api/bigquery-writeback/flush-manual' }))
+      .toEqual(expect.objectContaining({ module: 'integrações', details: 'Enviou manualmente os status pendentes ao BigQuery' }));
+  });
+
+  it('blacklist e endereço não viram "Criou/Excluiu o inadimplente"', async () => {
+    expect((await registrar({ method: 'POST', url: `/api/customers/${ID}/blacklist`, params: { id: ID } })).details)
+      .toBe('Adicionou o inadimplente à blacklist');
+    audit.create.mockClear();
+    expect((await registrar({ method: 'DELETE', url: `/api/customers/${ID}/addresses/${ID}`, params: { id: ID, addressId: ID } })).details)
+      .toBe('Excluiu endereço do inadimplente');
+  });
+
+  it('aprovação registra a decisão; comprovante registra validado/rejeitado', async () => {
+    expect((await registrar({ method: 'PUT', url: `/api/negotiations/${ID}/discount-approval`, params: { id: ID }, body: { decision: 'rejected' } })).details)
+      .toMatch(/^Rejeitou a negociação/);
+    audit.create.mockClear();
+    expect((await registrar({ method: 'PATCH', url: `/api/receipts/${ID}/status`, params: { id: ID }, body: { status: 'validado' } })).details)
+      .toBe('Validou o comprovante');
+  });
+
+  it('entityId: usa outros nomes de parâmetro e, na criação, o id da resposta', async () => {
+    expect((await registrar({ method: 'POST', url: `/api/billing/negotiations/${ID}/charge-plans`, params: { negotiationId: ID } })).entityId)
+      .toBe(ID);
+    audit.create.mockClear();
+    expect((await registrar({ method: 'POST', url: '/api/negotiations' }, { id: 'neg-novo' })).entityId).toBe('neg-novo');
+  });
+});
+
 describe('request-context', () => {
   it('IP: primeiro item do x-forwarded-for; senão req.ip; senão unknown', () => {
     expect(clientIp({ headers: { 'x-forwarded-for': ' 1.2.3.4 , 5.6.7.8' } })).toBe('1.2.3.4');

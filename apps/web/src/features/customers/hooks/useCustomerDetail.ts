@@ -449,7 +449,14 @@ export function useCustomerDetail(
         }
     };
 
+    // Recarrega títulos/parcelas — usado depois de validar comprovante de parcela,
+    // que muda o status dela no backend.
+    const reloadTitles = () => {
+        financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {});
+    };
+
     return {
+        reloadTitles,
         negotiations,
         titles,
         lockInfo,

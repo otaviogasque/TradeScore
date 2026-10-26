@@ -84,15 +84,22 @@ export class SyncSourceRecordsRepository {
    * Parcela futura que a origem deu como paga (parcelas_recebimento.pago): vira
    * PAID e o título é recalculado, com a mesma regra da baixa por negociação.
    * Sem isto, paga antes de vencer ela continuaria PENDING e, passado o
-   * vencimento, pareceria dívida. Só mexe em PENDING.
+   * vencimento, pareceria dívida. Só mexe em PENDING — a menos que
+   * `includeOverdue` (histórico pago ligado): aí a vencida que a origem deu como
+   * paga também sai da dívida, em vez de ficar OVERDUE para sempre.
    */
-  async markPendingAsPaid(sourceSystem: string, externalIds: string[]): Promise<number> {
+  async markPendingAsPaid(
+    sourceSystem: string,
+    externalIds: string[],
+    options: { includeOverdue?: boolean } = {},
+  ): Promise<number> {
+    const statuses: ('PENDING' | 'OVERDUE')[] = options.includeOverdue ? ['PENDING', 'OVERDUE'] : ['PENDING'];
     const installmentIds = await this.installmentIdsFor(sourceSystem, externalIds);
     let total = 0;
     for (const lote of chunk(installmentIds, IN_CLAUSE_BATCH_SIZE)) {
       total += await this.prisma.$transaction(async (tx) => {
         const pendentes = await tx.installment.findMany({
-          where: { id: { in: lote }, status: 'PENDING', deletedAt: null },
+          where: { id: { in: lote }, status: { in: statuses }, deletedAt: null },
           select: { id: true, amount: true, financialTitleId: true },
         });
         const agora = new Date();

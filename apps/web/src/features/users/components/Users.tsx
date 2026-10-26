@@ -13,6 +13,7 @@ import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/Floatin
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { PageShell, PageBar, TableFrame, TableColumn } from '@/components/layout/PageShell';
+import { SyncRhButton } from '@/features/users/components/SyncRhButton';
 
 // Larguras explícitas: o TableFrame usa table-fixed nas duas tabelas para elas
 // alinharem. "E-mail" fica sem width e absorve a sobra.
@@ -235,11 +236,17 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
     const canEditPermissions = currentUser.role === 'dev' || currentUser.role === 'admin';
 
     return (
-        <PageShell className="p-8">
+        <PageShell>
             {/* Header */}
-            <PageBar className="mb-6">
-                <h1 className="text-black text-heading-xl mb-2">Usuários</h1>
-                <p className="text-text-secondary">Gestão de equipe e permissões</p>
+            <PageBar className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-black text-heading-xl mb-2">Usuários</h1>
+                    <p className="text-text-secondary">Gestão de equipe e permissões</p>
+                </div>
+                {/* Mesma checagem de @Roles('ADMIN','DEV') em POST /users/sync-rh. */}
+                {(currentUser.role === 'admin' || currentUser.role === 'dev') && (
+                    <SyncRhButton onSynced={() => fetchUsers(search || undefined)} />
+                )}
             </PageBar>
 
             {/* Busca, contagem e paginação entram como `toolbar` do TableFrame, ou
@@ -389,7 +396,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                             <h2 className="text-text-primary mb-6">Editar Usuário</h2>
 
                             <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <FloatingLabelInput
                                         label="Nome"
                                         type="text"
@@ -408,7 +415,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                     />
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <FloatingLabelInput
                                         label="Time"
                                         type="text"
@@ -440,7 +447,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                     </FloatingLabelSelect>
                                 </div>
 
-                                <div className="grid grid-cols-3 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     {/* Campo livre, só dígitos — era um select com cinco países
                                         fixos (+55, +1, +351, +54, +56) num sistema que atende 194.
                                         Quem estivesse fora dessa lista não tinha opção nenhuma.
@@ -516,7 +523,7 @@ export function Users({ currentUser, onSelfUpdate }: UsersProps) {
                                         />
                                         Usuário Ativo
                                     </label>
-                                    <div className="grid grid-cols-2 gap-4 pt-1">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                                         <div>
                                             <p className="text-caption text-text-secondary">Data de Criação</p>
                                             <p className="text-body-md text-text-primary">{editingUser.createdAt ? new Date(editingUser.createdAt).toLocaleString('pt-BR') : '-'}</p>

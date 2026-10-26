@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ReceiptsRepository } from '../infra/receipts.repository';
 import { S3StorageProvider } from '../infra/s3-storage.provider';
 import { CreateReceiptDto } from '../presentation/create-receipt.dto';
@@ -13,7 +13,20 @@ export class CreateReceiptsUseCase {
     private readonly s3: S3StorageProvider,
   ) {}
 
-  async execute(dto: CreateReceiptDto) {
+  async execute(dto: CreateReceiptDto, uploadedById?: string) {
+    if (!dto.negotiationId === !dto.installmentId) {
+      throw new BadRequestException('Informe a negociação OU a parcela do comprovante (exatamente uma).');
+    }
+    // Comprovante de parcela serve para dar baixa em parcela ainda em aberto. Paga,
+    // renegociada ou cancelada já tem quem responda por ela.
+    if (dto.installmentId) {
+      const installment = await this.receiptsRepository.findInstallment(dto.installmentId);
+      if (!installment) throw new NotFoundException(`Parcela com ID ${dto.installmentId} não encontrada`);
+      if (!OPEN_INSTALLMENT_STATUSES.includes(installment.status)) {
+        throw new ConflictException('Só é possível enviar comprovante de parcela em aberto (pendente ou vencida).');
+      }
+    }
+
     // Extensão, tipo, tamanho e conteúdo — ver receipt-file-rules.ts.
     const { mimeType, buffer } = validateReceiptFile(dto.fileUrl, dto.fileName);
 
@@ -22,16 +35,25 @@ export class CreateReceiptsUseCase {
     // ListReceiptsUseCase, que reconhece os dois formatos na leitura.
     let fileUrl = dto.fileUrl;
     if (this.s3.isConfigured()) {
-      const key = `receipts/${dto.negotiationId}/${randomUUID()}-${sanitizeFileName(dto.fileName)}`;
+      const folder = dto.negotiationId ?? `installments/${dto.installmentId}`;
+      const key = `receipts/${folder}/${randomUUID()}-${sanitizeFileName(dto.fileName)}`;
       // Os bytes que foram conferidos, não uma nova decodificação do texto.
       await this.s3.upload(buffer, key, mimeType);
       fileUrl = key;
     }
 
-    const receipt = await this.receiptsRepository.create({ ...dto, fileUrl, mimeType });
+    // uploadedById nunca era gravado: o controller não repassava o usuário.
+    const receipt = await this.receiptsRepository.create({
+      ...dto,
+      fileUrl,
+      mimeType,
+      ...(uploadedById && { uploadedById }),
+    });
     return toReceiptResponse(receipt);
   }
 }
+
+const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
 
 // Nome de arquivo vem do cliente — nunca usar direto numa key do S3. Chaves do S3
 // não têm conceito real de diretório (".." não "escapa" de nada), mas colapsa

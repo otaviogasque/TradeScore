@@ -509,5 +509,42 @@ describe('RunFinancialSyncUseCase', () => {
       expect(syncSourceRecordsRepository.promotePendingToOverdue).toHaveBeenCalledWith('bigquery_inadimplentes', ['r1']);
       expect(syncSourceRecordsRepository.markPendingAsPaid).toHaveBeenCalledWith('bigquery_inadimplentes', ['f9']);
     });
+
+    describe('histórico pago (FINANCIAL_SYNC_IMPORT_PAID_HISTORY)', () => {
+      const anterior = futura({ id: 'p0', installmentNumber: '5', dueDate: '2026-07-01', paid: true });
+      afterEach(() => {
+        delete process.env.FINANCIAL_SYNC_IMPORT_PAID_HISTORY;
+      });
+
+      it('desligado (padrão): não pede o histórico e só dá baixa em PENDING', async () => {
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+        (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({ upcoming: [], paidExternalIds: ['p0'] });
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(adapter.fetchUpcomingForDebtors).toHaveBeenCalledWith();
+        expect(syncSourceRecordsRepository.markPendingAsPaid).toHaveBeenCalledWith('bigquery_inadimplentes', ['p0']);
+      });
+
+      it('ligado: parcela paga entra no mesmo título como PAID, e a baixa inclui vencidas', async () => {
+        process.env.FINANCIAL_SYNC_IMPORT_PAID_HISTORY = 'true';
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+        (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({
+          upcoming: [],
+          paidExternalIds: ['p0'],
+          paidHistory: [anterior],
+        });
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(adapter.fetchUpcomingForDebtors).toHaveBeenCalledWith({ includePaidHistory: true });
+        const [dados] = (financialTitlesRepository.create as jest.Mock).mock.calls[0];
+        const paga = dados.installments.find((i: any) => i.status === 'PAID');
+        expect(paga).toEqual(expect.objectContaining({ status: 'PAID', paidAmount: paga.amount }));
+        expect(syncSourceRecordsRepository.markPendingAsPaid).toHaveBeenCalledWith('bigquery_inadimplentes', ['p0'], {
+          includeOverdue: true,
+        });
+      });
+    });
   });
 });

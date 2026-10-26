@@ -1,6 +1,7 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { PaypalHttpClient } from '../../../infra/paypal/paypal-http.client';
 import { PaypalPermanentError } from '../../../infra/paypal/paypal-errors';
+import { gatewayEnv, gatewayEnvName } from '../../../shared/utils/gateway-env';
 
 // Verifica que um webhook realmente veio do PayPal (não de um atacante forjando o
 // payload) — via chamada à própria API do PayPal, sem precisar validar certificado
@@ -66,9 +67,9 @@ export class PaypalWebhooksAdapter {
   async verifySignature(headers: Partial<PaypalWebhookHeaders>, event: unknown): Promise<boolean> {
     if (!hasPlausiblePaypalHeaders(headers)) return false;
 
-    const webhookId = process.env.PAYPAL_WEBHOOK_ID_SANDBOX;
+    const webhookId = gatewayEnv('paypal', 'PAYPAL_WEBHOOK_ID');
     if (!webhookId) {
-      this.logger.error('PayPal não configurado — defina PAYPAL_WEBHOOK_ID_SANDBOX. Webhook recusado com 503.');
+      this.logger.error(`PayPal não configurado — defina ${gatewayEnvName('paypal', 'PAYPAL_WEBHOOK_ID')}. Webhook recusado com 503.`);
       throw new ServiceUnavailableException(MOTIVO_INDISPONIVEL);
     }
 

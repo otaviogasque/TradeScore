@@ -35,7 +35,7 @@ export function CustomerViewReceiptModal({ isOpen, receipt, onClose }: CustomerV
                     </div>
 
                     <div className="bg-light-200 rounded-sm p-4 mb-4">
-                        <div className="grid grid-cols-3 gap-4 text-body-md">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-body-md">
                             <div>
                                 <p className="text-text-secondary">Nome do Arquivo</p>
                                 <p className="text-text-primary">{receipt.fileName}</p>

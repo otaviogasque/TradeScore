@@ -35,6 +35,7 @@ import { settingsService } from '@/features/settings/services/settings.service';
 import { campaignsService } from '@/features/campaigns/services/campaigns.service';
 import { Campaign } from '@/features/campaigns/types/campaign.types';
 import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { needsInstallmentsApproval, requiresInstallmentsApproval } from '@/features/negotiations/utils/installments-approval';
 
 interface CreateNegotiationProps {
   customer: Customer;
@@ -66,6 +67,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   // Status de aprovação do desconto do rascunho salvo. PENDING bloqueia a geração
   // de links no backend (assertDiscountApproved) — refletimos isso na UI.
   const [discountApprovalStatus, setDiscountApprovalStatus] = useState<string | null>(null);
+  // Nº de parcelas com que a negociação foi salva — decide se a aprovação pendente
+  // é de parcelamento em 24x+ (mesmo fluxo do desconto) e o que a mensagem diz.
+  const [savedPlannedInstallments, setSavedPlannedInstallments] = useState<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isGeneratingLinks, setIsGeneratingLinks] = useState(false);
   const [allPaymentMethods, setAllPaymentMethods] = useState<PaymentMethod[]>([]);
@@ -215,6 +219,12 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     }
   };
 
+  const totalPlannedInstallments = paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0);
+  const pendingLongInstallments = requiresInstallmentsApproval(savedPlannedInstallments);
+  const pendingApprovalMessage = pendingLongInstallments
+    ? `Parcelamento em ${savedPlannedInstallments}x aguardando aprovação do líder de cobrança. Os links poderão ser gerados após a aprovação.`
+    : 'Desconto acima do limite aguardando aprovação do líder de cobrança. Os links poderão ser gerados após a aprovação.';
+
   const handleSaveDraft = async () => {
     if (isSaving) return;
     setHighlightSaveDraft(false);
@@ -242,7 +252,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         discountPercent: percentualParaSalvar,
         discountAmount: descontoParaSalvar,
         // Sem `status`: toda negociação nasce pendente no servidor (VULN-007).
-        plannedInstallments: paymentSimulations.reduce((sum: number, sim: PaymentSimulation) => sum + sim.installments, 0),
+        plannedInstallments: totalPlannedInstallments,
         campaignId: selectedCampaignId || undefined,
       });
 
@@ -255,6 +265,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
 
       setSavedNegotiationId(created.id);
       setDiscountApprovalStatus(created.discountApprovalStatus ?? null);
+      setSavedPlannedInstallments(created.plannedInstallments ?? null);
       toast.success('Rascunho salvo com sucesso!');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erro ao salvar negociação. Tente novamente.';
@@ -277,7 +288,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     // Desconto pendente de aprovação bloqueia a geração no backend
     // (assertDiscountApproved) — avisa o motivo em vez de deixar falhar "no escuro".
     if (discountApprovalStatus === 'PENDING') {
-      toast.error('Desconto acima do limite aguardando aprovação do líder de cobrança. Os links poderão ser gerados após a aprovação.');
+      toast.error(pendingApprovalMessage);
       return;
     }
 
@@ -311,6 +322,13 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
       // Mostra a mensagem real (já traduzida pelo interceptor) e NÃO navega, pra
       // não jogar o usuário numa tela de cobranças vazia sem explicação.
       toast.error(err instanceof Error ? err.message : 'Erro ao gerar cobranças. Tente novamente.');
+      // Gerar com 24x+ sem aprovação para esse parcelamento faz o servidor mandar a
+      // negociação para aprovação (needsInstallmentsApproval) — reflete aqui para
+      // o botão travar e o aviso aparecer, sem precisar recarregar a tela.
+      if (needsInstallmentsApproval(discountApprovalStatus, savedPlannedInstallments, totalPlannedInstallments)) {
+        setDiscountApprovalStatus('PENDING');
+        setSavedPlannedInstallments(totalPlannedInstallments);
+      }
     } finally {
       setIsGeneratingLinks(false);
     }
@@ -359,6 +377,14 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     summary += `⏰ Condições válidas até ${formatDate(validityDate.toISOString())}.${nl}${nl}`;
     summary += `Att,${nl}${currentUser.name}`;
 
+    // Ação só no navegador: o interceptor de auditoria da API não a vê.
+    auditService.create({
+      action: 'Copiar Resumo da Negociação',
+      module: 'negociações',
+      entityId: savedNegotiationId ?? undefined,
+      details: `Copiou o resumo da proposta para ${customer.name} - ${formatCurrency(totalNegociado)}`,
+    });
+
     navigator.clipboard.writeText(summary).then(() => {
       toast.success('Resumo copiado!');
     }).catch(() => {
@@ -373,7 +399,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   };
 
   return (
-    <div className="p-8 bg-light-200 min-h-screen">
+    <div className="p-4 md:p-6 lg:p-8 bg-light-200 min-h-screen">
       <div className="mb-6">
         <div className="flex items-center gap-3 mb-4">
           <button onClick={onBack} className="p-2 text-text-secondary hover:bg-light-200 rounded-sm transition-colors">
@@ -445,7 +471,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
 
       <div className="bg-white rounded-sm border-2 border-light-400 p-6 mb-6">
         <h2 className="text-text-primary mb-4">Resumo da Dívida Atual</h2>
-        <div className="grid grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
           <div>
             <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Valor Total da Dívida</p>
             <p className="text-status-red text-title-lg">{formatMoney(toDisplay(currentDebt, summaryCurrency), summaryCurrency)}</p>
@@ -566,7 +592,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
               }
               title={
                 discountApprovalStatus === 'PENDING'
-                  ? 'Aguardando a aprovação do desconto pelo líder de cobrança'
+                  ? pendingApprovalMessage
                   : selectedInstallmentIds.size === 0
                     ? 'Marque as parcelas que entram na negociação'
                     : paymentSimulations.length === 0
@@ -603,7 +629,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         )}
         {savedNegotiationId && discountApprovalStatus === 'PENDING' && (
           <div className="mt-3 rounded-sm bg-status-warning/10 border border-status-warning px-4 py-3 text-body-md text-black">
-            ⏳ Desconto acima do limite <strong>aguardando aprovação do líder de cobrança</strong>. A geração dos links de pagamento fica bloqueada até a aprovação.
+            ⏳ {pendingLongInstallments ? `Parcelamento em ${savedPlannedInstallments}x` : 'Desconto acima do limite'}{' '}
+            <strong>aguardando aprovação do líder de cobrança</strong>. A geração dos links de pagamento fica bloqueada até a aprovação.
           </div>
         )}
       </div>

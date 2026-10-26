@@ -3,6 +3,7 @@ import { ChargesRepository } from '../infra/charges.repository';
 import { generateCheckoutLinkToken } from '../domain/checkout-link-token';
 import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
+import { gatewayEnv } from '../../../shared/utils/gateway-env';
 
 // Um link por cobrança, não por negociação — cada forma de pagamento configurada
 // (PIX, boleto, cartão Asaas, cartão Cielo) tem seu próprio link público, mostrando
@@ -32,7 +33,7 @@ export class GenerateCheckoutLinkUseCase {
     }
 
     const { token, expiresAt } = generateCheckoutLinkToken(chargeId);
-    const baseUrl = process.env.CHECKOUT_PUBLIC_URL_SANDBOX ?? 'http://localhost:3002';
+    const baseUrl = gatewayEnv('checkout', 'CHECKOUT_PUBLIC_URL') ?? 'http://localhost:3002';
     const url = `${baseUrl}/charge/${chargeId}?token=${token}`;
 
     return { url, expiresAt };

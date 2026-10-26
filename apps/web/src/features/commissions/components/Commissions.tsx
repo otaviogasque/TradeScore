@@ -17,6 +17,7 @@ import { FloatingLabelInput, FloatingLabelSelect } from '@/components/ui/Floatin
 import { Modal, ModalFooter } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 import { downloadCsv } from '@/lib/utils/csv';
+import { auditService } from '@/features/audit/services/audit.service';
 
 interface CommissionsProps {
   currentUser: User;
@@ -169,6 +170,7 @@ export function Commissions({ currentUser }: CommissionsProps) {
       ['', '', '', '', '', '', ''],
       ['TOTAL', totals.totalNegotiations, totals.totalRecovered.toFixed(2), '', '', '', totals.totalCommission.toFixed(2)],
     ], ',');
+    auditService.create({ action: 'Exportar', module: 'comissões', details: `Exportou as comissões de ${userCommissions.length} usuário(s)` });
   };
 
   const openConfig = () => {

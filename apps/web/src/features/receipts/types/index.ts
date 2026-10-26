@@ -7,7 +7,17 @@ export type ReceiptStatus = 'pendente' | 'validado' | 'rejeitado';
 // recebidos no POST, e infere mimeType a partir dos magic bytes do conteúdo.
 export interface Receipt {
     id: string;
-    negotiationId: string;
+    // Comprovante é de uma negociação OU de uma parcela original (installmentId).
+    negotiationId: string | null;
+    installmentId?: string | null;
+    installment?: {
+        id: string;
+        sequenceNumber: number;
+        dueDate: string;
+        amount: number;
+        status: string;
+        financialTitle?: { customer?: { id: string; name: string } };
+    } | null;
     uploadedById: string | null;
     fileUrl: string;
     fileName: string;

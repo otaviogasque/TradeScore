@@ -31,6 +31,7 @@ const mockCreatedReceipt = {
 
 const mockRepo: Partial<ReceiptsRepository> = {
   create: jest.fn().mockResolvedValue(mockCreatedReceipt),
+  findInstallment: jest.fn().mockResolvedValue({ id: 'inst-1', status: 'OVERDUE' }),
 };
 
 const mockS3: Partial<S3StorageProvider> = {
@@ -183,5 +184,34 @@ describe('CreateReceiptsUseCase', () => {
     const [, key] = (mockS3.upload as jest.Mock).mock.calls[0];
     expect(key).not.toContain('..');
     expect(key).not.toContain('/etc/');
+  });
+
+  // ─── Alvo: negociação OU parcela ─────────────────────────────────────────────
+
+  describe('alvo do comprovante', () => {
+    const arquivo = { fileUrl: toDataUri('application/pdf', MAGIC.pdf), fileName: 'comprovante.pdf' };
+
+    it('aceita comprovante de parcela em aberto e grava quem enviou', async () => {
+      await useCase.execute({ installmentId: 'inst-1', ...arquivo } as any, 'usr-9');
+
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ installmentId: 'inst-1', uploadedById: 'usr-9' }),
+      );
+    });
+
+    it('recusa parcela que não está em aberto', async () => {
+      (mockRepo.findInstallment as jest.Mock).mockResolvedValueOnce({ id: 'inst-1', status: 'PAID' });
+
+      await expect(useCase.execute({ installmentId: 'inst-1', ...arquivo } as any)).rejects.toThrow(/parcela em aberto/);
+      expect(mockRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('recusa sem alvo e com os dois alvos', async () => {
+      await expect(useCase.execute({ ...arquivo } as any)).rejects.toThrow(BadRequestException);
+      await expect(
+        useCase.execute({ negotiationId: 'neg-001', installmentId: 'inst-1', ...arquivo } as any),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.create).not.toHaveBeenCalled();
+    });
   });
 });

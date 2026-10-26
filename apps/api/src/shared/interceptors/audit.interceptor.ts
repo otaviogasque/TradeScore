@@ -14,9 +14,10 @@ const METHOD_TO_ACTION: Record<string, string> = {
 // porque só o primeiro nível colapsaria todo o módulo de billing em "billing" e
 // nada seria auditado. Ver resolveSegment.
 //
-// ATENÇÃO: um segmento fora deste mapa NÃO É AUDITADO — o interceptor faz
-// `return next.handle()` e a requisição passa sem registro. Ao criar controller
-// novo que muta dados, adicione aqui, senão a trilha nasce com ponto cego.
+// Segmento fora deste mapa AINDA É AUDITADO, com o próprio segmento como
+// módulo (ver resolveSegment) — antes passava sem registro, e foi assim que o
+// guia e o envio manual ao BigQuery ficaram fora da trilha. Ao criar controller
+// novo que muta dados, adicione aqui para ganhar um nome legível.
 const SEGMENT_TO_MODULE: Record<string, string> = {
   users: 'usuários',
   // O controller é `customers`; `debtors` é o nome antigo da rota e fica como
@@ -37,6 +38,8 @@ const SEGMENT_TO_MODULE: Record<string, string> = {
   reports: 'relatórios',
   notifications: 'notificações',
   settings: 'configurações',
+  guide: 'guia',
+  'bigquery-writeback': 'integrações',
 };
 
 const SKIP_PREFIXES = ['/api/auth', '/api/audit'];
@@ -60,6 +63,8 @@ const SEGMENT_TO_ENTITY: Record<string, string> = {
   reports: 'relatório',
   notifications: 'notificação',
   settings: 'configuração',
+  guide: 'seção do guia',
+  'bigquery-writeback': 'devolução ao BigQuery',
 };
 
 // Verbo por método HTTP, concordando com o artigo definido de cada gênero.
@@ -104,7 +109,46 @@ const SUBACTION_TEMPLATES: Record<string, string> = {
   card: 'Gerou cobrança por cartão',
   'card-link': 'Gerou link de cobrança por cartão',
   capture: 'Capturou o pagamento {do} {e}',
+  // Sub-rotas que caíam na frase genérica do método e diziam outra coisa
+  // ("Criou o inadimplente" ao pôr na blacklist, "Excluiu o inadimplente" ao
+  // apagar um endereço).
+  'POST blacklist': 'Adicionou {a} {e} à blacklist',
+  'DELETE blacklist': 'Removeu {a} {e} da blacklist',
+  'POST addresses': 'Adicionou endereço {ao} {e}',
+  'PUT addresses': 'Atualizou endereço {do} {e}',
+  'DELETE addresses': 'Excluiu endereço {do} {e}',
+  primary: 'Definiu o endereço principal {do} {e}',
+  close: 'Encerrou {a} {e}',
+  'read-all': 'Marcou todas as notificações como lidas',
+  'sync-rh': 'Sincronizou os usuários com o RH',
+  permissions: 'Alterou as permissões {do} {e}',
+  'generate-link': 'Gerou link de pagamento',
+  'charge-plans': 'Gerou as cobranças da negociação',
+  'flush-manual': 'Enviou manualmente os status pendentes ao BigQuery',
+  config: 'Atualizou a configuração de {e}',
+  title: 'Renomeou {a} {e}',
+  'POST sections': 'Criou uma seção do guia',
 };
+
+// Sub-ações cuja frase depende da decisão enviada no corpo — sem isto o log
+// dizia "Atualizou a negociação" tanto para aprovar quanto para rejeitar.
+function describeFromBody(last: string | undefined, body: any): string | undefined {
+  if (last === 'discount-approval') {
+    if (body?.decision === 'approved') return 'Aprovou a negociação (desconto acima do limite ou parcelamento em 24x+)';
+    if (body?.decision === 'rejected') return 'Rejeitou a negociação (desconto acima do limite ou parcelamento em 24x+)';
+  }
+  if (last === 'status' && typeof body?.status === 'string') {
+    const decisao: Record<string, string> = { validado: 'Validou', rejeitado: 'Rejeitou', pendente: 'Voltou para pendente' };
+    if (decisao[body.status]) return `${decisao[body.status]} o comprovante`;
+  }
+  return undefined;
+}
+
+// Parâmetro de rota que identifica o registro — nem toda rota chama de `id`.
+function entityIdFrom(params: Record<string, unknown> | undefined): string | undefined {
+  const value = params?.id ?? params?.negotiationId ?? params?.key ?? params?.sectionId ?? params?.chargeId;
+  return typeof value === 'string' ? value : undefined;
+}
 
 const FEMININE = new Set([
   'negociação',
@@ -116,6 +160,8 @@ const FEMININE = new Set([
   'comissão',
   'campanha',
   'sincronização financeira',
+  'seção do guia',
+  'devolução ao BigQuery',
 ]);
 
 // uuid, cuid ou id numérico — serve para descartar o id à direita da rota antes de
@@ -136,7 +182,9 @@ function resolveSegment(url: string): string | undefined {
   if (parts.length === 0) return undefined;
   const twoLevel = parts.slice(0, 2).join('/');
   if (parts.length > 1 && SEGMENT_TO_MODULE[twoLevel]) return twoLevel;
-  return SEGMENT_TO_MODULE[parts[0]] ? parts[0] : undefined;
+  // Fora do mapa também volta o primeiro segmento: escrita sem nome legível
+  // ainda entra na trilha, em vez de passar em silêncio.
+  return parts[0];
 }
 
 /**
@@ -146,7 +194,7 @@ function resolveSegment(url: string): string | undefined {
  * dizia nada a quem audita. O `entityId` continua salvo no próprio registro, então
  * nada de rastreabilidade se perde ao trocar a URL por texto.
  */
-function describeRequest(method: string, url: string, segment: string): string {
+function describeRequest(method: string, url: string, segment: string, body?: any): string {
   const entity = SEGMENT_TO_ENTITY[segment] ?? segment;
   const feminine = FEMININE.has(entity);
   const definite = feminine ? 'a' : 'o';
@@ -167,6 +215,8 @@ function describeRequest(method: string, url: string, segment: string): string {
   while (tail.length > 0 && isIdLike(tail[tail.length - 1])) tail.pop();
 
   const last = tail[tail.length - 1];
+  const fromBody = describeFromBody(last, body);
+  if (fromBody) return fromBody;
   if (last) {
     // Chave com método tem precedência: "notes" significa adicionar no POST e
     // excluir no DELETE, e uma frase só não cobre os dois.
@@ -198,14 +248,14 @@ export class AuditInterceptor implements NestInterceptor {
     if (SKIP_PREFIXES.some(p => url.startsWith(p))) return next.handle();
 
     const segment = resolveSegment(url);
-    const module = segment ? SEGMENT_TO_MODULE[segment] : undefined;
-    if (!module || !segment) return next.handle();
+    if (!segment) return next.handle();
+    const module = SEGMENT_TO_MODULE[segment] ?? segment;
 
     const entityType = segment;
     const base = {
       userId: user.id,
       module,
-      entityId: params?.id ?? undefined,
+      entityId: entityIdFrom(params),
       entityType,
       ipAddress: clientIp(req),
       // Ver request-context.ts: evidência para contestar autoria (VULN-005).
@@ -213,12 +263,14 @@ export class AuditInterceptor implements NestInterceptor {
       sessionId: typeof user.sid === 'string' ? user.sid : undefined,
     };
 
-    const description = describeRequest(method, url, segment);
+    const description = describeRequest(method, url, segment, req.body);
 
     return next.handle().pipe(
-      tap(() => {
+      tap((response) => {
+        // POST na coleção cria o registro: o id só existe na resposta.
+        const createdId = !base.entityId && typeof response?.id === 'string' ? response.id : undefined;
         this.auditRepository
-          .create({ ...base, action, details: description })
+          .create({ ...base, ...(createdId && { entityId: createdId }), action, details: description })
           .catch(err => this.logger.warn(`Falha ao registrar auditoria: ${err?.message}`));
       }),
       catchError(err => {

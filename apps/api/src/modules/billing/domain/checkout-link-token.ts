@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto';
+import { gatewayEnv, gatewayEnvName } from '../../../shared/utils/gateway-env';
 
 // Token stateless de acesso ao link público de pagamento de UMA cobrança (Charge) —
 // não exige nenhuma coluna nova no banco. Formato:
@@ -12,10 +13,10 @@ import { createHmac, timingSafeEqual } from 'crypto';
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dias
 
 function getSecret(): string {
-  const secret = process.env.CHECKOUT_LINK_SECRET_SANDBOX;
+  const secret = gatewayEnv('checkout', 'CHECKOUT_LINK_SECRET');
   if (!secret) {
     throw new Error(
-      'CHECKOUT_LINK_SECRET_SANDBOX não configurado — defina uma string aleatória de pelo menos 32 bytes.',
+      `${gatewayEnvName('checkout', 'CHECKOUT_LINK_SECRET')} não configurado — defina uma string aleatória de pelo menos 32 bytes.`,
     );
   }
   return secret;

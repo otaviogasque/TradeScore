@@ -5,6 +5,7 @@ import {
   CieloTransientError,
   classifyCieloStatus,
 } from './cielo-errors';
+import { gatewayEnv, gatewayEnvName } from '../../shared/utils/gateway-env';
 
 const RETRY_DELAYS_MS = [300, 900];
 
@@ -31,13 +32,14 @@ function toCamelCase(value: unknown): unknown {
 @Injectable()
 export class CieloHttpClient {
   private getConfig(): { merchantId: string; merchantKey: string; baseUrl: string } {
-    const merchantId = process.env.CIELO_MERCHANT_ID_SANDBOX;
-    const merchantKey = process.env.CIELO_MERCHANT_KEY_SANDBOX;
-    const baseUrl = process.env.CIELO_BASE_URL_SANDBOX;
+    // Produção quando o grupo está completo; senão sandbox — ver gateway-env.ts.
+    const merchantId = gatewayEnv('cielo', 'CIELO_MERCHANT_ID');
+    const merchantKey = gatewayEnv('cielo', 'CIELO_MERCHANT_KEY');
+    const baseUrl = gatewayEnv('cielo', 'CIELO_BASE_URL');
 
     if (!merchantId || !merchantKey || !baseUrl) {
       throw new Error(
-        'Cielo não configurada — defina CIELO_MERCHANT_ID_SANDBOX, CIELO_MERCHANT_KEY_SANDBOX e CIELO_BASE_URL_SANDBOX.',
+        `Cielo não configurada — defina ${gatewayEnvName('cielo', 'CIELO_MERCHANT_ID')}, ${gatewayEnvName('cielo', 'CIELO_MERCHANT_KEY')} e ${gatewayEnvName('cielo', 'CIELO_BASE_URL')}.`,
       );
     }
 

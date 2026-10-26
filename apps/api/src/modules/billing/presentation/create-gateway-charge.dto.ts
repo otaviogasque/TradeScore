@@ -24,4 +24,12 @@ export class CreateGatewayChargeDto {
   @IsOptional()
   @IsIn(SUPPORTED_CURRENCIES)
   currency?: (typeof SUPPORTED_CURRENCIES)[number];
+
+  // Equivalente em R$ de `amount` quando currency != BRL — é o que abate da
+  // negociação (ver recoveryAmountBrl em charges.repository.ts).
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  amountBrl?: number;
 }

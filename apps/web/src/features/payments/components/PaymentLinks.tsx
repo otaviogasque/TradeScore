@@ -18,6 +18,15 @@ import { Button } from '@/components/ui/Button';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
 import { GenerateChargesPanel } from './GenerateChargesPanel';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
+import { requiresInstallmentsApproval } from '@/features/negotiations/utils/installments-approval';
+
+// Valor na moeda da cobrança e, em moeda estrangeira, o equivalente em R$ — antes
+// tudo passava por formatCurrency (fixo em BRL) e US$ 200 aparecia como R$ 200.
+function formatWithBrl(amount: number, currency?: string | null, amountBrl?: number | null): string {
+    if (!currency || currency === 'BRL') return formatCurrency(amount);
+    const emMoeda = Number(amount).toLocaleString('pt-BR', { style: 'currency', currency });
+    return amountBrl != null ? `${emMoeda} (${formatCurrency(amountBrl)})` : emMoeda;
+}
 
 // Mesma regra do backend (domain/charge-rules.ts canCancelCharge): só não
 // pode cancelar cobrança já paga, já cancelada ou já estornada.
@@ -87,11 +96,22 @@ function chargeGenerationState(
     if (negotiation.status === 'cancelado' || negotiation.status === 'concluido') return { pode: false };
     // O aviso de blacklist já aparece no topo da tela.
     if (customer.blacklistedAt) return { pode: false };
+    const longInstallments = requiresInstallmentsApproval(negotiation.plannedInstallments);
     if (negotiation.discountApprovalStatus === 'PENDING') {
-        return { pode: false, motivo: 'Desconto aguardando aprovação da liderança de Cobrança. As cobranças poderão ser geradas aqui depois da aprovação.' };
+        return {
+            pode: false,
+            motivo: longInstallments
+                ? `Parcelamento em ${negotiation.plannedInstallments}x aguardando aprovação da liderança de Cobrança. As cobranças poderão ser geradas aqui depois da aprovação.`
+                : 'Desconto aguardando aprovação da liderança de Cobrança. As cobranças poderão ser geradas aqui depois da aprovação.',
+        };
     }
     if (negotiation.discountApprovalStatus === 'REJECTED') {
-        return { pode: false, motivo: 'O desconto desta negociação foi recusado. Para cobrar, crie uma nova negociação com outro valor.' };
+        return {
+            pode: false,
+            motivo: longInstallments
+                ? 'Esta negociação foi recusada. Para cobrar, crie uma nova negociação com outro valor ou parcelamento.'
+                : 'O desconto desta negociação foi recusado. Para cobrar, crie uma nova negociação com outro valor.',
+        };
     }
     // Operador só emite na negociação que ele criou (NegociacaoDoOperadorGuard).
     if (currentUser.role === 'operador' && negotiation.createdById !== currentUser.id) return { pode: false };
@@ -191,10 +211,12 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
             + allVisibleCharges.filter((c) => c.status === 'PENDING' || c.status === 'PROCESSING').length;
         const expired = allVisibleLinks.filter((l) => l.status === 'expirado').length
             + allVisibleCharges.filter((c) => c.status === 'EXPIRED').length;
+        // Totais em R$: cobrança em moeda estrangeira entra pelo equivalente em reais.
+        const emReais = (c: Charge) => (c.currency && c.currency !== 'BRL' ? (c.amountBrl ?? c.amount ?? 0) : (c.amount ?? 0));
         const totalValue = allVisibleLinks.reduce((sum, l) => sum + (l.valor ?? 0), 0)
-            + allVisibleCharges.reduce((sum, c) => sum + (c.amount ?? 0), 0);
+            + allVisibleCharges.reduce((sum, c) => sum + emReais(c), 0);
         const paidValue = allVisibleLinks.filter((l) => l.status === 'pago').reduce((sum, l) => sum + (l.valor ?? 0), 0)
-            + allVisibleCharges.filter((c) => c.status === 'CONFIRMED').reduce((sum, c) => sum + (c.amount ?? 0), 0);
+            + allVisibleCharges.filter((c) => c.status === 'CONFIRMED').reduce((sum, c) => sum + emReais(c), 0);
         return { total, paid, pending, expired, totalValue, paidValue };
     }, [allVisibleLinks, allVisibleCharges]);
 
@@ -211,7 +233,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
         : null;
 
     return (
-        <div className="p-8 bg-light-200 min-h-screen">
+        <div className="p-4 md:p-6 lg:p-8 bg-light-200 min-h-screen">
             {/* Header */}
             <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
@@ -263,7 +285,7 @@ export function PaymentLinks({ customer, currentUser, onBack, negotiationId }: P
             )}
 
             {/* Summary Cards (baseados nos PaymentLinks legados, mesma métrica de hoje) */}
-            <div className="grid grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <div className="bg-white rounded-sm border-2 border-light-400 p-4">
                     <p className="text-text-secondary text-label uppercase tracking-wide mb-1">Total de Links</p>
                     <p className="text-text-primary text-title-lg">{stats.total}</p>
@@ -478,6 +500,7 @@ function NegotiationSectionCard({
         if (success) {
             setCopiedChargeId(chargeId);
             setTimeout(() => setCopiedChargeId(null), 2000);
+            auditService.create({ action: `Copiar ${label}`, module: 'negociações', entityId: chargeId, details: `Copiou ${label.toLowerCase()} da cobrança #${chargeId.slice(0, 8)}` });
         } else {
             toast.error(`Erro ao copiar ${label.toLowerCase()}.`);
         }
@@ -620,7 +643,7 @@ function NegotiationSectionCard({
                                     </td>
                                     <td className="px-6 py-4 text-text-primary">{methodLabel(plan.method)}</td>
                                     <td className="px-6 py-4 text-text-secondary">—</td>
-                                    <td className="px-6 py-4 text-text-primary">{formatCurrency(plan.totalValue)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatWithBrl(plan.totalValue, plan.currency, plan.totalValueBrl)}</td>
                                     <td className="px-6 py-4 text-text-primary">{formatDate(plan.firstDueDate)}</td>
                                     <td className="px-6 py-4 text-text-secondary">—</td>
                                     <td className="px-6 py-4">
@@ -645,7 +668,7 @@ function NegotiationSectionCard({
                                         {methodLabel(charge.method)}
                                     </td>
                                     <td className="px-6 py-4 text-text-secondary">{charge.gateway}</td>
-                                    <td className="px-6 py-4 text-text-primary">{formatCurrency(charge.amount)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatWithBrl(charge.amount, charge.currency, charge.amountBrl)}</td>
                                     <td className="px-6 py-4 text-text-primary">{formatDate(charge.dueDate)}</td>
                                     <td className="px-6 py-4">
                                         {charge.metadata?.totalCycles ? (

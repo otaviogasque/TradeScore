@@ -31,6 +31,9 @@ export class GetPublicCheckoutUseCase {
         gateway: charge.gateway,
         status: charge.status,
         amount: charge.amount,
+        // Moeda do link (PayPal em USD/EUR/GBP) — sem ela o checkout mostrava o
+        // valor em dólar com símbolo de real.
+        currency: charge.payment.currency,
         dueDate: charge.dueDate,
         pixCopyPaste: charge.pixCopyPaste,
         pixQrCode: charge.pixQrCode,

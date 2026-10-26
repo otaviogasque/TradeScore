@@ -445,6 +445,28 @@ describe('ChargesRepository', () => {
       expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 100);
     });
 
+    it('pagamento em moeda estrangeira abate o equivalente em R$, não o valor do link', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({
+        status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 200, currency: 'USD', totalAmountBrl: 1050,
+      });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 1050);
+    });
+
+    it('pagamento estrangeiro sem equivalente gravado (anterior à coluna) mantém o comportamento antigo', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({
+        status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 200, currency: 'USD', totalAmountBrl: null,
+      });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 200);
+    });
+
     it('applyStatusFromGateway NÃO registra recuperação de novo quando o payment já estava CONFIRMED (webhook duplicado)', async () => {
       tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
       tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 100 });

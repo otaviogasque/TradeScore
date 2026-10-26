@@ -14,6 +14,7 @@ import { CreatePaypalSubscriptionChargeUseCase } from './create-paypal-subscript
 import { PaymentGatewayAdapter } from '../domain/payment-gateway.adapter';
 import { AsaasTransientError } from '../../../infra/asaas/asaas-errors';
 import { FxRatesAdapter } from '../infra/fx-rates.adapter';
+import { NegotiationApprovalService } from '../../negotiations/application/negotiation-approval.service';
 
 describe('GenerateNegotiationChargesUseCase', () => {
   let negotiationsRepository: Partial<NegotiationsRepository>;
@@ -29,6 +30,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
   let createPaypalSubscriptionChargeUseCase: Partial<CreatePaypalSubscriptionChargeUseCase>;
   let gateway: Partial<PaymentGatewayAdapter>;
   let fxRates: { getRates: jest.Mock };
+  let negotiationApprovalService: { requestInstallmentsApproval: jest.Mock };
   let useCase: GenerateNegotiationChargesUseCase;
 
   const negotiation = {
@@ -83,6 +85,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
     };
     // 1 BRL = 0,20 USD: R$ 1.000 = US$ 200.
     fxRates = { getRates: jest.fn().mockResolvedValue({ BRL: 1, USD: 0.2, EUR: 0.18, GBP: 0.15 }) };
+    negotiationApprovalService = { requestInstallmentsApproval: jest.fn().mockResolvedValue({}) };
 
     useCase = new GenerateNegotiationChargesUseCase(
       negotiationsRepository as NegotiationsRepository,
@@ -98,6 +101,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
       createPaypalSubscriptionChargeUseCase as CreatePaypalSubscriptionChargeUseCase,
       gateway as PaymentGatewayAdapter,
       fxRates as unknown as FxRatesAdapter,
+      negotiationApprovalService as unknown as NegotiationApprovalService,
     );
   });
 
@@ -154,6 +158,43 @@ describe('GenerateNegotiationChargesUseCase', () => {
       (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([{ status: 'GENERATED' }]);
       await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/já tem cobranças geradas/);
       nenhumGatewayChamado();
+    });
+
+    describe('parcelamento em 24x ou mais', () => {
+      // Entrada PIX 1x + boleto 23x = 24 parcelas no total.
+      const entradaMaisBoleto = [
+        { ...pix, totalValue: 100 },
+        { method: 'BOLETO' as const, totalValue: 400, installments: 23, firstDueDate: '2026-11-10' },
+      ];
+
+      it('sem aprovação: manda para aprovação e não gera nada', async () => {
+        comNegociacao({ plannedInstallments: 12, discountApprovalStatus: null });
+        await expect(useCase.execute('neg-1', entradaMaisBoleto)).rejects.toThrow(/24x exige aprovação/);
+        expect(negotiationApprovalService.requestInstallmentsApproval).toHaveBeenCalledWith('neg-1', 24, 'Fulano');
+        nenhumGatewayChamado();
+      });
+
+      it('aprovada para 24x: gera normalmente', async () => {
+        comNegociacao({ plannedInstallments: 24, discountApprovalStatus: 'APPROVED' });
+        (gateway.createBoletoInstallmentCharges as jest.Mock).mockResolvedValue([]);
+        (paymentsRepository.createWithCharges as jest.Mock).mockResolvedValue({ charges: [] });
+        await useCase.execute('neg-1', entradaMaisBoleto);
+        expect(negotiationApprovalService.requestInstallmentsApproval).not.toHaveBeenCalled();
+        expect(negotiationChargePlansRepository.create).toHaveBeenCalledTimes(2);
+      });
+
+      it('pendente de aprovação: continua bloqueada pela mensagem de parcelamento', async () => {
+        comNegociacao({ plannedInstallments: 24, discountApprovalStatus: 'PENDING' });
+        await expect(useCase.execute('neg-1', entradaMaisBoleto)).rejects.toThrow(/parcelamento em 24x aguardando aprovação/);
+        expect(negotiationApprovalService.requestInstallmentsApproval).not.toHaveBeenCalled();
+        nenhumGatewayChamado();
+      });
+
+      it('abaixo de 24x não pede aprovação', async () => {
+        comNegociacao({ plannedInstallments: 23, discountApprovalStatus: null });
+        await useCase.execute('neg-1', [pix]);
+        expect(negotiationApprovalService.requestInstallmentsApproval).not.toHaveBeenCalled();
+      });
     });
 
     // VULN-006: a soma pulava itens em moeda estrangeira. Um cartão PayPal em
@@ -451,8 +492,86 @@ describe('GenerateNegotiationChargesUseCase', () => {
       negotiationId: 'neg-1',
       amount: 300,
       currency: 'EUR',
+      // Sem valor em R$ na tela, o equivalente vem da cotação (€ 300 / 0,18).
+      amountBrl: 1666.67,
       dueDate: '2026-08-01',
     });
+  });
+
+  it('moeda estrangeira: plano grava a moeda e o valor em R$ informado, e o link segue na moeda', async () => {
+    await gerar([
+      { method: 'CREDIT_CARD', totalValue: 200, installments: 1, firstDueDate: '2026-08-01', gateway: 'PAYPAL', currency: 'USD', totalValueBrl: 1005 },
+    ]);
+
+    expect(negotiationChargePlansRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ totalValue: 200, currency: 'USD', totalValueBrl: 1005 }),
+    );
+    expect(createPaypalOrderChargeUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 200, currency: 'USD', amountBrl: 1005 }),
+    );
+  });
+
+  it('moeda estrangeira parcelada: a assinatura recebe o valor em R$', async () => {
+    await gerar([
+      { method: 'CREDIT_CARD', totalValue: 200, installments: 2, firstDueDate: '2026-08-01', gateway: 'PAYPAL', currency: 'USD', totalValueBrl: 1000 },
+    ]);
+
+    expect(createPaypalSubscriptionChargeUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ totalValue: 200, currency: 'USD', totalValueBrl: 1000 }),
+    );
+  });
+
+  describe('forma manual internacional (Bic Angola)', () => {
+    const emKwanza = {
+      method: 'OTHER' as const, gateway: 'MANUAL' as const, totalValue: 180000, installments: 1,
+      firstDueDate: '2026-08-01', currency: 'AOA' as const, totalValueBrl: 1000,
+    };
+    beforeEach(() => {
+      // R$ 1 = Kz 180: Kz 180.000 = R$ 1.000.
+      fxRates.getRates.mockResolvedValue({ BRL: 1, USD: 0.2, AOA: 180 });
+      (negotiationsRepository.findById as jest.Mock).mockResolvedValue({ ...negotiation, proposedAmount: 1000 });
+      (paymentsRepository.createWithCharges as jest.Mock).mockResolvedValue({ charges: [] });
+    });
+
+    it('cobrança sai em kwanza e o valor em R$ vai junto no pagamento e no plano', async () => {
+      await useCase.execute('neg-1', [emKwanza]);
+
+      expect(paymentsRepository.createWithCharges).toHaveBeenCalledWith(
+        expect.objectContaining({ totalAmount: 180000, currency: 'AOA', totalAmountBrl: 1000, gateway: 'MANUAL' }),
+      );
+      expect(negotiationChargePlansRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ totalValue: 180000, currency: 'AOA', totalValueBrl: 1000 }),
+      );
+    });
+
+    it('PayPal não aceita kwanza', async () => {
+      await expect(
+        useCase.execute('neg-1', [{ ...emKwanza, method: 'CREDIT_CARD', gateway: 'PAYPAL' }]),
+      ).rejects.toThrow(/kwanza/);
+      expect(negotiationChargePlansRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('moeda estrangeira em PIX é recusada (seria cobrada como reais)', async () => {
+      await expect(
+        useCase.execute('neg-1', [{ method: 'PIX', totalValue: 200, installments: 1, firstDueDate: '2026-08-01', currency: 'USD' }]),
+      ).rejects.toThrow(/não é aceita/);
+      expect(negotiationChargePlansRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('forma manual em reais segue como sempre: sem moeda no pagamento', async () => {
+      await gerar([{ method: 'OTHER', gateway: 'MANUAL', totalValue: 300, installments: 1, firstDueDate: '2026-08-01' }]);
+
+      const [dados] = (paymentsRepository.createWithCharges as jest.Mock).mock.calls[0];
+      expect(dados).not.toHaveProperty('currency');
+    });
+  });
+
+  it('em reais, o plano não ganha moeda nem valor em R$', async () => {
+    await gerar([{ method: 'PIX', totalValue: 300, installments: 1, firstDueDate: '2026-08-01' }]);
+
+    const [dados] = (negotiationChargePlansRepository.create as jest.Mock).mock.calls[0];
+    expect(dados).not.toHaveProperty('currency');
+    expect(dados).not.toHaveProperty('totalValueBrl');
   });
 
   it('cartão com gateway=PAYPAL e installments > 1 cria uma assinatura recorrente (N charges já vinculadas ao plano)', async () => {
@@ -485,6 +604,8 @@ describe('GenerateNegotiationChargesUseCase', () => {
       negotiationId: 'neg-1',
       totalValue: 600,
       currency: 'GBP',
+      // Equivalente em R$ pela cotação do mock (£ 600 / 0,15).
+      totalValueBrl: 4000,
       installments: 2,
       firstDueDate: '2026-08-01',
       negotiationChargePlanId: 'plan-1',

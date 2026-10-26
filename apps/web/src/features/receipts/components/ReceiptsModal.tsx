@@ -30,7 +30,8 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
     const [updatingId, setUpdatingId] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const canManage = currentUser.role === 'admin' || currentUser.role === 'gestor';
+    // Mesma regra de PATCH /receipts/:id/status (@Roles ADMIN/DEV/MANAGER) — o DEV ficava sem os botões.
+    const canManage = ['admin', 'gestor', 'dev'].includes(currentUser.role);
 
     const fetchReceipts = async () => {
         setIsLoading(true);

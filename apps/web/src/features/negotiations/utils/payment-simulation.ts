@@ -39,7 +39,10 @@ export interface PaymentSimulation {
    * "Manual" (ver ConfirmManualChargeUseCase).
    */
   cieloManual: boolean;
-  /** Só faz diferença para cartão via PayPal — ver rowGateway. */
+  /**
+   * Moeda da cobrança: cartão PayPal automático ou forma manual internacional
+   * (ver acceptsForeignCurrency). O nome ficou do tempo em que só o PayPal tinha.
+   */
   paypalCurrency: PaypalCurrency;
 }
 
@@ -49,6 +52,22 @@ export const PAYPAL_CURRENCY_OPTIONS: { value: PaypalCurrency; label: string }[]
   { value: 'EUR', label: 'EUR — Euro' },
   { value: 'GBP', label: 'GBP — Libra Esterlina' },
 ];
+
+// Formas manuais internacionais (Bic Angola, transferência/remessa, PayPal
+// manual): mesmas moedas do PayPal + kwanza. O PayPal não aceita AOA.
+export const MANUAL_CURRENCY_OPTIONS: { value: PaypalCurrency; label: string }[] = [
+  ...PAYPAL_CURRENCY_OPTIONS,
+  { value: 'AOA', label: 'AOA — Kwanza' },
+];
+
+/**
+ * Forma de pagamento manual que pode ser cobrada em outra moeda: método
+ * "transferência bancária" ou "outro" (onde ficam Bic Angola, Remessa Online,
+ * PayPal manual). PIX/boleto/cartão manuais são sempre em reais.
+ */
+export function acceptsForeignCurrency(method: ChargeMethod | undefined, isManual: boolean): boolean {
+  return isManual && (method === 'BANK_TRANSFER' || method === 'OTHER');
+}
 
 // Cor própria por gateway no badge da coluna Gateway — o gateway em si vem do
 // catálogo (PaymentMethod.gateway), escolhido ao cadastrar a forma de pagamento em
@@ -223,9 +242,12 @@ export function buildChargePlanItems(
       // moeda enviados andam JUNTOS: ou é (valor convertido + moeda), ou é
       // (valor em R$ + sem moeda) — nunca valor convertido cobrado como BRL.
       const isPaypalCard = !isManual && method === 'CREDIT_CARD' && catalogPaymentMethod!.gateway === 'PAYPAL';
+      // Cartão PayPal ou forma manual internacional (Bic Angola etc.): a cobrança
+      // sai na moeda escolhida; o valor em R$ vai junto em totalValueBrl.
+      const hasCurrency = isPaypalCard || acceptsForeignCurrency(method, isManual);
       return {
         method,
-        totalValue: isPaypalCard ? fx.toDisplay(sim.totalValue, sim.paypalCurrency) : sim.totalValue,
+        totalValue: hasCurrency ? fx.toDisplay(sim.totalValue, sim.paypalCurrency) : sim.totalValue,
         installments: sim.installments,
         firstDueDate: sim.firstInstallmentDate,
         gateway: isManual
@@ -245,7 +267,12 @@ export function buildChargePlanItems(
             ? sim.cieloManual
             : undefined,
         // Ausente/BRL preserva o comportamento atual.
-        currency: isPaypalCard ? sim.paypalCurrency : undefined,
+        currency: hasCurrency ? sim.paypalCurrency : undefined,
+        // Valor em R$ do item estrangeiro (o link sai em `currency`, com
+        // totalValue convertido): é o que abate da negociação no pagamento.
+        totalValueBrl: hasCurrency && sim.paypalCurrency && sim.paypalCurrency !== 'BRL'
+          ? Math.round(sim.totalValue * 100) / 100
+          : undefined,
       };
     })
     .filter((item): item is NegotiationChargePlanItem => item !== null);

@@ -41,6 +41,7 @@ export class FxRatesAdapter {
       // Lançar (e não devolver null) impede o cache de guardar a falha por 1h.
       throw new Error(`resposta inválida da API de cotação (status ${res.status})`);
     }
-    return { BRL: 1, USD: body.rates.USD, EUR: body.rates.EUR, GBP: body.rates.GBP };
+    // AOA: Bic Angola (forma manual cobrada em kwanza).
+    return { BRL: 1, USD: body.rates.USD, EUR: body.rates.EUR, GBP: body.rates.GBP, AOA: body.rates.AOA };
   }
 }

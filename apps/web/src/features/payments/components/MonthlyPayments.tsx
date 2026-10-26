@@ -14,6 +14,7 @@ import { MonthlyPaymentsTable, PaymentData } from './MonthlyPaymentsTable';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 import { PageShell, PageBar } from '@/components/layout/PageShell';
 import { downloadCsv } from '@/lib/utils/csv';
+import { auditService } from '@/features/audit/services/audit.service';
 
 interface MonthlyPaymentsProps {
     currentUser: User;
@@ -173,6 +174,7 @@ export function MonthlyPayments({ currentUser, onViewCustomer }: MonthlyPayments
             ['TOTAL', '', '', '', formatCurrencyBR(summary.totalValue), ''],
             ['RECEBIDO', '', '', '', formatCurrencyBR(summary.paidValue), ''],
         ], ';');
+        auditService.create({ action: 'Exportar', module: 'pagamentos', details: `Exportou os pagamentos de ${MONTH_NAMES[selectedMonth]}/${selectedYear} (${monthlyPayments.length} registro(s))` });
     };
 
     const [touchStart, setTouchStart] = useState<number | null>(null);

@@ -432,7 +432,7 @@ export function CustomerFormModal({
                         {/* Seção 1: Dados Pessoais */}
                         <div>
                             <h3 className="text-text-primary mb-4">Dados Pessoais</h3>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <FloatingLabelInput
                                     label="Nome Completo"
                                     type="text"
@@ -450,7 +450,7 @@ export function CustomerFormModal({
                                     error={formErrors.email}
                                 />
                             </div>
-                            <div className="grid grid-cols-2 gap-4 mt-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                                 <div className="flex gap-2">
                                     <div className="w-24 shrink-0">
                                         <FloatingLabelInput
@@ -499,7 +499,7 @@ export function CustomerFormModal({
                         {isCreating && (
                             <div>
                                 <h3 className="text-text-primary mb-4">Dados da Inadimplência</h3>
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     {/* Produto ocupa a linha inteira: nomes de curso/produto são
                                         longos e cortariam em meia coluna. */}
                                     <div className="col-span-2">
@@ -547,7 +547,7 @@ export function CustomerFormModal({
                         <div>
                             <h3 className="text-text-primary mb-4">Endereço</h3>
                             {/* CEP primeiro — auto-preenche os demais campos via ViaCEP */}
-                            <div className="grid grid-cols-3 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                 <div className="col-span-2">
                                     <FloatingLabelCombobox
                                         label="País"
@@ -591,7 +591,7 @@ export function CustomerFormModal({
                                     />
                                 </div>
                             </div>
-                            <div className="grid grid-cols-3 gap-4 mt-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
                                 <FloatingLabelInput
                                     label="Número"
                                     type="text"
@@ -608,7 +608,7 @@ export function CustomerFormModal({
                                     />
                                 </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-4 mt-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                                 <FloatingLabelInput
                                     label="Cidade"
                                     type="text"

@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { ChargesRepository } from '../infra/charges.repository';
 import { mapAsaasStatusToChargeStatus } from '../domain/asaas-status-mapping';
+import { gatewayEnv, gatewayEnvName } from '../../../shared/utils/gateway-env';
 
 interface AsaasWebhookEvent {
   event: string;
@@ -18,9 +19,9 @@ interface AsaasWebhookEvent {
 // "asaas-access-token" em toda chamada. Comparação em tempo constante pra não
 // vazar informação por timing.
 function isValidToken(received: string | undefined): boolean {
-  const expected = process.env.ASAAS_WEBHOOK_TOKEN_SANDBOX;
+  const expected = gatewayEnv('asaas', 'ASAAS_WEBHOOK_TOKEN');
   if (!expected) {
-    throw new Error('Asaas não configurada — defina ASAAS_WEBHOOK_TOKEN_SANDBOX.');
+    throw new Error(`Asaas não configurada — defina ${gatewayEnvName('asaas', 'ASAAS_WEBHOOK_TOKEN')}.`);
   }
   if (!received) return false;
 

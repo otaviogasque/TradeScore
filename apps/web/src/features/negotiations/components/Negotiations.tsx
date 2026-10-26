@@ -15,6 +15,7 @@ import { NegotiationFilters, AdvancedFilters } from './NegotiationFilters';
 import { NegotiationTable } from './NegotiationTable';
 import { PageShell, PageBar } from '@/components/layout/PageShell';
 import { downloadCsv } from '@/lib/utils/csv';
+import { requiresInstallmentsApproval } from '@/features/negotiations/utils/installments-approval';
 
 interface NegotiationsProps {
     currentUser: User;
@@ -147,16 +148,23 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
     const handleReviewDiscount = async (negotiation: Negotiation, decision: 'approved' | 'rejected') => {
         try {
             await negotiationsService.reviewDiscountApproval(negotiation.id, decision);
-            toast.success(decision === 'approved' ? 'Desconto aprovado.' : 'Desconto rejeitado.');
+            // Mesma aprovação serve a desconto acima do teto e a parcelamento em 24x+.
+            // O nome da ação no log fica igual para não quebrar filtros/relatórios.
+            const longInstallments = requiresInstallmentsApproval(negotiation.plannedInstallments);
+            toast.success(longInstallments
+                ? (decision === 'approved' ? 'Negociação aprovada.' : 'Negociação rejeitada.')
+                : (decision === 'approved' ? 'Desconto aprovado.' : 'Desconto rejeitado.'));
             auditService.create({
                 action: decision === 'approved' ? 'Aprovar Desconto' : 'Rejeitar Desconto',
                 module: 'negociações',
                 entityId: negotiation.id,
-                details: `Desconto da negociação #${negotiation.id.slice(0, 8)} ${decision === 'approved' ? 'aprovado' : 'rejeitado'}.`,
+                details: longInstallments
+                    ? `Negociação #${negotiation.id.slice(0, 8)} (parcelamento em ${negotiation.plannedInstallments}x) ${decision === 'approved' ? 'aprovada' : 'rejeitada'}.`
+                    : `Desconto da negociação #${negotiation.id.slice(0, 8)} ${decision === 'approved' ? 'aprovado' : 'rejeitado'}.`,
             });
             fetchNegotiations();
         } catch {
-            toast.error('Erro ao revisar aprovação de desconto. Tente novamente.');
+            toast.error('Erro ao revisar a aprovação. Tente novamente.');
         }
     };
 
@@ -212,9 +220,9 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
             filtered = filtered.filter(neg => (neg.originalAmount ?? 0) <= max);
         }
 
-        // Filtro "Aguardando Aprovação de Desconto": mostra só as que o backend
-        // marcou como PENDING (desconto acima do limite configurado — 15%). É esse
-        // flag, não um % fixo no front, que define quem precisa de aprovação.
+        // Filtro "Aguardando Aprovação": mostra só as que o backend marcou como
+        // PENDING (desconto acima do limite configurado ou parcelamento em 24x+). É
+        // esse flag, não uma regra no front, que define quem precisa de aprovação.
         if (onlyPendingDiscount) {
             filtered = filtered.filter(neg => neg.discountApprovalStatus === 'PENDING');
         }
@@ -302,8 +310,8 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
     const canCloseNegotiation = ['admin', 'dev', 'gestor'].includes(currentUser.role);
 
     return (
-        <PageShell className="p-8">
-            <PageBar className="flex items-center justify-between mb-6">
+        <PageShell>
+            <PageBar className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-black text-heading-xl mb-2">
                         {viewMode === 'discarded' ? 'Negociações Descartadas' : 'Gestão de Negociações'}
@@ -312,7 +320,7 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                         {filteredNegotiations.length} negociação(ões) encontrada(s)
                     </p>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                     {canReviewDiscount && viewMode === 'active' && (
                         // Toggle Ativado/Desativado (cores invertidas quando ativo) —
                         // filtra a lista, não navega para outra tela.
@@ -322,7 +330,7 @@ export function Negotiations({ currentUser, onViewCustomer, onViewPaymentLinks, 
                             icon={AlertCircle}
                             onClick={() => { setOnlyPendingDiscount(v => !v); setCurrentPage(1); }}
                         >
-                            Aguardando Aprovação de Desconto
+                            Aguardando Aprovação
                         </Button>
                     )}
                     {canViewDiscarded && (

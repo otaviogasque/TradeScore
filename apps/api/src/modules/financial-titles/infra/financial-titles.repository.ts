@@ -17,7 +17,8 @@ export class FinancialTitlesRepository {
       sequenceNumber: number;
       dueDate: Date;
       amount: number;
-      status?: 'PENDING' | 'OVERDUE';
+      status?: 'PENDING' | 'OVERDUE' | 'PAID';
+      paidAmount?: number;
     }[];
   }) {
     const { installments, ...titleData } = data;
@@ -128,7 +129,8 @@ export class FinancialTitlesRepository {
       sequenceNumber: number;
       dueDate: Date;
       amount: number;
-      status: 'PENDING' | 'OVERDUE';
+      status: 'PENDING' | 'OVERDUE' | 'PAID';
+      paidAmount?: number;
     }[],
   ) {
     return this.prisma.installment.createManyAndReturn({

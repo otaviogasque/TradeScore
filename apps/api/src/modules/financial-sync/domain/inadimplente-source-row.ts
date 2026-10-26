@@ -25,4 +25,10 @@ export interface InadimplenteSourceRow {
   email: string | null;
   phone: string | null;
   loadedAt: string | null;
+  /**
+   * Só vem de `parcelas_recebimento` (coluna `pago`) e só quando a importação do
+   * histórico pago está ligada (FINANCIAL_SYNC_IMPORT_PAID_HISTORY) — ver
+   * BigQueryInadimplentesAdapter.fetchUpcomingForDebtors. Ausente = não paga.
+   */
+  paid?: boolean | null;
 }

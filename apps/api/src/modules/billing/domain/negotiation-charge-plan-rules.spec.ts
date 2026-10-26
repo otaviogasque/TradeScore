@@ -62,6 +62,18 @@ describe('assertChargesMatchProposedAmount', () => {
       ).toThrow();
     });
 
+    it('valor em R$ informado pela equipe: aceito dentro da folga da cotação', () => {
+      expect(() =>
+        assertChargesMatchProposedAmount('1000.00', [{ totalValue: 200, currency: 'USD', totalValueBrl: 1015 }], taxas),
+      ).not.toThrow();
+    });
+
+    it('valor em R$ muito diferente da cotação é recusado (ele abate da negociação)', () => {
+      expect(() =>
+        assertChargesMatchProposedAmount('1000.00', [{ totalValue: 200, currency: 'USD', totalValueBrl: 10 }], taxas),
+      ).toThrow(/valor em reais/);
+    });
+
     it.each([[null], [{ BRL: 1 }], [{ USD: 0 }]])('sem cotação utilizável (%p), recusa', (r) => {
       expect(() => assertChargesMatchProposedAmount('1000.00', [{ totalValue: 200, currency: 'USD' }], r as any)).toThrow(/cotação/);
     });

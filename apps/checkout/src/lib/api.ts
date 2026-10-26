@@ -19,6 +19,8 @@ export interface PublicCharge {
   gateway: ChargeGateway;
   status: ChargeStatus;
   amount: string;
+  /** Moeda de `amount` — ausente em respostas antigas (= BRL). */
+  currency?: string;
   dueDate: string;
   pixCopyPaste: string | null;
   pixQrCode: string | null;

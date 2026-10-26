@@ -83,7 +83,7 @@ export default function ChargeCheckoutPage() {
         <p className="text-sm text-[var(--muted)]">Pagamento de</p>
         <h1 className="text-2xl font-semibold">{data.customerName}</h1>
         <p className="mt-2 text-3xl font-bold text-[var(--primary)]">
-          {formatCurrency(charge.amount)}
+          {formatCurrency(charge.amount, charge.currency ?? "BRL")}
         </p>
       </header>
 

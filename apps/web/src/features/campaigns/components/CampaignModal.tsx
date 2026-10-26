@@ -101,7 +101,7 @@ export function CampaignModal({ isOpen, editingCampaign, onClose, onSave }: Camp
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                 />
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label className="block text-caption text-text-secondary mb-1">Início</label>
                         <DatePicker value={form.startDate} onChange={(date) => setForm({ ...form, startDate: date })} />

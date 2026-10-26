@@ -88,4 +88,39 @@ describe('BigQueryInadimplentesAdapter', () => {
       }),
     );
   });
+
+  describe('fetchUpcomingForDebtors', () => {
+    const linhas = [
+      { id: 'f1', parcela: '3', data_vencimento: { value: '2026-12-01' }, valor: 100, pago: false },
+      { id: 'p1', parcela: '1', data_vencimento: { value: '2025-01-01' }, valor: 100, pago: true },
+    ];
+    const montar = () => {
+      const query = jest.fn().mockResolvedValue([linhas]);
+      const adapter = new BigQueryInadimplentesAdapter({
+        getClient: jest.fn().mockReturnValue({ query }),
+      } as unknown as BigQueryService);
+      return { query, adapter };
+    };
+
+    it('padrão: só a janela recente de pagas, e pagas viram apenas ids', async () => {
+      const { query, adapter } = montar();
+
+      const result = await adapter.fetchUpcomingForDebtors();
+
+      expect(query.mock.calls[0][0].query).toContain('INTERVAL 120 DAY');
+      expect(result.upcoming.map((r) => r.id)).toEqual(['f1']);
+      expect(result.paidExternalIds).toEqual(['p1']);
+      expect(result.paidHistory).toEqual([]);
+    });
+
+    it('com histórico pago: sem janela, e pagas também voltam como linhas com paid=true', async () => {
+      const { query, adapter } = montar();
+
+      const result = await adapter.fetchUpcomingForDebtors({ includePaidHistory: true });
+
+      expect(query.mock.calls[0][0].query).not.toContain('INTERVAL 120 DAY');
+      expect(result.paidExternalIds).toEqual(['p1']);
+      expect(result.paidHistory).toEqual([expect.objectContaining({ id: 'p1', paid: true, dueDate: '2025-01-01' })]);
+    });
+  });
 });

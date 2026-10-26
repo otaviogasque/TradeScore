@@ -37,7 +37,7 @@ export default function PaypalSubscriptionReturnPage() {
         {data ? (
           <p className="mb-4 text-sm text-[var(--muted)]">
             A partir de agora, o PayPal vai cobrar automaticamente{" "}
-            <strong>{formatCurrency(data.charge.amount)}</strong> todo mês, por{" "}
+            <strong>{formatCurrency(data.charge.amount, data.charge.currency ?? "BRL")}</strong> todo mês, por{" "}
             {data.charge.installments}x — sem precisar de nenhuma ação sua nos próximos meses.
           </p>
         ) : error ? (

@@ -5,6 +5,7 @@ import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { Eye, Link, ChevronLeft, ChevronRight, Trash2, RotateCcw, Check, X as XIcon, Ban } from 'lucide-react';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { TableFrame, TableColumn } from '@/components/layout/PageShell';
+import { requiresInstallmentsApproval } from '@/features/negotiations/utils/installments-approval';
 
 // Status (em minúsculas, como o frontend usa) que o backend aceita encerrar —
 // espelha CLOSEABLE_STATUSES de negotiation-status.ts. Negociação já concluída ou
@@ -175,7 +176,9 @@ export function NegotiationTable({
                                                 <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
                                                 {negotiation.discountApprovalStatus === 'PENDING' && (
                                                     <Badge variant="warning" className="mt-1 flex w-fit">
-                                                        Desconto pendente
+                                                        {requiresInstallmentsApproval(negotiation.plannedInstallments)
+                                                            ? `Aprovação pendente (${negotiation.plannedInstallments}x)`
+                                                            : 'Desconto pendente'}
                                                     </Badge>
                                                 )}
                                             </td>
@@ -271,7 +274,7 @@ export function NegotiationTable({
                                                         <button
                                                             onClick={() => onApproveDiscount(negotiation)}
                                                             className="p-1.5 text-black hover:bg-light-200 rounded-sm"
-                                                            title="Aprovar desconto"
+                                                            title={requiresInstallmentsApproval(negotiation.plannedInstallments) ? 'Aprovar negociação' : 'Aprovar desconto'}
                                                         >
                                                             <Check className="w-4 h-4" />
                                                         </button>
@@ -280,7 +283,7 @@ export function NegotiationTable({
                                                         <button
                                                             onClick={() => onRejectDiscount(negotiation)}
                                                             className="p-1.5 text-black hover:bg-light-200 rounded-sm"
-                                                            title="Rejeitar desconto"
+                                                            title={requiresInstallmentsApproval(negotiation.plannedInstallments) ? 'Rejeitar negociação' : 'Rejeitar desconto'}
                                                         >
                                                             <XIcon className="w-4 h-4" />
                                                         </button>

@@ -103,7 +103,7 @@ export function PaymentMethods({ currentUser }: PaymentMethodsProps) {
     // Altura travada no viewport, scroll só dentro do card — ver PageShell.
     return (
         <PageShell>
-            <PageBar className="flex items-center justify-between mb-6">
+            <PageBar className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-black text-heading-xl mb-2">Formas de Pagamento</h1>
                     <p className="text-text-secondary">Geração de links e métodos de pagamento</p>

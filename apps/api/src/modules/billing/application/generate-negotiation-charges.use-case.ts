@@ -2,7 +2,9 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { ChargeMethod, PaymentGateway, Prisma } from '@prisma/client';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
-import { assertDiscountApproved } from '../../negotiations/domain/negotiation-rules';
+import { assertDiscountApproved, needsInstallmentsApproval } from '../../negotiations/domain/negotiation-rules';
+import { NegotiationApprovalService } from '../../negotiations/application/negotiation-approval.service';
+import { InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
 import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import {
   assertChargesMatchProposedAmount,
@@ -50,7 +52,46 @@ interface NegotiationChargePlanItemInput {
   manual?: boolean;
   // Só relevante quando method=CREDIT_CARD + gateway=PAYPAL — ausente preserva o
   // comportamento atual (BRL). Ignorado por qualquer outra combinação.
-  currency?: PaypalCurrency;
+  // PayPal: BRL/USD/EUR/GBP. Forma manual internacional também aceita AOA (Bic
+  // Angola) — ver assertCurrencyAllowed.
+  currency?: PaypalCurrency | 'AOA';
+  // Equivalente em R$ de totalValue quando currency != BRL (informado na tela).
+  totalValueBrl?: number;
+}
+
+// Quem pode ser cobrado em outra moeda: cartão PayPal, e forma manual
+// internacional (transferência/outro — Bic Angola, Remessa Online, PayPal manual).
+function acceptsCurrency(item: NegotiationChargePlanItemInput): boolean {
+  const isPaypalCard = item.method === 'CREDIT_CARD' && item.gateway === 'PAYPAL';
+  const isManualInternational = item.gateway === 'MANUAL' && (item.method === 'BANK_TRANSFER' || item.method === 'OTHER');
+  return isPaypalCard || isManualInternational;
+}
+
+function isForeignItem(item: NegotiationChargePlanItemInput): boolean {
+  return acceptsCurrency(item) && !!item.currency && item.currency !== 'BRL';
+}
+
+// Recusa moeda onde ela não faz sentido, antes de qualquer cobrança: PayPal não
+// aceita kwanza, e PIX/boleto/cartão (Asaas/Cielo) são sempre em reais — sem isso
+// o valor convertido seria cobrado como se fosse em R$.
+function assertCurrencyAllowed(items: NegotiationChargePlanItemInput[]): void {
+  for (const item of items) {
+    if (!item.currency || item.currency === 'BRL') continue;
+    if (!acceptsCurrency(item)) {
+      throw new InvalidOperationException(`Moeda ${item.currency} não é aceita nesta forma de pagamento — use reais.`);
+    }
+    if (item.gateway === 'PAYPAL' && item.currency === 'AOA') {
+      throw new InvalidOperationException('O PayPal não aceita cobrança em kwanza (AOA).');
+    }
+  }
+}
+
+// Equivalente em R$: o informado na tela (já conferido contra a cotação) ou,
+// para quem não manda o campo, a conversão pela cotação do servidor.
+function brlEquivalent(item: NegotiationChargePlanItemInput, rates: Partial<Record<string, number>> | null): number | undefined {
+  if (item.totalValueBrl != null) return item.totalValueBrl;
+  const taxa = item.currency ? rates?.[item.currency] : undefined;
+  return taxa && taxa > 0 ? Math.round((item.totalValue / taxa) * 100) / 100 : undefined;
 }
 
 @Injectable()
@@ -70,6 +111,7 @@ export class GenerateNegotiationChargesUseCase {
     @Inject(PAYMENT_GATEWAY_ADAPTER)
     private readonly gateway: PaymentGatewayAdapter,
     private readonly fxRates: FxRatesAdapter,
+    private readonly negotiationApprovalService: NegotiationApprovalService,
   ) {}
 
   async execute(negotiationId: string, items: NegotiationChargePlanItemInput[]) {
@@ -84,22 +126,42 @@ export class GenerateNegotiationChargesUseCase {
     // Mesmo motivo: tudo o que recusa o pedido inteiro vem antes do primeiro
     // gateway. Ver negotiation-charge-plan-rules.ts.
     assertNegotiationAcceptsCharges(negotiation as any);
+    assertCurrencyAllowed(items);
     // Cotação só quando há item em moeda estrangeira — o caso comum (tudo em
     // reais) não paga uma chamada externa.
     const temMoedaEstrangeira = items.some((i) => i.currency && i.currency !== 'BRL');
     const rates = temMoedaEstrangeira ? await this.fxRates.getRates() : null;
     assertChargesMatchProposedAmount((negotiation as any).proposedAmount, items, rates);
     assertNoGeneratedPlan(await this.negotiationChargePlansRepository.findAllByNegotiationId(negotiationId));
+    // Por último entre as recusas: só manda para aprovação um pedido que, fora o
+    // parcelamento, seria gerado. Ver needsInstallmentsApproval.
+    const totalInstallments = items.reduce((sum, i) => sum + (i.installments ?? 1), 0);
+    if (needsInstallmentsApproval(negotiation as any, totalInstallments)) {
+      await this.negotiationApprovalService.requestInstallmentsApproval(
+        negotiationId,
+        totalInstallments,
+        (negotiation as any).customer?.name,
+      );
+      throw new InvalidOperationException(
+        `Parcelamento em ${totalInstallments}x exige aprovação da liderança de Cobrança. A negociação foi enviada para aprovação e as cobranças poderão ser geradas depois dela.`,
+      );
+    }
 
     const results = [];
 
     for (const item of items) {
+      // Item em moeda estrangeira (cartão PayPal ou forma manual internacional):
+      // grava a moeda e o equivalente em R$ — o informado na tela ou, sem ele,
+      // pela cotação já conferida acima. É o equivalente que abate da negociação.
+      const foreign = isForeignItem(item);
+      const totalValueBrl = foreign ? brlEquivalent(item, rates) : undefined;
       const plan = await this.negotiationChargePlansRepository.create({
         negotiationId,
         method: item.method,
         totalValue: item.totalValue,
         installments: item.installments,
         firstDueDate: new Date(item.firstDueDate),
+        ...(foreign && { currency: item.currency, totalValueBrl }),
       });
 
       const isCieloCard = item.method === 'CREDIT_CARD' && item.gateway === 'CIELO';
@@ -114,15 +176,15 @@ export class GenerateNegotiationChargesUseCase {
 
       try {
         if (isManual) {
-          results.push(await this.generateManualCharge(negotiation, item, plan.id));
+          results.push(await this.generateManualCharge(negotiation, { ...item, totalValueBrl }, plan.id));
         } else if (isCieloCard && item.recurring) {
           results.push(await this.generateCieloRecurringCharge(negotiation, item, plan.id));
         } else if (isCieloCard) {
           results.push(await this.generatePendingCieloCharge(negotiationId, item, plan.id));
         } else if (isPaypalCard && item.installments > 1) {
-          results.push(await this.generatePaypalSubscriptionCharge(negotiationId, item, plan.id));
+          results.push(await this.generatePaypalSubscriptionCharge(negotiationId, { ...item, totalValueBrl }, plan.id));
         } else if (isPaypalCard) {
-          results.push(await this.generatePaypalOrderCharge(negotiationId, item, plan.id));
+          results.push(await this.generatePaypalOrderCharge(negotiationId, { ...item, totalValueBrl }, plan.id));
         } else if (item.method === 'PIX' || item.installments <= 1) {
           results.push(await this.generateSingleCharge(negotiationId, item, plan.id));
         } else {
@@ -181,11 +243,16 @@ export class GenerateNegotiationChargesUseCase {
       };
     });
 
+    // Bic Angola e afins: a cobrança fica na moeda escolhida (valores acima já
+    // nela) e o equivalente em R$ vai junto — é ele que abate da negociação na
+    // confirmação manual (ver recoveryAmountBrl).
+    const foreign = isForeignItem(item);
     const { charges } = await this.paymentsRepository.createWithCharges({
       customerId: negotiation.customerId,
       negotiationId: negotiation.id,
       totalAmount: item.totalValue,
       gateway: 'MANUAL',
+      ...(foreign && { currency: item.currency, totalAmountBrl: item.totalValueBrl }),
       charges: chargesInput,
     });
 
@@ -241,7 +308,8 @@ export class GenerateNegotiationChargesUseCase {
     const charge = await this.createPaypalOrderChargeUseCase.execute({
       negotiationId,
       amount: item.totalValue,
-      currency: item.currency,
+      currency: item.currency as PaypalCurrency | undefined,
+      amountBrl: item.totalValueBrl,
       dueDate: item.firstDueDate,
     });
 
@@ -260,7 +328,8 @@ export class GenerateNegotiationChargesUseCase {
     const { charges } = await this.createPaypalSubscriptionChargeUseCase.execute({
       negotiationId,
       totalValue: item.totalValue,
-      currency: item.currency,
+      currency: item.currency as PaypalCurrency | undefined,
+      totalValueBrl: item.totalValueBrl,
       installments: item.installments,
       firstDueDate: item.firstDueDate,
       negotiationChargePlanId: planId,

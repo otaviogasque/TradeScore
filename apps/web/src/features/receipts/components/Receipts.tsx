@@ -15,7 +15,8 @@ import { PageShell, PageBar, PageScrollArea, TableFrame, TableColumn } from '@/c
 // o texto mais longo e variável.
 const RECEIPT_COLUMNS: TableColumn[] = [
     { label: 'Arquivo' },
-    { label: 'Negociação', width: '160px' },
+    // Negociação OU parcela (comprovante de parcela já paga por fora).
+    { label: 'Referência', width: '220px' },
     { label: 'Data', width: '140px' },
     { label: 'Status', width: '160px' },
     { label: 'Ações', width: '260px', className: 'text-right' },
@@ -153,8 +154,15 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                                     {receipt.fileName}
                                                 </a>
                                             </td>
-                                            <td className="px-4 py-3 text-text-secondary font-mono text-caption">
-                                                {receipt.negotiationId?.slice(0, 8)}...
+                                            <td className="px-4 py-3 text-text-secondary text-caption">
+                                                {receipt.installment ? (
+                                                    // Validar dá baixa nesta parcela (UpdateReceiptStatusUseCase).
+                                                    <span>
+                                                        Parcela {receipt.installment.sequenceNumber || '—'} · {receipt.installment.financialTitle?.customer?.name ?? 'Aluno'}
+                                                    </span>
+                                                ) : (
+                                                    <span className="font-mono">Negociação {receipt.negotiationId?.slice(0, 8)}...</span>
+                                                )}
                                             </td>
                                             <td className="px-4 py-3 text-text-secondary">
                                                 {formatDate(receipt.uploadedAt)}
@@ -165,7 +173,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                                 </Badge>
                                             </td>
                                             <td className="px-4 py-3 text-right">
-                                                {isPending && (currentUser.role === 'admin' || currentUser.role === 'gestor') && (
+                                                {isPending && ['admin', 'gestor', 'dev'].includes(currentUser.role) && (
                                                     <div className="flex gap-2 justify-end">
                                                         <Button
                                                             size="sm"

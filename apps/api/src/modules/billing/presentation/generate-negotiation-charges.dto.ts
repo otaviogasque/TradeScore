@@ -14,7 +14,9 @@ import {
 } from 'class-validator';
 import { ChargeMethod, PaymentGateway } from '@prisma/client';
 
-const SUPPORTED_PAYPAL_CURRENCIES = ['BRL', 'USD', 'EUR', 'GBP'] as const;
+// AOA só vale para forma manual (Bic Angola) — o PayPal não aceita kwanza, e o
+// use case recusa PayPal + AOA (ver assertCurrencyAllowed).
+const SUPPORTED_PAYPAL_CURRENCIES = ['BRL', 'USD', 'EUR', 'GBP', 'AOA'] as const;
 
 export class NegotiationChargePlanItemDto {
   @IsEnum(ChargeMethod)
@@ -58,11 +60,21 @@ export class NegotiationChargePlanItemDto {
   @IsBoolean()
   manual?: boolean;
 
-  // Só relevante quando method=CREDIT_CARD + gateway=PAYPAL — ausente/omitido
-  // preserva o comportamento atual (BRL). Ignorado por qualquer outra combinação.
+  // Relevante para method=CREDIT_CARD + gateway=PAYPAL e para forma manual
+  // (gateway=MANUAL) de transferência/outro — ausente/omitido preserva o
+  // comportamento atual (BRL). Ignorado por qualquer outra combinação.
   @IsOptional()
   @IsIn(SUPPORTED_PAYPAL_CURRENCIES)
   currency?: (typeof SUPPORTED_PAYPAL_CURRENCIES)[number];
+
+  // Equivalente em R$ de totalValue quando currency != BRL, informado pela equipe
+  // na negociação. O link segue em `currency`; este é o valor que abate da
+  // negociação. Conferido contra a cotação (assertChargesMatchProposedAmount).
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  totalValueBrl?: number;
 }
 
 export class GenerateNegotiationChargesDto {

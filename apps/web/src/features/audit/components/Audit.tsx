@@ -41,6 +41,9 @@ const MODULE_LABELS: Record<string, string> = {
     // Módulo novo: o AuditInterceptor passou a auditar /campaigns, que antes não
     // gerava log nenhum. Sem esta entrada o dropdown mostraria "campanhas" cru.
     'campanhas': 'Campanhas',
+    // Passaram a ser auditados quando o interceptor deixou de ignorar rotas fora do mapa.
+    'guia': 'Guia',
+    'integrações': 'Integrações',
 };
 
 // Ações que não aparecem no filtro (obsoletas ou substituídas).
@@ -54,7 +57,6 @@ const ACTION_HIDDEN = new Set<string>([]);
 
 // Labels de exibição para ações (não afeta o valor no banco, só o display)
 const ACTION_LABELS: Record<string, string> = {
-    'Criar': 'Criar Usuário',
     'Criação': 'Inserção',
 };
 
@@ -64,6 +66,7 @@ const ACTION_VARIANTS: Record<string, 'success' | 'info' | 'danger' | 'warning' 
     'Atualização': 'info',
     'Exclusão': 'danger',
     'Exportação': 'purple',
+    'Exportar': 'purple',
     'Login': 'warning',
     'Logout': 'warning',
 };

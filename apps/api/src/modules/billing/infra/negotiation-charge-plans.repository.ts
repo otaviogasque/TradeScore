@@ -8,6 +8,8 @@ interface CreateNegotiationChargePlanInput {
   totalValue: number;
   installments: number;
   firstDueDate: Date;
+  currency?: string;
+  totalValueBrl?: number;
 }
 
 @Injectable()

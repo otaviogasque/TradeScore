@@ -10,11 +10,14 @@ import { PaypalSubscriptionsAdapter } from '../infra/paypal-subscriptions.adapte
 import { PaypalCurrency } from '../infra/paypal-orders.adapter';
 import { generateCheckoutLinkToken } from '../domain/checkout-link-token';
 import { mapPaypalErrorToHttpException } from '../../../infra/paypal/paypal-errors';
+import { gatewayEnv } from '../../../shared/utils/gateway-env';
 
 interface CreatePaypalSubscriptionChargeInput {
   negotiationId: string;
   totalValue: number;
   currency?: PaypalCurrency;
+  /** Equivalente em R$ de totalValue quando currency != BRL. */
+  totalValueBrl?: number;
   installments: number;
   firstDueDate: string;
   negotiationChargePlanId: string;
@@ -84,12 +87,13 @@ export class CreatePaypalSubscriptionChargeUseCase {
       negotiationId: negotiation.id,
       totalAmount: input.totalValue,
       currency: input.currency,
+      totalAmountBrl: input.totalValueBrl,
       gateway: 'PAYPAL',
       charges: chargesInput,
     });
 
     const { token } = generateCheckoutLinkToken(charges[0].id);
-    const baseUrl = process.env.CHECKOUT_PUBLIC_URL_SANDBOX ?? 'http://localhost:3002';
+    const baseUrl = gatewayEnv('checkout', 'CHECKOUT_PUBLIC_URL') ?? 'http://localhost:3002';
 
     let result;
     try {

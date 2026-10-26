@@ -14,7 +14,14 @@ export class ListReceiptsUseCase {
   // sem ele, o id de uma negociação alheia devolvia os comprovantes dela com a
   // URL do arquivo já resolvida. Mesma regra de GetNegotiationUseCase, para as
   // duas telas concordarem sobre o que o operador enxerga.
-  async execute(negotiationId?: string, status?: string, page = 1, limit = 25, scopeToCreatedById?: string) {
+  async execute(
+    negotiationId?: string,
+    status?: string,
+    page = 1,
+    limit = 25,
+    scopeToCreatedById?: string,
+    filters: { installmentId?: string; customerId?: string } = {},
+  ) {
     if (negotiationId && scopeToCreatedById) {
       const ownerId = await this.receiptsRepository.findNegotiationOwnerId(negotiationId);
       if (!ownerId) {
@@ -24,7 +31,9 @@ export class ListReceiptsUseCase {
         throw new ForbiddenException('Acesso negado: negociação de outro operador');
       }
     }
-    const { data: receipts, total } = await this.receiptsRepository.findAll(negotiationId, status, page, limit);
+    const { data: receipts, total } = filters.installmentId || filters.customerId
+      ? await this.receiptsRepository.findAll(negotiationId, status, page, limit, filters)
+      : await this.receiptsRepository.findAll(negotiationId, status, page, limit);
     const withResolvedUrls = await Promise.all(
       receipts.map(async (receipt) => ({ ...receipt, fileUrl: await this.resolveFileUrl(receipt.fileUrl) })),
     );

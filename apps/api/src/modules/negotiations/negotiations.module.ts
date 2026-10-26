@@ -16,6 +16,7 @@ import { NegotiationsRepository } from './infra/negotiations.repository';
 import { ManualApprovalNegotiationUseCase } from './application/manual-approval-negotiation.use-case';
 import { ReviewNegotiationDiscountApprovalUseCase } from './application/review-negotiation-discount-approval.use-case';
 import { NegotiationCompletionSideEffectsService } from './application/negotiation-completion-side-effects.service';
+import { NegotiationApprovalService } from './application/negotiation-approval.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CommissionsModule } from '../commissions/commissions.module';
 import { CustomersModule } from '../customers/customers.module';
@@ -45,8 +46,9 @@ import { BigQueryWritebackModule } from '../bigquery-writeback/bigquery-writebac
     ManualApprovalNegotiationUseCase,
     ReviewNegotiationDiscountApprovalUseCase,
     NegotiationCompletionSideEffectsService,
+    NegotiationApprovalService,
     NegotiationsRepository,
   ],
-  exports: [NegotiationsRepository, NegotiationCompletionSideEffectsService],
+  exports: [NegotiationsRepository, NegotiationCompletionSideEffectsService, NegotiationApprovalService],
 })
 export class NegotiationsModule {}

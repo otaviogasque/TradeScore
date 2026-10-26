@@ -19,6 +19,23 @@ interface RefundReversalResult {
   amountRecovered: number;
 }
 
+/**
+ * Quanto o pagamento abate da negociação, em REAIS. O valor recuperado
+ * (amountRecovered) é em R$ e alimenta comissão, dashboard, relatórios e o
+ * BigQuery; em pagamento estrangeiro (PayPal em USD/EUR/GBP) totalAmount está na
+ * moeda do link — somá-lo direto contava US$ 200 como R$ 200 e a negociação nunca
+ * concluía. Sem o equivalente gravado (pagamentos anteriores a ele), mantém o
+ * comportamento antigo.
+ */
+export function recoveryAmountBrl(payment: {
+  totalAmount: Prisma.Decimal | number;
+  currency?: string | null;
+  totalAmountBrl?: Prisma.Decimal | number | null;
+}): Prisma.Decimal | number {
+  const estrangeiro = payment.currency && payment.currency !== 'BRL';
+  return estrangeiro && payment.totalAmountBrl != null ? payment.totalAmountBrl : payment.totalAmount;
+}
+
 @Injectable()
 export class ChargesRepository {
   constructor(
@@ -251,7 +268,7 @@ export class ChargesRepository {
           data: { status: 'CONFIRMED', paidAt: new Date() },
         });
         events.push('PAYMENT_CONFIRMED');
-        confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, payment.totalAmount);
+        confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, recoveryAmountBrl(payment));
       }
     } else if (TERMINAL_CHARGE_STATUSES.includes(status)) {
       const remainingActive = await tx.charge.count({
@@ -275,7 +292,7 @@ export class ChargesRepository {
         // nada pra reverter).
         if (previous.status === 'CONFIRMED') {
           const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
-          refundReversal = await this.reverseNegotiationRecoveryTx(tx, payment.negotiationId, payment.totalAmount);
+          refundReversal = await this.reverseNegotiationRecoveryTx(tx, payment.negotiationId, recoveryAmountBrl(payment));
         }
       }
       else events.push('PAYMENT_ATTEMPT_FAILED');
@@ -300,7 +317,7 @@ export class ChargesRepository {
         let confirmationResult: PaymentConfirmationResult = { justCompleted: false };
         if (payment.status !== 'CONFIRMED') {
           await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'CONFIRMED', paidAt: new Date() } });
-          confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, payment.totalAmount);
+          confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, recoveryAmountBrl(payment));
         }
 
         await tx.paymentEvent.create({
@@ -450,7 +467,7 @@ export class ChargesRepository {
               data: { status: 'CONFIRMED', paidAt: new Date() },
             });
             events.push('PAYMENT_CONFIRMED');
-            confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, payment.totalAmount);
+            confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, recoveryAmountBrl(payment));
           }
         } else if (newChargeStatus === 'FAILED') {
           const remainingActive = await tx.charge.count({
