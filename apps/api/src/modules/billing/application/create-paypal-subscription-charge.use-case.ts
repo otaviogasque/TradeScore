@@ -21,6 +21,8 @@ interface CreatePaypalSubscriptionChargeInput {
   installments: number;
   firstDueDate: string;
   negotiationChargePlanId: string;
+  // Ver CreatePixChargeUseCase.execute (itens idênticos na mesma negociação).
+  repeatIndex?: number;
 }
 
 // Cartão via PayPal parcelado (Subscriptions API) — diferente de installments do
@@ -49,7 +51,7 @@ export class CreatePaypalSubscriptionChargeUseCase {
 
     const installmentAmount = Math.round((input.totalValue / input.installments) * 100) / 100;
     const externalReference = createHash('sha256')
-      .update(`${input.negotiationId}:PAYPAL_SUBSCRIPTION:${input.totalValue}:${input.installments}:${input.firstDueDate}`)
+      .update(`${input.negotiationId}:PAYPAL_SUBSCRIPTION:${input.totalValue}:${input.installments}:${input.firstDueDate}${input.repeatIndex ? `:${input.repeatIndex}` : ''}`)
       .digest('hex');
 
     // O hash já era enviado ao PayPal como externalReference, mas nunca era

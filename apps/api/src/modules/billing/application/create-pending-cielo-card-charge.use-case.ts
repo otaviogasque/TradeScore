@@ -20,7 +20,8 @@ export class CreatePendingCieloCardChargeUseCase {
     private readonly paymentsRepository: PaymentsRepository,
   ) {}
 
-  async execute(dto: CreatePendingCieloCardChargeDto) {
+  // repeatIndex: ver CreatePixChargeUseCase.execute.
+  async execute(dto: CreatePendingCieloCardChargeDto, options: { repeatIndex?: number } = {}) {
     const negotiation = await this.negotiationsRepository.findById(dto.negotiationId);
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
@@ -31,7 +32,7 @@ export class CreatePendingCieloCardChargeUseCase {
     const installments = dto.installments ?? 1;
 
     const idempotencyKey = createHash('sha256')
-      .update(`${dto.negotiationId}:CIELO_CREDIT_CARD_PENDING:${dto.amount}:${installments}`)
+      .update(`${dto.negotiationId}:CIELO_CREDIT_CARD_PENDING:${dto.amount}:${installments}${options.repeatIndex ? `:${options.repeatIndex}` : ''}`)
       .digest('hex');
 
     const existing = await this.chargesRepository.findActiveByIdempotencyKey(idempotencyKey);

@@ -23,9 +23,12 @@ interface CustomerFinancialTitleModalProps {
     onConfirm: (payload: Omit<CreateFinancialTitlePayload, 'customerId'>) => Promise<boolean>;
 }
 
+// Conta feita inteira em UTC: montar no fuso local e ler com toISOString só dava
+// a data certa em fusos atrás de UTC (Brasil). À frente de UTC, a meia-noite
+// local é o dia anterior em UTC e o vencimento era gravado um dia antes.
 function addMonths(dateStr: string, months: number): string {
-    const date = new Date(`${dateStr}T00:00:00`);
-    date.setMonth(date.getMonth() + months);
+    const date = new Date(`${dateStr}T00:00:00Z`);
+    date.setUTCMonth(date.getUTCMonth() + months);
     return date.toISOString().slice(0, 10);
 }
 

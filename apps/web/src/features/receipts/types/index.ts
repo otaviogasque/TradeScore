@@ -22,6 +22,8 @@ export interface Receipt {
     fileUrl: string;
     fileName: string;
     mimeType: string | null;
+    /** Observação de quem enviou (opcional). */
+    notes?: string | null;
     status: ReceiptStatus;
     uploadedAt: string;
     updatedAt: string;

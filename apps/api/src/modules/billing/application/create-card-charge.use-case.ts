@@ -23,7 +23,11 @@ export class CreateCardChargeUseCase {
     private readonly gateway: PaymentGatewayAdapter,
   ) {}
 
-  async execute(dto: CreateGatewayChargeDto) {
+  // repeatIndex: posição desta cobrança entre itens IDÊNTICOS (mesma forma, valor e
+  // data) da mesma negociação — ex.: dois PIX de R$ 500 no mesmo dia. 0 (o padrão)
+  // mantém a chave de sempre; sem isso o segundo item era tratado como clique
+  // duplo e reaproveitava a cobrança do primeiro. Ver GenerateNegotiationChargesUseCase.
+  async execute(dto: CreateGatewayChargeDto, options: { repeatIndex?: number } = {}) {
     const negotiation = await this.negotiationsRepository.findById(dto.negotiationId);
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
@@ -32,7 +36,7 @@ export class CreateCardChargeUseCase {
     assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     const idempotencyKey = createHash('sha256')
-      .update(`${dto.negotiationId}:CREDIT_CARD:${dto.amount}:${dto.dueDate}`)
+      .update(`${dto.negotiationId}:CREDIT_CARD:${dto.amount}:${dto.dueDate}${options.repeatIndex ? `:${options.repeatIndex}` : ''}`)
       .digest('hex');
 
     const existing = await this.chargesRepository.findActiveByIdempotencyKey(idempotencyKey);

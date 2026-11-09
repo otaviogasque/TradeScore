@@ -102,25 +102,77 @@ describe('BigQueryInadimplentesAdapter', () => {
       return { query, adapter };
     };
 
-    it('padrão: só a janela recente de pagas, e pagas viram apenas ids', async () => {
+    // 09/11/2026: o nome vem diferente nas duas tabelas depois de renegociar.
+    it('o JOIN com as dívidas vencidas não compara o cliente', async () => {
+      const { query, adapter } = montar();
+
+      await adapter.fetchUpcomingForDebtors();
+
+      const sql: string = query.mock.calls[0][0].query;
+      expect(sql).not.toMatch(/p\.cliente\)?\s*,?\s*''\)\)\)?\s*=\s*dv\.c\b/);
+      expect(sql).not.toContain('dv.c ');
+      expect(sql).toContain('= dv.d');
+      expect(sql).toContain('= dv.cc');
+      expect(sql).toContain('= dv.u');
+      expect(sql).toContain('= dv.t');
+    });
+
+    it('padrão: só as futuras não pagas — pagas não são pedidas', async () => {
       const { query, adapter } = montar();
 
       const result = await adapter.fetchUpcomingForDebtors();
 
-      expect(query.mock.calls[0][0].query).toContain('INTERVAL 120 DAY');
+      expect(query.mock.calls[0][0].query).toContain('OR FALSE');
       expect(result.upcoming.map((r) => r.id)).toEqual(['f1']);
-      expect(result.paidExternalIds).toEqual(['p1']);
       expect(result.paidHistory).toEqual([]);
     });
 
-    it('com histórico pago: sem janela, e pagas também voltam como linhas com paid=true', async () => {
+    it('com histórico pago: pagas também voltam como linhas com paid=true', async () => {
       const { query, adapter } = montar();
 
       const result = await adapter.fetchUpcomingForDebtors({ includePaidHistory: true });
 
-      expect(query.mock.calls[0][0].query).not.toContain('INTERVAL 120 DAY');
-      expect(result.paidExternalIds).toEqual(['p1']);
+      expect(query.mock.calls[0][0].query).toContain('OR p.pago');
+      expect(result.upcoming.map((r) => r.id)).toEqual(['f1']);
       expect(result.paidHistory).toEqual([expect.objectContaining({ id: 'p1', paid: true, dueDate: '2025-01-01' })]);
+    });
+  });
+
+  describe('fetchPaidAtSource', () => {
+    const montar = (linhas: any[]) => {
+      const query = jest.fn().mockResolvedValue([linhas]);
+      const adapter = new BigQueryInadimplentesAdapter({
+        getClient: jest.fn().mockReturnValue({ query }),
+      } as unknown as BigQueryService);
+      return { query, adapter };
+    };
+
+    it('traz TODA parcela paga, sem JOIN com inadimplentes (o aluno que quitou sai de lá)', async () => {
+      const { query, adapter } = montar([]);
+
+      await adapter.fetchPaidAtSource();
+
+      const sql: string = query.mock.calls[0][0].query;
+      expect(sql).toContain('leads-ts.Financeiro.parcelas_recebimento');
+      expect(sql).toContain('WHERE pago');
+      expect(sql).not.toMatch(/JOIN|inadimplentes`/);
+    });
+
+    it('usa valor_cents quando há, senão valor; id cai para real_id; linha sem id é descartada', async () => {
+      const { adapter } = montar([
+        { id: 465313, real_id: 'x', valor: 498.11, valor_cents: 49811 },
+        { id: 'p2', real_id: null, valor: 10.5, valor_cents: null },
+        { id: null, real_id: 'r3', valor: null, valor_cents: null },
+        { id: null, real_id: null, valor: 1, valor_cents: 100 },
+      ]);
+
+      const result = await adapter.fetchPaidAtSource();
+
+      expect(result).toEqual([
+        { externalId: '465313', amount: 498.11 },
+        { externalId: 'p2', amount: 10.5 },
+        { externalId: 'r3', amount: null },
+      ]);
     });
   });
 });

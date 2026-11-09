@@ -1,4 +1,4 @@
-import { attachUpcomingInstallments } from './upcoming-installments';
+import { attachUpcomingInstallments, personNameKey, sameStudentName } from './upcoming-installments';
 import { InadimplenteSourceRow } from './inadimplente-source-row';
 import { groupInadimplenteRows } from './financial-sync.mapper';
 
@@ -61,5 +61,78 @@ describe('attachUpcomingInstallments', () => {
       [futura({ customerName: '  MARIA SOUZA ', totalInstallments: '3' })],
     );
     expect(r.attached).toHaveLength(1);
+  });
+
+  // 09/11/2026 (caso real): aluna com plano de 15x vindo de renegociação aparecia
+  // só com as 2 vencidas. Em `inadimplentes` o cliente vem com o nome puro; em
+  // `parcelas_recebimento`, anotado. A descrição carrega a anotação nas duas.
+  describe('nome gravado diferente nas duas tabelas', () => {
+    const vencida = row({ customerName: 'Maria Souza', description: 'Maria Souza - renegociação', totalInstallments: '15' });
+
+    it('cliente anotado só no cronograma: a futura encaixa, no mesmo título, com o nome da dívida', () => {
+      const f = futura({ customerName: 'Maria Souza - renegociação', description: 'Maria Souza - renegociação', totalInstallments: '15' });
+      const r = attachUpcomingInstallments([vencida], [f]);
+
+      expect(r).toMatchObject({ unmatched: 0, ambiguous: 0 });
+      expect(r.attached).toHaveLength(1);
+      expect(r.attached[0].customerName).toBe('Maria Souza');
+
+      const { groups } = groupInadimplenteRows([vencida, ...r.attached]);
+      expect(groups).toHaveLength(1);
+      expect(groups[0].customerIdentity.name).toBe('Maria Souza');
+    });
+
+    it.each([
+      ['complemento entre parênteses só na vencida', 'Maria Souza (ex-aluna)', 'Maria Souza'],
+      ['uma letra de diferença em nome completo', 'Maria Aparecida Sousa', 'Maria Aparecida Souza'],
+    ])('%s: encaixa pela descrição', (_caso, nomeVencida, nomeFutura) => {
+      const r = attachUpcomingInstallments(
+        [row({ customerName: nomeVencida, description: 'Maria Souza' })],
+        [futura({ customerName: nomeFutura, description: 'Maria Souza' })],
+      );
+      expect(r.attached).toHaveLength(1);
+    });
+
+    it('mesma descrição genérica, mas outra pessoa: fica de fora (aluno em dia não cai na dívida de outro)', () => {
+      const generica = row({ customerName: 'Maria Souza', description: 'Curso X' });
+      const r = attachUpcomingInstallments([generica], [futura({ customerName: 'João Pereira', description: 'Curso X' })]);
+      expect(r).toMatchObject({ attached: [], nameMismatch: 1 });
+    });
+
+    it('descrição diferente continua de fora (outra dívida)', () => {
+      const r = attachUpcomingInstallments([vencida], [futura({ description: 'Maria Souza', totalInstallments: '15' })]);
+      expect(r).toMatchObject({ attached: [], unmatched: 1 });
+    });
+
+    it('total de parcelas diferente continua de fora (a renegociação NOVA não entra na dívida antiga)', () => {
+      const r = attachUpcomingInstallments([vencida], [futura({ description: 'Maria Souza - renegociação', totalInstallments: '23' })]);
+      expect(r).toMatchObject({ attached: [], unmatched: 1 });
+    });
+  });
+});
+
+describe('sameStudentName / personNameKey', () => {
+  it.each([
+    ['ROSA MARIA LIMA', 'Rosa Maria Lima - renegociação'],
+    ['Rosa Maria Lima', 'Rosa Maria Lima -renegociação'],
+    ['Rosa Maria Lima', 'Rosa Maria Lima - upgrade - renegociação'],
+    ['Rosa Maria Lima (ex-aluna 2022)', 'Rosa Maria Lima'],
+    ['José Antônio Melo', 'Jose Antonio Melo'],
+    ['Rosa Maria Lima', 'Rosa Mariaa Lima'],
+  ])('mesma pessoa: "%s" ~ "%s"', (a, b) => {
+    expect(sameStudentName(a, b)).toBe(true);
+  });
+
+  it.each([
+    ['Rosa Maria Lima', 'João Pereira'],
+    ['Ana Lima', 'Ana Lira'], // nome curto: não tolera diferença
+    ['Rosa Maria Lima', ''],
+    [null, 'Rosa Maria Lima'],
+  ])('pessoas diferentes ou sem nome: "%s" x "%s"', (a, b) => {
+    expect(sameStudentName(a, b)).toBe(false);
+  });
+
+  it('hífen sem espaço faz parte do nome (Maria-Clara)', () => {
+    expect(personNameKey('Maria-Clara Souza - renegociação')).toBe('maria-clara souza');
   });
 });

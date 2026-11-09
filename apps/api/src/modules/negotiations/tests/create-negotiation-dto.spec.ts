@@ -139,4 +139,28 @@ describe('CreateNegotiationDto — validação de campos', () => {
     const errors = await errorsFor({ plannedInstallments: 1 });
     expect(hasError(errors, 'plannedInstallments')).toBe(false);
   });
+
+  // ── Observação ao registrar (09/11/2026) ─────────────────────────────────
+
+  it('observação é opcional', async () => {
+    expect(hasError(await errorsFor({}), 'notes')).toBe(false);
+  });
+
+  it('aceita observação de até 1000 caracteres, tirando os espaços das pontas', async () => {
+    const dto = toDto({ notes: `  ${'a'.repeat(1000)}  ` });
+    expect(hasError(await validate(dto), 'notes')).toBe(false);
+    expect(dto.notes).toBe('a'.repeat(1000));
+  });
+
+  it('rejeita observação acima de 1000 caracteres, com mensagem em português', async () => {
+    const errors = await errorsFor({ notes: 'a'.repeat(1001) });
+    expect(hasError(errors, 'notes')).toBe(true);
+    expect(JSON.stringify(errors)).toContain('no máximo 1000 caracteres');
+  });
+
+  it('observação só com espaços vira "sem observação"', async () => {
+    const dto = toDto({ notes: '   \n  ' });
+    expect(dto.notes).toBeUndefined();
+    expect(hasError(await validate(dto), 'notes')).toBe(false);
+  });
 });

@@ -5,23 +5,28 @@ import { Upload, X, FileText, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { toast } from 'sonner';
 import { receiptFileProblem, RECEIPT_ACCEPT } from '@/features/receipts/utils/receipt-file';
+import { FloatingLabelTextarea } from '@/components/ui/FloatingLabelInput';
+import { OBSERVACAO_MAX } from '@/lib/utils/observacao';
 
 interface CustomerReceiptUploadModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onConfirm: (file: File, fileData: string) => Promise<void>;
+    /** notes: observação opcional de quem envia (abatimento, pagamento parcial...). */
+    onConfirm: (file: File, fileData: string, notes?: string) => Promise<void>;
 }
 
 export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: CustomerReceiptUploadModalProps) {
     const [uploadedFile, setUploadedFile] = useState<File | null>(null);
     const [filePreview, setFilePreview] = useState<string>('');
     const [showConfirmStep, setShowConfirmStep] = useState(false);
+    const [observacao, setObservacao] = useState('');
 
     useEffect(() => {
         if (!isOpen) {
             setUploadedFile(null);
             setFilePreview('');
             setShowConfirmStep(false);
+            setObservacao('');
         }
     }, [isOpen]);
 
@@ -71,7 +76,7 @@ export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: Custo
         if (!uploadedFile) return;
         const reader = new FileReader();
         reader.onloadend = async () => {
-            await onConfirm(uploadedFile, reader.result as string);
+            await onConfirm(uploadedFile, reader.result as string, observacao.trim() || undefined);
         };
         reader.readAsDataURL(uploadedFile);
     };
@@ -107,6 +112,13 @@ export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: Custo
                                         <img src={filePreview} alt="Preview do comprovante" className="w-full h-auto max-h-80 object-contain" />
                                     </div>
                                 )}
+                            </div>
+                        )}
+
+                        {observacao.trim() && (
+                            <div className="mb-6">
+                                <h3 className="text-text-primary mb-2">Observação</h3>
+                                <p className="bg-light-200 rounded-sm p-4 text-body-md text-text-primary whitespace-pre-wrap break-words">{observacao.trim()}</p>
                             </div>
                         )}
 
@@ -181,6 +193,19 @@ export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: Custo
                             )}
                         </div>
                     )}
+
+                    <div className="mb-2">
+                        <p className="text-text-secondary text-body-md mb-3">
+                            Observação (opcional): casos específicos como abatimento ou pagamento parcial. Quem validar o comprovante vai ver.
+                        </p>
+                        <FloatingLabelTextarea
+                            label="Observação"
+                            value={observacao}
+                            onChange={(e) => setObservacao(e.target.value)}
+                            maxLength={OBSERVACAO_MAX}
+                            rows={3}
+                        />
+                    </div>
 
                     <div className="flex gap-3 justify-end pt-4 border-t">
                         <Button variant="outline" icon={X} onClick={onClose}>Cancelar</Button>

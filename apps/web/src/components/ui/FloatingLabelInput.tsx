@@ -258,6 +258,8 @@ interface FloatingLabelTextareaProps {
     placeholder?: string;
     rows?: number;
     className?: string;
+    /** Limite de caracteres; mostra um contador abaixo do campo. */
+    maxLength?: number;
 }
 
 export const FloatingLabelTextarea: React.FC<FloatingLabelTextareaProps> = ({
@@ -269,6 +271,7 @@ export const FloatingLabelTextarea: React.FC<FloatingLabelTextareaProps> = ({
     placeholder = '',
     rows = 3,
     className = '',
+    maxLength,
 }) => {
     const [isFocused, setIsFocused] = useState(false);
     const hasValue = value !== '';
@@ -284,6 +287,7 @@ export const FloatingLabelTextarea: React.FC<FloatingLabelTextareaProps> = ({
                 disabled={disabled}
                 required={required}
                 rows={rows}
+                maxLength={maxLength}
                 placeholder={isLabelFloating ? placeholder : ''}
                 className={`
           w-full px-4 py-3 border-2 rounded-sm
@@ -307,6 +311,11 @@ export const FloatingLabelTextarea: React.FC<FloatingLabelTextareaProps> = ({
                 {label}
                 {required && <span className="text-status-red ml-0.5">*</span>}
             </label>
+            {maxLength !== undefined && (
+                <p className="text-caption text-text-secondary text-right mt-1" aria-live="polite">
+                    {value.length}/{maxLength}
+                </p>
+            )}
         </div>
     );
 };

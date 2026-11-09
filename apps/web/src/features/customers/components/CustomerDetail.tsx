@@ -118,9 +118,9 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
         setShowReceiptModal(true);
     };
 
-    const handleConfirmReceipt = async (file: File, fileData: string) => {
+    const handleConfirmReceipt = async (file: File, fileData: string, notes?: string) => {
         if (!negotiationIdForReceipt) return;
-        await confirmUploadReceipt(negotiationIdForReceipt, file, fileData);
+        await confirmUploadReceipt(negotiationIdForReceipt, file, fileData, notes);
         setShowReceiptModal(false);
         setNegotiationIdForReceipt('');
     };

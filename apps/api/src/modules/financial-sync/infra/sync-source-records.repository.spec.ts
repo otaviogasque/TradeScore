@@ -74,6 +74,122 @@ describe('SyncSourceRecordsRepository', () => {
     });
   });
 
+  describe('markPaidAtSource', () => {
+    // Banco de mentira: ledger (externalId -> parcela aberta) e o UPDATE cru, que
+    // devolve as linhas de fato baixadas.
+    function montar(abertas: Array<{ externalId: string; id: string; amount: number; financialTitleId?: string }>) {
+      const queryRaw = jest.fn(async (strings: TemplateStringsArray, ...values: any[]) => {
+        const ids: string[] = values.find((v) => Array.isArray(v));
+        return ids.map((id) => ({ financialTitleId: abertas.find((a) => a.id === id)?.financialTitleId ?? 'title-1' }));
+      });
+      const tx = {
+        $queryRaw: queryRaw,
+        financialTitle: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() },
+        installment: { findMany: jest.fn().mockResolvedValue([]) },
+      };
+      const db = {
+        syncSourceRecord: {
+          findMany: jest.fn(async ({ where }: any) =>
+            abertas
+              .filter((a) => where.externalId.in.includes(a.externalId))
+              .map((a) => ({
+                externalId: a.externalId,
+                installment: { id: a.id, amount: a.amount, financialTitleId: a.financialTitleId ?? 'title-1' },
+              })),
+          ),
+        },
+        $transaction: jest.fn(async (fn: any) => fn(tx)),
+      };
+      return { repo: new SyncSourceRecordsRepository(db as unknown as PrismaService), db, queryRaw };
+    }
+    const idsBaixados = (queryRaw: jest.Mock) => queryRaw.mock.calls.flatMap((c) => c.slice(1).find((v: any) => Array.isArray(v)));
+
+    it('caso real (09/11/2026): baixa a parcela paga com o mesmo valor e NÃO a linha reaproveitada como entrada do acordo', async () => {
+      const { repo, queryRaw } = montar([
+        { externalId: '465313', id: 'parcela-2', amount: 498.11 }, // paga em 30/09, mesmo valor
+        { externalId: '465314', id: 'parcela-3', amount: 498.11 }, // virou "renegociação" de R$ 298,80
+      ]);
+
+      const result = await repo.markPaidAtSource('bigquery_inadimplentes', [
+        { externalId: '465313', amount: 498.11 },
+        { externalId: '465314', amount: 298.8 },
+      ]);
+
+      expect(result).toEqual({ paid: 1, amountMismatch: 1 });
+      expect(idsBaixados(queryRaw)).toEqual(['parcela-2']);
+    });
+
+    it('só procura parcelas abertas (PENDING/OVERDUE) criadas pela carga', async () => {
+      const { repo, db } = montar([]);
+
+      await repo.markPaidAtSource('bigquery_inadimplentes', [{ externalId: 'x', amount: 1 }]);
+
+      expect(db.syncSourceRecord.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            action: 'CREATED',
+            installment: { status: { in: ['PENDING', 'OVERDUE'] }, deletedAt: null },
+          }),
+        }),
+      );
+    });
+
+    it('o UPDATE refiltra o status (negociação criada no meio do caminho vence) e qualifica o schema', async () => {
+      const { repo, queryRaw } = montar([{ externalId: 'a', id: 'i-a', amount: 10 }]);
+
+      await repo.markPaidAtSource('bigquery_inadimplentes', [{ externalId: 'a', amount: 10 }]);
+
+      const sql = (queryRaw.mock.calls[0][0] as TemplateStringsArray).join('?');
+      expect(sql).toContain("status IN ('PENDING', 'OVERDUE')");
+      expect(sql).toContain('"deletedAt" IS NULL');
+      expect(sql).toContain('"paidAmount" = amount');
+      // tabela('installments') entra como valor Prisma.raw, não como texto solto.
+      expect(sql).not.toMatch(/UPDATE\s+installments/);
+    });
+
+    it('valor ausente na origem nunca baixa; diferença de centavo também não', async () => {
+      const { repo, queryRaw } = montar([
+        { externalId: 'sem-valor', id: 'i1', amount: 100 },
+        { externalId: 'centavo', id: 'i2', amount: 100 },
+        { externalId: 'float', id: 'i3', amount: 0.3 },
+      ]);
+
+      const result = await repo.markPaidAtSource('bigquery_inadimplentes', [
+        { externalId: 'sem-valor', amount: null },
+        { externalId: 'centavo', amount: 100.01 },
+        { externalId: 'float', amount: 0.1 + 0.2 }, // 0.30000000000000004 — bate ao centavo
+      ]);
+
+      expect(result).toEqual({ paid: 1, amountMismatch: 2 });
+      expect(idsBaixados(queryRaw)).toEqual(['i3']);
+    });
+
+    it('respeita o teto por carga e quebra a baixa em transações de até 100 parcelas', async () => {
+      const abertas = Array.from({ length: 250 }, (_, i) => ({ externalId: `e${i}`, id: `i${i}`, amount: 5 }));
+      const { repo, db, queryRaw } = montar(abertas);
+      const pagas = abertas.map((a) => ({ externalId: a.externalId, amount: 5 }));
+
+      const comTeto = await repo.markPaidAtSource('bigquery_inadimplentes', pagas, { limit: 120 });
+      expect(comTeto.paid).toBe(120);
+      expect(db.$transaction).toHaveBeenCalledTimes(2); // 100 + 20
+
+      queryRaw.mockClear();
+      db.$transaction.mockClear();
+      const semTeto = await repo.markPaidAtSource('bigquery_inadimplentes', pagas);
+      expect(semTeto.paid).toBe(250);
+      expect(db.$transaction).toHaveBeenCalledTimes(3);
+    });
+
+    it('nada a baixar: não abre transação', async () => {
+      const { repo, db } = montar([]);
+
+      const result = await repo.markPaidAtSource('bigquery_inadimplentes', []);
+
+      expect(result).toEqual({ paid: 0, amountMismatch: 0 });
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findByRun', () => {
     it('busca registros ERROR por padrão, paginados', async () => {
       prisma.syncSourceRecord.findMany.mockResolvedValue([{ id: 'rec-1', action: 'ERROR' }]);

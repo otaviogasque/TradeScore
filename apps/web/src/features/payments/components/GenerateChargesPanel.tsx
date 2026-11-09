@@ -69,10 +69,11 @@ export function GenerateChargesPanel({
             .catch(() => toast.error('Erro ao carregar as formas de pagamento. Tente novamente.'));
     }, []);
 
-    const availablePaymentMethods = useMemo(() => {
-        const usadas = new Set(simulations.map((s) => s.paymentMethodId));
-        return allPaymentMethods.filter((pm) => !usadas.has(pm.id));
-    }, [allPaymentMethods, simulations]);
+    // A mesma forma pode entrar mais de uma vez (dois PIX separados, ou em dias
+    // diferentes) — igual à Criar Negociação. Cada linha é identificada pelo
+    // sim.id e vira um item de cobrança próprio; a API numera as repetições
+    // idênticas (GenerateNegotiationChargesUseCase.withRepeatIndex).
+    const availablePaymentMethods = allPaymentMethods;
 
     // Em R$ sempre: `totalValue` de cada forma é a âncora em reais, mesmo quando a
     // cobrança sai em moeda estrangeira (ver createFx).

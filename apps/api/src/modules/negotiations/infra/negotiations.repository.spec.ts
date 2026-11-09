@@ -6,6 +6,7 @@ describe('NegotiationsRepository', () => {
   let tx: {
     negotiation: { findUniqueOrThrow: jest.Mock; update: jest.Mock; create: jest.Mock };
     negotiationInstallment: { createMany: jest.Mock; findMany: jest.Mock };
+    negotiationNote: { create: jest.Mock };
     installment: { updateMany: jest.Mock; findMany: jest.Mock; update: jest.Mock };
     financialTitle: { updateMany: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
     $queryRaw: jest.Mock;
@@ -17,6 +18,7 @@ describe('NegotiationsRepository', () => {
     tx = {
       negotiation: { findUniqueOrThrow: jest.fn(), update: jest.fn(), create: jest.fn() },
       negotiationInstallment: { createMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+      negotiationNote: { create: jest.fn() },
       installment: { updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
       financialTitle: { updateMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
       // Por padrão finge que as parcelas travadas ainda estão abertas — os
@@ -245,6 +247,47 @@ describe('NegotiationsRepository', () => {
         data: { status: 'IN_NEGOTIATION' },
       });
       expect(result).toEqual({ id: 'neg-1', originalAmount: 1500 });
+      // Sem observação: nenhuma anotação criada.
+      expect(tx.negotiationNote.create).not.toHaveBeenCalled();
+    });
+
+    // 09/11/2026: observação ao registrar (abatimento, combinado...) vira a
+    // primeira anotação do histórico, com autor — na MESMA transação.
+    it('com observação: cria a primeira anotação, do autor da negociação, dentro da transação', async () => {
+      tx.negotiation.create.mockResolvedValue({ id: 'neg-1', originalAmount: 1500 });
+
+      await repository.createWithInstallments(
+        { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200, notes: '  Abatimento de R$ 200 combinado com o líder  ' },
+        [{ id: 'inst-1', amount: 1000, financialTitleId: 'title-1' }, { id: 'inst-2', amount: 500, financialTitleId: 'title-1' }],
+      );
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.negotiationNote.create).toHaveBeenCalledWith({
+        data: { negotiationId: 'neg-1', userId: 'usr-1', content: 'Abatimento de R$ 200 combinado com o líder' },
+      });
+    });
+
+    it('observação só com espaços não cria anotação', async () => {
+      tx.negotiation.create.mockResolvedValue({ id: 'neg-1', originalAmount: 1500 });
+
+      await repository.createWithInstallments(
+        { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200, notes: '   ' },
+        [{ id: 'inst-1', amount: 1000, financialTitleId: 'title-1' }, { id: 'inst-2', amount: 500, financialTitleId: 'title-1' }],
+      );
+
+      expect(tx.negotiationNote.create).not.toHaveBeenCalled();
+    });
+
+    it('conflito nas parcelas: nem a negociação nem a anotação são criadas', async () => {
+      tx.$queryRaw.mockResolvedValue([{ id: 'inst-1', status: 'RENEGOTIATED' }, { id: 'inst-2', status: 'PENDING' }]);
+
+      await expect(
+        repository.createWithInstallments(
+          { customerId: 'cst-1', createdById: 'usr-1', proposedAmount: 1200, notes: 'Abatimento' },
+          [{ id: 'inst-1', amount: 1000, financialTitleId: 'title-1' }, { id: 'inst-2', amount: 500, financialTitleId: 'title-1' }],
+        ),
+      ).rejects.toThrow(ResourceConflictException);
+      expect(tx.negotiationNote.create).not.toHaveBeenCalled();
     });
 
     it('lança ResourceConflictException e não cria nada quando alguma parcela travada não está mais aberta', async () => {

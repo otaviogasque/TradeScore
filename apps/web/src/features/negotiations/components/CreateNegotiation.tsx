@@ -11,7 +11,7 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { financialTitlesService } from '@/features/customers/services/financial-titles.service';
 import { FinancialTitle, Installment } from '@/features/customers/types/customer.types';
 import { validateNegotiationSimulation, NegotiationFormErrors } from '@/features/negotiations/schemas/negotiation-schema';
-import { formatCurrency, formatDate } from '@/lib/utils/formatters';
+import { formatCurrency, formatDate, formatDateOnly, isDueTodayOrLater } from '@/lib/utils/formatters';
 import { ArrowLeft, Plus, X, Save, Link as LinkIcon, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -34,7 +34,8 @@ import { NegotiationNotes } from './NegotiationNotes';
 import { settingsService } from '@/features/settings/services/settings.service';
 import { campaignsService } from '@/features/campaigns/services/campaigns.service';
 import { Campaign } from '@/features/campaigns/types/campaign.types';
-import { FloatingLabelSelect } from '@/components/ui/FloatingLabelInput';
+import { FloatingLabelSelect, FloatingLabelTextarea } from '@/components/ui/FloatingLabelInput';
+import { OBSERVACAO_MAX } from '@/lib/utils/observacao';
 import { needsInstallmentsApproval, requiresInstallmentsApproval } from '@/features/negotiations/utils/installments-approval';
 
 interface CreateNegotiationProps {
@@ -81,6 +82,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   // automática, tanto aqui na UI (aviso abaixo) quanto no backend de fato.
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
+  // Observação livre do registro (abatimento, combinado específico...). Ao salvar,
+  // o servidor grava como a primeira anotação do histórico — que aparece logo
+  // abaixo, em "Anotações", depois que o rascunho existe.
+  const [observacao, setObservacao] = useState('');
 
   useEffect(() => {
     paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
@@ -143,10 +148,11 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     );
   };
 
-  const availablePaymentMethods = useMemo(() => {
-    const selectedIds = paymentSimulations.map(ps => ps.paymentMethodId);
-    return allPaymentMethods.filter((pm: PaymentMethod) => !selectedIds.includes(pm.id));
-  }, [allPaymentMethods, paymentSimulations]);
+  // A mesma forma de pagamento pode entrar mais de uma vez: o aluno às vezes paga
+  // em dois PIX separados, ou em dias diferentes. Cada linha é uma simulação
+  // própria (chave sim.id) e vira um item de cobrança separado no envio, então
+  // não há o que deduplicar — antes a forma já usada sumia da lista.
+  const availablePaymentMethods = allPaymentMethods;
 
   const totalNegociado = useMemo(() => {
     return paymentSimulations.reduce((sum, sim) => sum + sim.totalValue, 0);
@@ -254,6 +260,7 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         // Sem `status`: toda negociação nasce pendente no servidor (VULN-007).
         plannedInstallments: totalPlannedInstallments,
         campaignId: selectedCampaignId || undefined,
+        notes: observacao.trim() || undefined,
       });
 
       auditService.create({
@@ -446,15 +453,15 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       />
                     </td>
                     <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber}</td>
-                    <td className="px-4 py-3 text-text-primary">{formatDate(installment.dueDate)}</td>
+                    <td className="px-4 py-3 text-text-primary">{formatDateOnly(installment.dueDate)}</td>
                     <td className="px-4 py-3">
                       {installment.plataforma ? (
                         <Badge variant="purple">Cobrada pela {installment.plataforma}</Badge>
                       ) : (
                         // "A vencer": parcela futura do cronograma (sync de 05/10/2026). Pode
                         // entrar no acordo — ex.: quitação do contrato inteiro.
-                        <Badge variant={installment.status === 'OVERDUE' ? 'danger' : new Date(installment.dueDate) >= new Date(new Date().toDateString()) ? 'info' : 'warning'}>
-                          {installment.status === 'OVERDUE' ? 'Vencida' : new Date(installment.dueDate) >= new Date(new Date().toDateString()) ? 'A vencer' : 'Pendente'}
+                        <Badge variant={installment.status === 'OVERDUE' ? 'danger' : isDueTodayOrLater(installment.dueDate) ? 'info' : 'warning'}>
+                          {installment.status === 'OVERDUE' ? 'Vencida' : isDueTodayOrLater(installment.dueDate) ? 'A vencer' : 'Pendente'}
                         </Badge>
                       )}
                     </td>
@@ -556,6 +563,24 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           </div>
         )}
       </div>
+
+      {/* Depois de salvo, a observação já está em "Anotações" (abaixo) — o campo
+          some para não parecer que ainda dá para editar o que foi registrado. */}
+      {!savedNegotiationId && (
+        <div className="bg-white rounded-sm border-2 border-light-400 p-6 mb-6">
+          <h2 className="text-text-primary mb-1">Observação (opcional)</h2>
+          <p className="text-body-md text-text-secondary mb-4">
+            Registre aqui casos específicos, como abatimentos ou combinados com o aluno. Fica no histórico de anotações da negociação, com seu nome e a data.
+          </p>
+          <FloatingLabelTextarea
+            label="Observação"
+            value={observacao}
+            onChange={(e) => setObservacao(e.target.value)}
+            maxLength={OBSERVACAO_MAX}
+            rows={3}
+          />
+        </div>
+      )}
 
       <div className="bg-white rounded-sm border-2 border-light-400 p-6">
         <div className="flex justify-between items-center">

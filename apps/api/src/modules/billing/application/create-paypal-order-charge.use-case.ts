@@ -29,7 +29,8 @@ export class CreatePaypalOrderChargeUseCase {
     private readonly paypalOrders: PaypalOrdersAdapter,
   ) {}
 
-  async execute(dto: CreateGatewayChargeDto) {
+  // repeatIndex: ver CreatePixChargeUseCase.execute.
+  async execute(dto: CreateGatewayChargeDto, options: { repeatIndex?: number } = {}) {
     const negotiation = await this.negotiationsRepository.findById(dto.negotiationId);
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
@@ -38,7 +39,7 @@ export class CreatePaypalOrderChargeUseCase {
     assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     const idempotencyKey = createHash('sha256')
-      .update(`${dto.negotiationId}:PAYPAL_ORDER:${dto.amount}:${dto.dueDate}`)
+      .update(`${dto.negotiationId}:PAYPAL_ORDER:${dto.amount}:${dto.dueDate}${options.repeatIndex ? `:${options.repeatIndex}` : ''}`)
       .digest('hex');
 
     const existing = await this.chargesRepository.findActiveByIdempotencyKey(idempotencyKey);

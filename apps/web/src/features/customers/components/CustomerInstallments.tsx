@@ -5,10 +5,11 @@ import { ChevronDown, ChevronUp, Upload, Check, X as XIcon, FileText } from 'luc
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Installment } from '@/features/customers/types/customer.types';
-import { formatCurrency, formatDate } from '@/lib/utils/formatters';
+import { formatCurrency, formatDate, formatDateOnly, isDueTodayOrLater } from '@/lib/utils/formatters';
 import { InstallmentStats } from '@/features/customers/hooks/useCustomerDetail';
 import { InstallmentReceipt } from '@/features/customers/hooks/useInstallmentReceipts';
 import { CustomerReceiptUploadModal } from '@/features/customers/components/CustomerReceiptUploadModal';
+import { ReceiptNote } from '@/features/receipts/components/ReceiptNote';
 
 /**
  * Comprovante de parcela já paga por fora (ver useInstallmentReceipts). Opcional:
@@ -16,7 +17,7 @@ import { CustomerReceiptUploadModal } from '@/features/customers/components/Cust
  */
 export interface InstallmentReceiptActions {
     latestByInstallment: Record<string, InstallmentReceipt>;
-    upload: (installmentId: string, label: string, file: File, fileData: string) => Promise<void>;
+    upload: (installmentId: string, label: string, file: File, fileData: string, notes?: string) => Promise<void>;
     review: (receipt: InstallmentReceipt, decision: 'validado' | 'rejeitado') => Promise<void>;
     canUpload: boolean;
     /** ADMIN/DEV/MANAGER — mesma regra de PATCH /receipts/:id/status. */
@@ -40,7 +41,7 @@ const RECEIPT_BADGE: Record<string, { variant: BadgeVariant; label: string }> = 
 // atrasou. PENDING com vencimento passado (dívida manual sem atualizar) segue
 // "Pendente".
 function getStatusBadge(status: string, dueDate?: string | null) {
-    if (status === 'PENDING' && dueDate && new Date(dueDate) >= startOfToday()) {
+    if (status === 'PENDING' && isDueTodayOrLater(dueDate)) {
         return <Badge variant="info">A vencer</Badge>;
     }
     const variants: Record<string, BadgeVariant> = {
@@ -54,12 +55,6 @@ function getStatusBadge(status: string, dueDate?: string | null) {
         PENDING: 'Pendente', PAID: 'Pago', OVERDUE: 'Atrasado', RENEGOTIATED: 'Renegociado', CANCELLED: 'Cancelado',
     };
     return <Badge variant={variants[status] ?? 'default'}>{labels[status] || status}</Badge>;
-}
-
-function startOfToday(): Date {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
 }
 
 // Filtro do histórico. "Todas" é o comportamento de sempre; "Pagas" reúne as
@@ -144,6 +139,7 @@ export function CustomerInstallments({ installments, installmentStats, receiptAc
                     </Button>
                 )}
                 {!receipt && !isOpen && <span className="text-text-secondary">—</span>}
+                <ReceiptNote notes={receipt?.notes} className="basis-full max-w-xs" />
             </div>
         );
     };
@@ -198,7 +194,7 @@ export function CustomerInstallments({ installments, installmentStats, receiptAc
                                 {visiveis.map(installment => (
                                     <tr key={installment.id} className="hover:bg-light-200">
                                         <td className="px-4 py-3">{getStatusBadge(installment.status, installment.dueDate)}</td>
-                                        <td className="px-4 py-3 text-text-primary">{installment.dueDate ? formatDate(installment.dueDate) : '-'}</td>
+                                        <td className="px-4 py-3 text-text-primary">{formatDateOnly(installment.dueDate)}</td>
                                         <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber || '—'}</td>
                                         <td className="px-4 py-3 text-text-primary">{formatCurrency(installment.amount)}</td>
                                         <td className="px-4 py-3 text-text-primary">
@@ -245,9 +241,9 @@ export function CustomerInstallments({ installments, installmentStats, receiptAc
                 <CustomerReceiptUploadModal
                     isOpen={!!uploadTarget}
                     onClose={() => setUploadTarget(null)}
-                    onConfirm={async (file, fileData) => {
+                    onConfirm={async (file, fileData, notes) => {
                         if (!uploadTarget) return;
-                        await receiptActions.upload(uploadTarget.id, labelFor(uploadTarget), file, fileData);
+                        await receiptActions.upload(uploadTarget.id, labelFor(uploadTarget), file, fileData, notes);
                         setUploadTarget(null);
                     }}
                 />

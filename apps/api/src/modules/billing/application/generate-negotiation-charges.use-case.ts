@@ -57,6 +57,39 @@ interface NegotiationChargePlanItemInput {
   currency?: PaypalCurrency | 'AOA';
   // Equivalente em R$ de totalValue quando currency != BRL (informado na tela).
   totalValueBrl?: number;
+  // Calculado aqui (withRepeatIndex), nunca vindo do cliente.
+  repeatIndex?: number;
+}
+
+// A mesma forma pode entrar mais de uma vez na negociação (ex.: dois PIX de
+// R$ 500 no mesmo dia — o aluno paga em duas vezes). As chaves de idempotência
+// das cobranças são feitas de forma + valor + data, então o segundo item igual
+// caía como "clique duplo" e reaproveitava a cobrança do primeiro: o aluno ficava
+// com uma cobrança só. repeatIndex numera as repetições (0, 1, 2…) e entra na
+// chave a partir da segunda — a primeira mantém a chave de sempre, e reenviar o
+// mesmo pedido continua idempotente porque a numeração segue a ordem dos itens.
+function withRepeatIndex(items: NegotiationChargePlanItemInput[]): NegotiationChargePlanItemInput[] {
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const { repeatIndex: _ignored, ...rest } = item;
+    const signature = JSON.stringify([
+      rest.method, rest.gateway ?? null, rest.recurring ?? null, rest.manual ?? null,
+      rest.currency ?? null, rest.totalValue, rest.installments, rest.firstDueDate,
+    ]);
+    const repeatIndex = seen.get(signature) ?? 0;
+    seen.set(signature, repeatIndex + 1);
+    return { ...rest, repeatIndex };
+  });
+}
+
+function repeatSuffix(item: NegotiationChargePlanItemInput): string {
+  return item.repeatIndex ? `:${item.repeatIndex}` : '';
+}
+
+// Só passa o índice adiante quando há repetição: o caso comum chama os casos de
+// uso exatamente como antes.
+function repeatArgs(item: NegotiationChargePlanItemInput): [] | [{ repeatIndex: number }] {
+  return item.repeatIndex ? [{ repeatIndex: item.repeatIndex }] : [];
 }
 
 // Quem pode ser cobrado em outra moeda: cartão PayPal, e forma manual
@@ -149,7 +182,7 @@ export class GenerateNegotiationChargesUseCase {
 
     const results = [];
 
-    for (const item of items) {
+    for (const item of withRepeatIndex(items)) {
       // Item em moeda estrangeira (cartão PayPal ou forma manual internacional):
       // grava a moeda e o equivalente em R$ — o informado na tela ou, sem ele,
       // pela cotação já conferida acima. É o equivalente que abate da negociação.
@@ -214,7 +247,7 @@ export class GenerateNegotiationChargesUseCase {
     // Cartão, que já checavam antes de criar) — mesmo padrão usado em
     // CreatePixChargeUseCase, adaptado pro lote de N parcelas.
     const batchKey = createHash('sha256')
-      .update(`${negotiation.id}:MANUAL:${item.method}:${item.totalValue}:${item.installments}:${item.firstDueDate}`)
+      .update(`${negotiation.id}:MANUAL:${item.method}:${item.totalValue}:${item.installments}:${item.firstDueDate}${repeatSuffix(item)}`)
       .digest('hex');
 
     const existingCharges = await this.chargesRepository.findAllActiveByBatchKey(batchKey);
@@ -269,7 +302,7 @@ export class GenerateNegotiationChargesUseCase {
       negotiationId,
       amount: item.totalValue,
       installments: item.installments,
-    });
+    }, ...repeatArgs(item));
 
     await this.chargesRepository.linkToPlan(charge.id, planId);
     const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
@@ -294,6 +327,7 @@ export class GenerateNegotiationChargesUseCase {
       firstDueDate: item.firstDueDate,
       negotiationChargePlanId: planId,
       manual: item.manual,
+      ...(item.repeatIndex ? { repeatIndex: item.repeatIndex } : {}),
     });
 
     const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
@@ -311,7 +345,7 @@ export class GenerateNegotiationChargesUseCase {
       currency: item.currency as PaypalCurrency | undefined,
       amountBrl: item.totalValueBrl,
       dueDate: item.firstDueDate,
-    });
+    }, ...repeatArgs(item));
 
     await this.chargesRepository.linkToPlan(charge.id, planId);
     const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
@@ -333,6 +367,7 @@ export class GenerateNegotiationChargesUseCase {
       installments: item.installments,
       firstDueDate: item.firstDueDate,
       negotiationChargePlanId: planId,
+      ...(item.repeatIndex ? { repeatIndex: item.repeatIndex } : {}),
     });
 
     const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
@@ -347,10 +382,10 @@ export class GenerateNegotiationChargesUseCase {
     const dto = { negotiationId, amount: item.totalValue, dueDate: item.firstDueDate };
     const charge =
       item.method === 'PIX'
-        ? await this.createPixChargeUseCase.execute(dto)
+        ? await this.createPixChargeUseCase.execute(dto, ...repeatArgs(item))
         : item.method === 'BOLETO'
-          ? await this.createBoletoChargeUseCase.execute(dto)
-          : await this.createCardChargeUseCase.execute(dto);
+          ? await this.createBoletoChargeUseCase.execute(dto, ...repeatArgs(item))
+          : await this.createCardChargeUseCase.execute(dto, ...repeatArgs(item));
 
     await this.chargesRepository.linkToPlan(charge.id, planId);
     const generated = await this.negotiationChargePlansRepository.updateStatus(planId, 'GENERATED');
@@ -378,7 +413,7 @@ export class GenerateNegotiationChargesUseCase {
       amount: installmentAmount,
       dueDate: item.firstDueDate,
       externalReference: createHash('sha256')
-        .update(`${negotiation.customerId}:${item.method}:${item.totalValue}:${item.installments}:${item.firstDueDate}`)
+        .update(`${negotiation.customerId}:${item.method}:${item.totalValue}:${item.installments}:${item.firstDueDate}${repeatSuffix(item)}`)
         .digest('hex'),
     };
 

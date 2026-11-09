@@ -34,6 +34,47 @@ export const formatDate = (date: string | Date): string => {
     return d.toLocaleDateString('pt-BR');
 };
 
+/**
+ * Data SEM hora — vencimento de parcela, de cobrança, primeiro vencimento do plano.
+ *
+ * Esses campos são datas de calendário gravadas como meia-noite UTC
+ * ("2026-09-10T00:00:00.000Z"). `formatDate` converte para o fuso do navegador,
+ * e no Brasil (UTC-3) isso é 21h do dia ANTERIOR: o vencimento do dia 10
+ * aparecia como dia 09 (caso relatado em 09/11/2026). Aqui a data é lida em UTC,
+ * que é como foi gravada. Medido no banco na mesma data: 126.175 de 126.185
+ * parcelas e todas as cobranças estão à meia-noite UTC; as outras 10 estão às
+ * 14h UTC, que em UTC também dá o dia certo.
+ *
+ * Para instantes (criado em, pago em, expira em), continue usando formatDate.
+ */
+export const formatDateOnly = (date: string | Date | null | undefined): string => {
+    if (!date) return '-';
+    const d = typeof date === 'string' ? new Date(date) : date;
+    if (Number.isNaN(d.getTime())) return '-';
+    return d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+};
+
+/** "AAAA-MM-DD" do dia de hoje no fuso de quem está usando. */
+function todayKey(): string {
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `${now.getFullYear()}-${mm}-${dd}`;
+}
+
+/**
+ * Vencimento (data sem hora, ver formatDateOnly) é hoje ou depois? Compara as
+ * datas de calendário, não instantes: com `new Date(dueDate) >= início de hoje`,
+ * a parcela que vence HOJE (meia-noite UTC = 21h de ontem em Brasília) contava
+ * como já vencida.
+ */
+export const isDueTodayOrLater = (dueDate: string | Date | null | undefined): boolean => {
+    if (!dueDate) return false;
+    const d = typeof dueDate === 'string' ? new Date(dueDate) : dueDate;
+    if (Number.isNaN(d.getTime())) return false;
+    return d.toISOString().slice(0, 10) >= todayKey();
+};
+
 export const formatDateTime = (date: string | Date): string => {
     if (!date) return '-';
     const d = typeof date === 'string' ? new Date(date) : date;

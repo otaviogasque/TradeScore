@@ -20,8 +20,9 @@ export const receiptsService = {
     },
 
     // Exatamente um alvo: negotiationId OU installmentId.
-    create: (data: { negotiationId?: string; installmentId?: string; fileUrl: string; fileName: string }) =>
-        api.post('/receipts', data),
+    // notes: observação opcional de quem envia; vazia não é enviada.
+    create: ({ notes, ...data }: { negotiationId?: string; installmentId?: string; fileUrl: string; fileName: string; notes?: string }) =>
+        api.post('/receipts', { ...data, ...(notes?.trim() && { notes: notes.trim() }) }),
 
     updateStatus: (id: string, status: string) =>
         api.patch(`/receipts/${id}/status`, { status }),
