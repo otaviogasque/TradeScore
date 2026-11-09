@@ -127,4 +127,22 @@ describe('CreatePixChargeUseCase', () => {
     await expect(useCase.execute(dto)).rejects.toThrow();
     expect(paymentsRepository.createWithCharge).not.toHaveBeenCalled();
   });
+
+  describe('repeatIndex (mesmo PIX repetido na negociação)', () => {
+    const keyOf = (call: number) =>
+      (chargesRepository.findActiveByIdempotencyKey as jest.Mock).mock.calls[call][0];
+
+    it('sem repeatIndex (ou 0) mantém a chave de sempre', async () => {
+      await useCase.execute(dto);
+      await useCase.execute(dto, { repeatIndex: 0 });
+      expect(keyOf(0)).toEqual(keyOf(1));
+    });
+
+    it('repeatIndex 1 gera outra chave, então cria uma segunda cobrança', async () => {
+      await useCase.execute(dto);
+      await useCase.execute(dto, { repeatIndex: 1 });
+      expect(keyOf(0)).not.toEqual(keyOf(1));
+      expect(gateway.createPixCharge).toHaveBeenCalledTimes(2);
+    });
+  });
 });

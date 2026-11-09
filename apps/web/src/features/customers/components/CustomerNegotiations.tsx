@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { Link as LinkIcon, Upload, Eye, Plus, CheckCircle, Archive } from 'lucide-react';
 import { Customer, Negotiation } from '@/types';
-import { formatCurrency, formatDate } from '@/lib/utils/formatters';
+import { formatCurrency, formatDate, formatDateOnly } from '@/lib/utils/formatters';
+import { ReceiptNote } from '@/features/receipts/components/ReceiptNote';
 import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
@@ -16,6 +17,7 @@ interface LocalReceipt {
     fileData: string;
     uploadedBy: string;
     uploadedAt: string;
+    notes?: string | null;
 }
 
 interface CustomerNegotiationsProps {
@@ -216,7 +218,7 @@ export function CustomerNegotiations({
                                                         {paymentPlan.map(charge => (
                                                             <tr key={charge.id}>
                                                                 <td className="px-4 py-2 text-text-primary">{charge.sequenceNumber}</td>
-                                                                <td className="px-4 py-2 text-text-primary">{formatDate(charge.dueDate)}</td>
+                                                                <td className="px-4 py-2 text-text-primary">{formatDateOnly(charge.dueDate)}</td>
                                                                 <td className="px-4 py-2 text-text-primary">{formatCurrency(charge.amount)}</td>
                                                                 <td className="px-4 py-2">
                                                                     <Badge variant={getChargeStatusVariant(charge.status)}>
@@ -275,6 +277,7 @@ export function CustomerNegotiations({
                                             </button>
                                         )}
                                     </div>
+                                    <ReceiptNote notes={receipt?.notes} className="mt-2 px-4" />
                                 </AccordionContent>
                             </AccordionItem>
                         );

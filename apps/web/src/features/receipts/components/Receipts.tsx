@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { User } from '@/types';
 import { toast } from 'sonner';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
+import { ReceiptNote } from '@/features/receipts/components/ReceiptNote';
 import { formatDate } from '@/lib/utils/formatters';
 import { FileText, CheckCircle, XCircle, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -153,6 +154,7 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                                 >
                                                     {receipt.fileName}
                                                 </a>
+                                                <ReceiptNote notes={receipt.notes} className="mt-1 max-w-sm" />
                                             </td>
                                             <td className="px-4 py-3 text-text-secondary text-caption">
                                                 {receipt.installment ? (

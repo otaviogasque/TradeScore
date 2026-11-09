@@ -34,6 +34,7 @@ interface LocalReceipt {
     fileData: string;
     uploadedBy: string;
     uploadedAt: string;
+    notes?: string | null;
 }
 
 export function useCustomerDetail(
@@ -108,6 +109,7 @@ export function useCustomerDetail(
             fileData: r.fileUrl,
             uploadedBy: users.find(u => u.id === r.uploadedById)?.name ?? 'Usuário',
             uploadedAt: r.uploadedAt,
+            notes: r.notes ?? null,
         }));
         const apiIds = new Set(fromApi.map(r => r.id));
         const sessionOnly = sessionReceipts.filter(r => !apiIds.has(r.id));
@@ -236,7 +238,7 @@ export function useCustomerDetail(
         }
     };
 
-    const confirmUploadReceipt = async (negotiationId: string, file: File, fileData: string) => {
+    const confirmUploadReceipt = async (negotiationId: string, file: File, fileData: string, notes?: string) => {
         const localReceipt: LocalReceipt = {
             id: `receipt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             negotiationId,
@@ -245,6 +247,7 @@ export function useCustomerDetail(
             fileData,
             uploadedBy: currentUser.name,
             uploadedAt: new Date().toISOString(),
+            notes: notes ?? null,
         };
 
         try {
@@ -252,6 +255,7 @@ export function useCustomerDetail(
                 negotiationId,
                 fileUrl: fileData,
                 fileName: file.name,
+                notes,
             });
             if (apiReceipt?.id) localReceipt.id = apiReceipt.id;
         } catch (err) {

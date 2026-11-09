@@ -54,7 +54,8 @@ describe('RunFinancialSyncUseCase', () => {
   beforeEach(() => {
     adapter = {
       fetchAll: jest.fn().mockResolvedValue([]),
-      fetchUpcomingForDebtors: jest.fn().mockResolvedValue({ upcoming: [], paidExternalIds: [] }),
+      fetchUpcomingForDebtors: jest.fn().mockResolvedValue({ upcoming: [], paidHistory: [] }),
+      fetchPaidAtSource: jest.fn().mockResolvedValue([]),
     };
     syncRunsRepository = {
       findRunning: jest.fn().mockResolvedValue(null),
@@ -67,7 +68,7 @@ describe('RunFinancialSyncUseCase', () => {
       findFinancialTitleIdsByGroupKeys: jest.fn().mockResolvedValue(new Map()),
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       promotePendingToOverdue: jest.fn().mockResolvedValue(0),
-      markPendingAsPaid: jest.fn().mockResolvedValue(0),
+      markPaidAtSource: jest.fn().mockResolvedValue({ paid: 0, amountMismatch: 0 }),
     };
     syncLockRepository = {
       tryAcquire: jest.fn().mockResolvedValue(true),
@@ -468,7 +469,7 @@ describe('RunFinancialSyncUseCase', () => {
 
     it('entra no MESMO título da dívida vencida, como PENDING', async () => {
       (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
-      (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({ upcoming: [futura()], paidExternalIds: [] });
+      (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({ upcoming: [futura()], paidHistory: [] });
 
       await useCase.execute('MANUAL' as any);
 
@@ -481,7 +482,7 @@ describe('RunFinancialSyncUseCase', () => {
       (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
       (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({
         upcoming: [futura({ customerName: 'Outra Pessoa' })],
-        paidExternalIds: [],
+        paidHistory: [],
       });
 
       await useCase.execute('MANUAL' as any);
@@ -500,14 +501,59 @@ describe('RunFinancialSyncUseCase', () => {
       expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
     });
 
-    it('promove a OVERDUE as futuras que agora estão em inadimplentes, e dá baixa nas pagas', async () => {
+    it('promove a OVERDUE as futuras que agora estão em inadimplentes', async () => {
       (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
-      (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({ upcoming: [], paidExternalIds: ['f9'] });
 
       await useCase.execute('MANUAL' as any);
 
       expect(syncSourceRecordsRepository.promotePendingToOverdue).toHaveBeenCalledWith('bigquery_inadimplentes', ['r1']);
-      expect(syncSourceRecordsRepository.markPendingAsPaid).toHaveBeenCalledWith('bigquery_inadimplentes', ['f9']);
+    });
+
+    // 09/11/2026: parcela paga na origem continuava OVERDUE e aparecia para
+    // negociar — a baixa dependia de a linha paga casar com uma dívida ainda em
+    // `inadimplentes`, e o financeiro edita a linha ao registrar o pagamento.
+    describe('baixa das parcelas pagas na origem', () => {
+      afterEach(() => {
+        delete process.env.FINANCIAL_SYNC_PAID_AT_SOURCE_BATCH;
+        delete process.env.FINANCIAL_SYNC_IMPORT_PAID_HISTORY;
+      });
+
+      it('sempre roda (mesmo com o histórico pago desligado), com tudo que a origem dá como pago e teto 500', async () => {
+        const pagas = [{ externalId: 'p9', amount: 498.11 }];
+        (adapter.fetchPaidAtSource as jest.Mock).mockResolvedValue(pagas);
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(adapter.fetchPaidAtSource).toHaveBeenCalledTimes(1);
+        expect(syncSourceRecordsRepository.markPaidAtSource).toHaveBeenCalledWith('bigquery_inadimplentes', pagas, { limit: 500 });
+      });
+
+      it('teto configurável por FINANCIAL_SYNC_PAID_AT_SOURCE_BATCH', async () => {
+        process.env.FINANCIAL_SYNC_PAID_AT_SOURCE_BATCH = '50';
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncSourceRecordsRepository.markPaidAtSource).toHaveBeenCalledWith('bigquery_inadimplentes', [], { limit: 50 });
+      });
+
+      it('falha ao buscar as pagas não derruba a carga', async () => {
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+        (adapter.fetchPaidAtSource as jest.Mock).mockRejectedValue(new Error('BigQuery fora'));
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(financialTitlesRepository.create).toHaveBeenCalled();
+        expect(syncSourceRecordsRepository.markPaidAtSource).not.toHaveBeenCalled();
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+      });
+
+      it('falha ao dar baixa também não derruba a carga', async () => {
+        (syncSourceRecordsRepository.markPaidAtSource as jest.Mock).mockRejectedValue(new Error('timeout'));
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+      });
     });
 
     describe('histórico pago (FINANCIAL_SYNC_IMPORT_PAID_HISTORY)', () => {
@@ -516,22 +562,19 @@ describe('RunFinancialSyncUseCase', () => {
         delete process.env.FINANCIAL_SYNC_IMPORT_PAID_HISTORY;
       });
 
-      it('desligado (padrão): não pede o histórico e só dá baixa em PENDING', async () => {
+      it('desligado (padrão): não pede o histórico', async () => {
         (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
-        (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({ upcoming: [], paidExternalIds: ['p0'] });
 
         await useCase.execute('MANUAL' as any);
 
         expect(adapter.fetchUpcomingForDebtors).toHaveBeenCalledWith();
-        expect(syncSourceRecordsRepository.markPendingAsPaid).toHaveBeenCalledWith('bigquery_inadimplentes', ['p0']);
       });
 
-      it('ligado: parcela paga entra no mesmo título como PAID, e a baixa inclui vencidas', async () => {
+      it('ligado: parcela paga entra no mesmo título como PAID', async () => {
         process.env.FINANCIAL_SYNC_IMPORT_PAID_HISTORY = 'true';
         (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
         (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({
           upcoming: [],
-          paidExternalIds: ['p0'],
           paidHistory: [anterior],
         });
 
@@ -541,10 +584,6 @@ describe('RunFinancialSyncUseCase', () => {
         const [dados] = (financialTitlesRepository.create as jest.Mock).mock.calls[0];
         const paga = dados.installments.find((i: any) => i.status === 'PAID');
         expect(paga).toEqual(expect.objectContaining({ status: 'PAID', paidAmount: paga.amount }));
-        expect(syncSourceRecordsRepository.markPendingAsPaid).toHaveBeenCalledWith('bigquery_inadimplentes', ['p0'], {
-          includeOverdue: true,
-          limit: 2000,
-        });
       });
 
       it('entra em lotes: pula o que já foi importado e respeita o teto por carga', async () => {
@@ -554,7 +593,6 @@ describe('RunFinancialSyncUseCase', () => {
         (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
         (adapter.fetchUpcomingForDebtors as jest.Mock).mockResolvedValue({
           upcoming: [],
-          paidExternalIds: [],
           paidHistory: [paga('p3', '7', '2026-05-01'), paga('p1', '5', '2026-03-01'), paga('p2', '6', '2026-04-01'), paga('p0', '4', '2026-02-01')],
         });
         // p0 já entrou numa carga anterior.

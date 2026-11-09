@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { SyncRecordAction } from '@prisma/client';
 import { syncFinancialTitleStatuses } from '../../negotiations/domain/negotiation-installments';
+import { tabela } from '../../../infra/prisma/schema-qualificado';
+import type { PaidAtSource } from './bigquery-inadimplentes.adapter';
 
 export interface SyncSourceRecordInput {
   syncRunId: string;
@@ -24,6 +26,17 @@ const IN_CLAUSE_BATCH_SIZE = 20000;
 // linha em createMany, então 3000 linhas (~27000 binds) fica com folga
 // segura abaixo do limite do Postgres/Prisma.
 const CREATE_MANY_BATCH_SIZE = 3000;
+// Parcelas por transação na baixa das pagas na origem. Cada título afetado é
+// recalculado dentro da transação (3 consultas); 100 fica longe do timeout.
+const MARK_PAID_TX_BATCH_SIZE = 100;
+
+const OPEN_STATUSES = ['PENDING', 'OVERDUE'] as const;
+
+/** Mesmo valor ao centavo. Valor ausente na origem nunca "bate". */
+function sameCents(a: number | null | undefined, b: number): boolean {
+  if (a == null || !Number.isFinite(a) || !Number.isFinite(b)) return false;
+  return Math.round(a * 100) === Math.round(b * 100);
+}
 
 function chunk<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
@@ -81,41 +94,76 @@ export class SyncSourceRecordsRepository {
   }
 
   /**
-   * Parcela futura que a origem deu como paga (parcelas_recebimento.pago): vira
-   * PAID e o título é recalculado, com a mesma regra da baixa por negociação.
-   * Sem isto, paga antes de vencer ela continuaria PENDING e, passado o
-   * vencimento, pareceria dívida. Só mexe em PENDING — a menos que
-   * `includeOverdue` (histórico pago ligado): aí a vencida que a origem deu como
-   * paga também sai da dívida, em vez de ficar OVERDUE para sempre.
+   * Dá baixa (PAID) nas parcelas ainda em aberto aqui — PENDING ou OVERDUE — que
+   * a origem dá como pagas, e recalcula o título com a mesma regra da baixa por
+   * negociação. Sem isto, a parcela paga na origem continuava contando como
+   * dívida e aparecia para negociar (ver fetchPaidAtSource).
+   *
+   * Só baixa quando o VALOR da origem bate com o da parcela, ao centavo. Ao
+   * renegociar, o financeiro reaproveita a linha da parcela antiga para a
+   * entrada do acordo: mesmo id, `pago`, mas outro valor (caso real: parcela 3
+   * de R$ 498,11 virou "<aluno> - renegociação" de R$ 298,80). Essa parcela NÃO
+   * foi paga; baixá-la tiraria do acordo uma dívida que existe. Valor diferente
+   * fica como está e só entra na contagem `amountMismatch`.
+   *
+   * Parcela RENEGOTIATED, PAID ou CANCELLED não é tocada: o filtro de status vai
+   * dentro do próprio UPDATE, então uma negociação criada no meio do caminho
+   * (que marca as parcelas RENEGOTIATED sob FOR UPDATE) vence a corrida.
+   *
+   * `limit` é o teto de baixas por carga: cada título recalculado custa algumas
+   * consultas, e a carga roda perto do limite de 300 s da função.
    */
-  async markPendingAsPaid(
+  async markPaidAtSource(
     sourceSystem: string,
-    externalIds: string[],
-    options: { includeOverdue?: boolean; limit?: number } = {},
-  ): Promise<number> {
-    const statuses: ('PENDING' | 'OVERDUE')[] = options.includeOverdue ? ['PENDING', 'OVERDUE'] : ['PENDING'];
-    // Teto de baixas por carga (histórico pago): a primeira carga com o histórico
-    // podia ter milhares de vencidas a baixar e estourar o tempo da função.
+    paidAtSource: PaidAtSource[],
+    options: { limit?: number } = {},
+  ): Promise<{ paid: number; amountMismatch: number }> {
     const limit = options.limit ?? Infinity;
-    const installmentIds = await this.installmentIdsFor(sourceSystem, externalIds);
-    let total = 0;
-    for (const lote of chunk(installmentIds, IN_CLAUSE_BATCH_SIZE)) {
-      if (total >= limit) break;
-      total += await this.prisma.$transaction(async (tx) => {
-        const pendentes = await tx.installment.findMany({
-          where: { id: { in: lote }, status: { in: statuses }, deletedAt: null },
-          select: { id: true, amount: true, financialTitleId: true },
-          ...(Number.isFinite(limit) && { take: limit - total }),
-        });
-        const agora = new Date();
-        for (const i of pendentes) {
-          await tx.installment.update({ where: { id: i.id }, data: { status: 'PAID', paidAmount: i.amount, paidAt: agora } });
+    const valorNaOrigem = new Map<string, number | null>();
+    for (const p of paidAtSource) valorNaOrigem.set(p.externalId, p.amount);
+
+    // 1. Quais delas ainda estão em aberto aqui, e com o mesmo valor.
+    const aBaixar = new Map<string, string>(); // installmentId -> financialTitleId
+    let amountMismatch = 0;
+    for (const lote of chunk([...valorNaOrigem.keys()], IN_CLAUSE_BATCH_SIZE)) {
+      const abertas = await this.prisma.syncSourceRecord.findMany({
+        where: {
+          sourceSystem,
+          externalId: { in: lote },
+          action: 'CREATED',
+          installment: { status: { in: [...OPEN_STATUSES] }, deletedAt: null },
+        },
+        select: { externalId: true, installment: { select: { id: true, amount: true, financialTitleId: true } } },
+      });
+      for (const { externalId, installment } of abertas) {
+        if (!installment || aBaixar.has(installment.id)) continue;
+        if (!sameCents(valorNaOrigem.get(externalId), Number(installment.amount))) {
+          amountMismatch++;
+          continue;
         }
-        await syncFinancialTitleStatuses(tx, [...new Set(pendentes.map((i) => i.financialTitleId))]);
-        return pendentes.length;
+        aBaixar.set(installment.id, installment.financialTitleId);
+      }
+    }
+
+    // 2. Baixa em transações curtas: uma transação só com milhares de parcelas e
+    // títulos estouraria o timeout dela.
+    const installmentIds = [...aBaixar.keys()].slice(0, Number.isFinite(limit) ? limit : undefined);
+    let paid = 0;
+    for (const lote of chunk(installmentIds, MARK_PAID_TX_BATCH_SIZE)) {
+      paid += await this.prisma.$transaction(async (tx) => {
+        // paidAmount = amount da própria linha: a origem não informa valor pago
+        // separado, e o valor já foi conferido acima.
+        const baixadas = await tx.$queryRaw<{ financialTitleId: string }[]>`
+          UPDATE ${tabela('installments')}
+             SET status = 'PAID', "paidAmount" = amount, "paidAt" = now(), "updatedAt" = now()
+           WHERE id = ANY(${lote}) AND status IN ('PENDING', 'OVERDUE') AND "deletedAt" IS NULL
+          RETURNING "financialTitleId"
+        `;
+        await syncFinancialTitleStatuses(tx, [...new Set(baixadas.map((b) => b.financialTitleId))]);
+        return baixadas.length;
       }, { timeout: 60_000 });
     }
-    return total;
+    return { paid, amountMismatch };
   }
 
   async findCreatedExternalIds(sourceSystem: string, externalIds: string[]): Promise<Set<string>> {

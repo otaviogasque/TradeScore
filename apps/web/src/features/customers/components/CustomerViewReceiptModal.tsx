@@ -12,6 +12,7 @@ interface LocalReceipt {
     fileData: string;
     uploadedBy: string;
     uploadedAt: string;
+    notes?: string | null;
 }
 
 interface CustomerViewReceiptModalProps {
@@ -49,6 +50,12 @@ export function CustomerViewReceiptModal({ isOpen, receipt, onClose }: CustomerV
                                 <p className="text-text-primary">{formatDate(receipt.uploadedAt)}</p>
                             </div>
                         </div>
+                        {receipt.notes && (
+                            <div className="mt-4 text-body-md">
+                                <p className="text-text-secondary">Observação</p>
+                                <p className="text-text-primary whitespace-pre-wrap break-words">{receipt.notes}</p>
+                            </div>
+                        )}
                     </div>
 
                     {receipt.fileData && (

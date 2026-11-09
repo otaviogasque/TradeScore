@@ -207,6 +207,16 @@ export class NegotiationsRepository {
         data: installments.map((i) => ({ negotiationId: negotiation.id, installmentId: i.id })),
       });
 
+      // Observação informada ao registrar: entra como a primeira anotação, com
+      // autor e data, onde as próximas anotações já aparecem. Na mesma
+      // transação: negociação salva sem a observação não pode acontecer.
+      const observacao = typeof data.notes === 'string' ? data.notes.trim() : '';
+      if (observacao && data.createdById) {
+        await tx.negotiationNote.create({
+          data: { negotiationId: negotiation.id, userId: data.createdById, content: observacao },
+        });
+      }
+
       await tx.installment.updateMany({
         where: { id: { in: installmentIds } },
         data: { status: 'RENEGOTIATED' },

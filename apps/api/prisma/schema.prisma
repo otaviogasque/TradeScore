@@ -713,6 +713,9 @@ model Receipt {
   fileUrl       String
   fileName      String
   mimeType      String?
+  // Observação de quem enviou (abatimento, pagamento parcial, combinado...),
+  // mostrada a quem valida. Opcional; até 1000 caracteres (CreateReceiptDto).
+  notes         String?
   status        ReceiptStatus @default(PENDING)
   uploadedAt    DateTime      @default(now())
   updatedAt     DateTime      @updatedAt

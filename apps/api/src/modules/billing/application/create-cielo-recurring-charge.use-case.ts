@@ -13,6 +13,8 @@ interface CreateCieloRecurringChargeInput {
   installments: number;
   firstDueDate: string;
   negotiationChargePlanId: string;
+  // Ver CreatePixChargeUseCase.execute (itens idênticos na mesma negociação).
+  repeatIndex?: number;
   // Recorrente AUTOMÁTICO (padrão/ausente): o 1º ciclo tokeniza o cartão
   // (SubmitPublicCieloCardPaymentUseCase) e os demais são cobrados sozinhos pelo
   // scheduler (ProcessCieloRecurringChargesUseCase). Recorrente MANUAL (true):
@@ -57,7 +59,7 @@ export class CreateCieloRecurringChargeUseCase {
     // cobrado duas vezes por ciclo mensal.
     const batchKey = createHash('sha256')
       .update(
-        `${input.negotiationId}:CIELO_RECURRING${input.manual ? '_MANUAL' : ''}:${input.totalValue}:${input.installments}:${input.firstDueDate}`,
+        `${input.negotiationId}:CIELO_RECURRING${input.manual ? '_MANUAL' : ''}:${input.totalValue}:${input.installments}:${input.firstDueDate}${input.repeatIndex ? `:${input.repeatIndex}` : ''}`,
       )
       .digest('hex');
     const existingCharges = await this.chargesRepository.findAllActiveByBatchKey(batchKey);

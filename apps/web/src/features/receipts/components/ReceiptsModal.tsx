@@ -9,6 +9,9 @@ import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { toast } from 'sonner';
 import { receiptFileProblem, RECEIPT_ACCEPT } from '../utils/receipt-file';
+import { ReceiptNote } from './ReceiptNote';
+import { FloatingLabelTextarea } from '@/components/ui/FloatingLabelInput';
+import { OBSERVACAO_MAX } from '@/lib/utils/observacao';
 
 interface ReceiptsModalProps {
     negotiationId: string;
@@ -28,6 +31,10 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
     const [isLoading, setIsLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
     const [updatingId, setUpdatingId] = useState<string | null>(null);
+    // Arquivo escolhido, aguardando a observação opcional e o "Enviar". Antes o
+    // envio acontecia no instante em que o arquivo era escolhido.
+    const [pendingFile, setPendingFile] = useState<File | null>(null);
+    const [observacao, setObservacao] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Mesma regra de PATCH /receipts/:id/status (@Roles ADMIN/DEV/MANAGER) — o DEV ficava sem os botões.
@@ -47,34 +54,44 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
 
     useEffect(() => { fetchReceipts(); }, [negotiationId]);
 
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        if (fileInputRef.current) fileInputRef.current.value = '';
         if (!file) return;
 
         const problema = receiptFileProblem(file);
         if (problema) {
             toast.error(problema);
-            if (fileInputRef.current) fileInputRef.current.value = '';
             return;
         }
+        setPendingFile(file);
+    };
 
+    const cancelPending = () => {
+        setPendingFile(null);
+        setObservacao('');
+    };
+
+    const handleSend = async () => {
+        if (!pendingFile) return;
         setUploading(true);
         try {
             const dataUrl = await new Promise<string>((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = () => resolve(reader.result as string);
                 reader.onerror = reject;
-                reader.readAsDataURL(file);
+                reader.readAsDataURL(pendingFile);
             });
-            await receiptsService.create({ negotiationId, fileUrl: dataUrl, fileName: file.name });
+            await receiptsService.create({ negotiationId, fileUrl: dataUrl, fileName: pendingFile.name, notes: observacao });
             toast.success('Comprovante enviado com sucesso');
+            cancelPending();
             await fetchReceipts();
         } catch (err) {
             // A recusa do servidor diz o motivo (extensão, tamanho, conteúdo).
+            // O arquivo e a observação ficam no painel para tentar de novo.
             toast.error(err instanceof Error && err.message ? err.message : 'Erro ao enviar comprovante');
         } finally {
             setUploading(false);
-            if (fileInputRef.current) fileInputRef.current.value = '';
         }
     };
 
@@ -113,7 +130,7 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                         <Button
                             variant="primary"
                             size="sm"
-                            disabled={uploading}
+                            disabled={uploading || !!pendingFile}
                             onClick={() => fileInputRef.current?.click()}
                         >
                             <Upload className="w-4 h-4 mr-1" />
@@ -127,6 +144,32 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
 
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto p-5">
+                    {pendingFile && (
+                        <div className="border-2 border-light-400 rounded-sm p-4 mb-5">
+                            <div className="flex items-center gap-2 mb-3">
+                                <FileText className="w-4 h-4 text-text-secondary" />
+                                <span className="text-text-primary truncate">{pendingFile.name}</span>
+                                <span className="text-caption text-text-secondary shrink-0">{(pendingFile.size / 1024).toFixed(0)} KB</span>
+                            </div>
+                            <p className="text-caption text-text-secondary mb-3">
+                                Observação (opcional): casos específicos como abatimento ou pagamento parcial. Quem validar o comprovante vai ver.
+                            </p>
+                            <FloatingLabelTextarea
+                                label="Observação"
+                                value={observacao}
+                                onChange={(e) => setObservacao(e.target.value)}
+                                maxLength={OBSERVACAO_MAX}
+                                rows={3}
+                            />
+                            <div className="flex gap-2 justify-end mt-3">
+                                <Button variant="outline" size="sm" onClick={cancelPending} disabled={uploading}>Cancelar</Button>
+                                <Button variant="primary" size="sm" onClick={handleSend} disabled={uploading}>
+                                    <Upload className="w-4 h-4 mr-1" />
+                                    {uploading ? 'Enviando…' : 'Enviar comprovante'}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                     {isLoading ? (
                         <div className="flex items-center justify-center h-32">
                             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-brand" />
@@ -161,6 +204,7 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                                                 >
                                                     {receipt.fileName}
                                                 </a>
+                                                <ReceiptNote notes={receipt.notes} className="mt-1 max-w-xs" />
                                             </td>
                                             <td className="py-3 pr-4 text-text-secondary whitespace-nowrap">
                                                 {formatDate(receipt.uploadedAt)}

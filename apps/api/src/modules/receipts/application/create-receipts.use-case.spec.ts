@@ -64,6 +64,22 @@ describe('CreateReceiptsUseCase', () => {
     expect(result.status).toBe('pendente');
   });
 
+  // 09/11/2026: observação de quem envia, para quem valida.
+  it('grava a observação junto com o comprovante', async () => {
+    const dto = {
+      negotiationId: 'neg-001',
+      fileUrl: toDataUri('application/pdf', MAGIC.pdf),
+      fileName: 'comprovante.pdf',
+      notes: 'Pagou R$ 300 de R$ 498,11 — abatimento autorizado',
+    };
+
+    await useCase.execute(dto as any);
+
+    expect(mockRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ notes: 'Pagou R$ 300 de R$ 498,11 — abatimento autorizado' }),
+    );
+  });
+
   it('aceita JPEG com magic bytes corretos', async () => {
     const dto = {
       negotiationId: 'neg-001',

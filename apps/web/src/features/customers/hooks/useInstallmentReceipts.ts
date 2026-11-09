@@ -12,6 +12,7 @@ export interface InstallmentReceipt {
     fileName: string;
     status: 'pendente' | 'validado' | 'rejeitado' | string;
     uploadedAt: string;
+    notes?: string | null;
 }
 
 /**
@@ -38,9 +39,9 @@ export function useInstallmentReceipts(customerId: string, customerName: string,
         return acc;
     }, {});
 
-    const upload = async (installmentId: string, label: string, file: File, fileData: string) => {
+    const upload = async (installmentId: string, label: string, file: File, fileData: string, notes?: string) => {
         try {
-            await receiptsService.create({ installmentId, fileUrl: fileData, fileName: file.name });
+            await receiptsService.create({ installmentId, fileUrl: fileData, fileName: file.name, notes });
         } catch (err) {
             toast.error(err instanceof Error && err.message ? err.message : 'Erro ao enviar comprovante. Tente novamente.');
             return;

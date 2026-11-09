@@ -1,5 +1,6 @@
-import { ArrayMinSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { ArrayMinSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
+import { OBSERVACAO_MAX, OBSERVACAO_MAX_MESSAGE, TrimObservacao } from '../../../shared/utils/observacao';
 
 export class CreateNegotiationDto {
   @IsUUID()
@@ -50,8 +51,13 @@ export class CreateNegotiationDto {
   @Min(1)
   plannedInstallments?: number;
 
+  // Observação do operador ao registrar a negociação (abatimento, combinado
+  // específico...). Vira a primeira anotação do histórico, com autor e data —
+  // ver NegotiationsRepository.createWithInstallments. Só espaços = sem observação.
   @IsOptional()
   @IsString()
+  @TrimObservacao()
+  @MaxLength(OBSERVACAO_MAX, { message: OBSERVACAO_MAX_MESSAGE })
   notes?: string;
 
   // Campanha com condição especial de desconto (ver CreateNegotiationsUseCase) —

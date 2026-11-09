@@ -635,4 +635,53 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(createPixChargeUseCase.execute).toHaveBeenCalled();
     expect(result[1].charges).toEqual([{ id: 'charge-pix' }]);
   });
+
+  // Caso relatado pela Cobrança: o aluno paga em dois PIX separados. Com valor e
+  // data iguais, a chave de idempotência dos dois itens coincidia e o segundo
+  // reaproveitava a cobrança do primeiro — só um PIX era gerado.
+  describe('mesma forma de pagamento repetida na negociação', () => {
+    const pix = { method: 'PIX' as const, totalValue: 500, installments: 1, firstDueDate: '2026-12-10' };
+
+    it('dois PIX iguais viram duas cobranças, cada uma com seu índice de repetição', async () => {
+      (createPixChargeUseCase.execute as jest.Mock)
+        .mockResolvedValueOnce({ id: 'charge-pix-1' })
+        .mockResolvedValueOnce({ id: 'charge-pix-2' });
+      (negotiationChargePlansRepository.create as jest.Mock)
+        .mockImplementationOnce((data) => Promise.resolve({ id: 'plan-1', ...data }))
+        .mockImplementationOnce((data) => Promise.resolve({ id: 'plan-2', ...data }));
+
+      const result = await gerar([pix, { ...pix }]);
+
+      const calls = (createPixChargeUseCase.execute as jest.Mock).mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[0][1]).toBeUndefined();
+      expect(calls[1][1]).toEqual({ repeatIndex: 1 });
+      expect(chargesRepository.linkToPlan).toHaveBeenNthCalledWith(1, 'charge-pix-1', 'plan-1');
+      expect(chargesRepository.linkToPlan).toHaveBeenNthCalledWith(2, 'charge-pix-2', 'plan-2');
+      expect(result.map((r) => r.charges)).toEqual([[{ id: 'charge-pix-1' }], [{ id: 'charge-pix-2' }]]);
+    });
+
+    it('dois PIX com valor ou data diferentes não são repetição (índice 0 nos dois)', async () => {
+      await gerar([pix, { ...pix, totalValue: 300 }, { ...pix, firstDueDate: '2026-12-20' }]);
+      const calls = (createPixChargeUseCase.execute as jest.Mock).mock.calls;
+      expect(calls.map((c) => c[1])).toEqual([undefined, undefined, undefined]);
+    });
+
+    it('ignora repeatIndex mandado pelo cliente', async () => {
+      await gerar([{ ...pix, repeatIndex: 7 }]);
+      expect((createPixChargeUseCase.execute as jest.Mock).mock.calls[0][1]).toBeUndefined();
+    });
+
+    it('forma manual repetida gera dois lotes com chaves diferentes', async () => {
+      const manual = { method: 'BANK_TRANSFER' as const, gateway: 'MANUAL' as const, totalValue: 500, installments: 1, firstDueDate: '2026-12-10' };
+      (paymentsRepository.createWithCharges as jest.Mock).mockResolvedValue({ charges: [{ id: 'c' }] });
+
+      await gerar([manual, { ...manual }]);
+
+      const keys = (chargesRepository.findAllActiveByBatchKey as jest.Mock).mock.calls.map((c) => c[0]);
+      expect(keys).toHaveLength(2);
+      expect(keys[0]).not.toEqual(keys[1]);
+      expect(paymentsRepository.createWithCharges).toHaveBeenCalledTimes(2);
+    });
+  });
 });

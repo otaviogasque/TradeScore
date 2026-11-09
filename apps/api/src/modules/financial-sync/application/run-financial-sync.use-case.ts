@@ -22,6 +22,19 @@ import { toSyncRunResponse } from '../domain/sync-run.entity';
 const DEFAULT_PAID_HISTORY_BATCH = 2000;
 
 /**
+ * Teto de baixas (parcela em aberto aqui, paga na origem) por carga — ver
+ * FINANCIAL_SYNC_PAID_AT_SOURCE_BATCH. Cada baixa recalcula o título dela; 500
+ * cabe na folga da função. Em 09/11/2026 havia 1.792 atrasadas: entram em ~4
+ * cargas, e depois disso o volume diário é o de pagamentos do dia.
+ */
+const DEFAULT_PAID_AT_SOURCE_BATCH = 500;
+
+function positiveEnv(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/**
  * Correlaciona um installment recém-persistido de volta ao seu draft de
  * origem. sequenceNumber sozinho não é único dentro do grupo quando a linha
  * é "não numerada" (isUnnumbered — parcela=0 na origem): um mesmo título pode
@@ -149,11 +162,8 @@ export class RunFinancialSyncUseCase {
       // gravada ~25 ms; sem teto, a primeira carga (15,7 mil pagas em 26/10/2026)
       // passaria do limite de 300 s da função. 2.000 por dia ≈ +50 s; o resto entra
       // nas cargas seguintes (o que já foi importado é pulado).
-      const paidHistoryBatch = Number(process.env.FINANCIAL_SYNC_PAID_HISTORY_BATCH) > 0
-        ? Number(process.env.FINANCIAL_SYNC_PAID_HISTORY_BATCH)
-        : DEFAULT_PAID_HISTORY_BATCH;
+      const paidHistoryBatch = positiveEnv('FINANCIAL_SYNC_PAID_HISTORY_BATCH', DEFAULT_PAID_HISTORY_BATCH);
       let upcomingRows: InadimplenteSourceRow[] = [];
-      let paidExternalIds: string[] = [];
       try {
         const futuras = importPaidHistory
           ? await this.adapter.fetchUpcomingForDebtors({ includePaidHistory: true })
@@ -174,12 +184,11 @@ export class RunFinancialSyncUseCase {
         }
         const encaixe = attachUpcomingInstallments(rows, [...futuras.upcoming, ...paidHistory]);
         upcomingRows = encaixe.attached;
-        paidExternalIds = futuras.paidExternalIds;
         this.logger.log(
           `Parcelas futuras: ${encaixe.attached.length} encaixadas, ${encaixe.unmatched} sem dívida vencida, ` +
-            `${encaixe.ambiguous} ambíguas (homônimos); ${paidExternalIds.length} pagas na janela` +
+            `${encaixe.ambiguous} ambíguas (homônimos), ${encaixe.nameMismatch} com nome de outra pessoa` +
             (importPaidHistory
-              ? ` (histórico pago: ${paidHistory.length} nesta carga, ${paidHistoryPending} para as próximas).`
+              ? `; histórico pago: ${paidHistory.length} nesta carga, ${paidHistoryPending} para as próximas.`
               : '.'),
         );
       } catch (error: any) {
@@ -251,28 +260,15 @@ export class RunFinancialSyncUseCase {
         createdCount += newInstallments.length;
       }
 
-      // O sync só acrescenta parcela nova. Estas duas atualizam as que vieram como
-      // futuras: a que venceu (está agora em `inadimplentes`) vira OVERDUE, e a que
-      // a origem deu como paga vira PAID. Ambas só tocam parcela PENDING.
+      // O sync só acrescenta parcela nova. A futura que venceu (está agora em
+      // `inadimplentes`) vira OVERDUE — só toca parcela PENDING.
       const promovidas = await this.syncSourceRecordsRepository.promotePendingToOverdue(
         BIGQUERY_INADIMPLENTES_SOURCE,
         rows.map((row) => externalIdFor(row)),
       );
-      // Com o histórico pago ligado, a vencida que a origem deu como paga também
-      // sai da dívida (senão ficaria OVERDUE para sempre).
-      const baixadas = !paidExternalIds.length
-        ? 0
-        : importPaidHistory
-          ? await this.syncSourceRecordsRepository.markPendingAsPaid(BIGQUERY_INADIMPLENTES_SOURCE, paidExternalIds, {
-              includeOverdue: true,
-              // Mesmo teto do histórico: baixar milhares de vencidas de uma vez
-              // também estouraria o tempo.
-              limit: paidHistoryBatch,
-            })
-          : await this.syncSourceRecordsRepository.markPendingAsPaid(BIGQUERY_INADIMPLENTES_SOURCE, paidExternalIds);
-      if (promovidas || baixadas) {
-        this.logger.log(`Parcelas futuras atualizadas: ${promovidas} venceram, ${baixadas} foram pagas.`);
-      }
+      if (promovidas) this.logger.log(`Parcelas futuras que venceram: ${promovidas}.`);
+
+      await this.baixarPagasNaOrigem();
 
       const finished = await this.syncRunsRepository.finish(syncRun.id, {
         status: 'COMPLETED',
@@ -299,6 +295,36 @@ export class RunFinancialSyncUseCase {
           `${error?.message ?? 'erro desconhecido'}. Novos inadimplentes não entraram.`,
       );
       throw error;
+    }
+  }
+
+  /**
+   * Parcela em aberto aqui (PENDING ou OVERDUE) que a origem já dá como paga
+   * vira PAID — ver BigQueryInadimplentesAdapter.fetchPaidAtSource e
+   * SyncSourceRecordsRepository.markPaidAtSource.
+   *
+   * Independe de FINANCIAL_SYNC_IMPORT_PAID_HISTORY: o histórico decide se as
+   * pagas ANTIGAS aparecem na tela; esta baixa decide se uma parcela paga
+   * continua contando como dívida, e isso nunca pode ficar desligado.
+   *
+   * Falha aqui não derruba a carga: os vencidos novos já foram gravados, e o
+   * que não baixou hoje baixa na próxima execução.
+   */
+  private async baixarPagasNaOrigem(): Promise<void> {
+    try {
+      const pagas = await this.adapter.fetchPaidAtSource();
+      const { paid, amountMismatch } = await this.syncSourceRecordsRepository.markPaidAtSource(
+        BIGQUERY_INADIMPLENTES_SOURCE,
+        pagas,
+        { limit: positiveEnv('FINANCIAL_SYNC_PAID_AT_SOURCE_BATCH', DEFAULT_PAID_AT_SOURCE_BATCH) },
+      );
+      if (paid || amountMismatch) {
+        this.logger.log(
+          `Pagas na origem: ${paid} baixadas; ${amountMismatch} em aberto aqui com valor diferente na origem (não baixadas).`,
+        );
+      }
+    } catch (error: any) {
+      this.logger.warn(`Baixa das parcelas pagas na origem não executada: ${error?.message ?? error}`);
     }
   }
 

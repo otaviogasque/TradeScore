@@ -8,7 +8,7 @@ import { Charge, NegotiationChargePlanRecord } from '../types/charge.types';
 import { auditService } from '@/features/audit/services/audit.service';
 import { billingService } from '@/features/payments/services/billing.service';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
-import { formatCurrency, formatDate } from '@/lib/utils/formatters';
+import { formatCurrency, formatDate, formatDateOnly } from '@/lib/utils/formatters';
 import {
     ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle,
     ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck, LucideIcon,
@@ -644,7 +644,7 @@ function NegotiationSectionCard({
                                     <td className="px-6 py-4 text-text-primary">{methodLabel(plan.method)}</td>
                                     <td className="px-6 py-4 text-text-secondary">—</td>
                                     <td className="px-6 py-4 text-text-primary">{formatWithBrl(plan.totalValue, plan.currency, plan.totalValueBrl)}</td>
-                                    <td className="px-6 py-4 text-text-primary">{formatDate(plan.firstDueDate)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatDateOnly(plan.firstDueDate)}</td>
                                     <td className="px-6 py-4 text-text-secondary">—</td>
                                     <td className="px-6 py-4">
                                         <span
@@ -669,7 +669,7 @@ function NegotiationSectionCard({
                                     </td>
                                     <td className="px-6 py-4 text-text-secondary">{charge.gateway}</td>
                                     <td className="px-6 py-4 text-text-primary">{formatWithBrl(charge.amount, charge.currency, charge.amountBrl)}</td>
-                                    <td className="px-6 py-4 text-text-primary">{formatDate(charge.dueDate)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatDateOnly(charge.dueDate)}</td>
                                     <td className="px-6 py-4">
                                         {charge.metadata?.totalCycles ? (
                                             <Badge
