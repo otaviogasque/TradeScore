@@ -36,14 +36,43 @@ export function assertNegotiationAcceptsCharges(negotiation: { status?: string |
  * FAILED e SKIPPED não contam: nenhuma cobrança saiu deles, e tentar de novo é
  * justamente o que a tela de cobranças oferece.
  *
+ * PENDING recente também recusa: é outra requisição gerando agora (ver abaixo).
+ *
  * Cancelar as cobranças não reabre a geração: o plano continua GENERATED. Reemitir
  * sobre cobrança cancelada é outra decisão (o que fazer com o que já foi pago, se
  * algo foi), e fica fora desta regra de propósito.
  */
-export function assertNoGeneratedPlan(plans: Array<{ status: string }>): void {
+export function assertNoGeneratedPlan(
+  plans: Array<{ status: string; createdAt?: Date | string | null }>,
+  agora: Date = new Date(),
+): void {
   if (plans.some((p) => p.status === 'GENERATED')) {
     throw new ResourceConflictException('Esta negociação já tem cobranças geradas.');
   }
+  if (plans.some((p) => p.status === 'PENDING' && !geracaoAbandonada(p, agora))) {
+    throw new ResourceConflictException(
+      'As cobranças desta negociação já estão sendo geradas. Aguarde alguns instantes e atualize a tela.',
+    );
+  }
+}
+
+/**
+ * Plano PENDING = outra requisição está no meio da geração (ver
+ * NegotiationChargePlansRepository.createClaimingNegotiation, OBS-002 de 10/11/2026).
+ * Ele só vira GENERATED/FAILED/SKIPPED no fim do laço. Se a função morreu no
+ * meio (timeout da Vercel, 300 s), o PENDING fica para sempre — passado este
+ * prazo ele deixa de travar a negociação, senão nunca mais daria para gerar.
+ *
+ * Sem data, trava: é o lado seguro (duplicar cobrança é pior que pedir para
+ * tentar de novo).
+ */
+export const GERACAO_PENDENTE_VALIDA_MS = 10 * 60 * 1000;
+
+function geracaoAbandonada(plan: { createdAt?: Date | string | null }, agora: Date): boolean {
+  if (!plan.createdAt) return false;
+  const criado = new Date(plan.createdAt).getTime();
+  if (Number.isNaN(criado)) return false;
+  return agora.getTime() - criado > GERACAO_PENDENTE_VALIDA_MS;
 }
 
 const emCentavos = (valor: number | string | { toString(): string }) =>

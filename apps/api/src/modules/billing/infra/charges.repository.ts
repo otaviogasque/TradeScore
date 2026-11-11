@@ -426,6 +426,54 @@ export class ChargesRepository {
     });
   }
 
+  /**
+   * Reserva uma tentativa de cartão pelo link público, se a cobrança ainda tiver
+   * cota na janela (ver public-card-attempt-rules.ts, OBS-003). Devolve o id da
+   * tentativa, ou null quando a cota acabou.
+   *
+   * Grava ANTES de contar, e não o contrário: com contar-depois-gravar, duas
+   * requisições simultâneas podiam contar 9 e passar as duas. Assim, a k-ésima
+   * gravação confirmada sempre vê ao menos k linhas — nunca passam mais que
+   * `max`. Na disputa o erro é para o lado seguro (as duas podem recusar).
+   * Quem estoura apaga a própria linha: tentativa recusada pelo limite não
+   * ocupa cota nem enche a tabela.
+   *
+   * Não altera o status da cobrança (diferente de registerAttempt) — quem
+   * decide isso é a resposta da Cielo, em resolveWithGatewayResult.
+   */
+  async reservePublicCardAttempt(
+    chargeId: string,
+    opts: { max: number; windowMs: number; inProgressCode: string },
+  ): Promise<string | null> {
+    const attemptNumber = (await this.prisma.paymentAttempt.count({ where: { chargeId } })) + 1;
+    const attempt = await this.prisma.paymentAttempt.create({
+      data: { chargeId, attemptNumber, status: 'ERROR', errorCode: opts.inProgressCode },
+    });
+    const recentes = await this.prisma.paymentAttempt.count({
+      where: { chargeId, attemptedAt: { gte: new Date(Date.now() - opts.windowMs) } },
+    });
+    if (recentes > opts.max) {
+      await this.prisma.paymentAttempt.delete({ where: { id: attempt.id } });
+      return null;
+    }
+    return attempt.id;
+  }
+
+  // Nunca recebe dado de cartão: só o desfecho e uma mensagem já tratada.
+  finishPublicCardAttempt(
+    attemptId: string,
+    input: { status: PaymentAttemptStatus; errorCode?: string | null; errorMessage?: string | null },
+  ) {
+    return this.prisma.paymentAttempt.update({
+      where: { id: attemptId },
+      data: {
+        status: input.status,
+        errorCode: input.errorCode ?? null,
+        errorMessage: input.errorMessage ? input.errorMessage.slice(0, 300) : null,
+      },
+    });
+  }
+
   registerAttempt(
     chargeId: string,
     input: {

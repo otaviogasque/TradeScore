@@ -180,22 +180,34 @@ export class GenerateNegotiationChargesUseCase {
       );
     }
 
-    const results = [];
-
-    for (const item of withRepeatIndex(items)) {
-      // Item em moeda estrangeira (cartão PayPal ou forma manual internacional):
-      // grava a moeda e o equivalente em R$ — o informado na tela ou, sem ele,
-      // pela cotação já conferida acima. É o equivalente que abate da negociação.
+    // Item em moeda estrangeira (cartão PayPal ou forma manual internacional):
+    // grava a moeda e o equivalente em R$ — o informado na tela ou, sem ele,
+    // pela cotação já conferida acima. É o equivalente que abate da negociação.
+    const itens = withRepeatIndex(items).map((item) => {
       const foreign = isForeignItem(item);
-      const totalValueBrl = foreign ? brlEquivalent(item, rates) : undefined;
-      const plan = await this.negotiationChargePlansRepository.create({
+      return { item, foreign, totalValueBrl: foreign ? brlEquivalent(item, rates) : undefined };
+    });
+
+    // Todos os planos nascem juntos, com a negociação travada e a regra
+    // reconferida lá dentro — a checagem lá em cima é só para recusar cedo (e
+    // antes de mandar para aprovação). Ver createClaimingNegotiation (OBS-002).
+    const planos = await this.negotiationChargePlansRepository.createClaimingNegotiation(
+      negotiationId,
+      itens.map(({ item, foreign, totalValueBrl }) => ({
         negotiationId,
         method: item.method,
         totalValue: item.totalValue,
         installments: item.installments,
         firstDueDate: new Date(item.firstDueDate),
         ...(foreign && { currency: item.currency, totalValueBrl }),
-      });
+      })),
+      (planosAtuais) => assertNoGeneratedPlan(planosAtuais),
+    );
+
+    const results = [];
+
+    for (const [indice, { item, totalValueBrl }] of itens.entries()) {
+      const plan = planos[indice];
 
       const isCieloCard = item.method === 'CREDIT_CARD' && item.gateway === 'CIELO';
       const isPaypalCard = item.method === 'CREDIT_CARD' && item.gateway === 'PAYPAL';

@@ -6,8 +6,6 @@ import { LogoutUseCase } from './application/logout.use-case';
 import { RefreshTokenUseCase } from './application/refresh-token.use-case';
 import { AuthRepository } from './infra/auth.repository';
 import { JwtStrategy } from './infra/jwt.strategy';
-import { SamlStrategy } from './infra/saml.strategy';
-import { SamlConfigGuard } from './infra/saml-config.guard';
 import { SamlAuthUseCase } from './application/saml-auth.use-case';
 import { FirebaseAdminService } from './infra/firebase-admin.service';
 import { RhUserLookupService } from './infra/rh-user-lookup.service';
@@ -36,7 +34,7 @@ import { AuditModule } from '../audit/audit.module';
     AuditModule,
   ],
   controllers: [AuthController],
-  providers: [LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, SamlStrategy, SamlConfigGuard, FirebaseAdminService, RhUserLookupService],
+  providers: [LogoutUseCase, RefreshTokenUseCase, SamlAuthUseCase, AuthRepository, JwtStrategy, FirebaseAdminService, RhUserLookupService],
   // RhUserLookupService exportado pro UsersModule reverificar a fonte de verdade (RH)
   // quando um DEV tenta se auto-restaurar ao papel dev depois de ter trocado de papel pra teste.
   exports: [JwtModule, FirebaseAdminService, RhUserLookupService],

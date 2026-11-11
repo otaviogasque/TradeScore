@@ -1,4 +1,11 @@
-import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { ChargesRepository } from '../infra/charges.repository';
@@ -6,6 +13,12 @@ import { CieloAdapter } from '../infra/cielo.adapter';
 import { verifyCheckoutLinkToken } from '../domain/checkout-link-token';
 import { mapCieloErrorToHttpException } from '../../../infra/cielo/cielo-errors';
 import { CieloCardDataDto } from '../presentation/create-cielo-card-charge.dto';
+import {
+  PUBLIC_CARD_ATTEMPTS_MAX,
+  PUBLIC_CARD_ATTEMPTS_WINDOW_MS,
+  PUBLIC_CARD_ATTEMPT_IN_PROGRESS,
+  attemptStatusForCardResult,
+} from '../domain/public-card-attempt-rules';
 
 // Não cria uma Charge nova — resolve a que o operador já configurou de antemão
 // (CreatePendingCieloCardChargeUseCase, mesmo modelo do cartão Asaas: o operador
@@ -58,6 +71,20 @@ export class SubmitPublicCieloCardPaymentUseCase {
     const metadata = charge.metadata as { totalCycles?: number } | null;
     const isRecurringFirstCycle = metadata?.totalCycles !== undefined;
 
+    // Por último entre as checagens: link inválido ou cobrança fora de estado
+    // não gasta cota (nem grava linha). Ver public-card-attempt-rules.ts.
+    const attemptId = await this.chargesRepository.reservePublicCardAttempt(charge.id, {
+      max: PUBLIC_CARD_ATTEMPTS_MAX,
+      windowMs: PUBLIC_CARD_ATTEMPTS_WINDOW_MS,
+      inProgressCode: PUBLIC_CARD_ATTEMPT_IN_PROGRESS,
+    });
+    if (!attemptId) {
+      throw new HttpException(
+        'Muitas tentativas de pagamento neste link. Aguarde e tente de novo mais tarde, ou fale com o seu atendente.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     let result;
     try {
       result = await this.cielo.createCardCharge({
@@ -69,8 +96,24 @@ export class SubmitPublicCieloCardPaymentUseCase {
         saveCard: isRecurringFirstCycle,
       });
     } catch (error) {
-      throw mapCieloErrorToHttpException(error);
+      const httpError = mapCieloErrorToHttpException(error);
+      // Registro best-effort: falhar aqui não pode trocar o erro que o cliente vê.
+      await this.chargesRepository
+        .finishPublicCardAttempt(attemptId, {
+          status: 'ERROR',
+          // Só a mensagem já tratada (genérica) de um HttpException; erro
+          // desconhecido fica sem texto — pode carregar qualquer coisa.
+          ...(httpError instanceof HttpException
+            ? { errorCode: String(httpError.getStatus()), errorMessage: httpError.message }
+            : { errorCode: 'UNKNOWN' }),
+        })
+        .catch(() => undefined);
+      throw httpError;
     }
+
+    await this.chargesRepository
+      .finishPublicCardAttempt(attemptId, { status: attemptStatusForCardResult(result.status) })
+      .catch(() => undefined);
 
     const updated = await this.chargesRepository.resolveWithGatewayResult(charge.id, {
       externalChargeId: result.externalChargeId,

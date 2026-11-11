@@ -109,6 +109,31 @@ describe('assertNoGeneratedPlan', () => {
   it('qualquer GENERATED recusa', () => {
     expect(() => assertNoGeneratedPlan([{ status: 'FAILED' }, { status: 'GENERATED' }])).toThrow();
   });
+
+  describe('PENDING = outra geração em andamento (OBS-002)', () => {
+    const agora = new Date('2026-11-11T12:00:00Z');
+    const ha = (min: number) => new Date(agora.getTime() - min * 60 * 1000);
+
+    it('recente recusa', () => {
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: ha(1) }], agora)).toThrow(/sendo geradas/);
+    });
+
+    it('no limite de 10 min ainda recusa', () => {
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: ha(10) }], agora)).toThrow(/sendo geradas/);
+    });
+
+    it('passado do limite libera (função morreu no meio)', () => {
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: ha(11) }], agora)).not.toThrow();
+    });
+
+    it('aceita createdAt em string (vindo serializado)', () => {
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: ha(1).toISOString() }], agora)).toThrow();
+    });
+
+    it.each([undefined, null, 'data-invalida'])('sem data confiável (%s) recusa — lado seguro', (createdAt) => {
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: createdAt as any }], agora)).toThrow();
+    });
+  });
 });
 
 describe('assertDiscountApproved', () => {
