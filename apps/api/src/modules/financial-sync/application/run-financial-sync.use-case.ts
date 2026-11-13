@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common';
 import { SyncRunType } from '@prisma/client';
-import { BigQueryInadimplentesAdapter } from '../infra/bigquery-inadimplentes.adapter';
+import { BigQueryInadimplentesAdapter, OpenAtSource, PaidAtSource } from '../infra/bigquery-inadimplentes.adapter';
 import { SyncRunsRepository } from '../infra/sync-runs.repository';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { SyncLockRepository } from '../infra/sync-lock.repository';
@@ -14,7 +14,12 @@ import {
   groupInadimplenteRows,
 } from '../domain/financial-sync.mapper';
 import { BIGQUERY_INADIMPLENTES_SOURCE, InadimplenteSourceRow } from '../domain/inadimplente-source-row';
-import { attachUpcomingInstallments } from '../domain/upcoming-installments';
+import {
+  attachByStudentName,
+  attachUpcomingInstallments,
+  KnownStudent,
+  personNameKey,
+} from '../domain/upcoming-installments';
 import { countryFromPhone } from '../../customers/domain/country-from-phone';
 import { toSyncRunResponse } from '../domain/sync-run.entity';
 
@@ -28,6 +33,42 @@ const DEFAULT_PAID_HISTORY_BATCH = 2000;
  * cargas, e depois disso o volume diário é o de pagamentos do dia.
  */
 const DEFAULT_PAID_AT_SOURCE_BATCH = 500;
+
+/**
+ * Teto de parcelas a vencer corrigidas por carga (troca de plano na origem) —
+ * ver FINANCIAL_SYNC_RECONCILE_BATCH. Em 13/11/2026 eram 341 (309 a cancelar,
+ * 32 com valor ou vencimento novo): cabem numa carga só.
+ */
+const DEFAULT_RECONCILE_BATCH = 500;
+
+/**
+ * Teto de parcelas de alunos ativos fora de `inadimplentes` por carga — ver
+ * FINANCIAL_SYNC_ACTIVE_STUDENTS_BATCH. Em 13/11/2026 eram 7.672 a importar e a
+ * carga diária já levava 139–266 s de 300 s: 500 (~12 s) cabe; o resto entra
+ * nas cargas seguintes. Para trazer tudo de uma vez, rode a carga local com a
+ * variável alta (sem o limite de tempo da Vercel).
+ */
+const DEFAULT_ACTIVE_STUDENTS_BATCH = 500;
+
+/** Cadastro sem e-mail nem telefone, por nome — ver adotarCadastroSemContato. */
+type CadastrosSemContato = Map<string, Array<{ id: string }>>;
+
+/**
+ * Dispara a consulta já e devolve quem a lê depois. Erro não vira "unhandled
+ * rejection" enquanto ninguém lê: só é relançado na leitura, dentro do
+ * try/catch do passo que precisa do resultado.
+ */
+function emParalelo<T>(promessa: Promise<T>): () => Promise<T> {
+  const resultado = promessa.then(
+    (valor) => ({ ok: true as const, valor }),
+    (erro) => ({ ok: false as const, erro }),
+  );
+  return async () => {
+    const r = await resultado;
+    if (r.ok === false) throw r.erro;
+    return r.valor;
+  };
+}
 
 function positiveEnv(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -146,6 +187,12 @@ export class RunFinancialSyncUseCase {
     let errorCount = 0;
 
     try {
+      // Consultas ao BigQuery que não dependem da carga dos vencidos: começam
+      // junto com ela. Em sequência somariam ~19 s (medido em 13/11/2026: 12 s
+      // as em aberto, 7 s as a vencer) a uma carga que já chegava a 266 s de 300 s.
+      const aVencerNaOrigem = emParalelo(this.adapter.fetchAllUpcoming());
+      const emAbertoNaOrigem = emParalelo(this.adapter.fetchOpenAtSource());
+
       const rows = await this.adapter.fetchAll();
 
       // Parcelas futuras das mesmas dívidas (parcelas_recebimento), para o
@@ -195,7 +242,18 @@ export class RunFinancialSyncUseCase {
         this.logger.warn(`Parcelas futuras não carregadas nesta execução: ${error?.message ?? error}`);
       }
 
-      const { groups, rejections } = groupInadimplenteRows([...rows, ...upcomingRows]);
+      // Alunos ativos fora de `inadimplentes` (em dia) — ver carregarAlunosAtivos.
+      let activeStudentRows: InadimplenteSourceRow[] = [];
+      let semContato: CadastrosSemContato = new Map();
+      try {
+        const carga = await this.carregarAlunosAtivos(rows, upcomingRows, aVencerNaOrigem);
+        activeStudentRows = carga.rows;
+        semContato = carga.semContato;
+      } catch (error: any) {
+        this.logger.warn(`Alunos ativos fora de inadimplentes não carregados nesta execução: ${error?.message ?? error}`);
+      }
+
+      const { groups, rejections } = groupInadimplenteRows([...rows, ...upcomingRows, ...activeStudentRows]);
 
       // Rejeições vão para o ledger já, e não no fim: é a quarentena que a tela
       // de execuções mostra, e ela não pode sumir se a execução morrer depois.
@@ -254,7 +312,7 @@ export class RunFinancialSyncUseCase {
         if (existingTitleId) {
           await this.appendToExistingTitle(existingTitleId, group, newInstallments, syncRun.id, ledgerDoGrupo);
         } else {
-          await this.createCustomerAndTitle(group, newInstallments, syncRun.id, ledgerDoGrupo);
+          await this.createCustomerAndTitle(group, newInstallments, syncRun.id, ledgerDoGrupo, semContato);
         }
         await this.syncSourceRecordsRepository.createMany(ledgerDoGrupo);
         createdCount += newInstallments.length;
@@ -268,11 +326,12 @@ export class RunFinancialSyncUseCase {
       );
       if (promovidas) this.logger.log(`Parcelas futuras que venceram: ${promovidas}.`);
 
-      await this.baixarPagasNaOrigem();
+      const pagas = await this.baixarPagasNaOrigem();
+      await this.reconciliarParcelasAVencer(pagas, rows, emAbertoNaOrigem);
 
       const finished = await this.syncRunsRepository.finish(syncRun.id, {
         status: 'COMPLETED',
-        totalRecords: rows.length + upcomingRows.length,
+        totalRecords: rows.length + upcomingRows.length + activeStudentRows.length,
         createdCount,
         skippedCount,
         errorCount,
@@ -299,6 +358,76 @@ export class RunFinancialSyncUseCase {
   }
 
   /**
+   * Parcelas a vencer que não se encaixaram em nenhuma dívida vencida — de
+   * alunos em dia, que não estão em `inadimplentes`, ou de outra dívida de quem
+   * está. Ligadas ao aluno pelo nome (attachByStudentName).
+   *
+   * Em lotes de FINANCIAL_SYNC_ACTIVE_STUDENTS_BATCH, do mesmo jeito do
+   * histórico pago: o que já foi importado é pulado, e a ordem (aluno, depois
+   * vencimento) mantém o cronograma de cada aluno junto no mesmo lote.
+   *
+   * Devolve também os cadastros sem e-mail nem telefone por nome, que
+   * createCustomerAndTitle usa para não duplicar o aluno quando ele entra em
+   * `inadimplentes` com e-mail depois de ter sido carregado só pelo nome.
+   */
+  private async carregarAlunosAtivos(
+    vencidas: InadimplenteSourceRow[],
+    jaEncaixadas: InadimplenteSourceRow[],
+    aVencerNaOrigem: () => Promise<InadimplenteSourceRow[]>,
+  ): Promise<{ rows: InadimplenteSourceRow[]; semContato: CadastrosSemContato }> {
+    const [todas, clientes] = await Promise.all([
+      aVencerNaOrigem(),
+      this.customersRepository.findAllIdentities(),
+    ]);
+
+    // Só nomes de UM cadastro na base inteira, e esse cadastro sem contato — a
+    // mesma regra de unicidade de attachByStudentName. Em 13/11/2026, 5.853 dos
+    // 10.955 cadastros não tinham e-mail nem telefone; com homônimo (tenha ele
+    // contato ou não), não dá para saber de quem é o e-mail novo.
+    const porNome = new Map<string, typeof clientes>();
+    for (const c of clientes) {
+      const nome = personNameKey(c.name);
+      if (!nome) continue;
+      porNome.set(nome, [...(porNome.get(nome) ?? []), c]);
+    }
+    const semContato: CadastrosSemContato = new Map();
+    for (const [nome, lista] of porNome) {
+      if (lista.length === 1 && !lista[0].email?.trim() && !lista[0].phone?.trim()) {
+        semContato.set(nome, [{ id: lista[0].id }]);
+      }
+    }
+
+    const naCarga = new Set([...vencidas, ...jaEncaixadas].map((row) => externalIdFor(row)));
+    const candidatas = todas.filter((row) => !naCarga.has(externalIdFor(row)));
+    const jaImportadas = await this.syncSourceRecordsRepository.findCreatedExternalIds(
+      BIGQUERY_INADIMPLENTES_SOURCE,
+      candidatas.map((row) => externalIdFor(row)),
+    );
+    const novas = candidatas
+      .filter((row) => !jaImportadas.has(externalIdFor(row)))
+      .sort(
+        (a, b) =>
+          personNameKey(a.customerName).localeCompare(personNameKey(b.customerName)) ||
+          String(a.dueDate ?? '').localeCompare(String(b.dueDate ?? '')),
+      );
+    const lote = novas.slice(0, positiveEnv('FINANCIAL_SYNC_ACTIVE_STUDENTS_BATCH', DEFAULT_ACTIVE_STUDENTS_BATCH));
+
+    const conhecidos: KnownStudent[] = [
+      ...clientes.map((c) => ({ customerId: c.id, name: c.name, email: c.email, phone: c.phone, profile: c.tag })),
+      ...vencidas
+        .filter((row) => row.customerName)
+        .map((row) => ({ customerId: null, name: row.customerName, email: row.email, phone: row.phone, profile: row.profile })),
+    ];
+    const r = attachByStudentName(lote, conhecidos);
+    this.logger.log(
+      `Alunos ativos fora de inadimplentes: ${r.attached.length} parcelas nesta carga ` +
+        `(${r.matchedExisting} de alunos já cadastrados, ${r.newStudents} de alunos novos, ` +
+        `${r.ambiguous} de homônimos ficaram de fora); ${novas.length - lote.length} para as próximas.`,
+    );
+    return { rows: r.attached, semContato };
+  }
+
+  /**
    * Parcela em aberto aqui (PENDING ou OVERDUE) que a origem já dá como paga
    * vira PAID — ver BigQueryInadimplentesAdapter.fetchPaidAtSource e
    * SyncSourceRecordsRepository.markPaidAtSource.
@@ -310,9 +439,15 @@ export class RunFinancialSyncUseCase {
    * Falha aqui não derruba a carga: os vencidos novos já foram gravados, e o
    * que não baixou hoje baixa na próxima execução.
    */
-  private async baixarPagasNaOrigem(): Promise<void> {
+  private async baixarPagasNaOrigem(): Promise<PaidAtSource[] | null> {
+    let pagas: PaidAtSource[];
     try {
-      const pagas = await this.adapter.fetchPaidAtSource();
+      pagas = await this.adapter.fetchPaidAtSource();
+    } catch (error: any) {
+      this.logger.warn(`Baixa das parcelas pagas na origem não executada: ${error?.message ?? error}`);
+      return null;
+    }
+    try {
       const { paid, amountMismatch } = await this.syncSourceRecordsRepository.markPaidAtSource(
         BIGQUERY_INADIMPLENTES_SOURCE,
         pagas,
@@ -325,6 +460,55 @@ export class RunFinancialSyncUseCase {
       }
     } catch (error: any) {
       this.logger.warn(`Baixa das parcelas pagas na origem não executada: ${error?.message ?? error}`);
+    }
+    return pagas;
+  }
+
+  /**
+   * Upgrade/downsell: o financeiro reescreve o plano do aluno na origem e as
+   * parcelas a vencer daqui ficavam com os valores antigos — ver
+   * SyncSourceRecordsRepository.reconcileUpcomingWithSource.
+   *
+   * Precisa da lista de pagas (`pagas`): sem ela não dá para separar "sumiu da
+   * origem" de "foi paga", e cancelar uma paga seria errado. Por isso não roda
+   * quando a baixa não conseguiu ler a origem. Falha aqui não derruba a carga.
+   */
+  private async reconciliarParcelasAVencer(
+    pagas: PaidAtSource[] | null,
+    vencidas: InadimplenteSourceRow[],
+    emAbertoNaOrigem: () => Promise<OpenAtSource[]>,
+  ): Promise<void> {
+    if (!pagas) {
+      this.logger.warn('Parcelas a vencer não reconciliadas: a lista de pagas da origem não foi lida.');
+      return;
+    }
+    try {
+      const emAberto = await emAbertoNaOrigem();
+      const r = await this.syncSourceRecordsRepository.reconcileUpcomingWithSource(
+        BIGQUERY_INADIMPLENTES_SOURCE,
+        {
+          open: emAberto,
+          paidIds: pagas.map((p) => p.externalId),
+          overdueIds: vencidas.map((row) => externalIdFor(row)),
+        },
+        { limit: positiveEnv('FINANCIAL_SYNC_RECONCILE_BATCH', DEFAULT_RECONCILE_BATCH) },
+      );
+      if (r.updated || r.cancelled || r.vanished) {
+        this.logger.log(
+          `Parcelas a vencer (troca de plano na origem): ${r.updated} com valor/vencimento atualizado, ` +
+            `${r.cancelled} canceladas de ${r.vanished} que saíram da origem (${r.tracked} acompanhadas).`,
+        );
+      }
+      if (r.cancelSkipped && r.vanished) {
+        this.notificar(
+          'WARNING',
+          'Cronograma da origem incompleto',
+          `${r.vanished} de ${r.tracked} parcelas a vencer sumiram de parcelas_recebimento de uma vez. ` +
+            `Parece falha na carga da origem, então nada foi cancelado.`,
+        );
+      }
+    } catch (error: any) {
+      this.logger.warn(`Parcelas a vencer não reconciliadas: ${error?.message ?? error}`);
     }
   }
 
@@ -429,16 +613,51 @@ export class RunFinancialSyncUseCase {
     }
   }
 
+  /**
+   * Aluno carregado só pelo nome (sem e-mail nem telefone na origem) que depois
+   * aparece em `inadimplentes`, agora com contato: em vez de nascer um segundo
+   * cadastro, o que existe ganha o e-mail e o telefone. Só quando o nome aponta
+   * para UM cadastro sem contato — com dois, não dá para saber qual é.
+   *
+   * Grupo também sem contato (aluno novo só pelo nome, com mais de uma dívida):
+   * usa o cadastro que a primeira dívida dele criou nesta mesma carga.
+   */
+  private async adotarCadastroSemContato(
+    group: GroupedInadimplenteTitle,
+    semContato: CadastrosSemContato,
+  ): Promise<{ id: string; country?: string | null } | null> {
+    const { email, phone, name } = group.customerIdentity;
+    const nome = personNameKey(name);
+    const candidatos = semContato.get(nome);
+    if (!candidatos || candidatos.length !== 1) return null;
+    const [{ id }] = candidatos;
+    if (!email && !phone) return this.customersRepository.findBasicById(id);
+    await this.customersRepository.update(id, { email, phone });
+    // Já tem contato: não pode ser adotado de novo por outro grupo desta carga.
+    semContato.delete(nome);
+    return this.customersRepository.findBasicById(id);
+  }
+
   private async createCustomerAndTitle(
     group: GroupedInadimplenteTitle,
     newInstallments: InstallmentDraft[],
     syncRunId: string,
     ledger: SyncSourceRecordInput[],
+    semContato: CadastrosSemContato = new Map(),
   ) {
-    let customer = await this.customersRepository.findByIdentity({
-      email: group.customerIdentity.email ?? undefined,
-      phone: group.customerIdentity.phone ?? undefined,
-    });
+    const { customerId } = group.customerIdentity;
+    // Identidade veio do nome (attachByStudentName): o cadastro já é conhecido,
+    // tenha ele e-mail ou não.
+    let customer: { id: string; country?: string | null } | null = customerId
+      ? await this.customersRepository.findBasicById(customerId)
+      : null;
+    if (!customer) {
+      customer = await this.customersRepository.findByIdentity({
+        email: group.customerIdentity.email ?? undefined,
+        phone: group.customerIdentity.phone ?? undefined,
+      });
+    }
+    if (!customer) customer = await this.adotarCadastroSemContato(group, semContato);
     // A origem não tem país: sai do DDI do telefone (ver country-from-phone.ts).
     // Aluno já existente só ganha país se ainda não tiver — nunca sobrescreve.
     const country = countryFromPhone(group.customerIdentity.phone);
@@ -450,6 +669,12 @@ export class RunFinancialSyncUseCase {
         tag: group.customerIdentity.profile,
         country,
       });
+      // Cadastro só pelo nome: as outras dívidas do mesmo aluno nesta carga
+      // (e uma eventual linha dele em `inadimplentes`) precisam achá-lo.
+      if (!group.customerIdentity.email && !group.customerIdentity.phone) {
+        const nome = personNameKey(group.customerIdentity.name);
+        if (nome && !semContato.has(nome)) semContato.set(nome, [{ id: customer.id }]);
+      }
     } else if (!customer.country && country) {
       await this.customersRepository.update(customer.id, { country });
     }

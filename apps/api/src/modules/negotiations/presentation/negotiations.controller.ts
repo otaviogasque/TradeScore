@@ -1,4 +1,8 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { NegociacaoDoOperadorGuard } from '../../../shared/guards/negociacao-do-operador.guard';
+import { UpdateRenegotiationTermUseCase } from '../application/update-renegotiation-term.use-case';
+import { GetRenegotiationTermFileUseCase } from '../application/get-renegotiation-term-file.use-case';
+import { UpdateRenegotiationTermDto } from './update-renegotiation-term.dto';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { RequirePermission } from '../../../shared/decorators/require-permission.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
@@ -39,7 +43,30 @@ export class NegotiationsController {
     private readonly deleteNoteUseCase: DeleteNegotiationNoteUseCase,
     private readonly manualApprovalNegotiationUseCase: ManualApprovalNegotiationUseCase,
     private readonly reviewDiscountApprovalUseCase: ReviewNegotiationDiscountApprovalUseCase,
+    private readonly updateRenegotiationTermUseCase: UpdateRenegotiationTermUseCase,
+    private readonly getRenegotiationTermFileUseCase: GetRenegotiationTermFileUseCase,
   ) {}
+
+  // Termo de renegociação. Mesma regra de quem emite cobrança (generate_links +
+  // operador só na própria negociação): marcar OK é o que libera os boletos
+  // futuros, então é um passo de emissão. O parâmetro chama `negotiationId`
+  // porque é assim que NegociacaoDoOperadorGuard encontra a negociação.
+  @Put(':negotiationId/term')
+  @RequirePermission('generate_links')
+  @UseGuards(NegociacaoDoOperadorGuard)
+  updateTerm(
+    @Param('negotiationId') negotiationId: string,
+    @Body() dto: UpdateRenegotiationTermDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.updateRenegotiationTermUseCase.execute(negotiationId, dto, user.id);
+  }
+
+  @Get(':negotiationId/term/file')
+  @UseGuards(NegociacaoDoOperadorGuard)
+  getTermFile(@Param('negotiationId') negotiationId: string) {
+    return this.getRenegotiationTermFileUseCase.execute(negotiationId);
+  }
 
   @Get()
   list(

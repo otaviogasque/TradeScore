@@ -24,6 +24,7 @@ import {
     removeSimulation,
     ENTRANCE_MODAL_HINT,
     GenerateChargesResult,
+    deferredBoletosNotice,
 } from '@/features/negotiations/utils/payment-simulation';
 
 const emCentavos = (v: number) => Math.round(v * 100);
@@ -124,6 +125,8 @@ export function GenerateChargesPanel({
                 toast.error(`Falha ao gerar cobrança (${r.plan.method}): ${r.error ?? 'motivo não informado pelo gateway'}`);
             });
             if (falhas.length === 0) toast.success('Cobranças geradas com sucesso!');
+            const aviso = deferredBoletosNotice(results);
+            if (aviso) toast.info(aviso);
             auditService.create({
                 action: 'Gerar Cobranças da Negociação',
                 module: 'negociações',

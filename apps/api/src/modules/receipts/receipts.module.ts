@@ -9,6 +9,8 @@ import { S3StorageProvider } from './infra/s3-storage.provider';
 @Module({
   controllers: [ReceiptsController],
   providers: [CreateReceiptsUseCase, ListReceiptsUseCase, UpdateReceiptStatusUseCase, ReceiptsRepository, S3StorageProvider],
-  exports: [ReceiptsRepository],
+  // S3StorageProvider exportado para o termo de renegociação (NegotiationsModule),
+  // que guarda o PDF assinado no mesmo bucket privado dos comprovantes.
+  exports: [ReceiptsRepository, S3StorageProvider],
 })
 export class ReceiptsModule {}

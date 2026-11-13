@@ -109,6 +109,10 @@ describe('assertNoGeneratedPlan', () => {
   it('qualquer GENERATED recusa', () => {
     expect(() => assertNoGeneratedPlan([{ status: 'FAILED' }, { status: 'GENERATED' }])).toThrow();
   });
+
+  it('boleto futuro aguardando liberacao tambem recusa (ja esta combinado)', () => {
+    expect(() => assertNoGeneratedPlan([{ status: 'AWAITING_RELEASE' }])).toThrow();
+  });
 });
 
 describe('assertDiscountApproved', () => {

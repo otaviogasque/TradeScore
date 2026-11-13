@@ -31,6 +31,15 @@ export const negotiationsService = {
     reviewDiscountApproval: (id: string, decision: 'approved' | 'rejected') =>
         api.put(`/negotiations/${id}/discount-approval`, { decision }),
 
+    // Termo de renegociação: status (PENDING/OK) e/ou o arquivo assinado (data URI,
+    // mesmas regras do comprovante). Marcar OK com a entrada paga gera os boletos
+    // futuros no backend.
+    updateTerm: (id: string, data: { status?: 'PENDING' | 'OK'; fileUrl?: string; fileName?: string }) =>
+        api.put(`/negotiations/${id}/term`, data),
+
+    getTermFile: (id: string): Promise<{ url: string; fileName: string | null; mimeType: string | null }> =>
+        api.get(`/negotiations/${id}/term/file`),
+
     // Soft-delete (reversível — ver listDiscarded/restore abaixo).
     remove: (id: string) => api.delete(`/negotiations/${id}`),
 

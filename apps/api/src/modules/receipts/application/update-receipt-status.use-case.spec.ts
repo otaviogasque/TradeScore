@@ -30,6 +30,18 @@ describe('UpdateReceiptStatusUseCase', () => {
     expect(result.status).toBe('validado');
   });
 
+  it('validar comprovante de negociação avisa a renegociação (pode ser a entrada); rejeitar não', async () => {
+    const events = { emitReceiptValidated: jest.fn() };
+    const comEventos = new UpdateReceiptStatusUseCase(mockRepo as ReceiptsRepository, events as any);
+
+    await comEventos.execute('rec-001', 'validado');
+    expect(events.emitReceiptValidated).toHaveBeenCalledWith('neg-001');
+
+    events.emitReceiptValidated.mockClear();
+    await comEventos.execute('rec-001', 'rejeitado');
+    expect(events.emitReceiptValidated).not.toHaveBeenCalled();
+  });
+
   it('converte status "rejeitado" para Prisma corretamente', async () => {
     (mockRepo.updateStatus as jest.Mock).mockResolvedValue({ ...mockUpdatedReceipt, status: 'REJECTED' });
 

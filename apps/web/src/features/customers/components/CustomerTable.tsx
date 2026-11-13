@@ -76,6 +76,10 @@ const CUSTOMER_COLUMNS: TableColumn[] = [
     { label: 'Telefone', width: '125px' },
     { label: 'Valor Atualizado', width: '130px' },
     { label: 'Vencido Há', width: '110px' },
+    // Sim/Não: tem renegociação no TradeScore que não foi cancelada nem descartada
+    // (hasRenegotiation, calculado no backend). +110px no orçamento: minWidth da
+    // tabela subiu de 1250px para 1360px.
+    { label: 'Renegociação', width: '110px' },
     { label: 'Última Atualização', width: '130px' },
     { label: 'Criado por', width: '120px' },
     { label: 'Ações', width: '95px', className: 'text-center' },
@@ -132,7 +136,7 @@ export function CustomerTable({
                 a zero (o que acontecia em telas de 1366px). 1200 e não 1220 para
                 caber exatamente numa tela de 1600px com o menu aberto, sem sobrar
                 uma barra de rolagem de 15px sem motivo. */}
-            <TableFrame columns={CUSTOMER_COLUMNS} toolbar={toolbar} minWidth="1250px" className="hidden lg:flex mb-4">
+            <TableFrame columns={CUSTOMER_COLUMNS} toolbar={toolbar} minWidth="1360px" className="hidden lg:flex mb-4">
                         <tbody className="divide-y divide-light-400">
                             {customers.map(customer => (
                                 <tr key={customer.id} className="hover:bg-light-200">
@@ -182,6 +186,13 @@ export function CustomerTable({
                                         <CustomerAmount customer={customer} />
                                     </td>
                                     <td className="px-6 py-4 text-text-secondary">{getDaysOverdue(customer.oldestOverdueDueDate)} dias</td>
+                                    <td className="px-6 py-4">
+                                        {customer.hasRenegotiation ? (
+                                            <Badge variant="info">Sim</Badge>
+                                        ) : (
+                                            <span className="text-text-secondary">Não</span>
+                                        )}
+                                    </td>
                                     <td className="px-6 py-4 text-text-secondary">{formatDate(customer.updatedAt)}</td>
                                     <td className="px-6 py-4 text-text-secondary">{customer.createdBy?.name ?? '—'}</td>
                                     <td className="px-6 py-4">
@@ -229,6 +240,7 @@ export function CustomerTable({
                                         </Badge>
                                     )}
                                     <PlatformBadges platforms={customer.platforms} />
+                                    {customer.hasRenegotiation && <Badge variant="info">Renegociação</Badge>}
                                     {/* No cartão há espaço para a etiqueta inteira — no celular
                                         não existe hover para revelar o title de um ícone. */}
                                     {customer.blacklistedAt && (

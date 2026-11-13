@@ -25,6 +25,8 @@ export type PaymentPlanInstallmentStatus = 'PENDING' | 'PAID' | 'OVERDUE';
 // MANAGER/DEV/ADMIN revisar (ver PUT /negotiations/:id/discount-approval).
 export type DiscountApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
+export type RenegotiationTermStatus = 'PENDING' | 'OK';
+
 export interface PaymentPlanInstallment {
     id: string;
     negotiationId: string;
@@ -57,6 +59,12 @@ export interface Negotiation {
     discountApprovalStatus?: DiscountApprovalStatus | null;
     discountApprovedById?: string | null;
     discountApprovedAt?: string | null;
+    // Termo de renegociação (assinado fora do sistema). OK + entrada paga libera
+    // os boletos futuros. O arquivo abre por negotiationsService.getTermFile.
+    termStatus?: RenegotiationTermStatus;
+    termConfirmedAt?: string | null;
+    termFileName?: string | null;
+    hasTermFile?: boolean;
     // Só presente em GET /negotiations/:id (o backend inclui o customer completo aninhado nesse endpoint específico).
     customer?: Customer;
     // Simulação de proposta feita na criação (client-side, nunca persistida parcela-a-parcela).

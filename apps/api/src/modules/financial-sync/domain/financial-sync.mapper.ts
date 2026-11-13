@@ -29,6 +29,8 @@ export interface RowRejection {
 }
 
 export interface CustomerIdentityDraft {
+  /** Cliente já conhecido (ver InadimplenteSourceRow.customerId). */
+  customerId?: string | null;
   name: string;
   email: string | null;
   phone: string | null;
@@ -182,6 +184,7 @@ export function groupInadimplenteRows(
     groups.push({
       groupKey,
       customerIdentity: {
+        customerId: groupRows.find((row) => row.customerId)?.customerId ?? null,
         name: canonical.customerName,
         email: canonical.email,
         phone: canonical.phone,

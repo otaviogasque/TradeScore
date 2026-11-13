@@ -50,9 +50,74 @@ describe('deriveCustomerSummary', () => {
     expect(result.status).toBe('em_negociacao');
   });
 
-  it('status ativo quando há título OPEN ou PARTIALLY_PAID sem nenhum em negociação', () => {
-    expect(deriveCustomerSummary([title({ status: 'OPEN' })]).status).toBe('ativo');
-    expect(deriveCustomerSummary([title({ status: 'PARTIALLY_PAID' })]).status).toBe('ativo');
+  it('status ativo quando há título OPEN ou PARTIALLY_PAID com parcela vencida', () => {
+    const vencida = [installment({ status: 'OVERDUE' })];
+    expect(deriveCustomerSummary([title({ status: 'OPEN', installments: vencida })]).status).toBe('ativo');
+    expect(deriveCustomerSummary([title({ status: 'PARTIALLY_PAID', installments: vencida })]).status).toBe('ativo');
+  });
+
+  describe('em dia', () => {
+    const today = new Date('2026-11-13T12:00:00Z');
+    const futura = () => installment({ status: 'PENDING', dueDate: new Date('2026-12-10') });
+
+    it('título aberto só com parcelas a vencer é em_dia, não inadimplente', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [futura(), installment({ status: 'PAID' })] })],
+        undefined,
+        today,
+      );
+      expect(result.status).toBe('em_dia');
+      expect(result.openAmount).toBe(0);
+    });
+
+    it('PENDING com vencimento já passado conta como vencida (ativo)', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [futura(), installment({ status: 'PENDING', dueDate: new Date('2026-11-01') })] })],
+        undefined,
+        today,
+      );
+      expect(result.status).toBe('ativo');
+    });
+
+    it('um título vencido basta para ser inadimplente, mesmo com outro em dia', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [futura()] }), title({ installments: [installment({ status: 'OVERDUE' })] })],
+        undefined,
+        today,
+      );
+      expect(result.status).toBe('ativo');
+    });
+
+    it('distrato com parcela vencida continua inadimplente, embora fora do valor', () => {
+      const result = deriveCustomerSummary(
+        [title({ isWrittenOff: true, installments: [installment({ status: 'OVERDUE' })] })],
+        undefined,
+        today,
+      );
+      expect(result.status).toBe('ativo');
+      expect(result.openAmount).toBe(0);
+    });
+
+    it('negociação continua vencendo em_dia', () => {
+      const result = deriveCustomerSummary(
+        [title({ installments: [futura()] }), title({ status: 'IN_NEGOTIATION' })],
+        undefined,
+        today,
+      );
+      expect(result.status).toBe('em_negociacao');
+    });
+
+    it('vencida só em dívida de plataforma não torna o aluno inadimplente', () => {
+      const result = deriveCustomerSummary(
+        [
+          title({ installments: [futura()] }),
+          title({ paymentMethod: 'Provi', installments: [installment({ status: 'OVERDUE' })] }),
+        ],
+        undefined,
+        today,
+      );
+      expect(result.status).toBe('em_dia');
+    });
   });
 
   it('status quitado quando existe título mas todos estão PAID/WRITTEN_OFF/CANCELLED', () => {

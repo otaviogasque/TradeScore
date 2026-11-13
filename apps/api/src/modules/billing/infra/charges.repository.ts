@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { ChargeStatus, PaymentAttemptStatus, PaymentEventType, Prisma } from '@prisma/client';
 import { chargeStatusForAttempt } from '../domain/charge-rules';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { NegotiationCompletionSideEffectsService } from '../../negotiations/application/negotiation-completion-side-effects.service';
 import { completeCoveredInstallmentsTx } from '../../negotiations/domain/negotiation-installments';
+import { RenegotiationEventsService } from '../../../shared/events/renegotiation-events.service';
 
 const TERMINAL_CHARGE_STATUSES: ChargeStatus[] = ['CONFIRMED', 'CANCELLED', 'FAILED', 'REFUNDED', 'EXPIRED'];
 const IDEMPOTENCY_ALLOWS_NEW_CHARGE_STATUSES: ChargeStatus[] = ['CANCELLED', 'EXPIRED', 'FAILED'];
@@ -42,7 +43,16 @@ export class ChargesRepository {
     private readonly prisma: PrismaService,
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly negotiationCompletionSideEffects: NegotiationCompletionSideEffectsService,
+    // Opcional só para os specs que constroem o repositório na mão.
+    @Optional() private readonly renegotiationEvents?: RenegotiationEventsService,
   ) {}
+
+  // Cobrança confirmada pode ser a da entrada de uma renegociação — e a entrada
+  // paga (com o termo OK) libera os boletos futuros. Fora da transação e sem
+  // esperar: ver RenegotiationEventsService / ReleaseDeferredBoletosService.
+  private fireChargeConfirmed(charge: { id: string; status: string }): void {
+    if (charge.status === 'CONFIRMED') void this.renegotiationEvents?.emitChargeConfirmed(charge.id);
+  }
 
   // Chamado fora da transação de confirmação (é best-effort — notificação/comissão
   // não podem derrubar a confirmação do pagamento em si). A baixa de saldo devedor
@@ -218,6 +228,7 @@ export class ChargesRepository {
       .then(({ charge, refundReversal, ...result }) => {
         this.fireCompletionSideEffects(result);
         this.fireRefundReversalSideEffects(refundReversal);
+        this.fireChargeConfirmed(charge);
         return charge;
       });
   }
@@ -241,6 +252,7 @@ export class ChargesRepository {
       .then(({ charge, refundReversal, ...result }) => {
         this.fireCompletionSideEffects(result);
         this.fireRefundReversalSideEffects(refundReversal);
+        this.fireChargeConfirmed(charge);
         return charge;
       });
   }
@@ -333,6 +345,7 @@ export class ChargesRepository {
       })
       .then(({ charge, ...result }) => {
         this.fireCompletionSideEffects(result);
+        this.fireChargeConfirmed(charge);
         return charge;
       });
   }
@@ -491,6 +504,7 @@ export class ChargesRepository {
       })
       .then(({ charge, attempt, ...result }) => {
         this.fireCompletionSideEffects(result);
+        this.fireChargeConfirmed(charge);
         return { charge, attempt };
       });
   }

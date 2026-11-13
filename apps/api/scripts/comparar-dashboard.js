@@ -69,6 +69,9 @@ async function comparar(rotulo, createdById) {
         select: {
           status: true,
           isWrittenOff: true,
+          // Sem isto o JS trata dívida de plataforma (Provi/TMB/Hotmart) como
+          // da TradeStars e diverge do SQL, que a exclui pela forma de pagamento.
+          paymentMethod: true,
           installments: { where: { deletedAt: null }, select: { status: true, amount: true, dueDate: true } },
         },
       },
@@ -122,7 +125,7 @@ async function comparar(rotulo, createdById) {
       divergencias.openAmount.push({ id: n.id, js: a.openAmount, sql: Number(n.openAmount), dif });
     }
 
-    const statusSql = n.temNegociacao ? 'em_negociacao' : n.temAtivo ? 'ativo' : n.temTitulo ? 'quitado' : 'inativo';
+    const statusSql = n.temNegociacao ? 'em_negociacao' : n.temAtivo ? (n.temVencido ? 'ativo' : 'em_dia') : n.temTitulo ? 'quitado' : 'inativo';
     if (statusSql !== a.status) divergencias.status.push({ id: n.id, js: a.status, sql: statusSql });
 
     const jsData = a.oldestOverdueDueDate ? new Date(a.oldestOverdueDueDate).getTime() : null;

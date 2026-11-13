@@ -33,9 +33,12 @@ describe('GenerateNegotiationChargesUseCase', () => {
   let negotiationApprovalService: { requestInstallmentsApproval: jest.Mock };
   let useCase: GenerateNegotiationChargesUseCase;
 
+  // Termo já OK e sem entrada: os testes de roteamento por gateway emitem o boleto
+  // na hora. O adiamento dos boletos futuros tem o próprio describe, mais abaixo.
   const negotiation = {
     id: 'neg-1',
     customerId: 'cust-1',
+    termStatus: 'OK',
     customer: { id: 'cust-1', name: 'Fulano', cpfCnpj: '123', email: 'a@b.com', phone: '119' },
   };
 
@@ -634,6 +637,97 @@ describe('GenerateNegotiationChargesUseCase', () => {
     expect(result[0].charges).toEqual([]);
     expect(createPixChargeUseCase.execute).toHaveBeenCalled();
     expect(result[1].charges).toEqual([{ id: 'charge-pix' }]);
+  });
+
+  // Fluxo da renegociação: entrada → termo OK → boletos futuros.
+  describe('boletos futuros da renegociação', () => {
+    const gerarCom = (extra: Record<string, unknown>, items: any[]) => {
+      const proposedAmount = items.reduce((soma, i) => soma + i.totalValue, 0);
+      (negotiationsRepository.findById as jest.Mock).mockResolvedValue({ ...negotiation, proposedAmount, ...extra });
+      return useCase.execute('neg-1', items);
+    };
+    const entradaPix = { method: 'PIX', totalValue: 300, installments: 1, firstDueDate: '2026-12-01', isDownPayment: true };
+    const boletos = { method: 'BOLETO', totalValue: 1200, installments: 6, firstDueDate: '2027-01-10' };
+
+    it('com entrada: cobra a entrada na hora e guarda os boletos (AWAITING_RELEASE), mesmo com termo OK', async () => {
+      const result = await gerarCom({ termStatus: 'OK' }, [entradaPix, boletos]);
+
+      expect(createPixChargeUseCase.execute).toHaveBeenCalledTimes(1);
+      expect(gateway.createBoletoInstallmentCharges).not.toHaveBeenCalled();
+      expect(negotiationChargePlansRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'PIX', isDownPayment: true }),
+      );
+      expect(negotiationChargePlansRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'BOLETO', status: 'AWAITING_RELEASE' }),
+      );
+      expect(result[1]).toEqual(expect.objectContaining({ charges: [], deferred: true }));
+    });
+
+    it('sem entrada e com termo pendente: o boleto espera o termo', async () => {
+      await gerarCom({ termStatus: 'PENDING' }, [boletos]);
+
+      expect(gateway.createBoletoInstallmentCharges).not.toHaveBeenCalled();
+      expect(negotiationChargePlansRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'AWAITING_RELEASE' }),
+      );
+    });
+
+    it('boleto de entrada nunca espera: é a entrada', async () => {
+      await gerarCom({ termStatus: 'PENDING' }, [{ ...boletos, installments: 1, isDownPayment: true }]);
+
+      expect(createBoletoChargeUseCase.execute).toHaveBeenCalledTimes(1);
+      expect(negotiationChargePlansRepository.create).not.toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'AWAITING_RELEASE' }),
+      );
+    });
+
+    it('PIX e boleto manual não esperam: só boleto de gateway é adiado', async () => {
+      (paymentsRepository.createWithCharges as jest.Mock).mockResolvedValue({ payment: { id: 'p' }, charges: [{ id: 'c' }] });
+      (chargesRepository.findAllActiveByBatchKey as jest.Mock).mockResolvedValue([]);
+      await gerarCom({ termStatus: 'PENDING' }, [
+        { method: 'PIX', totalValue: 100, installments: 1, firstDueDate: '2026-12-01' },
+        { method: 'BOLETO', totalValue: 200, installments: 2, firstDueDate: '2026-12-01', gateway: 'MANUAL' },
+      ]);
+
+      expect(createPixChargeUseCase.execute).toHaveBeenCalledTimes(1);
+      expect(paymentsRepository.createWithCharges).toHaveBeenCalledWith(expect.objectContaining({ gateway: 'MANUAL' }));
+      expect(negotiationChargePlansRepository.create).not.toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'AWAITING_RELEASE' }),
+      );
+    });
+
+    it('generateDeferredBoleto emite o boleto guardado com a data no formato da tela', async () => {
+      (gateway.createBoletoInstallmentCharges as jest.Mock).mockResolvedValue([
+        { externalChargeId: 'pay_1', boletoUrl: 'https://boleto/1', dueDate: '2027-01-10', status: 'PENDING', raw: {} },
+      ]);
+      (paymentsRepository.createWithCharges as jest.Mock).mockResolvedValue({ payment: { id: 'p' }, charges: [{ id: 'c1' }] });
+
+      const result = await useCase.generateDeferredBoleto(
+        negotiation as any,
+        { id: 'plan-9', totalValue: 1200, installments: 6, firstDueDate: new Date('2027-01-10') },
+        0,
+      );
+
+      expect(gateway.createBoletoInstallmentCharges).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 200, dueDate: '2027-01-10' }),
+        6,
+      );
+      expect(negotiationChargePlansRepository.updateStatus).toHaveBeenCalledWith('plan-9', 'GENERATED');
+      expect(result.charges).toEqual([{ id: 'c1' }]);
+    });
+
+    it('generateDeferredBoleto marca FAILED e devolve o motivo quando o gateway recusa', async () => {
+      (createBoletoChargeUseCase.execute as jest.Mock).mockRejectedValue(new AsaasTransientError(500, {}));
+
+      const result = await useCase.generateDeferredBoleto(
+        negotiation as any,
+        { id: 'plan-9', totalValue: 500, installments: 1, firstDueDate: new Date('2027-01-10') },
+        0,
+      );
+
+      expect(result.plan.status).toBe('FAILED');
+      expect(result.error).toBeTruthy();
+    });
   });
 
   // Caso relatado pela Cobrança: o aluno paga em dois PIX separados. Com valor e

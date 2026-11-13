@@ -75,6 +75,12 @@ export class NegotiationChargePlanItemDto {
   @IsNumber()
   @Min(0.01)
   totalValueBrl?: number;
+
+  // Linha criada pelo botão "+ Entrada". A entrada é cobrada na hora; os boletos
+  // que não são entrada esperam a entrada paga e o termo OK (renegotiation-flow.ts).
+  @IsOptional()
+  @IsBoolean()
+  isDownPayment?: boolean;
 }
 
 export class GenerateNegotiationChargesDto {

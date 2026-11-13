@@ -39,6 +39,8 @@ export interface Charge {
     /** Parte em R$ da cobrança quando currency != BRL; nulo em reais. */
     amountBrl?: number | null;
     dueDate: string;
+    /** Item da negociação que gerou a cobrança — diz se ela é a entrada. */
+    negotiationChargePlanId?: string | null;
     externalChargeId?: string | null;
     pixCopyPaste?: string | null;
     pixQrCode?: string | null;
@@ -68,6 +70,11 @@ export interface NegotiationChargePlanItem {
     totalValue: number;
     installments: number;
     firstDueDate: string;
+    /**
+     * Linha criada pelo botão "+ Entrada". A entrada é cobrada na hora; os boletos
+     * que não são entrada esperam a entrada paga e o termo de renegociação OK.
+     */
+    isDownPayment?: boolean;
     /**
      * Opcional — só relevante quando method=CREDIT_CARD. Ausente/ASAAS preserva o
      * comportamento padrão (cobrança direta via Asaas). CIELO cria a cobrança
@@ -106,7 +113,9 @@ export interface NegotiationChargePlanItem {
     totalValueBrl?: number;
 }
 
-export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 'FAILED';
+// AWAITING_RELEASE: boleto futuro guardado até a entrada estar paga e o termo de
+// renegociação OK — aí o backend gera sozinho (ReleaseDeferredBoletosService).
+export type NegotiationChargePlanStatus = 'PENDING' | 'GENERATED' | 'SKIPPED' | 'FAILED' | 'AWAITING_RELEASE';
 
 /**
  * Registro de TODO item configurado numa negociação. As formas "manuais" também
@@ -126,4 +135,5 @@ export interface NegotiationChargePlanRecord {
     installments: number;
     firstDueDate: string;
     status: NegotiationChargePlanStatus;
+    isDownPayment?: boolean;
 }

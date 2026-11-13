@@ -57,15 +57,23 @@ export class ReviewNegotiationDiscountApprovalUseCase {
     const customerName = (negotiation as any).customer?.name ?? 'cliente';
     const createdById = (negotiation as any).createdById;
     if (createdById) {
+      const message = longInstallments
+        ? `A negociação com ${customerName} (parcelamento em ${plannedInstallments}x) ${copy.verb}.`
+        : `O desconto da negociação com ${customerName} ${copy.verb}.`;
+      // Aprovada, o próximo passo da renegociação é a entrada: o aviso leva
+      // direto à tela de cobranças DESTA negociação, onde se gera a cobrança e se
+      // envia o comprovante da entrada. Antes ia para a lista geral de negociações.
       this.notificationsRepository
         .create({
           userId: createdById,
           type: dto.decision === 'approved' ? 'SUCCESS' : 'WARNING',
           title: copy.title,
-          message: longInstallments
-            ? `A negociação com ${customerName} (parcelamento em ${plannedInstallments}x) ${copy.verb}.`
-            : `O desconto da negociação com ${customerName} ${copy.verb}.`,
-          link: '/negotiations',
+          message: dto.decision === 'approved'
+            ? `${message} Gere a cobrança e envie o comprovante da entrada.`
+            : message,
+          link: dto.decision === 'approved' && negotiation.customerId
+            ? `/customers?id=${negotiation.customerId}&view=links&negotiationId=${id}`
+            : '/negotiations',
         })
         .catch(() => {});
     }

@@ -1,7 +1,45 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { LateFeeConfig } from '../domain/late-fee-config';
 import { CustomerStatsRow, montarConsultaStats } from './customer-stats.sql';
+
+/**
+ * Só o que deriveCustomerSummary lê, para as LISTAGENS. A resposta da lista
+ * nunca devolve títulos nem parcelas (toCustomerResponse os troca pelo resumo),
+ * então trazer todas as colunas de todas as parcelas era peso morto: medido em
+ * 13/11/2026 sobre 10.955 alunos, 54 MB e ~4,8 s com tudo, contra 16 MB e
+ * ~3,1 s com isto.
+ *
+ * Parcela paga, renegociada ou cancelada não muda nenhum campo do resumo
+ * (valor em aberto, vencida mais antiga, status): fica de fora. O detalhe do
+ * aluno (findById) continua trazendo tudo.
+ */
+const LIST_SUMMARY_TITLES = {
+  where: { deletedAt: null },
+  select: {
+    status: true,
+    isWrittenOff: true,
+    description: true,
+    costCenter: true,
+    unit: true,
+    paymentMethod: true,
+    installments: {
+      where: { deletedAt: null, status: { in: ['PENDING', 'OVERDUE'] } },
+      select: { status: true, amount: true, dueDate: true },
+    },
+  },
+} satisfies Prisma.Customer$financialTitlesArgs;
+
+/**
+ * Coluna "Renegociação" da tabela de inadimplentes: o aluno tem renegociação no
+ * TradeScore que não foi cancelada nem descartada (concluída conta — ele
+ * renegociou). Contagem no banco, uma por aluno; vira `hasRenegotiation` em
+ * toCustomerResponse.
+ */
+const RENEGOTIATION_COUNT = {
+  select: { negotiations: { where: { deletedAt: null, status: { not: 'CANCELLED' } } } },
+} satisfies Prisma.CustomerCountOutputTypeDefaultArgs;
 
 @Injectable()
 export class CustomersRepository {
@@ -46,10 +84,8 @@ export class CustomersRepository {
         where,
         include: {
           createdBy: { select: { id: true, name: true } },
-          financialTitles: {
-            where: { deletedAt: null },
-            include: { installments: { where: { deletedAt: null } } },
-          },
+          financialTitles: LIST_SUMMARY_TITLES,
+          _count: RENEGOTIATION_COUNT,
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -86,10 +122,8 @@ export class CustomersRepository {
       where: this.buildWhere(search, createdById),
       include: {
         createdBy: { select: { id: true, name: true } },
-        financialTitles: {
-          where: { deletedAt: null },
-          include: { installments: { where: { deletedAt: null } } },
-        },
+        financialTitles: LIST_SUMMARY_TITLES,
+        _count: RENEGOTIATION_COUNT,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -221,6 +255,25 @@ export class CustomersRepository {
       if (byPhone) return byPhone;
     }
     return null;
+  }
+
+  /**
+   * Nome e contato de todos os alunos, para a sync ligar as parcelas de
+   * `parcelas_recebimento` (que não têm e-mail nem telefone) ao aluno certo pelo
+   * nome — ver attachByStudentName. ~11 mil linhas, só 4 colunas.
+   */
+  findAllIdentities() {
+    return this.prisma.customer.findMany({
+      where: { deletedAt: null },
+      select: { id: true, name: true, email: true, phone: true, tag: true, country: true },
+    });
+  }
+
+  findBasicById(id: string) {
+    return this.prisma.customer.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, name: true, email: true, phone: true, country: true },
+    });
   }
 
   update(id: string, data: any) {
