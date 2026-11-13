@@ -17,6 +17,7 @@ import {
     Settings,
     Megaphone,
     FileCheck,
+    FastForward,
 } from 'lucide-react';
 
 
@@ -56,6 +57,9 @@ export function Sidebar({ currentUser, currentPage, onNavigate, isCollapsed, onT
     const menuItems = [
         { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5 flex-shrink-0" />, module: 'customers' },
         { id: 'customers', label: 'Inadimplentes', icon: <Users className="w-5 h-5 flex-shrink-0" />, module: 'customers' },
+        // Alunos em dia ou com renegociação em aberto, para adiantar parcelas.
+        // Mesma permissão de Inadimplentes: é a mesma tela, em outro recorte.
+        { id: 'antecipacao', label: 'Antecipação', icon: <FastForward className="w-5 h-5 flex-shrink-0" />, module: 'customers' },
         { id: 'negotiations', label: 'Gestão de Negociações', icon: <DollarSign className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'payments', label: 'Pagamentos', icon: <Calendar className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },
         { id: 'commissions', label: 'Comissões', icon: <TrendingUp className="w-5 h-5 flex-shrink-0" />, module: 'negotiations' },

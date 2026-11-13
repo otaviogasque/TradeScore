@@ -11,7 +11,7 @@ import { Negotiation } from '@/features/negotiations/types/negotiation.types';
 import { negotiationsService } from '@/features/negotiations/services/negotiations.service';
 import { billingService } from '@/features/payments/services/billing.service';
 import { auditService } from '@/features/audit/services/audit.service';
-import { receiptFileProblem, RECEIPT_ACCEPT } from '@/features/receipts/utils/receipt-file';
+import { prepareReceiptFile, RECEIPT_ACCEPT, RECEIPT_SHRUNK_MESSAGE } from '@/features/receipts/utils/receipt-file';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
 import { Charge, NegotiationChargePlanRecord } from '../types/charge.types';
 
@@ -136,11 +136,13 @@ export function RenegotiationFlowPanel({
     };
 
     const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+        const original = e.target.files?.[0];
         if (fileInputRef.current) fileInputRef.current.value = '';
-        if (!file) return;
-        const problema = receiptFileProblem(file);
-        if (problema) { toast.error(problema); return; }
+        if (!original) return;
+        const preparado = await prepareReceiptFile(original);
+        if ('error' in preparado) { toast.error(preparado.error); return; }
+        const { file, shrunk } = preparado;
+        if (shrunk) toast.info(RECEIPT_SHRUNK_MESSAGE);
         const fileUrl = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result as string);

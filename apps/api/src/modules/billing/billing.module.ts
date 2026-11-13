@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ChargesController } from './presentation/charges.controller';
 import { PaymentsController } from './presentation/payments.controller';
 import { NegotiationChargePlansController } from './presentation/negotiation-charge-plans.controller';
+import { NegotiationAdvanceController } from './presentation/negotiation-advance.controller';
+import { NegotiationAdvanceService } from './application/negotiation-advance.service';
 import { CheckoutLinkController } from './presentation/checkout-link.controller';
 import { PublicCheckoutController } from './presentation/public-checkout.controller';
 import { CieloChargesController } from './presentation/cielo-charges.controller';
@@ -56,6 +58,7 @@ import { CieloRecurringChargeScheduler } from './infra/cielo-recurring-charge.sc
     ChargesController,
     PaymentsController,
     NegotiationChargePlansController,
+    NegotiationAdvanceController,
     CheckoutLinkController,
     PublicCheckoutController,
     CieloChargesController,
@@ -90,6 +93,7 @@ import { CieloRecurringChargeScheduler } from './infra/cielo-recurring-charge.sc
     RefreshChargeStatusUseCase,
     GenerateNegotiationChargesUseCase,
     ReleaseDeferredBoletosService,
+    NegotiationAdvanceService,
     FxRatesAdapter,
     ListNegotiationChargePlansUseCase,
     ConfirmManualChargeUseCase,

@@ -334,7 +334,7 @@ export class GenerateNegotiationChargesUseCase {
 
     // Bic Angola e afins: a cobrança fica na moeda escolhida (valores acima já
     // nela) e o equivalente em R$ vai junto — é ele que abate da negociação na
-    // confirmação manual (ver recoveryAmountBrl).
+    // confirmação manual (ver paymentTotalBrl em domain/negotiation-advance.ts).
     const foreign = isForeignItem(item);
     const { charges } = await this.paymentsRepository.createWithCharges({
       customerId: negotiation.customerId,

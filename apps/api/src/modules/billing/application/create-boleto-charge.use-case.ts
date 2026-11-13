@@ -27,7 +27,13 @@ export class CreateBoletoChargeUseCase {
   // data) da mesma negociação — ex.: dois PIX de R$ 500 no mesmo dia. 0 (o padrão)
   // mantém a chave de sempre; sem isso o segundo item era tratado como clique
   // duplo e reaproveitava a cobrança do primeiro. Ver GenerateNegotiationChargesUseCase.
-  async execute(dto: CreateGatewayChargeDto, options: { repeatIndex?: number } = {}) {
+  // extraMetadata/idempotencySuffix: usados pelo adiantamento de parcelas
+  // (NegotiationAdvanceService), que precisa marcar a cobrança e não pode colidir
+  // com uma cobrança comum de mesmo valor e data.
+  async execute(
+    dto: CreateGatewayChargeDto,
+    options: { repeatIndex?: number; idempotencySuffix?: string; extraMetadata?: Record<string, unknown> } = {},
+  ) {
     const negotiation = await this.negotiationsRepository.findById(dto.negotiationId);
     if (!negotiation) {
       throw new NotFoundException(`Negociação com ID ${dto.negotiationId} não encontrada`);
@@ -36,7 +42,7 @@ export class CreateBoletoChargeUseCase {
     assertCustomerNotBlacklisted(negotiation.customer, 'emitir cobrança');
 
     const idempotencyKey = createHash('sha256')
-      .update(`${dto.negotiationId}:BOLETO:${dto.amount}:${dto.dueDate}${options.repeatIndex ? `:${options.repeatIndex}` : ''}`)
+      .update(`${dto.negotiationId}:BOLETO:${dto.amount}:${dto.dueDate}${options.repeatIndex ? `:${options.repeatIndex}` : ''}${options.idempotencySuffix ? `:${options.idempotencySuffix}` : ''}`)
       .digest('hex');
 
     const existing = await this.chargesRepository.findActiveByIdempotencyKey(idempotencyKey);
@@ -66,6 +72,7 @@ export class CreateBoletoChargeUseCase {
 
     const metadata: Record<string, unknown> = { ...result.metadata };
     if (dto.description) metadata.description = dto.description;
+    Object.assign(metadata, options.extraMetadata);
 
     const { charge } = await this.paymentsRepository.createWithCharge({
       customerId: negotiation.customerId,

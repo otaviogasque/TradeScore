@@ -4,6 +4,7 @@ import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { CreateReceiptsUseCase } from '../application/create-receipts.use-case';
 import { ListReceiptsUseCase } from '../application/list-receipts.use-case';
+import { GetReceiptFileUseCase } from '../application/get-receipt-file.use-case';
 import { UpdateReceiptStatusUseCase } from '../application/update-receipt-status.use-case';
 import { CreateReceiptDto } from './create-receipt.dto';
 import { UpdateReceiptStatusDto } from './update-receipt-status.dto';
@@ -15,6 +16,7 @@ export class ReceiptsController {
     private readonly createReceiptsUseCase: CreateReceiptsUseCase,
     private readonly listReceiptsUseCase: ListReceiptsUseCase,
     private readonly updateReceiptStatusUseCase: UpdateReceiptStatusUseCase,
+    private readonly getReceiptFileUseCase: GetReceiptFileUseCase,
   ) {}
 
   // A listagem SEM negotiationId varre os comprovantes de TODA a base — é a fila
@@ -56,6 +58,15 @@ export class ReceiptsController {
     return installmentId || customerId
       ? this.listReceiptsUseCase.execute(negotiationId, status, p, l, scopeToCreatedById, { installmentId, customerId })
       : this.listReceiptsUseCase.execute(negotiationId, status, p, l, scopeToCreatedById);
+  }
+
+  // URL do arquivo gerada na hora de abrir: a que vem na listagem expira em
+  // 15 min (ver GetReceiptFileUseCase). Mesmo escopo da listagem: o OPERATOR só
+  // abre comprovante de negociação que ele criou.
+  @Get(':id/file')
+  getFile(@Param('id') id: string, @CurrentUser() user: { id: string; role: string }) {
+    const scopeToCreatedById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.getReceiptFileUseCase.execute(id, scopeToCreatedById);
   }
 
   @Post()

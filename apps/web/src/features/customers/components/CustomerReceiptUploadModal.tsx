@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Upload, X, FileText, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { toast } from 'sonner';
-import { receiptFileProblem, RECEIPT_ACCEPT } from '@/features/receipts/utils/receipt-file';
+import { prepareReceiptFile, RECEIPT_ACCEPT, RECEIPT_SHRUNK_MESSAGE } from '@/features/receipts/utils/receipt-file';
 import { FloatingLabelTextarea } from '@/components/ui/FloatingLabelInput';
 import { OBSERVACAO_MAX } from '@/lib/utils/observacao';
 
@@ -48,13 +48,16 @@ export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: Custo
         }
     }, [isOpen]);
 
-    const applyFile = (file: File) => {
+    const applyFile = async (original: File) => {
         // Arrastar e colar passam por fora do `accept` do input — confere aqui.
-        const problema = receiptFileProblem(file);
-        if (problema) {
-            toast.error(problema);
+        // Imagem acima de 3 MB (print em PNG, foto) é reduzida em vez de recusada.
+        const preparado = await prepareReceiptFile(original);
+        if ('error' in preparado) {
+            toast.error(preparado.error);
             return;
         }
+        const { file, shrunk } = preparado;
+        if (shrunk) toast.info(RECEIPT_SHRUNK_MESSAGE);
         setUploadedFile(file);
         if (file.type.startsWith('image/')) {
             const reader = new FileReader();
@@ -170,7 +173,7 @@ export function CustomerReceiptUploadModal({ isOpen, onClose, onConfirm }: Custo
                                 </div>
                             </div>
                             <input id="file-input-receipt" type="file" accept={RECEIPT_ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; if (f) applyFile(f); }} className="hidden" />
-                            <p className="text-center text-text-secondary text-caption">Formatos aceitos: JPG, PNG, PDF e DOCX • Tamanho máximo: 7.5MB</p>
+                            <p className="text-center text-text-secondary text-caption">Formatos aceitos: JPG, PNG, PDF e DOCX • Tamanho máximo: 3 MB (imagens maiores são reduzidas automaticamente)</p>
                         </>
                     ) : (
                         <div className="mb-6">

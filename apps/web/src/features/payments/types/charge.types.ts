@@ -60,8 +60,22 @@ export interface Charge {
         cycleIndex?: number;
         totalCycles?: number;
         manual?: boolean;
+        /** Cobrança de adiantamento de parcelas (ver AdvanceInstallmentsPanel). */
+        advance?: { chargeIds: string[]; faceValueBrl: number; discountBrl: number; discountPercent: number };
+        /** Parcela cancelada porque um adiantamento pago a cobriu (id do adiantamento). */
+        advancedBy?: string;
     } | null;
     createdAt: string;
+}
+
+/** GET /billing/negotiations/:id/advance — simulação do adiantamento de parcelas. */
+export interface AdvancePreview {
+    discountPercent: number;
+    maxInstallments: number;
+    remainingBalance: number | null;
+    pendingAdvance: { chargeId: string; amount: number; dueDate: string } | null;
+    charges: Array<{ id: string; method: ChargeMethod; gateway: string; dueDate: string; amountBrl: number }>;
+    quote: { faceValueBrl: number; discountPercent: number; discountBrl: number; amountBrl: number } | null;
 }
 
 /** Item de configuração enviado para gerar as cobranças de uma negociação (forma de pagamento). */

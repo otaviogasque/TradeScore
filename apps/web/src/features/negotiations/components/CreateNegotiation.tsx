@@ -44,6 +44,13 @@ interface CreateNegotiationProps {
   currentUser: User;
   onBack: () => void;
   onNavigateToLinks?: (negotiationId: string) => void;
+  /**
+   * 'antecipacao': aberto pelo botão "Adiantar Parcelas" da tela Antecipação.
+   * Mesmo fluxo de negociação (simulação, rascunho, links), mas a lista mostra só
+   * as parcelas A VENCER — é o aluno em dia pagando antes do vencimento. O
+   * backend já aceita parcela PENDING numa negociação (CreateNegotiationsUseCase).
+   */
+  mode?: 'renegociacao' | 'antecipacao';
 }
 
 // Limite padrão de aprovação automática (%), alinhado ao default do backend
@@ -52,7 +59,12 @@ const DEFAULT_AUTO_APPROVAL_LIMIT = 15;
 
 const OPEN_INSTALLMENT_STATUSES: Installment['status'][] = ['PENDING', 'OVERDUE'];
 
-export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
+// Checkbox de seleção de parcela: 20px (o padrão do navegador é ~13px, alvo
+// pequeno demais para marcar parcela por parcela numa lista longa).
+const CHECKBOX_PARCELA = 'w-5 h-5 align-middle accent-[#0066ff] cursor-pointer disabled:cursor-not-allowed';
+
+export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToLinks, mode = 'renegociacao' }: CreateNegotiationProps) {
+  const isAntecipacao = mode === 'antecipacao';
   const isAdmin = currentUser.role === 'admin';
   // Limite de aprovação AUTOMÁTICA do desconto. Admin não passa por aprovação.
   const [autoApprovalLimit, setAutoApprovalLimit] = useState(isAdmin ? HARD_DISCOUNT_CAP : DEFAULT_AUTO_APPROVAL_LIMIT);
@@ -117,8 +129,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   // a cobrança é da plataforma, e o servidor recusa (CreateNegotiationsUseCase).
   const openInstallments = useMemo(
     () => titles.flatMap(t => (t.installments ?? []).map(i => ({ ...i, plataforma: platformOfPaymentMethod(t.paymentMethod) })))
-      .filter(i => OPEN_INSTALLMENT_STATUSES.includes(i.status)),
-    [titles],
+      .filter(i => OPEN_INSTALLMENT_STATUSES.includes(i.status))
+      // Antecipação: só o que ainda não venceu.
+      .filter(i => !isAntecipacao || (i.status !== 'OVERDUE' && isDueTodayOrLater(i.dueDate))),
+    [titles, isAntecipacao],
   );
   const negotiableInstallments = useMemo(() => openInstallments.filter(i => !i.plataforma), [openInstallments]);
 
@@ -416,14 +430,14 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-black text-heading-xl">Criar Negociação</h1>
+            <h1 className="text-black text-heading-xl">{isAntecipacao ? 'Adiantar Parcelas' : 'Criar Negociação'}</h1>
             <p className="text-text-secondary text-title-md mt-1">Cliente: <span className="text-body-md-semi text-text-primary">{customer.name}</span></p>
           </div>
         </div>
       </div>
 
       <div className="bg-white rounded-sm border-2 border-light-400 p-6 mb-6">
-        <h2 className="text-text-primary mb-4">Parcelas a Negociar</h2>
+        <h2 className="text-text-primary mb-4">{isAntecipacao ? 'Parcelas a Adiantar' : 'Parcelas a Negociar'}</h2>
         {openInstallments.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-body-md">
@@ -435,6 +449,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       checked={negotiableInstallments.length > 0 && selectedInstallmentIds.size === negotiableInstallments.length}
                       disabled={negotiableInstallments.length === 0}
                       onChange={toggleAllInstallments}
+                      aria-label="Selecionar todas as parcelas"
+                      className={CHECKBOX_PARCELA}
                     />
                   </th>
                   <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nº Parcela</th>
@@ -453,6 +469,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         disabled={!!installment.plataforma}
                         title={installment.plataforma ? `Cobrada pela ${installment.plataforma} — não é negociada pela TradeStars` : undefined}
                         onChange={() => toggleInstallment(installment.id)}
+                        aria-label={`Selecionar parcela ${installment.sequenceNumber}`}
+                        className={CHECKBOX_PARCELA}
                       />
                     </td>
                     <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber}</td>
@@ -475,7 +493,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             </table>
           </div>
         ) : (
-          <p className="text-text-secondary text-center py-8">Este cliente não tem parcelas em aberto para negociar.</p>
+          <p className="text-text-secondary text-center py-8">
+            {isAntecipacao ? 'Este aluno não tem parcelas a vencer para adiantar.' : 'Este cliente não tem parcelas em aberto para negociar.'}
+          </p>
         )}
       </div>
 
@@ -645,11 +665,13 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         ) : (
           <p className="text-text-secondary text-body-md text-right mt-2">
             {openInstallments.length === 0
-              ? 'Este aluno não tem parcela em aberto, então não há o que negociar. Cadastre a dívida no perfil dele, em "Nova Dívida".'
+              ? isAntecipacao
+                ? 'Este aluno não tem parcela a vencer, então não há o que adiantar.'
+                : 'Este aluno não tem parcela em aberto, então não há o que negociar. Cadastre a dívida no perfil dele, em "Nova Dívida".'
               : negotiableInstallments.length === 0
                 ? 'As parcelas em aberto deste aluno são cobradas pela plataforma (Provi, TMB ou Hotmart) — não há dívida da TradeStars para negociar.'
               : selectedInstallmentIds.size === 0
-                ? 'Marque em "Parcelas a Negociar" quais parcelas entram neste acordo.'
+                ? `Marque em "${isAntecipacao ? 'Parcelas a Adiantar' : 'Parcelas a Negociar'}" quais parcelas entram neste acordo.`
                 : paymentSimulations.length === 0
                   ? 'Adicione ao menos uma forma de pagamento para continuar.'
                   : 'Salve o rascunho para habilitar a geração dos links de pagamento.'}

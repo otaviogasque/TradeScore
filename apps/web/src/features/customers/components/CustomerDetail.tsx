@@ -5,7 +5,7 @@ import { User } from '@/types';
 import { Customer, FinancialTitle } from '@/features/customers/types/customer.types';
 import { canEditInModule } from '@/lib/utils/permissions';
 import { formatCurrency, formatPhone, formatCPFCNPJ, getStatusVariant, getStatusLabel } from '@/lib/utils/formatters';
-import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus, Receipt, Ban, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Edit2, FileText, ChevronDown, ChevronUp, Plus, Receipt, Ban, RotateCcw, FastForward } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useCustomerDetail } from '@/features/customers/hooks/useCustomerDetail';
@@ -31,6 +31,11 @@ interface CustomerDetailProps {
     onCreateNegotiation?: (customer: Customer) => void;
     onShowPaymentLinks?: (customer: Customer, negotiationId?: string) => void;
     onCustomerChanged?: (customer: Customer) => void;
+    /**
+     * Tela Antecipação: troca "Registrar Negociação" por "Adiantar Parcelas",
+     * que abre a negociação só com as parcelas a vencer.
+     */
+    onAdvanceInstallments?: (customer: Customer) => void;
 }
 
 // Data curta pt-BR sem passar por new Date().toLocaleDateString() sem locale (que
@@ -40,7 +45,7 @@ const formatarData = (iso: string) => {
     return isNaN(d.getTime()) ? '-' : d.toLocaleDateString('pt-BR');
 };
 
-export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks, onCustomerChanged }: CustomerDetailProps) {
+export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreateNegotiation, onShowPaymentLinks, onCustomerChanged, onAdvanceInstallments }: CustomerDetailProps) {
     const {
         negotiations, titles, lockInfo, localReceipts, stickyNotes,
         installmentStats, minNegotiationValue, currentDebt, statsLoading,
@@ -191,16 +196,28 @@ export function CustomerDetail({ customer, currentUser, onBack, onEdit, onCreate
                             {/* O botão fica desabilitado nos dois casos, mas a explicação
                                 vem SEMPRE junto: botão desabilitado não dispara hover, então
                                 tooltip em `title` nunca apareceria. */}
-                            <Button
-                                variant="primary"
-                                icon={Plus}
-                                onClick={() => onCreateNegotiation?.(customer)}
-                                className="flex-1 sm:flex-initial w-full sm:w-auto"
-                                disabled={lockedByOther || isBlacklisted}
-                            >
-                                <span className="hidden sm:inline">Registrar Negociação</span>
-                                <span className="sm:hidden">Nova Negociação</span>
-                            </Button>
+                            {onAdvanceInstallments ? (
+                                <Button
+                                    variant="primary"
+                                    icon={FastForward}
+                                    onClick={() => onAdvanceInstallments(customer)}
+                                    className="flex-1 sm:flex-initial w-full sm:w-auto"
+                                    disabled={lockedByOther || isBlacklisted}
+                                >
+                                    Adiantar Parcelas
+                                </Button>
+                            ) : (
+                                <Button
+                                    variant="primary"
+                                    icon={Plus}
+                                    onClick={() => onCreateNegotiation?.(customer)}
+                                    className="flex-1 sm:flex-initial w-full sm:w-auto"
+                                    disabled={lockedByOther || isBlacklisted}
+                                >
+                                    <span className="hidden sm:inline">Registrar Negociação</span>
+                                    <span className="sm:hidden">Nova Negociação</span>
+                                </Button>
+                            )}
                             {isBlacklisted ? (
                                 <p className="text-caption text-status-red">Bloqueado: aluno na blacklist</p>
                             ) : lockedByOther ? (
