@@ -89,10 +89,19 @@ export async function syncFinancialTitleStatuses(
     const title = await tx.financialTitle.findUnique({ where: { id: financialTitleId } });
     if (!title || title.status === 'WRITTEN_OFF' || title.status === 'CANCELLED') continue;
 
-    const titleInstallments = await tx.installment.findMany({
+    const todas = await tx.installment.findMany({
       where: { financialTitleId, deletedAt: null },
     });
-    if (titleInstallments.length === 0) continue;
+    if (todas.length === 0) continue;
+
+    // Parcela CANCELLED (plano trocado na origem — ver
+    // SyncSourceRecordsRepository.reconcileUpcomingWithSource) não pesa no
+    // status: título com o resto pago está pago. Tudo cancelado = título cancelado.
+    const titleInstallments = todas.filter((i) => i.status !== 'CANCELLED');
+    if (titleInstallments.length === 0) {
+      await tx.financialTitle.update({ where: { id: financialTitleId }, data: { status: 'CANCELLED' } });
+      continue;
+    }
 
     const allPaid = titleInstallments.every((i) => i.status === 'PAID');
     const anyInNegotiation = titleInstallments.some((i) => i.status === 'RENEGOTIATED');

@@ -41,6 +41,7 @@ const PLATFORM_OPTIONS = [
 const STATUS_OPTIONS = [
     { value: 'ativo', label: 'Inadimplente' },
     { value: 'em_negociacao', label: 'Em Negociação' },
+    { value: 'em_dia', label: 'Em dia' },
     { value: 'quitado', label: 'Adimplente' },
 ];
 

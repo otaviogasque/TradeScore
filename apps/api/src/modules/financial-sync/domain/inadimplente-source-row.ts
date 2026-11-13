@@ -31,4 +31,10 @@ export interface InadimplenteSourceRow {
    * BigQueryInadimplentesAdapter.fetchUpcomingForDebtors. Ausente = não paga.
    */
   paid?: boolean | null;
+  /**
+   * Cliente do banco a que a linha pertence, quando a identidade veio do NOME
+   * (attachByStudentName) — aluno sem e-mail nem telefone não teria como ser
+   * reencontrado por findByIdentity. Ausente nas linhas de `inadimplentes`.
+   */
+  customerId?: string | null;
 }

@@ -27,6 +27,7 @@ import {
   removeSimulation,
   ENTRANCE_MODAL_HINT,
   GenerateChargesResult,
+  deferredBoletosNotice,
 } from '../utils/payment-simulation';
 import { useFxRates } from '../hooks/useFxRates';
 import { platformOfPaymentMethod } from '@/features/customers/utils/collection-platform';
@@ -321,6 +322,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         toast.error(`Falha ao gerar cobrança (${r.plan.method}): ${r.error ?? 'motivo não informado pelo gateway'}`);
       });
       if (failed.length === 0) toast.success('Links de pagamento gerados com sucesso!');
+      const aviso = deferredBoletosNotice(results);
+      if (aviso) toast.info(aviso);
       // Navega para a tela de cobranças mesmo com falhas parciais (o usuário vê o
       // que foi gerado). Só não navega no erro "duro" tratado no catch abaixo.
       if (onNavigateToLinks) onNavigateToLinks(savedNegotiationId);

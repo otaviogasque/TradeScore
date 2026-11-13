@@ -15,7 +15,9 @@ export const NEGOTIATION_STATUS_FROM_PRISMA: Record<string, string> = {
 };
 
 export function toNegotiationResponse(neg: any) {
-  const { coveredInstallments, ...rest } = neg;
+  // termFileUrl é key do S3 (ou data URI inteiro, sem S3): não sai na resposta.
+  // O arquivo abre por GET /negotiations/:id/term/file, com URL assinada.
+  const { coveredInstallments, termFileUrl, ...rest } = neg;
   const paymentMethods = Array.isArray(coveredInstallments)
     ? [
         ...new Set(
@@ -29,6 +31,7 @@ export function toNegotiationResponse(neg: any) {
   return {
     ...rest,
     ...(paymentMethods ? { paymentMethods } : {}),
+    hasTermFile: Boolean(termFileUrl),
     status: NEGOTIATION_STATUS_FROM_PRISMA[neg.status] ?? neg.status,
     originalAmount: neg.originalAmount != null ? Number(neg.originalAmount) : null,
     proposedAmount: neg.proposedAmount != null ? Number(neg.proposedAmount) : null,

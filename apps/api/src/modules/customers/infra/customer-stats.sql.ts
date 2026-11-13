@@ -27,6 +27,8 @@ export interface CustomerStatsRow {
   id: string;
   temNegociacao: boolean;
   temAtivo: boolean;
+  /** Título aberto com parcela vencida — separa 'ativo' (inadimplente) de 'em_dia'. */
+  temVencido: boolean;
   temTitulo: boolean;
   openAmount: number;
   oldestOverdueDueDate: Date | null;
@@ -170,6 +172,15 @@ export function montarConsultaStats(
         c.id AS customer_id,
         BOOL_OR(t.status = 'IN_NEGOTIATION') AS tem_negociacao,
         BOOL_OR(t.status IN ('OPEN', 'PARTIALLY_PAID')) AS tem_ativo,
+        -- Mesmo corte de hasOverdueInstallment (customer-summary.ts): OVERDUE,
+        -- ou PENDING que já venceu. Inclui distrato, como no JS.
+        BOOL_OR(
+          t.status IN ('OPEN', 'PARTIALLY_PAID') AND EXISTS (
+            SELECT 1 FROM ${installments} iv
+             WHERE iv."financialTitleId" = t.id AND iv."deletedAt" IS NULL
+               AND (iv.status = 'OVERDUE' OR (iv.status = 'PENDING' AND iv."dueDate" < ${today}::timestamp))
+          )
+        ) AS tem_vencido,
         COUNT(t.id) > 0 AS tem_titulo
         FROM ${customers} c
         JOIN ${financialTitles} t ON t."customerId" = c.id AND t."deletedAt" IS NULL
@@ -182,6 +193,7 @@ export function montarConsultaStats(
       c.id AS id,
       COALESCE(ti.tem_negociacao, false) AS "temNegociacao",
       COALESCE(ti.tem_ativo, false) AS "temAtivo",
+      COALESCE(ti.tem_vencido, false) AS "temVencido",
       COALESCE(ti.tem_titulo, false) AS "temTitulo",
       COALESCE(s.open_amount, 0)::double precision AS "openAmount",
       s.oldest_overdue AS "oldestOverdueDueDate"

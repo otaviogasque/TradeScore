@@ -2,7 +2,8 @@
 // substitui o antigo DebtorStatus. 'acordado' deixou de existir (era um
 // estado próprio de Debtor; negociações "acordadas" agora vivem só em
 // Negotiation.status).
-export type CustomerStatus = 'ativo' | 'em_negociacao' | 'quitado' | 'inativo';
+// em_dia: dívida aberta só com parcelas a vencer — não é inadimplente.
+export type CustomerStatus = 'ativo' | 'em_dia' | 'em_negociacao' | 'quitado' | 'inativo';
 
 // Enum cru do Prisma (Installment.status) — o backend não traduz este campo.
 export type InstallmentStatus = 'PENDING' | 'PAID' | 'OVERDUE' | 'RENEGOTIATED' | 'CANCELLED';
@@ -76,6 +77,9 @@ export interface Customer {
     blacklistReason: string | null;
     blacklistedById: string | null;
     blacklistedBy?: { id: string; name: string } | null;
+    // Tem renegociação no TradeScore que não foi cancelada nem descartada. Só vem
+    // nas listagens (coluna "Renegociação" da Gestão de Inadimplentes).
+    hasRenegotiation?: boolean;
     // Agregado de leitura (read model) calculado no backend a partir de
     // FinancialTitle/Installment — não é atributo cadastral do cliente.
     openAmount: number;

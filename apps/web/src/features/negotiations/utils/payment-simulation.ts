@@ -247,6 +247,9 @@ export function buildChargePlanItems(
       const hasCurrency = isPaypalCard || acceptsForeignCurrency(method, isManual);
       return {
         method,
+        // Entrada é cobrada na hora; boleto que não é entrada espera a entrada paga
+        // e o termo OK (ver renegotiation-flow.ts no backend).
+        ...(sim.entranceFor ? { isDownPayment: true } : {}),
         totalValue: hasCurrency ? fx.toDisplay(sim.totalValue, sim.paypalCurrency) : sim.totalValue,
         installments: sim.installments,
         firstDueDate: sim.firstInstallmentDate,
@@ -283,4 +286,17 @@ export function buildChargePlanItems(
  * erro HTTP por item que falhou — captura e devolve 200 com o motivo em
  * `results[].error`, então quem chama TEM de ler isso para mostrar o motivo.
  */
-export type GenerateChargesResult = Array<{ plan: { method: string; status: string }; error?: string }>;
+export type GenerateChargesResult = Array<{ plan: { method: string; status: string }; error?: string; deferred?: boolean }>;
+
+/**
+ * Aviso para os boletos futuros que ficaram guardados (AWAITING_RELEASE): eles
+ * não saem agora, e sim quando a entrada for paga e o termo de renegociação
+ * estiver OK. null quando nada ficou guardado.
+ */
+export function deferredBoletosNotice(results: GenerateChargesResult): string | null {
+  const guardados = results.filter((r) => r.deferred).length;
+  if (guardados === 0) return null;
+  return guardados === 1
+    ? '1 boleto futuro aguardando a entrada paga e o termo de renegociação OK. Ele será gerado automaticamente.'
+    : `${guardados} boletos futuros aguardando a entrada paga e o termo de renegociação OK. Eles serão gerados automaticamente.`;
+}

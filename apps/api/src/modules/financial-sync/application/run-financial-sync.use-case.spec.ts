@@ -56,6 +56,8 @@ describe('RunFinancialSyncUseCase', () => {
       fetchAll: jest.fn().mockResolvedValue([]),
       fetchUpcomingForDebtors: jest.fn().mockResolvedValue({ upcoming: [], paidHistory: [] }),
       fetchPaidAtSource: jest.fn().mockResolvedValue([]),
+      fetchOpenAtSource: jest.fn().mockResolvedValue([]),
+      fetchAllUpcoming: jest.fn().mockResolvedValue([]),
     };
     syncRunsRepository = {
       findRunning: jest.fn().mockResolvedValue(null),
@@ -69,6 +71,9 @@ describe('RunFinancialSyncUseCase', () => {
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       promotePendingToOverdue: jest.fn().mockResolvedValue(0),
       markPaidAtSource: jest.fn().mockResolvedValue({ paid: 0, amountMismatch: 0 }),
+      reconcileUpcomingWithSource: jest
+        .fn()
+        .mockResolvedValue({ tracked: 0, updated: 0, cancelled: 0, vanished: 0, cancelSkipped: false }),
     };
     syncLockRepository = {
       tryAcquire: jest.fn().mockResolvedValue(true),
@@ -80,6 +85,9 @@ describe('RunFinancialSyncUseCase', () => {
     };
     notifications = { notifyManagers: jest.fn().mockResolvedValue(undefined) };
     customersRepository = {
+      findAllIdentities: jest.fn().mockResolvedValue([]),
+      findBasicById: jest.fn(async (id: string) => ({ id, country: 'BR' })) as any,
+      update: jest.fn().mockResolvedValue({}),
       findByIdentity: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'cst-1', name: 'João Silva' }),
     };
@@ -552,6 +560,181 @@ describe('RunFinancialSyncUseCase', () => {
 
         await useCase.execute('MANUAL' as any);
 
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+      });
+    });
+
+    // 13/11/2026: upgrade/downsell. O plano muda na origem e as parcelas a
+    // vencer daqui ficavam com os valores antigos.
+    describe('reconciliação das parcelas a vencer', () => {
+      afterEach(() => {
+        delete process.env.FINANCIAL_SYNC_RECONCILE_BATCH;
+      });
+
+      it('passa à reconciliação o que a origem tem em aberto, as pagas e as vencidas, com teto 500', async () => {
+        const emAberto = [{ externalId: 'p1', amount: 750, dueDate: '2026-12-10' }];
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+        (adapter.fetchPaidAtSource as jest.Mock).mockResolvedValue([{ externalId: 'p9', amount: 10 }]);
+        (adapter.fetchOpenAtSource as jest.Mock).mockResolvedValue(emAberto);
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncSourceRecordsRepository.reconcileUpcomingWithSource).toHaveBeenCalledWith(
+          'bigquery_inadimplentes',
+          { open: emAberto, paidIds: ['p9'], overdueIds: [vencida().id] },
+          { limit: 500 },
+        );
+      });
+
+      it('sem a lista de pagas não reconcilia (não dá para separar o que sumiu do que foi pago)', async () => {
+        (adapter.fetchPaidAtSource as jest.Mock).mockRejectedValue(new Error('BigQuery fora'));
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncSourceRecordsRepository.reconcileUpcomingWithSource).not.toHaveBeenCalled();
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+      });
+
+      it('as consultas da origem que não dependem da carga começam antes de fetchAll terminar', async () => {
+        let liberar: (v: any) => void = () => undefined;
+        (adapter.fetchAll as jest.Mock).mockReturnValue(new Promise((r) => { liberar = r; }));
+
+        const execucao = useCase.execute('MANUAL' as any);
+        await new Promise((r) => setImmediate(r));
+        expect(adapter.fetchAllUpcoming).toHaveBeenCalled();
+        expect(adapter.fetchOpenAtSource).toHaveBeenCalled();
+
+        liberar([]);
+        await execucao;
+      });
+
+      it('falha na consulta antecipada não vira erro solto nem derruba a carga', async () => {
+        (adapter.fetchOpenAtSource as jest.Mock).mockRejectedValue(new Error('timeout'));
+        (adapter.fetchAllUpcoming as jest.Mock).mockRejectedValue(new Error('timeout'));
+        (adapter.fetchPaidAtSource as jest.Mock).mockRejectedValue(new Error('fora'));
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+      });
+
+      it('falha na reconciliação não derruba a carga', async () => {
+        (adapter.fetchOpenAtSource as jest.Mock).mockRejectedValue(new Error('timeout'));
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+      });
+
+      it('trava acionada: avisa os administradores', async () => {
+        (syncSourceRecordsRepository.reconcileUpcomingWithSource as jest.Mock).mockResolvedValue({
+          tracked: 100, updated: 0, cancelled: 0, vanished: 60, cancelSkipped: true,
+        });
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(notifications.notifyManagers).toHaveBeenCalledWith(
+          'WARNING', 'Cronograma da origem incompleto', expect.stringContaining('60 de 100'), ['ADMIN', 'DEV'], '/settings',
+        );
+      });
+    });
+
+    // 13/11/2026: alunos ativos que não estão em `inadimplentes` (em dia).
+    describe('alunos ativos fora de inadimplentes', () => {
+      const emDia = (o: Partial<InadimplenteSourceRow> = {}) =>
+        makeRow({
+          id: 'a1', customerName: 'Carla Nunes', description: 'Carla Nunes', costCenter: 'Aldeia 0225ALD', unit: 'Aldeia',
+          dueDate: '2026-12-10', email: null, phone: null, daysOverdue: 0, isWrittenOff: null, loadedAt: null, ...o,
+        });
+      afterEach(() => {
+        delete process.env.FINANCIAL_SYNC_ACTIVE_STUDENTS_BATCH;
+      });
+
+      it('aluno já cadastrado (sem e-mail): as parcelas a vencer entram no cadastro dele, sem criar outro', async () => {
+        (adapter.fetchAllUpcoming as jest.Mock).mockResolvedValue([emDia()]);
+        (customersRepository.findAllIdentities as jest.Mock).mockResolvedValue([
+          { id: 'cst-7', name: 'Carla Nunes', email: null, phone: null, tag: 'beto', country: 'BR' },
+        ]);
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(customersRepository.findBasicById).toHaveBeenCalledWith('cst-7');
+        expect(customersRepository.create).not.toHaveBeenCalled();
+        expect(financialTitlesRepository.create).toHaveBeenCalledWith(
+          expect.objectContaining({ customerId: 'cst-7', installments: [expect.objectContaining({ status: 'PENDING' })] }),
+        );
+      });
+
+      it('aluno novo com duas dívidas: um cadastro só, com o nome limpo', async () => {
+        (adapter.fetchAllUpcoming as jest.Mock).mockResolvedValue([
+          emDia({ customerName: 'Carla Nunes - renegociação' }),
+          emDia({ id: 'a2', costCenter: 'Outro curso' }),
+        ]);
+        (customersRepository.create as jest.Mock).mockResolvedValue({ id: 'cst-novo', name: 'Carla Nunes' });
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(customersRepository.create).toHaveBeenCalledTimes(1);
+        expect(customersRepository.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Carla Nunes', email: null, phone: null }));
+        expect(financialTitlesRepository.create).toHaveBeenCalledTimes(2);
+        for (const [arg] of (financialTitlesRepository.create as jest.Mock).mock.calls) {
+          expect(arg.customerId).toBe('cst-novo');
+        }
+      });
+
+      it('aluno carregado pelo nome que entra em inadimplentes com e-mail: ganha o contato, sem duplicar', async () => {
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([
+          makeRow({ id: 'v1', customerName: 'Carla Nunes', email: 'carla@ex.com', phone: null, daysOverdue: 5 }),
+        ]);
+        (customersRepository.findAllIdentities as jest.Mock).mockResolvedValue([
+          { id: 'cst-7', name: 'Carla Nunes', email: null, phone: null, tag: 'beto', country: 'BR' },
+        ]);
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(customersRepository.update).toHaveBeenCalledWith('cst-7', { email: 'carla@ex.com', phone: null });
+        expect(customersRepository.create).not.toHaveBeenCalled();
+        expect(financialTitlesRepository.create).toHaveBeenCalledWith(expect.objectContaining({ customerId: 'cst-7' }));
+      });
+
+      it('homônimo na base (mesmo com contato): não adota o cadastro sem contato', async () => {
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([
+          makeRow({ id: 'v1', customerName: 'Carla Nunes', email: 'carla@ex.com', phone: null, daysOverdue: 5 }),
+        ]);
+        (customersRepository.findAllIdentities as jest.Mock).mockResolvedValue([
+          { id: 'cst-7', name: 'Carla Nunes', email: null, phone: null, tag: 'beto', country: 'BR' },
+          { id: 'cst-8', name: 'Carla Nunes', email: 'outra@ex.com', phone: null, tag: 'beto', country: 'BR' },
+        ]);
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(customersRepository.update).not.toHaveBeenCalledWith('cst-7', expect.anything());
+        expect(customersRepository.create).toHaveBeenCalledWith(expect.objectContaining({ email: 'carla@ex.com' }));
+      });
+
+      it('pula o que já foi importado e respeita o teto por carga', async () => {
+        process.env.FINANCIAL_SYNC_ACTIVE_STUDENTS_BATCH = '1';
+        (adapter.fetchAllUpcoming as jest.Mock).mockResolvedValue([
+          emDia({ id: 'ja' }), emDia({ id: 'a1' }), emDia({ id: 'a2', dueDate: '2027-01-10' }),
+        ]);
+        (syncSourceRecordsRepository.findCreatedExternalIds as jest.Mock).mockImplementation(
+          async (_s: string, ids: string[]) => new Set(ids.filter((id) => id === 'ja')),
+        );
+
+        await useCase.execute('MANUAL' as any);
+
+        const criadas = (financialTitlesRepository.create as jest.Mock).mock.calls.flatMap(([arg]) => arg.installments);
+        expect(criadas).toHaveLength(1);
+        expect(criadas[0].dueDate).toEqual(new Date('2026-12-10'));
+      });
+
+      it('falha ao buscar os alunos ativos não derruba a carga', async () => {
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([makeRow({ daysOverdue: 5 })]);
+        (adapter.fetchAllUpcoming as jest.Mock).mockRejectedValue(new Error('BigQuery fora'));
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(financialTitlesRepository.create).toHaveBeenCalled();
         expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
       });
     });

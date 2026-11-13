@@ -1,4 +1,10 @@
-import { attachUpcomingInstallments, personNameKey, sameStudentName } from './upcoming-installments';
+import {
+  attachByStudentName,
+  attachUpcomingInstallments,
+  personNameKey,
+  sameStudentName,
+  studentDisplayName,
+} from './upcoming-installments';
 import { InadimplenteSourceRow } from './inadimplente-source-row';
 import { groupInadimplenteRows } from './financial-sync.mapper';
 
@@ -134,5 +140,79 @@ describe('sameStudentName / personNameKey', () => {
 
   it('hífen sem espaço faz parte do nome (Maria-Clara)', () => {
     expect(personNameKey('Maria-Clara Souza - renegociação')).toBe('maria-clara souza');
+  });
+});
+
+// 13/11/2026: carregar os alunos ATIVOS que não estão em `inadimplentes`.
+describe('attachByStudentName', () => {
+  const emDia = (o: Partial<InadimplenteSourceRow> = {}) =>
+    futura({ id: 'e1', customerName: 'Carla Nunes - renegociação', description: 'Carla Nunes', costCenter: 'Aldeia 0225ALD', unit: 'Aldeia', ...o });
+
+  it('nome de um único aluno do banco: herda e-mail, telefone e o id do cadastro', () => {
+    const { attached, matchedExisting } = attachByStudentName(
+      [emDia()],
+      [{ customerId: 'cst-9', name: 'Carla Nunes', email: 'carla@ex.com', phone: null }],
+    );
+    expect(matchedExisting).toBe(1);
+    expect(attached[0]).toMatchObject({
+      customerId: 'cst-9', customerName: 'Carla Nunes', email: 'carla@ex.com', daysOverdue: 0, loadedAt: null,
+    });
+  });
+
+  it('aluno do banco sem e-mail nem telefone: cai no mesmo cadastro pelo id', () => {
+    const { attached } = attachByStudentName([emDia()], [{ customerId: 'cst-7', name: 'CARLA NUNES', email: null, phone: null }]);
+    expect(attached[0]).toMatchObject({ customerId: 'cst-7', customerName: 'CARLA NUNES', email: null, phone: null });
+
+    const { groups } = groupInadimplenteRows(attached);
+    expect(groups[0].customerIdentity.customerId).toBe('cst-7');
+  });
+
+  it('homônimos conhecidos: fica de fora', () => {
+    const r = attachByStudentName(
+      [emDia()],
+      [
+        { customerId: 'a', name: 'Carla Nunes', email: 'a@ex.com', phone: null },
+        { customerId: 'b', name: 'Carla Nunes', email: 'b@ex.com', phone: null },
+      ],
+    );
+    expect(r).toMatchObject({ attached: [], ambiguous: 1 });
+  });
+
+  it('mesmo aluno no banco e em inadimplentes não é homônimo', () => {
+    const r = attachByStudentName(
+      [emDia()],
+      [
+        { customerId: null, name: 'Carla Nunes', email: 'CARLA@ex.com', phone: null },
+        { customerId: 'cst-9', name: 'Carla Nunes', email: 'carla@ex.com', phone: null },
+      ],
+    );
+    expect(r.ambiguous).toBe(0);
+    expect(r.attached[0].customerId).toBe('cst-9');
+  });
+
+  it('aluno novo: entra só com o nome limpo, e as dívidas dele caem no mesmo cadastro', () => {
+    const r = attachByStudentName(
+      [emDia(), emDia({ id: 'e2', customerName: 'Carla Nunes (Aldeia)', costCenter: 'Outro curso' })],
+      [],
+    );
+    expect(r.newStudents).toBe(2);
+    expect(r.attached.map((row) => [row.customerName, row.email, row.customerId])).toEqual([
+      ['Carla Nunes', null, null],
+      ['Carla Nunes', null, null],
+    ]);
+    const { groups } = groupInadimplenteRows(r.attached);
+    expect(groups).toHaveLength(2);
+    expect(new Set(groups.map((g) => g.groupKey.split('|')[0]))).toEqual(new Set(['name:carla nunes']));
+    expect(groups.every((g) => g.installments.every((i) => i.status === 'PENDING'))).toBe(true);
+  });
+
+  it('linha sem nome é ignorada', () => {
+    expect(attachByStudentName([emDia({ customerName: '  ' })], []).attached).toEqual([]);
+  });
+});
+
+describe('studentDisplayName', () => {
+  it('tira a anotação do financeiro e os parênteses, preservando caixa e acento', () => {
+    expect(studentDisplayName('José  Antônio (Tribo) - pgto parcela 10-09-2026')).toBe('José Antônio');
   });
 });

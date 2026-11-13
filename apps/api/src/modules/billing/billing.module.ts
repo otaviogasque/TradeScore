@@ -34,6 +34,7 @@ import { CreateCardChargeUseCase } from './application/create-card-charge.use-ca
 import { RefreshChargeStatusUseCase } from './application/refresh-charge-status.use-case';
 import { GenerateNegotiationChargesUseCase } from './application/generate-negotiation-charges.use-case';
 import { FxRatesAdapter } from './infra/fx-rates.adapter';
+import { ReleaseDeferredBoletosService } from './application/release-deferred-boletos.service';
 import { ListNegotiationChargePlansUseCase } from './application/list-negotiation-charge-plans.use-case';
 import { PaymentsRepository } from './infra/payments.repository';
 import { ChargesRepository } from './infra/charges.repository';
@@ -88,6 +89,7 @@ import { CieloRecurringChargeScheduler } from './infra/cielo-recurring-charge.sc
     CreateCardChargeUseCase,
     RefreshChargeStatusUseCase,
     GenerateNegotiationChargesUseCase,
+    ReleaseDeferredBoletosService,
     FxRatesAdapter,
     ListNegotiationChargePlansUseCase,
     ConfirmManualChargeUseCase,

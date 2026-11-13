@@ -1,7 +1,14 @@
 import { LateFeeConfig, NO_LATE_FEE_CONFIG } from './late-fee-config';
 import { CollectionPlatform, platformOfPaymentMethod } from '../../financial-titles/domain/collection-platform';
 
-export type CustomerDerivedStatus = 'ativo' | 'em_negociacao' | 'quitado' | 'inativo';
+/**
+ * - ativo: tem parcela VENCIDA em aberto (inadimplente).
+ * - em_dia: tem dívida aberta, mas nada vencido — só parcelas a vencer.
+ * - em_negociacao: tem título em negociação (vence os demais).
+ * - quitado: tem títulos, nenhum em aberto.
+ * - inativo: sem título nenhum (fora os de plataforma).
+ */
+export type CustomerDerivedStatus = 'ativo' | 'em_dia' | 'em_negociacao' | 'quitado' | 'inativo';
 
 export interface CustomerSummary {
   openAmount: number;
@@ -111,6 +118,7 @@ export function deriveCustomerSummary(
   let oldestOverdueDueDate: Date | null = null;
   let hasInNegotiation = false;
   let hasActive = false;
+  let hasOverdue = false;
   let hasAnyTitle = false;
   let platformOpenAmount = 0;
   const productDescriptions = new Set<string>();
@@ -136,7 +144,12 @@ export function deriveCustomerSummary(
 
     hasAnyTitle = true;
     if (title.status === 'IN_NEGOTIATION') hasInNegotiation = true;
-    else if (ACTIVE_TITLE_STATUSES.has(title.status)) hasActive = true;
+    else if (ACTIVE_TITLE_STATUSES.has(title.status)) {
+      hasActive = true;
+      // Vencido conta mesmo em título de distrato: o aluno continua devendo,
+      // só o valor é que fica fora de openAmount.
+      if (hasOverdueInstallment(title, today)) hasOverdue = true;
+    }
 
     if (title.isWrittenOff) continue;
 
@@ -149,7 +162,11 @@ export function deriveCustomerSummary(
 
   let status: CustomerDerivedStatus;
   if (hasInNegotiation) status = 'em_negociacao';
-  else if (hasActive) status = 'ativo';
+  // Título aberto só com parcela a vencer não é inadimplência. Até 13/11/2026
+  // qualquer título aberto virava 'ativo' ("Inadimplente"): com o sync trazendo
+  // as futuras e baixando as pagas na origem, quem quitou o atrasado e segue
+  // pagando em dia continuava marcado como inadimplente (369 alunos medidos).
+  else if (hasActive) status = hasOverdue ? 'ativo' : 'em_dia';
   else if (hasAnyTitle) status = 'quitado';
   else status = 'inativo';
 
@@ -165,6 +182,19 @@ export function deriveCustomerSummary(
     platformOpenAmount,
     onlyPlatformDebt: !hasAnyTitle && platforms.size > 0,
   };
+}
+
+/**
+ * Parcela vencida e não paga: OVERDUE, ou PENDING com vencimento antes de hoje
+ * (a futura que venceu e o sync ainda não promoveu). Mesmo corte de
+ * openAmountOf e do SQL do dashboard (customer-stats.sql.ts, `tem_vencido`).
+ */
+function hasOverdueInstallment(title: FinancialTitleLike, today: Date): boolean {
+  return (title.installments ?? []).some(
+    (installment) =>
+      installment.status === 'OVERDUE' ||
+      (installment.status === 'PENDING' && new Date(installment.dueDate) < today),
+  );
 }
 
 // Valor em aberto de um título (com multa e juros nas parcelas vencidas) e a

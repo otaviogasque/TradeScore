@@ -17,6 +17,15 @@ export interface PaidAtSource {
   amount: number | null;
 }
 
+/** Parcela que a origem dá como NÃO paga: id, valor e vencimento que constam lá. */
+export interface OpenAtSource {
+  externalId: string;
+  /** Valor da linha na origem, em reais. null quando a origem não informa. */
+  amount: number | null;
+  /** Vencimento na origem (AAAA-MM-DD). null quando a origem não informa. */
+  dueDate: string | null;
+}
+
 export interface UpcomingInstallmentsFetch {
   /** Não pagas e com vencimento futuro, das dívidas que estão em `inadimplentes`. */
   upcoming: InadimplenteSourceRow[];
@@ -133,6 +142,32 @@ export class BigQueryInadimplentesAdapter {
   }
 
   /**
+   * TODAS as parcelas a vencer e não pagas de `parcelas_recebimento`, sem o
+   * JOIN com `inadimplentes` — base da carga dos alunos ativos que não estão
+   * em atraso (ver attachByStudentName). ~26 mil linhas, ~3 s (13/11/2026).
+   */
+  async fetchAllUpcoming(): Promise<InadimplenteSourceRow[]> {
+    const client = this.bigQueryService.getClient();
+    const [rows] = await client.query({
+      query: `
+        SELECT id, real_id, data_vencimento, cliente, descricao, forma_recebimento,
+               centro_custo, unidade, parcela, parcelas_total, valor, valor_cents,
+               profile, _carregado_em
+        FROM \`${PARCELAS_TABLE}\`
+        WHERE NOT pago AND data_vencimento > CURRENT_DATE()
+      `,
+    });
+    return (rows as any[]).map((row) => ({
+      ...this.normalize(row),
+      // A tabela não tem estes campos: a identidade vem do nome do aluno.
+      daysOverdue: 0,
+      isWrittenOff: null,
+      email: null,
+      phone: null,
+    }));
+  }
+
+  /**
    * Toda parcela que a origem dá como paga, só id e valor — para dar baixa nas
    * que ainda estão em aberto aqui (SyncSourceRecordsRepository.markPaidAtSource).
    *
@@ -161,6 +196,41 @@ export class BigQueryInadimplentesAdapter {
       paid.push({ externalId: String(id), amount: cents != null ? cents / 100 : reais });
     }
     return paid;
+  }
+
+  /**
+   * Toda parcela que a origem dá como NÃO paga, só id, valor e vencimento — para
+   * corrigir as parcelas a vencer daqui quando o plano muda na origem
+   * (SyncSourceRecordsRepository.reconcileUpcomingWithSource).
+   *
+   * Upgrade/downsell reescreve o cronograma em `parcelas_recebimento`: as
+   * parcelas futuras do plano antigo somem ou mudam de valor. O sync só
+   * acrescentava parcela nova, e o aluno continuava com os valores antigos.
+   * Medido em 13/11/2026: 309 parcelas a vencer (47 títulos) que já não existem
+   * na origem, 22 com outro valor e 10 com outro vencimento.
+   *
+   * Junto com fetchPaidAtSource cobre a tabela inteira: id que não está em
+   * nenhuma das duas sumiu da origem. ~104 mil linhas.
+   */
+  async fetchOpenAtSource(): Promise<OpenAtSource[]> {
+    const client = this.bigQueryService.getClient();
+    const [rows] = await client.query({
+      query: `SELECT id, real_id, valor, valor_cents, data_vencimento FROM \`${PARCELAS_TABLE}\` WHERE NOT pago`,
+    });
+    const open: OpenAtSource[] = [];
+    for (const row of rows as any[]) {
+      const id = extractValue(row.id) ?? extractValue(row.real_id);
+      if (!id) continue;
+      const cents = extractNumber(row.valor_cents);
+      const reais = extractNumber(row.valor);
+      const dueDate = extractValue(row.data_vencimento);
+      open.push({
+        externalId: String(id),
+        amount: cents != null ? cents / 100 : reais,
+        dueDate: dueDate ? String(dueDate).slice(0, 10) : null,
+      });
+    }
+    return open;
   }
 
   private normalize(row: any): InadimplenteSourceRow {

@@ -173,3 +173,113 @@ export function attachUpcomingInstallments(
 
   return { attached, unmatched, ambiguous, nameMismatch };
 }
+
+/**
+ * Nome para gravar no cadastro de um aluno que só existe em
+ * `parcelas_recebimento`: o nome da linha sem a anotação do financeiro e sem o
+ * que vem entre parênteses, preservando maiúsculas e acentos.
+ */
+export function studentDisplayName(name: string | null | undefined): string {
+  return (name ?? '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+-.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Aluno já conhecido: cliente do banco ou identidade de uma linha de `inadimplentes`. */
+export interface KnownStudent {
+  customerId: string | null;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  profile?: string | null;
+}
+
+export interface AttachByNameResult {
+  /** Parcelas prontas para o agrupamento, com a identidade do aluno. */
+  attached: InadimplenteSourceRow[];
+  /** Casaram com um único aluno já conhecido. */
+  matchedExisting: number;
+  /** Aluno novo: nome sem correspondência, entra só pelo nome. */
+  newStudents: number;
+  /** O nome casa com mais de um aluno conhecido: ficaram de fora. */
+  ambiguous: number;
+}
+
+function knownStudentKey(student: KnownStudent): string {
+  if (student.email?.trim()) return `email:${student.email.trim().toLowerCase()}`;
+  if (student.phone?.trim()) return `phone:${student.phone.replace(/\D/g, '')}`;
+  if (student.customerId) return `id:${student.customerId}`;
+  return `name:${personNameKey(student.name)}`;
+}
+
+/**
+ * Parcelas a vencer de alunos que NÃO estão em `inadimplentes` (alunos em dia),
+ * ou de outra dívida de um aluno que está lá — as que attachUpcomingInstallments
+ * não encaixou por atributos da dívida.
+ *
+ * `parcelas_recebimento` não tem e-mail nem telefone, então aqui a única ponte
+ * é o NOME (personNameKey, que já ignora acento, caixa, parênteses e a anotação
+ * " - renegociação"). Decisão de 13/11/2026: carregar só alunos ATIVOS (com
+ * parcela a vencer), não os ex-alunos quitados.
+ *
+ *  - nome de um único aluno conhecido: herda a identidade dele (e o
+ *    `customerId`, para cair no MESMO cadastro mesmo quando ele não tem e-mail
+ *    nem telefone);
+ *  - nome de mais de um aluno conhecido (homônimos): fica de fora — melhor
+ *    faltar do que entrar na conta de outra pessoa;
+ *  - nome sem correspondência: aluno novo, entra só com o nome
+ *    (studentDisplayName). Nas cargas seguintes ele já é um cliente do banco e
+ *    cai no primeiro caso.
+ *
+ * Limite conhecido: dois alunos NOVOS com o mesmo nome viram um cadastro só —
+ * sem e-mail na origem não há como separá-los.
+ */
+export function attachByStudentName(
+  rows: InadimplenteSourceRow[],
+  known: KnownStudent[],
+): AttachByNameResult {
+  const porNome = new Map<string, Map<string, KnownStudent>>();
+  for (const student of known) {
+    const nome = personNameKey(student.name);
+    if (!nome) continue;
+    const alunos = porNome.get(nome) ?? new Map<string, KnownStudent>();
+    const chave = knownStudentKey(student);
+    const atual = alunos.get(chave);
+    // Mesmo aluno visto no banco e em `inadimplentes`: fica a versão com id.
+    if (!atual || (!atual.customerId && student.customerId)) alunos.set(chave, student);
+    porNome.set(nome, alunos);
+  }
+
+  const attached: InadimplenteSourceRow[] = [];
+  let matchedExisting = 0;
+  let newStudents = 0;
+  let ambiguous = 0;
+  for (const row of rows) {
+    const nome = personNameKey(row.customerName);
+    if (!nome) continue;
+    const candidatos = [...(porNome.get(nome)?.values() ?? [])];
+    if (candidatos.length > 1) {
+      ambiguous++;
+      continue;
+    }
+    const base = { ...row, daysOverdue: 0, isWrittenOff: null, loadedAt: null };
+    if (candidatos.length === 1) {
+      const [aluno] = candidatos;
+      matchedExisting++;
+      attached.push({
+        ...base,
+        customerId: aluno.customerId,
+        customerName: aluno.name,
+        email: aluno.email,
+        phone: aluno.phone,
+        profile: aluno.profile ?? row.profile,
+      });
+      continue;
+    }
+    newStudents++;
+    attached.push({ ...base, customerId: null, customerName: studentDisplayName(row.customerName), email: null, phone: null });
+  }
+  return { attached, matchedExisting, newStudents, ambiguous };
+}

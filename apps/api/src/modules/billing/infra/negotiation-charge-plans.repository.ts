@@ -10,6 +10,8 @@ interface CreateNegotiationChargePlanInput {
   firstDueDate: Date;
   currency?: string;
   totalValueBrl?: number;
+  isDownPayment?: boolean;
+  status?: NegotiationChargePlanStatus;
 }
 
 @Injectable()
@@ -26,6 +28,36 @@ export class NegotiationChargePlansRepository {
 
   findById(id: string) {
     return this.prisma.negotiationChargePlan.findUnique({ where: { id } });
+  }
+
+  // Liberação dos boletos futuros: quem trocar AWAITING_RELEASE → PENDING primeiro
+  // gera o boleto. O termo OK e a confirmação da entrada podem disparar a liberação
+  // ao mesmo tempo; sem essa troca atômica os dois emitiriam o mesmo boleto.
+  async claimAwaitingRelease(id: string): Promise<boolean> {
+    const { count } = await this.prisma.negotiationChargePlan.updateMany({
+      where: { id, status: 'AWAITING_RELEASE' },
+      data: { status: 'PENDING' },
+    });
+    return count === 1;
+  }
+
+  // Planos da negociação com o status das cobranças — é o que diz se a entrada
+  // já está paga (isDownPaymentPaid).
+  findAllByNegotiationIdWithCharges(negotiationId: string) {
+    return this.prisma.negotiationChargePlan.findMany({
+      where: { negotiationId },
+      include: { charges: { select: { id: true, status: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  // A cobrança confirmada é de uma linha de entrada? Só nesse caso a confirmação
+  // pode liberar boletos futuros.
+  findDownPaymentPlanByChargeId(chargeId: string) {
+    return this.prisma.negotiationChargePlan.findFirst({
+      where: { isDownPayment: true, charges: { some: { id: chargeId } } },
+      select: { id: true, negotiationId: true },
+    });
   }
 
   // Todo item configurado numa negociação vira um plano. Os "manuais" também geram

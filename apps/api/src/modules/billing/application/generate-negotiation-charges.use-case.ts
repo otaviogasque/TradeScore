@@ -5,6 +5,7 @@ import { NegotiationsRepository } from '../../negotiations/infra/negotiations.re
 import { assertDiscountApproved, needsInstallmentsApproval } from '../../negotiations/domain/negotiation-rules';
 import { NegotiationApprovalService } from '../../negotiations/application/negotiation-approval.service';
 import { InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
+import { boletoReleaseBlocker, isDeferrableBoleto } from '../../negotiations/domain/renegotiation-flow';
 import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import {
   assertChargesMatchProposedAmount,
@@ -59,6 +60,8 @@ interface NegotiationChargePlanItemInput {
   totalValueBrl?: number;
   // Calculado aqui (withRepeatIndex), nunca vindo do cliente.
   repeatIndex?: number;
+  // Linha de entrada ("+ Entrada"). Ver renegotiation-flow.ts.
+  isDownPayment?: boolean;
 }
 
 // A mesma forma pode entrar mais de uma vez na negociação (ex.: dois PIX de
@@ -180,7 +183,15 @@ export class GenerateNegotiationChargesUseCase {
       );
     }
 
-    const results = [];
+    const results: Array<{ plan: any; charges: any[]; error?: string; deferred?: boolean }> = [];
+
+    // Boletos futuros (os que não são entrada) só vão ao gateway com a entrada
+    // paga e o termo de renegociação OK. A entrada deste pedido acabou de ser
+    // pedida, então ainda não está paga; sem entrada, só o termo decide.
+    const releaseBlocker = boletoReleaseBlocker(
+      negotiation as any,
+      items.filter((i) => i.isDownPayment).map(() => ({ isDownPayment: true, status: 'PENDING', charges: [] })),
+    );
 
     for (const item of withRepeatIndex(items)) {
       // Item em moeda estrangeira (cartão PayPal ou forma manual internacional):
@@ -188,6 +199,7 @@ export class GenerateNegotiationChargesUseCase {
       // pela cotação já conferida acima. É o equivalente que abate da negociação.
       const foreign = isForeignItem(item);
       const totalValueBrl = foreign ? brlEquivalent(item, rates) : undefined;
+      const deferred = releaseBlocker !== null && isDeferrableBoleto(item);
       const plan = await this.negotiationChargePlansRepository.create({
         negotiationId,
         method: item.method,
@@ -195,7 +207,14 @@ export class GenerateNegotiationChargesUseCase {
         installments: item.installments,
         firstDueDate: new Date(item.firstDueDate),
         ...(foreign && { currency: item.currency, totalValueBrl }),
+        ...(item.isDownPayment && { isDownPayment: true }),
+        ...(deferred && { status: 'AWAITING_RELEASE' as const }),
       });
+
+      if (deferred) {
+        results.push({ plan, charges: [], deferred: true });
+        continue;
+      }
 
       const isCieloCard = item.method === 'CREDIT_CARD' && item.gateway === 'CIELO';
       const isPaypalCard = item.method === 'CREDIT_CARD' && item.gateway === 'PAYPAL';
@@ -230,6 +249,43 @@ export class GenerateNegotiationChargesUseCase {
     }
 
     return results;
+  }
+
+  /**
+   * Gera no gateway um boleto futuro que estava AWAITING_RELEASE. Chamado por
+   * ReleaseDeferredBoletosService, que já conferiu entrada paga + termo OK e já
+   * "pegou" o plano (claimAwaitingRelease) — aqui só emite.
+   *
+   * repeatIndex é o mesmo que o item teria tido no pedido original, para a chave
+   * de idempotência ser a mesma de sempre.
+   */
+  async generateDeferredBoleto(
+    negotiation: {
+      id: string;
+      customerId: string;
+      customer: { id: string; name: string; cpfCnpj: string | null; email: string | null; phone: string | null };
+    },
+    plan: { id: string; totalValue: Prisma.Decimal | number; installments: number; firstDueDate: Date },
+    repeatIndex: number,
+  ): Promise<{ plan: any; charges: any[]; error?: string }> {
+    const item: NegotiationChargePlanItemInput = {
+      method: 'BOLETO',
+      totalValue: Number(plan.totalValue),
+      installments: plan.installments,
+      // Mesmo formato que a tela manda (AAAA-MM-DD) e que vai para a Asaas. O
+      // plano foi gravado com new Date('AAAA-MM-DD'), meia-noite UTC, então o
+      // corte devolve exatamente a data pedida.
+      firstDueDate: plan.firstDueDate.toISOString().slice(0, 10),
+      repeatIndex,
+    };
+    try {
+      return item.installments <= 1
+        ? await this.generateSingleCharge(negotiation.id, item, plan.id)
+        : await this.generateInstallmentCharges(negotiation, item, plan.id);
+    } catch (error) {
+      const failed = await this.negotiationChargePlansRepository.updateStatus(plan.id, 'FAILED');
+      return { plan: failed, charges: [], error: mapAsaasErrorToHttpException(error).message };
+    }
   }
 
   // Forma de pagamento "manual" no catálogo (ou método sem gateway automático,

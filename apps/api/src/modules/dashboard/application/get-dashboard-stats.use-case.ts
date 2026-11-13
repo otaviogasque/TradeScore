@@ -27,10 +27,11 @@ const CACHE_TTL_MS = 60_000;
 const ACTIVE_CUSTOMER_STATUSES: CustomerDerivedStatus[] = ['ativo', 'em_negociacao'];
 const ACTIVE_NEGOTIATION_STATUSES = new Set(['IN_PROGRESS', 'AGREED']);
 
-const STATUS_ORDER: CustomerDerivedStatus[] = ['ativo', 'em_negociacao', 'quitado', 'inativo'];
+const STATUS_ORDER: CustomerDerivedStatus[] = ['ativo', 'em_negociacao', 'em_dia', 'quitado', 'inativo'];
 const STATUS_LABELS: Record<CustomerDerivedStatus, { name: string; color: string }> = {
   ativo: { name: 'Inadimplente', color: '#ef4444' },
   em_negociacao: { name: 'Em Negociação', color: '#f59e0b' },
+  em_dia: { name: 'Em dia', color: '#3b82f6' },
   quitado: { name: 'Adimplente', color: '#10b981' },
   inativo: { name: 'Inativo', color: '#6b7280' },
 };
@@ -44,7 +45,9 @@ function toSummary(row: CustomerStatsRow) {
   const status: CustomerDerivedStatus = row.temNegociacao
     ? 'em_negociacao'
     : row.temAtivo
-      ? 'ativo'
+      ? row.temVencido
+        ? 'ativo'
+        : 'em_dia'
       : row.temTitulo
         ? 'quitado'
         : 'inativo';
@@ -136,7 +139,7 @@ export class GetDashboardStatsUseCase {
       chartData.push({ month: monthYear, inadimplencia: monthDebt / 1000, recuperado: monthRecovered / 1000 });
     }
 
-    const statusCounts: Record<CustomerDerivedStatus, number> = { ativo: 0, em_negociacao: 0, quitado: 0, inativo: 0 };
+    const statusCounts: Record<CustomerDerivedStatus, number> = { ativo: 0, em_dia: 0, em_negociacao: 0, quitado: 0, inativo: 0 };
     summaries.forEach((s) => { statusCounts[s.status]++; });
     const statusDistribution = STATUS_ORDER.map((status) => ({
       name: STATUS_LABELS[status].name,

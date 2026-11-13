@@ -190,6 +190,147 @@ describe('SyncSourceRecordsRepository', () => {
     });
   });
 
+  // 13/11/2026: upgrade/downsell reescreve o plano em parcelas_recebimento e as
+  // parcelas a vencer daqui ficavam com os valores antigos.
+  describe('reconcileUpcomingWithSource', () => {
+    const today = new Date('2026-11-13T12:00:00Z');
+    const futura = (externalId: string, amount: number, dueDate = '2026-12-10', financialTitleId = 'title-1') => ({
+      externalId,
+      installment: { id: `inst-${externalId}`, amount, dueDate: new Date(dueDate), financialTitleId },
+    });
+
+    function montar(acompanhadas: ReturnType<typeof futura>[]) {
+      const tx = {
+        installment: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 750 } }),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        financialTitle: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() },
+      };
+      const db = {
+        syncSourceRecord: { findMany: jest.fn().mockResolvedValue(acompanhadas) },
+        $transaction: jest.fn(async (fn: any) => fn(tx)),
+      };
+      return { repo: new SyncSourceRecordsRepository(db as unknown as PrismaService), db, tx };
+    }
+    const open = (externalId: string, amount: number | null, dueDate: string | null = '2026-12-10') => ({ externalId, amount, dueDate });
+
+    it('só olha parcela PENDING a vencer, sem negociação, em título aberto', async () => {
+      const { repo, db } = montar([]);
+
+      await repo.reconcileUpcomingWithSource('bigquery_inadimplentes', { open: [open('x', 1)], paidIds: [], overdueIds: [] }, { today });
+
+      const where = db.syncSourceRecord.findMany.mock.calls[0][0].where;
+      expect(where).toMatchObject({
+        sourceSystem: 'bigquery_inadimplentes',
+        action: 'CREATED',
+        installment: {
+          status: 'PENDING',
+          deletedAt: null,
+          dueDate: { gte: new Date('2026-11-13T00:00:00Z') },
+          negotiationCoverage: { none: {} },
+          financialTitle: { deletedAt: null, status: { in: ['OPEN', 'PARTIALLY_PAID'] } },
+        },
+      });
+    });
+
+    it('upgrade: valor e vencimento novos da origem; total do título recalculado', async () => {
+      const { repo, tx } = montar([futura('a', 500), futura('b', 500), futura('c', 500)]);
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        { open: [open('a', 750), open('b', 500, '2026-12-15'), open('c', 500)], paidIds: [], overdueIds: [] },
+        { today },
+      );
+
+      expect(r).toEqual({ tracked: 3, updated: 2, cancelled: 0, vanished: 0, cancelSkipped: false });
+      expect(tx.installment.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inst-a', status: 'PENDING', deletedAt: null },
+        data: { amount: 750, dueDate: new Date('2026-12-10') },
+      });
+      expect(tx.installment.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inst-b', status: 'PENDING', deletedAt: null },
+        data: { amount: 500, dueDate: new Date('2026-12-15') },
+      });
+      expect(tx.financialTitle.update).toHaveBeenCalledWith({ where: { id: 'title-1' }, data: { totalAmount: 750 } });
+    });
+
+    it('parcela que saiu da origem é cancelada; paga ou em inadimplentes não', async () => {
+      const acompanhadas = [futura('fica', 100), futura('sumiu', 100), futura('paga', 100), futura('vencida', 100)];
+      // Muitas acompanhadas para não acionar a trava de 10%.
+      for (let i = 0; i < 20; i++) acompanhadas.push(futura(`ok${i}`, 100));
+      const { repo, tx } = montar(acompanhadas);
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        {
+          open: [open('fica', 100), ...Array.from({ length: 20 }, (_, i) => open(`ok${i}`, 100))],
+          paidIds: ['paga'],
+          overdueIds: ['vencida'],
+        },
+        { today },
+      );
+
+      expect(r).toMatchObject({ cancelled: 1, vanished: 1, updated: 0, cancelSkipped: false });
+      expect(tx.installment.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.installment.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inst-sumiu', status: 'PENDING', deletedAt: null },
+        data: { status: 'CANCELLED' },
+      });
+    });
+
+    it('trava: se mais de 10% sumir de uma vez, é falha da origem e nada é cancelado', async () => {
+      const { repo, tx } = montar([futura('a', 100), futura('b', 100), futura('c', 100)]);
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        { open: [open('a', 100)], paidIds: [], overdueIds: [] },
+        { today },
+      );
+
+      expect(r).toMatchObject({ cancelled: 0, vanished: 2, cancelSkipped: true });
+      expect(tx.installment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('origem vazia: não consulta nem altera nada', async () => {
+      const { repo, db } = montar([futura('a', 100)]);
+
+      const r = await repo.reconcileUpcomingWithSource('bigquery_inadimplentes', { open: [], paidIds: [], overdueIds: [] }, { today });
+
+      expect(r.cancelSkipped).toBe(true);
+      expect(db.syncSourceRecord.findMany).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('valor ausente na origem não zera a parcela', async () => {
+      const { repo, db } = montar([futura('a', 100)]);
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        { open: [open('a', null)], paidIds: [], overdueIds: [] },
+        { today },
+      );
+
+      expect(r.updated).toBe(0);
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('parcela que mudou de status no meio do caminho (negociada) não conta como alterada', async () => {
+      const { repo, tx } = montar([futura('a', 100)]);
+      tx.installment.updateMany.mockResolvedValue({ count: 0 });
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        { open: [open('a', 200)], paidIds: [], overdueIds: [] },
+        { today },
+      );
+
+      expect(r.updated).toBe(0);
+      expect(tx.financialTitle.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findByRun', () => {
     it('busca registros ERROR por padrão, paginados', async () => {
       prisma.syncSourceRecord.findMany.mockResolvedValue([{ id: 'rec-1', action: 'ERROR' }]);

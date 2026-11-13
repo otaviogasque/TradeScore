@@ -17,7 +17,7 @@ import { SettingsRepository } from '../../settings/infra/settings.repository';
  */
 const customer = (
   id: string,
-  overrides: { titleStatus?: string; installmentStatus?: string; amount?: string; dueDate?: Date } = {},
+  overrides: { titleStatus?: string; installmentStatus?: string; amount?: string; dueDate?: Date; emDia?: boolean } = {},
 ) => {
   const titleStatus = overrides.titleStatus ?? 'OPEN';
   const installmentStatus = overrides.installmentStatus ?? 'PENDING';
@@ -26,6 +26,8 @@ const customer = (
     id,
     temNegociacao: titleStatus === 'IN_NEGOTIATION',
     temAtivo: titleStatus === 'OPEN' || titleStatus === 'PARTIALLY_PAID',
+    // Título aberto é inadimplente por padrão; `emDia` = só parcelas a vencer.
+    temVencido: (titleStatus === 'OPEN' || titleStatus === 'PARTIALLY_PAID') && !overrides.emDia,
     temTitulo: true,
     openAmount: aberta ? Number(overrides.amount ?? '100.00') : 0,
     oldestOverdueDueDate: installmentStatus === 'OVERDUE' ? (overrides.dueDate ?? new Date()) : null,
@@ -37,6 +39,7 @@ const customerSemTitulo = (id: string) => ({
   id,
   temNegociacao: false,
   temAtivo: false,
+  temVencido: false,
   temTitulo: false,
   openAmount: 0,
   oldestOverdueDueDate: null,
@@ -131,6 +134,7 @@ describe('GetDashboardStatsUseCase', () => {
     const customers = [
       customer('cst-active', { titleStatus: 'OPEN' }),
       customer('cst-negotiating', { titleStatus: 'IN_NEGOTIATION' }),
+      customer('cst-em-dia', { titleStatus: 'OPEN', emDia: true }),
       customer('cst-paid', { titleStatus: 'PAID', installmentStatus: 'PAID' }),
       customerSemTitulo('cst-inactive'),
     ];
@@ -142,9 +146,23 @@ describe('GetDashboardStatsUseCase', () => {
     expect(result.statusDistribution).toEqual([
       { name: 'Inadimplente', value: 1, color: '#ef4444' },
       { name: 'Em Negociação', value: 1, color: '#f59e0b' },
+      { name: 'Em dia', value: 1, color: '#3b82f6' },
       { name: 'Adimplente', value: 1, color: '#10b981' },
       { name: 'Inativo', value: 1, color: '#6b7280' },
     ]);
+  });
+
+  it('aluno em dia (título aberto sem nada vencido) não entra no total de inadimplentes', async () => {
+    (mockCustomersRepo.findStatsAggregated as jest.Mock).mockResolvedValue([
+      customer('cst-active', { titleStatus: 'OPEN', amount: '100.00' }),
+      customer('cst-em-dia', { titleStatus: 'OPEN', installmentStatus: 'PAID', emDia: true }),
+    ]);
+    (mockNegotiationsRepo.findForStats as jest.Mock).mockResolvedValue([]);
+
+    const result = await useCase.execute();
+
+    expect(result.kpis.totalCustomers).toBe(1);
+    expect(result.kpis.totalOpenAmount).toBe(100);
   });
 
   it('conta negociações ativas apenas nos status IN_PROGRESS/AGREED', async () => {
