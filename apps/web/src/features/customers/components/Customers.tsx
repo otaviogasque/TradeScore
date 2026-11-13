@@ -8,7 +8,7 @@ import { customersService } from '@/features/customers/services/customers.servic
 import { useCustomers } from '@/features/customers/hooks/useCustomers';
 import { canCreateInModule, canDeleteInModule, canExportFromModule } from '@/lib/utils/permissions';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { Users, Plus, Download, Upload, DollarSign, AlertTriangle } from 'lucide-react';
+import { Users, Plus, Download, Upload, DollarSign, AlertTriangle, CalendarCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
@@ -33,7 +33,17 @@ interface CustomersProps {
     onOpenPaymentLinks?: (customerId: string, negotiationId?: string | null) => void;
     onOpenCreateNegotiation?: (customerId: string) => void;
     onClearSelection?: () => void;
+    /**
+     * 'antecipacao': tela Antecipação. Mesma lista, filtros e detalhe da Gestão de
+     * Inadimplentes, mas só com alunos Em dia ou com renegociação em aberto, e o
+     * detalhe oferece "Adiantar Parcelas" no lugar de "Registrar Negociação".
+     */
+    variant?: 'inadimplentes' | 'antecipacao';
 }
+
+// Quem pode adiantar parcela: tem dívida aberta sem nada vencido (em_dia) ou já
+// tem renegociação em andamento (em_negociacao). Ver customer-summary.ts na API.
+const ANTECIPACAO_STATUSES = ['em_dia', 'em_negociacao'];
 
 // Comparação de produto: sem acento e sem caixa (agrupa grafias da origem).
 const normalizeText = (s: string) =>
@@ -70,8 +80,16 @@ export function Customers({
     onOpenPaymentLinks,
     onOpenCreateNegotiation,
     onClearSelection,
+    variant = 'inadimplentes',
 }: CustomersProps) {
-    const { customers, sellers, loadData, refreshCustomers } = useCustomers();
+    const { customers: allCustomers, sellers, loadData, refreshCustomers } = useCustomers();
+    const isAntecipacao = variant === 'antecipacao';
+    // Universo da tela. Na Antecipação o recorte por status é fixo; os filtros da
+    // tela trabalham dentro dele.
+    const customers = useMemo(
+        () => (isAntecipacao ? allCustomers.filter(c => ANTECIPACAO_STATUSES.includes(c.status)) : allCustomers),
+        [allCustomers, isAntecipacao],
+    );
 
     useEffect(() => { loadData(); }, []);
 
@@ -110,21 +128,21 @@ export function Customers({
             return;
         }
         if (lastAutoOpenedIdRef.current === selectedCustomerId) return;
-        const customer = customers.find(c => c.id === selectedCustomerId);
+        const customer = allCustomers.find(c => c.id === selectedCustomerId);
         if (customer) {
             setSelectedCustomer(customer);
             setShowDetailView(true);
             lastAutoOpenedIdRef.current = selectedCustomerId;
         }
-    }, [selectedCustomerId, customers]);
+    }, [selectedCustomerId, allCustomers]);
 
     // Auto-open payment links
     useEffect(() => {
         if (openPaymentLinksForCustomer) {
-            const customer = customers.find(c => c.id === openPaymentLinksForCustomer);
+            const customer = allCustomers.find(c => c.id === openPaymentLinksForCustomer);
             if (customer) { setSelectedCustomer(customer); setShowDetailView(false); setSelectedNegotiationId(paymentLinksNegotiationId ?? null); setShowPaymentLinks(true); }
         }
-    }, [openPaymentLinksForCustomer, paymentLinksNegotiationId, customers]);
+    }, [openPaymentLinksForCustomer, paymentLinksNegotiationId, allCustomers]);
 
     // Auto-open create negotiation. Mesmo guard da ref acima — handleBackFromNegotiation
     // também chama refreshCustomers() + onClearSelection() juntos, sujeito à mesma
@@ -136,14 +154,14 @@ export function Customers({
             return;
         }
         if (lastAutoOpenedNegotiationIdRef.current === createNegotiationForCustomer) return;
-        const customer = customers.find(c => c.id === createNegotiationForCustomer);
+        const customer = allCustomers.find(c => c.id === createNegotiationForCustomer);
         if (customer) {
             setSelectedCustomer(customer);
             setShowDetailView(false);
             setShowCreateNegotiation(true);
             lastAutoOpenedNegotiationIdRef.current = createNegotiationForCustomer;
         }
-    }, [createNegotiationForCustomer, customers]);
+    }, [createNegotiationForCustomer, allCustomers]);
 
     const getDaysOverdue = (dueDate: string | null): number => {
         if (!dueDate) return 0;
@@ -401,14 +419,20 @@ export function Customers({
     const handleExport = () => {
         // Nome, e-mail e telefone vêm da importação — dado de fora, que pode trazer
         // fórmula. downloadCsv neutraliza e escapa cada célula (lib/utils/csv.ts).
-        downloadCsv(`inadimplentes_${new Date().toISOString().split('T')[0]}.csv`, [
+        downloadCsv(`${isAntecipacao ? 'antecipacao' : 'inadimplentes'}_${new Date().toISOString().split('T')[0]}.csv`, [
             ['Nome', 'Email', 'Telefone', 'CPF/CNPJ', 'Valor Devido', 'Tempo de Inadimplência', 'Status', 'Parcela em Atraso Mais Antiga'],
             ...filteredCustomers.map(c =>
                 [c.name, c.email ?? '', c.phone ?? '', c.cpfCnpj ?? '', c.openAmount, `${getDaysOverdue(c.oldestOverdueDueDate)} dias`, c.status, c.oldestOverdueDueDate ?? '']
             ),
         ], ',');
 
-        auditService.create({ action: 'Exportar', module: 'devedores', details: `Exportados ${filteredCustomers.length} inadimplentes` });
+        auditService.create({
+            action: 'Exportar',
+            module: 'devedores',
+            details: isAntecipacao
+                ? `Exportados ${filteredCustomers.length} alunos da Antecipação`
+                : `Exportados ${filteredCustomers.length} inadimplentes`,
+        });
     };
 
     const handleDelete = async (customer: Customer) => {
@@ -431,7 +455,7 @@ export function Customers({
         <CustomerFormModal
             editingCustomer={editingCustomer}
             sellers={sellers}
-            existingCustomers={customers}
+            existingCustomers={allCustomers}
             editingFromDetail={editingFromDetail}
             onClose={handleModalClose}
             onSuccess={handleModalSuccess}
@@ -451,6 +475,7 @@ export function Customers({
                     onCreateNegotiation={handleCreateNegotiation}
                     onShowPaymentLinks={handleShowPaymentLinks}
                     onCustomerChanged={handleCustomerChanged}
+                    onAdvanceInstallments={isAntecipacao ? handleCreateNegotiation : undefined}
                 />
                 {customerFormModal}
             </>
@@ -462,6 +487,7 @@ export function Customers({
             <CreateNegotiation
                 customer={selectedCustomer}
                 currentUser={currentUser}
+                mode={isAntecipacao ? 'antecipacao' : 'renegociacao'}
                 onBack={handleBackFromNegotiation}
                 onNavigateToLinks={(negotiationId: string) => {
                     setSelectedNegotiationId(negotiationId);
@@ -490,8 +516,12 @@ export function Customers({
             <PageBar className="mb-6 md:mb-8">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-black text-heading-xl mb-2">Gestão de Inadimplentes</h1>
-                        <p className="text-text-secondary text-body-md md:text-body-lg">Listagem e busca de alunos inadimplentes</p>
+                        <h1 className="text-black text-heading-xl mb-2">{isAntecipacao ? 'Antecipação' : 'Gestão de Inadimplentes'}</h1>
+                        <p className="text-text-secondary text-body-md md:text-body-lg">
+                            {isAntecipacao
+                                ? 'Alunos em dia ou com renegociação em aberto que podem adiantar parcelas'
+                                : 'Listagem e busca de alunos inadimplentes'}
+                        </p>
                     </div>
                     <div className="flex gap-3">
                         {canExportFromModule(currentUser.role, 'customers') && (
@@ -500,13 +530,13 @@ export function Customers({
                                 <span className="sm:hidden">Export</span>
                             </Button>
                         )}
-                        {canCreateInModule(currentUser.role, 'customers') && (
+                        {!isAntecipacao && canCreateInModule(currentUser.role, 'customers') && (
                             <Button variant="outline" size="md" icon={Upload} onClick={() => setShowImportModal(true)} className="flex-1 md:flex-initial">
                                 <span className="hidden sm:inline">Importar</span>
                                 <span className="sm:hidden">Import</span>
                             </Button>
                         )}
-                        {canCreateInModule(currentUser.role, 'customers') && (
+                        {!isAntecipacao && canCreateInModule(currentUser.role, 'customers') && (
                             <Button variant="primary" size="md" icon={Plus} onClick={handleCreate} className="flex-1 md:flex-initial">
                                 <span className="hidden sm:inline">Novo Inadimplente</span>
                                 <span className="sm:hidden">Novo</span>
@@ -518,7 +548,7 @@ export function Customers({
                 {/* Stats Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                     <StatCard
-                        label="Total de Inadimplentes"
+                        label={isAntecipacao ? 'Total de Alunos' : 'Total de Inadimplentes'}
                         value={filteredCustomers.length}
                         icon={Users}
                         variant="default"
@@ -531,13 +561,23 @@ export function Customers({
                         variant="danger"
                         description="Soma de todas as dívidas"
                     />
-                    <StatCard
-                        label="Tempo Médio de Inadimplência"
-                        value={`${Math.round(filteredCustomers.reduce((sum, c) => sum + getDaysOverdue(c.oldestOverdueDueDate), 0) / (filteredCustomers.length || 1))} dias`}
-                        icon={AlertTriangle}
-                        variant="warning"
-                        description="Média geral"
-                    />
+                    {isAntecipacao ? (
+                        <StatCard
+                            label="Em Dia"
+                            value={filteredCustomers.filter(c => c.status === 'em_dia').length}
+                            icon={CalendarCheck}
+                            variant="default"
+                            description={`${filteredCustomers.filter(c => c.status === 'em_negociacao').length} com renegociação em aberto`}
+                        />
+                    ) : (
+                        <StatCard
+                            label="Tempo Médio de Inadimplência"
+                            value={`${Math.round(filteredCustomers.reduce((sum, c) => sum + getDaysOverdue(c.oldestOverdueDueDate), 0) / (filteredCustomers.length || 1))} dias`}
+                            icon={AlertTriangle}
+                            variant="warning"
+                            description="Média geral"
+                        />
+                    )}
                 </div>
             </PageBar>
 
@@ -561,6 +601,7 @@ export function Customers({
                         cityOptions={cityOptions}
                         stateOptions={stateOptions}
                         productOptions={productOptions}
+                        statusValues={isAntecipacao ? ANTECIPACAO_STATUSES : undefined}
                     />
                 }
                 customers={paginatedCustomers}

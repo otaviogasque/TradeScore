@@ -41,3 +41,71 @@ export function receiptFileProblem(file: File): string | null {
 
   return null;
 }
+
+/**
+ * Imagem acima de 3 MB: reduz no navegador em vez de recusar.
+ *
+ * Print de tela em PNG passa fácil de 3 MB (um PNG de 1200×1000 com ruído medido
+ * em 3,6 MB foi recusado com "Arquivo muito grande"), e para quem envia isso
+ * aparecia como "não aceita PNG". A imagem é redesenhada como JPEG (qualidade
+ * alta, fundo branco no lugar da transparência), diminuindo o tamanho até caber.
+ * O conteúdo continua legível; só o formato do arquivo salvo muda.
+ *
+ * Devolve o próprio arquivo quando já cabe, ou quando não é imagem — aí o
+ * receiptFileProblem (chamado em prepareReceiptFile) diz o motivo da recusa.
+ */
+export async function shrinkReceiptImage(file: File): Promise<File> {
+  if (file.size <= MAX_RECEIPT_BYTES) return file;
+  if (file.type !== 'image/png' && file.type !== 'image/jpeg') return file;
+
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return file;
+  }
+
+  const nome = file.name.replace(/\.[a-z0-9]+$/i, '') + '.jpg';
+  const ladoMaior = Math.max(bitmap.width, bitmap.height);
+  // Primeiro só recomprime; se não couber, reduz as dimensões aos poucos.
+  const tentativas: Array<{ lado: number; qualidade: number }> = [
+    { lado: ladoMaior, qualidade: 0.92 },
+    { lado: Math.min(ladoMaior, 3000), qualidade: 0.85 },
+    { lado: Math.min(ladoMaior, 2400), qualidade: 0.85 },
+    { lado: Math.min(ladoMaior, 1800), qualidade: 0.8 },
+  ];
+
+  try {
+    for (const { lado, qualidade } of tentativas) {
+      const escala = lado / ladoMaior;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+      canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', qualidade));
+      if (blob && blob.size <= MAX_RECEIPT_BYTES) {
+        return new File([blob], nome, { type: 'image/jpeg', lastModified: Date.now() });
+      }
+    }
+  } finally {
+    bitmap.close();
+  }
+  return file;
+}
+
+/**
+ * Prepara o arquivo escolhido para envio: reduz imagem grande e confere tipo,
+ * extensão e tamanho. Devolve o arquivo a enviar ou a mensagem de recusa.
+ */
+export async function prepareReceiptFile(file: File): Promise<{ file: File; shrunk: boolean } | { error: string }> {
+  const pronto = await shrinkReceiptImage(file);
+  const problema = receiptFileProblem(pronto);
+  if (problema) return { error: problema };
+  return { file: pronto, shrunk: pronto !== file };
+}
+
+export const RECEIPT_SHRUNK_MESSAGE = 'Imagem acima de 3 MB: foi reduzida e convertida para JPG para poder ser enviada.';

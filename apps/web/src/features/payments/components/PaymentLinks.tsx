@@ -11,12 +11,13 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { formatCurrency, formatDate, formatDateOnly } from '@/lib/utils/formatters';
 import {
     ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle,
-    ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck, LucideIcon,
+    ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck, LucideIcon, FastForward,
 } from 'lucide-react';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
 import { GenerateChargesPanel } from './GenerateChargesPanel';
+import { AdvanceInstallmentsPanel } from './AdvanceInstallmentsPanel';
 import { RenegotiationFlowPanel } from './RenegotiationFlowPanel';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 import { requiresInstallmentsApproval } from '@/features/negotiations/utils/installments-approval';
@@ -119,6 +120,19 @@ function chargeGenerationState(
     if (currentUser.role === 'operador' && negotiation.createdById !== currentUser.id) return { pode: false };
 
     return { pode: true };
+}
+
+/**
+ * Se o botão "Adiantar parcelas" aparece: negociação viva, com alguma parcela
+ * pendente que não seja um adiantamento. Quais parcelas entram e o teto são do
+ * backend (NegotiationAdvanceService); aqui é só para não oferecer o botão à toa.
+ */
+function canAdvanceInstallments(section: NegotiationSection, customer: Customer, currentUser: User): boolean {
+    const { negotiation, charges } = section;
+    if (negotiation.status === 'cancelado' || negotiation.status === 'concluido') return false;
+    if (customer.blacklistedAt) return false;
+    if (currentUser.role === 'operador' && negotiation.createdById !== currentUser.id) return false;
+    return charges.some((c) => c.status === 'PENDING' && !c.metadata?.advance);
 }
 
 async function copyToClipboard(text: string): Promise<boolean> {
@@ -354,7 +368,9 @@ function NegotiationSectionCard({
 }) {
     const { negotiation, links, charges, chargePlans } = section;
     const [showGeneratePanel, setShowGeneratePanel] = useState(false);
+    const [showAdvancePanel, setShowAdvancePanel] = useState(false);
     const geracao = chargeGenerationState(section, customer, currentUser);
+    const podeAdiantar = canAdvanceInstallments(section, customer, currentUser);
 
     // Planos SKIPPED (método sem nenhum gateway automático nem confirmação manual
     // aplicável — config inconsistente no catálogo) ou FAILED (tentou gerar e o
@@ -558,6 +574,11 @@ function NegotiationSectionCard({
                         Gerar cobranças
                     </Button>
                 )}
+                {podeAdiantar && !showAdvancePanel && (
+                    <Button variant="outline" icon={FastForward} onClick={() => setShowAdvancePanel(true)}>
+                        Adiantar parcelas
+                    </Button>
+                )}
             </div>
 
             {negotiation.status !== 'cancelado' && (
@@ -577,6 +598,14 @@ function NegotiationSectionCard({
                     negotiation={negotiation}
                     onCancel={() => setShowGeneratePanel(false)}
                     onGenerated={() => { setShowGeneratePanel(false); onChargesGenerated(); }}
+                />
+            )}
+
+            {podeAdiantar && showAdvancePanel && (
+                <AdvanceInstallmentsPanel
+                    negotiation={negotiation}
+                    onCancel={() => setShowAdvancePanel(false)}
+                    onCreated={() => { setShowAdvancePanel(false); onChargesGenerated(); }}
                 />
             )}
 
@@ -704,6 +733,24 @@ function NegotiationSectionCard({
                                     <td className="px-6 py-4"><ChargeStatusBadge status={charge.status} /></td>
                                     <td className="px-6 py-4 text-text-primary">
                                         {methodLabel(charge.method)}
+                                        {charge.metadata?.advance && (
+                                            <Badge
+                                                variant="purple"
+                                                className="ml-2"
+                                                title={`Adiantamento de ${charge.metadata.advance.chargeIds.length} parcela(s): valor de face ${formatCurrency(charge.metadata.advance.faceValueBrl)}, desconto de ${charge.metadata.advance.discountPercent}% (${formatCurrency(charge.metadata.advance.discountBrl)}). Ao ser pago, cancela as parcelas cobertas.`}
+                                            >
+                                                Adiantamento
+                                            </Badge>
+                                        )}
+                                        {charge.metadata?.advancedBy && (
+                                            <Badge
+                                                variant="info"
+                                                className="ml-2"
+                                                title={`Parcela quitada pelo adiantamento #${charge.metadata.advancedBy.slice(0, 8)}.`}
+                                            >
+                                                Adiantada
+                                            </Badge>
+                                        )}
                                     </td>
                                     <td className="px-6 py-4 text-text-secondary">{charge.gateway}</td>
                                     <td className="px-6 py-4 text-text-primary">{formatWithBrl(charge.amount, charge.currency, charge.amountBrl)}</td>

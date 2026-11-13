@@ -8,8 +8,9 @@ import { X, FileText, Upload, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { toast } from 'sonner';
-import { receiptFileProblem, RECEIPT_ACCEPT } from '../utils/receipt-file';
+import { prepareReceiptFile, RECEIPT_ACCEPT, RECEIPT_SHRUNK_MESSAGE } from '../utils/receipt-file';
 import { ReceiptNote } from './ReceiptNote';
+import { openReceiptFile } from '../utils/open-receipt-file';
 import { FloatingLabelTextarea } from '@/components/ui/FloatingLabelInput';
 import { OBSERVACAO_MAX } from '@/lib/utils/observacao';
 
@@ -54,17 +55,19 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
 
     useEffect(() => { fetchReceipts(); }, [negotiationId]);
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const original = e.target.files?.[0];
         if (fileInputRef.current) fileInputRef.current.value = '';
-        if (!file) return;
+        if (!original) return;
 
-        const problema = receiptFileProblem(file);
-        if (problema) {
-            toast.error(problema);
+        // Imagem acima de 3 MB (print em PNG, foto) é reduzida em vez de recusada.
+        const preparado = await prepareReceiptFile(original);
+        if ('error' in preparado) {
+            toast.error(preparado.error);
             return;
         }
-        setPendingFile(file);
+        if (preparado.shrunk) toast.info(RECEIPT_SHRUNK_MESSAGE);
+        setPendingFile(preparado.file);
     };
 
     const cancelPending = () => {
@@ -196,14 +199,14 @@ export function ReceiptsModal({ negotiationId, debtorName, currentUser, onClose 
                                     return (
                                         <tr key={receipt.id} className="hover:bg-light-200">
                                             <td className="py-3 pr-4">
-                                                <a
-                                                    href={receipt.fileUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="text-brand hover:underline truncate max-w-[180px] block"
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openReceiptFile(receipt.id)}
+                                                    className="text-brand hover:underline truncate max-w-[180px] block text-left"
+                                                    title={receipt.fileName}
                                                 >
                                                     {receipt.fileName}
-                                                </a>
+                                                </button>
                                                 <ReceiptNote notes={receipt.notes} className="mt-1 max-w-xs" />
                                             </td>
                                             <td className="py-3 pr-4 text-text-secondary whitespace-nowrap">

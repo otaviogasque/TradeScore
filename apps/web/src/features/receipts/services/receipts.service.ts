@@ -24,6 +24,11 @@ export const receiptsService = {
     create: ({ notes, ...data }: { negotiationId?: string; installmentId?: string; fileUrl: string; fileName: string; notes?: string }) =>
         api.post('/receipts', { ...data, ...(notes?.trim() && { notes: notes.trim() }) }),
 
+    // URL nova do arquivo, assinada na hora. A `fileUrl` da listagem expira em
+    // 15 min — usar sempre esta ao ABRIR o comprovante (ver openReceiptFile).
+    getFile: (id: string): Promise<{ url: string; fileName: string; mimeType: string | null }> =>
+        api.get(`/receipts/${id}/file`),
+
     updateStatus: (id: string, status: string) =>
         api.patch(`/receipts/${id}/status`, { status }),
 };

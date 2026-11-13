@@ -10,6 +10,7 @@ import { InstallmentStats } from '@/features/customers/hooks/useCustomerDetail';
 import { InstallmentReceipt } from '@/features/customers/hooks/useInstallmentReceipts';
 import { CustomerReceiptUploadModal } from '@/features/customers/components/CustomerReceiptUploadModal';
 import { ReceiptNote } from '@/features/receipts/components/ReceiptNote';
+import { openReceiptFile } from '@/features/receipts/utils/open-receipt-file';
 
 /**
  * Comprovante de parcela já paga por fora (ver useInstallmentReceipts). Opcional:
@@ -112,16 +113,15 @@ export function CustomerInstallments({ installments, installmentStats, receiptAc
             <div className="flex flex-wrap items-center gap-2">
                 {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
                 {receipt && (
-                    <a
-                        href={receipt.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={receipt.fileUrl.startsWith('data:') ? receipt.fileName : undefined}
+                    <button
+                        type="button"
+                        onClick={() => openReceiptFile(receipt.id)}
                         className="p-1.5 text-black hover:bg-light-200 rounded-sm"
                         title={`Ver comprovante (${receipt.fileName})`}
+                        aria-label={`Ver comprovante (${receipt.fileName})`}
                     >
                         <FileText className="w-4 h-4" />
-                    </a>
+                    </button>
                 )}
                 {receipt?.status === 'pendente' && receiptActions.canReview && isOpen && (
                     <>

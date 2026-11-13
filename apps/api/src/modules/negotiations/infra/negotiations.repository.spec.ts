@@ -187,6 +187,43 @@ describe('NegotiationsRepository', () => {
         expect.objectContaining({ data: expect.objectContaining({ amountRecovered: 0 }) }),
       );
     });
+
+    it('estorno de adiantamento: o saldo volta pelo amortizado, não pelo recuperado', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 1000,
+        amountRecovered: 950,
+        remainingBalance: 0,
+        status: 'COMPLETED',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1' });
+
+      await repository.reverseRecoveryTx(tx as any, 'neg-1', 950, 1000);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { amountRecovered: 0, remainingBalance: 1000, status: 'IN_PROGRESS' } }),
+      );
+    });
+  });
+
+  describe('registerRecoveryTx com amortização (adiantamento)', () => {
+    it('recupera o que entrou (950) e tira do saldo o valor de face (1000), concluindo a negociação', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1',
+        proposedAmount: 2000,
+        amountRecovered: 1000,
+        remainingBalance: 1000,
+        status: 'IN_PROGRESS',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1' });
+
+      const result = await repository.registerRecoveryTx(tx as any, 'neg-1', 950, 1000);
+
+      expect(result.justCompleted).toBe(true);
+      expect(tx.negotiation.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { amountRecovered: 1950, remainingBalance: 0, status: 'COMPLETED' } }),
+      );
+    });
   });
 
   describe('findActiveNegotiationInstallmentIds', () => {
