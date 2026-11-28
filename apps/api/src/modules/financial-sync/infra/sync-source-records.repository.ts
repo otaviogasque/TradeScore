@@ -63,6 +63,40 @@ function sameCents(a: number | null | undefined, b: number): boolean {
   return Math.round(a * 100) === Math.round(b * 100);
 }
 
+/**
+ * Até quanto ACIMA do valor da parcela o pago na origem ainda é "a parcela com
+ * multa e juros". Medido em 28/11/2026 nas 264 abertas aqui que a origem dá como
+ * pagas por valor maior (sem marca de renegociação): 198 até 10%, 8 de 10–30%,
+ * 6 de 30–60% e 52 acima de 60% — essas últimas não têm cara de juros e ficam
+ * de fora (contam em amountMismatch).
+ */
+export const MAX_LATE_PAYMENT_SURCHARGE = 0.3;
+
+/**
+ * A linha paga na origem quita a parcela daqui?
+ *
+ *  - mesmo valor, ao centavo: sim (a regra de sempre);
+ *  - valor MAIOR, até MAX_LATE_PAYMENT_SURCHARGE acima: sim, é a parcela paga
+ *    atrasada, com multa e juros — desde que a linha não esteja marcada como
+ *    renegociação (aí é entrada de acordo reaproveitando o id, que pode ter
+ *    qualquer valor);
+ *  - valor MENOR: nunca. É o caso da entrada de acordo (parcela de R$ 498,11
+ *    que virou "renegociação" de R$ 298,80): baixar tiraria do acordo uma
+ *    dívida que existe.
+ */
+export function paidAtSourceSettles(
+  paid: { amount: number | null | undefined; renegotiation?: boolean },
+  installmentAmount: number,
+): boolean {
+  if (sameCents(paid.amount, installmentAmount)) return true;
+  if (paid.renegotiation) return false;
+  if (paid.amount == null || !Number.isFinite(paid.amount) || !Number.isFinite(installmentAmount)) return false;
+  const pagoCentavos = Math.round(paid.amount * 100);
+  const aquiCentavos = Math.round(installmentAmount * 100);
+  if (aquiCentavos <= 0 || pagoCentavos < aquiCentavos) return false;
+  return pagoCentavos <= Math.round(aquiCentavos * (1 + MAX_LATE_PAYMENT_SURCHARGE));
+}
+
 function chunk<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += size) {
@@ -131,6 +165,11 @@ export class SyncSourceRecordsRepository {
    * foi paga; baixá-la tiraria do acordo uma dívida que existe. Valor diferente
    * fica como está e só entra na contagem `amountMismatch`.
    *
+   * Exceção (28/11/2026): pago MAIOR, até 30% acima e sem marca de
+   * renegociação, é a parcela paga com multa e juros — e baixa. Ver
+   * paidAtSourceSettles. Até então a parcela paga atrasada ficava vencida aqui
+   * para sempre.
+   *
    * Parcela RENEGOTIATED, PAID ou CANCELLED não é tocada: o filtro de status vai
    * dentro do próprio UPDATE, então uma negociação criada no meio do caminho
    * (que marca as parcelas RENEGOTIATED sob FOR UPDATE) vence a corrida.
@@ -144,10 +183,10 @@ export class SyncSourceRecordsRepository {
     options: { limit?: number } = {},
   ): Promise<{ paid: number; amountMismatch: number }> {
     const limit = options.limit ?? Infinity;
-    const valorNaOrigem = new Map<string, number | null>();
-    for (const p of paidAtSource) valorNaOrigem.set(p.externalId, p.amount);
+    const valorNaOrigem = new Map<string, PaidAtSource>();
+    for (const p of paidAtSource) valorNaOrigem.set(p.externalId, p);
 
-    // 1. Quais delas ainda estão em aberto aqui, e com o mesmo valor.
+    // 1. Quais delas ainda estão em aberto aqui, e quitadas pela linha paga.
     const aBaixar = new Map<string, string>(); // installmentId -> financialTitleId
     let amountMismatch = 0;
     for (const lote of chunk([...valorNaOrigem.keys()], IN_CLAUSE_BATCH_SIZE)) {
@@ -162,7 +201,8 @@ export class SyncSourceRecordsRepository {
       });
       for (const { externalId, installment } of abertas) {
         if (!installment || aBaixar.has(installment.id)) continue;
-        if (!sameCents(valorNaOrigem.get(externalId), Number(installment.amount))) {
+        const pago = valorNaOrigem.get(externalId);
+        if (!pago || !paidAtSourceSettles(pago, Number(installment.amount))) {
           amountMismatch++;
           continue;
         }
@@ -189,6 +229,101 @@ export class SyncSourceRecordsRepository {
       }, { timeout: 60_000 });
     }
     return { paid, amountMismatch };
+  }
+
+  /**
+   * Parcela em aberto aqui cuja linha, na origem, o financeiro REAPROVEITOU como
+   * entrada de uma renegociação feita direto no Financeiro: mesmo id, `pago`,
+   * anotada como renegociação e com outro valor (ver paidAtSourceSettles).
+   *
+   * A parcela original não existe mais na origem — foi substituída pelo acordo,
+   * cujas parcelas novas entram pela importação normal. Mantê-la em aberto aqui
+   * deixava o aluno devendo duas vezes (a parcela antiga e o acordo). Decisão de
+   * 28/11/2026: CANCELLED (fica no histórico como cancelada, fora da dívida), com
+   * o motivo gravado no ledger (UPDATED + errorMessage) para auditoria — dá para
+   * listar e desfazer pelo ledger.
+   *
+   * Medido em 28/11/2026: 292 parcelas nessa situação, R$ 164 mil.
+   *
+   * Mesmas garantias da baixa: só PENDING/OVERDUE (parcela coberta por
+   * negociação do TradeScore está RENEGOTIATED e não é tocada; o filtro vai no
+   * próprio UPDATE, então a negociação criada no meio do caminho vence), lotes
+   * curtos e `limit` por carga.
+   */
+  async cancelReplacedByRenegotiationAtSource(
+    sourceSystem: string,
+    paidAtSource: PaidAtSource[],
+    syncRunId: string,
+    options: { limit?: number } = {},
+  ): Promise<{ cancelled: number }> {
+    const limit = options.limit ?? Infinity;
+    const reaproveitadas = new Map<string, PaidAtSource>();
+    for (const p of paidAtSource) if (p.renegotiation) reaproveitadas.set(p.externalId, p);
+    if (reaproveitadas.size === 0) return { cancelled: 0 };
+
+    const aCancelar: Array<{ id: string; financialTitleId: string; externalId: string; pago: PaidAtSource }> = [];
+    const vistas = new Set<string>();
+    for (const lote of chunk([...reaproveitadas.keys()], IN_CLAUSE_BATCH_SIZE)) {
+      const abertas = await this.prisma.syncSourceRecord.findMany({
+        where: {
+          sourceSystem,
+          externalId: { in: lote },
+          action: 'CREATED',
+          installment: { status: { in: [...OPEN_STATUSES] }, deletedAt: null },
+        },
+        select: { externalId: true, installment: { select: { id: true, amount: true, financialTitleId: true } } },
+      });
+      for (const { externalId, installment } of abertas) {
+        if (!installment || vistas.has(installment.id)) continue;
+        vistas.add(installment.id);
+        const pago = reaproveitadas.get(externalId)!;
+        // Mesmo valor = a própria parcela paga (a baixa cuida); só a linha que
+        // mudou de valor foi reaproveitada.
+        if (paidAtSourceSettles(pago, Number(installment.amount))) continue;
+        aCancelar.push({ id: installment.id, financialTitleId: installment.financialTitleId, externalId, pago });
+      }
+    }
+
+    let cancelled = 0;
+    const alvo = aCancelar.slice(0, Number.isFinite(limit) ? limit : undefined);
+    for (const lote of chunk(alvo, MARK_PAID_TX_BATCH_SIZE)) {
+      const feitos = await this.prisma.$transaction(async (tx) => {
+        const canceladas: typeof lote = [];
+        for (const item of lote) {
+          const { count } = await tx.installment.updateMany({
+            where: { id: item.id, status: { in: [...OPEN_STATUSES] }, deletedAt: null },
+            data: { status: 'CANCELLED' },
+          });
+          if (count) canceladas.push(item);
+        }
+        const titulos = [...new Set(canceladas.map((c) => c.financialTitleId))];
+        for (const financialTitleId of titulos) {
+          const soma = await tx.installment.aggregate({
+            where: { financialTitleId, deletedAt: null, status: { not: 'CANCELLED' } },
+            _sum: { amount: true },
+          });
+          await tx.financialTitle.update({ where: { id: financialTitleId }, data: { totalAmount: soma._sum.amount ?? 0 } });
+        }
+        await syncFinancialTitleStatuses(tx, titulos);
+        if (canceladas.length) {
+          await tx.syncSourceRecord.createMany({
+            data: canceladas.map((c) => ({
+              syncRunId,
+              sourceSystem,
+              externalId: c.externalId,
+              action: 'UPDATED' as SyncRecordAction,
+              financialTitleId: c.financialTitleId,
+              installmentId: c.id,
+              rawPayload: { externalId: c.externalId, amountAtSource: c.pago.amount, renegotiation: true },
+              errorMessage: 'Parcela cancelada: substituída por renegociação feita no Financeiro (linha reaproveitada como entrada do acordo).',
+            })),
+          });
+        }
+        return canceladas.length;
+      }, { timeout: 60_000 });
+      cancelled += feitos;
+    }
+    return { cancelled };
   }
 
   /**

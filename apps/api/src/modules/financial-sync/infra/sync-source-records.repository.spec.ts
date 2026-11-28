@@ -1,4 +1,4 @@
-import { SyncSourceRecordsRepository } from './sync-source-records.repository';
+import { SyncSourceRecordsRepository, paidAtSourceSettles } from './sync-source-records.repository';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 describe('SyncSourceRecordsRepository', () => {
@@ -147,7 +147,7 @@ describe('SyncSourceRecordsRepository', () => {
       expect(sql).not.toMatch(/UPDATE\s+installments/);
     });
 
-    it('valor ausente na origem nunca baixa; diferença de centavo também não', async () => {
+    it('valor ausente na origem nunca baixa; um centavo A MENOS também não', async () => {
       const { repo, queryRaw } = montar([
         { externalId: 'sem-valor', id: 'i1', amount: 100 },
         { externalId: 'centavo', id: 'i2', amount: 100 },
@@ -156,12 +156,27 @@ describe('SyncSourceRecordsRepository', () => {
 
       const result = await repo.markPaidAtSource('bigquery_inadimplentes', [
         { externalId: 'sem-valor', amount: null },
-        { externalId: 'centavo', amount: 100.01 },
+        { externalId: 'centavo', amount: 99.99 },
         { externalId: 'float', amount: 0.1 + 0.2 }, // 0.30000000000000004 — bate ao centavo
       ]);
 
       expect(result).toEqual({ paid: 1, amountMismatch: 2 });
       expect(idsBaixados(queryRaw)).toEqual(['i3']);
+    });
+
+    it('caso real (28/11/2026): parcela paga atrasada, com juros, baixa; entrada de acordo não', async () => {
+      const { repo, queryRaw } = montar([
+        { externalId: '488068', id: 'outubro', amount: 2900 }, // paga em boleto por R$ 2.963,80
+        { externalId: '488067', id: 'novembro', amount: 2900 }, // virou entrada de R$ 2.094,44
+      ]);
+
+      const result = await repo.markPaidAtSource('bigquery_inadimplentes', [
+        { externalId: '488068', amount: 2963.8 },
+        { externalId: '488067', amount: 2094.44, renegotiation: true },
+      ]);
+
+      expect(result).toEqual({ paid: 1, amountMismatch: 1 });
+      expect(idsBaixados(queryRaw)).toEqual(['outubro']);
     });
 
     it('respeita o teto por carga e quebra a baixa em transações de até 100 parcelas', async () => {
@@ -187,6 +202,111 @@ describe('SyncSourceRecordsRepository', () => {
 
       expect(result).toEqual({ paid: 0, amountMismatch: 0 });
       expect(db.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cancelReplacedByRenegotiationAtSource', () => {
+    function montar(abertas: Array<{ externalId: string; id: string; amount: number }>) {
+      const updateMany = jest.fn(async () => ({ count: 1 }));
+      const createMany = jest.fn(async () => ({ count: 0 }));
+      const tx = {
+        installment: { updateMany, aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }), findMany: jest.fn().mockResolvedValue([]) },
+        financialTitle: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue(null) },
+        syncSourceRecord: { createMany },
+      };
+      const db = {
+        syncSourceRecord: {
+          findMany: jest.fn(async ({ where }: any) =>
+            abertas
+              .filter((a) => where.externalId.in.includes(a.externalId))
+              .map((a) => ({ externalId: a.externalId, installment: { id: a.id, amount: a.amount, financialTitleId: 'title-1' } })),
+          ),
+        },
+        $transaction: jest.fn(async (fn: any) => fn(tx)),
+      };
+      return { repo: new SyncSourceRecordsRepository(db as unknown as PrismaService), db, updateMany, createMany };
+    }
+
+    it('caso real (28/11/2026): cancela a parcela que virou entrada do acordo e grava o motivo no ledger', async () => {
+      const { repo, updateMany, createMany } = montar([{ externalId: '488067', id: 'novembro', amount: 2900 }]);
+
+      const result = await repo.cancelReplacedByRenegotiationAtSource(
+        'bigquery_inadimplentes', [{ externalId: '488067', amount: 2094.44, renegotiation: true }], 'run-1',
+      );
+
+      expect(result).toEqual({ cancelled: 1 });
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { id: 'novembro', status: { in: ['PENDING', 'OVERDUE'] }, deletedAt: null },
+        data: { status: 'CANCELLED' },
+      });
+      const [{ data }] = (createMany.mock.calls[0] as any[]);
+      expect(data[0]).toEqual(expect.objectContaining({
+        syncRunId: 'run-1', externalId: '488067', installmentId: 'novembro', action: 'UPDATED',
+        errorMessage: expect.stringContaining('renegociação feita no Financeiro'),
+      }));
+    });
+
+    it('não toca linha sem marca de renegociação, nem a marcada com o mesmo valor (essa a baixa resolve)', async () => {
+      const { repo, db, updateMany } = montar([
+        { externalId: 'sem-marca', id: 'i1', amount: 100 },
+        { externalId: 'mesmo-valor', id: 'i2', amount: 100 },
+      ]);
+
+      const result = await repo.cancelReplacedByRenegotiationAtSource('bigquery_inadimplentes', [
+        { externalId: 'sem-marca', amount: 50 },
+        { externalId: 'mesmo-valor', amount: 100, renegotiation: true },
+      ], 'run-1');
+
+      expect(result).toEqual({ cancelled: 0 });
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('nada marcado como renegociação: nem consulta o banco', async () => {
+      const { repo, db } = montar([]);
+
+      expect(await repo.cancelReplacedByRenegotiationAtSource('bigquery_inadimplentes', [{ externalId: 'x', amount: 1 }], 'run-1'))
+        .toEqual({ cancelled: 0 });
+      expect(db.syncSourceRecord.findMany).not.toHaveBeenCalled();
+    });
+
+    it('respeita o teto por carga', async () => {
+      const abertas = Array.from({ length: 5 }, (_, i) => ({ externalId: `e${i}`, id: `i${i}`, amount: 100 }));
+      const { repo, updateMany } = montar(abertas);
+
+      const result = await repo.cancelReplacedByRenegotiationAtSource(
+        'bigquery_inadimplentes', abertas.map((a) => ({ externalId: a.externalId, amount: 60, renegotiation: true })), 'run-1', { limit: 2 },
+      );
+
+      expect(result).toEqual({ cancelled: 2 });
+      expect(updateMany).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('paidAtSourceSettles', () => {
+    it('mesmo valor quita, com ou sem marca de renegociação (regra de sempre)', () => {
+      expect(paidAtSourceSettles({ amount: 498.11 }, 498.11)).toBe(true);
+      expect(paidAtSourceSettles({ amount: 498.11, renegotiation: true }, 498.11)).toBe(true);
+    });
+
+    it('valor maior até 30% acima (multa e juros) quita', () => {
+      expect(paidAtSourceSettles({ amount: 2963.8 }, 2900)).toBe(true);
+      expect(paidAtSourceSettles({ amount: 130 }, 100)).toBe(true);
+    });
+
+    it('mais de 30% acima não quita: não tem cara de juros', () => {
+      expect(paidAtSourceSettles({ amount: 130.01 }, 100)).toBe(false);
+      expect(paidAtSourceSettles({ amount: 500 }, 100)).toBe(false);
+    });
+
+    it('linha marcada como renegociação só quita com o mesmo valor', () => {
+      expect(paidAtSourceSettles({ amount: 105, renegotiation: true }, 100)).toBe(false);
+    });
+
+    it('valor menor, ausente ou parcela zerada nunca quita', () => {
+      expect(paidAtSourceSettles({ amount: 298.8 }, 498.11)).toBe(false);
+      expect(paidAtSourceSettles({ amount: null }, 100)).toBe(false);
+      expect(paidAtSourceSettles({ amount: 10 }, 0)).toBe(false);
     });
   });
 

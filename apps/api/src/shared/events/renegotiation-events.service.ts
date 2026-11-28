@@ -30,6 +30,7 @@ export class RenegotiationEventsService {
   private readonly termConfirmed: Listener[] = [];
   private readonly chargeConfirmed: Listener[] = [];
   private readonly receiptValidated: Listener[] = [];
+  private readonly settledManually: Listener[] = [];
 
   onTermConfirmed(listener: Listener): void {
     this.termConfirmed.push(listener);
@@ -41,6 +42,19 @@ export class RenegotiationEventsService {
 
   onReceiptValidated(listener: Listener): void {
     this.receiptValidated.push(listener);
+  }
+
+  /**
+   * Negociação concluída por aprovação manual (comprovante validado): o billing
+   * cancela as cobranças que ficaram em aberto — ver
+   * CancelOpenChargesOnSettlementService. Decisão de 28/11/2026.
+   */
+  onSettledManually(listener: Listener): void {
+    this.settledManually.push(listener);
+  }
+
+  emitSettledManually(negotiationId: string): Promise<void> {
+    return this.emit(this.settledManually, negotiationId, 'negociação aprovada manualmente');
   }
 
   emitTermConfirmed(negotiationId: string): Promise<void> {
@@ -62,7 +76,7 @@ export class RenegotiationEventsService {
           .then(() => listener(id))
           .catch((err: unknown) => {
             const message = err instanceof Error ? err.message : String(err);
-            this.logger.error(`Falha ao liberar boletos futuros (${origem}, ${id}): ${message}`);
+            this.logger.error(`Falha no efeito automático (${origem}, ${id}): ${message}`);
           }),
       ),
     );

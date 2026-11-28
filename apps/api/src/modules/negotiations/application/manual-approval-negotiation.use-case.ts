@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { RenegotiationEventsService } from '../../../shared/events/renegotiation-events.service';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { ResourceNotFoundException, InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
 import { canManuallyApprove, assertDiscountApproved } from '../domain/negotiation-rules';
@@ -18,6 +19,8 @@ export class ManualApprovalNegotiationUseCase {
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly completionSideEffects: NegotiationCompletionSideEffectsService,
     private readonly receiptsRepository: ReceiptsRepository,
+    // Opcional só para os specs que constroem o caso de uso na mão.
+    @Optional() private readonly events?: RenegotiationEventsService,
   ) {}
 
   async execute(id: string) {
@@ -59,6 +62,12 @@ export class ManualApprovalNegotiationUseCase {
 
     if (justCompleted) {
       this.completionSideEffects.handle(updated, 'concluido').catch(() => {});
+      // Dívida dada como quitada: as cobranças que ficaram em aberto (boleto da
+      // Asaas, link do PayPal...) são canceladas para o aluno não pagar de novo
+      // — ver CancelOpenChargesOnSettlementService. Espera terminar para a tela,
+      // que recarrega logo depois, já mostrar as cobranças canceladas; nunca
+      // rejeita (ver RenegotiationEventsService).
+      await this.events?.emitSettledManually(id);
     }
 
     return toNegotiationResponse(updated);

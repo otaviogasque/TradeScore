@@ -15,6 +15,12 @@ export interface PaidAtSource {
   externalId: string;
   /** Valor da linha na origem, em reais. null quando a origem não informa. */
   amount: number | null;
+  /**
+   * A linha foi anotada como renegociação ("<aluno> - renegociação") — é a
+   * parcela antiga reaproveitada como entrada de um acordo, não um pagamento
+   * dela. Só presente quando true.
+   */
+  renegotiation?: boolean;
 }
 
 /** Parcela que a origem dá como NÃO paga: id, valor e vencimento que constam lá. */
@@ -185,7 +191,12 @@ export class BigQueryInadimplentesAdapter {
   async fetchPaidAtSource(): Promise<PaidAtSource[]> {
     const client = this.bigQueryService.getClient();
     const [rows] = await client.query({
-      query: `SELECT id, real_id, valor, valor_cents FROM \`${PARCELAS_TABLE}\` WHERE pago`,
+      // `renegociacao`: a marca que o financeiro escreve ao reaproveitar a linha
+      // como entrada de acordo (ver markPaidAtSource). Calculada aqui para não
+      // trazer nome de aluno para fora do BigQuery.
+      query: `SELECT id, real_id, valor, valor_cents,
+                     REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(cliente, ''), ' ', IFNULL(descricao, ''))), r'renegocia') AS renegociacao
+              FROM \`${PARCELAS_TABLE}\` WHERE pago`,
     });
     const paid: PaidAtSource[] = [];
     for (const row of rows as any[]) {
@@ -193,7 +204,11 @@ export class BigQueryInadimplentesAdapter {
       if (!id) continue;
       const cents = extractNumber(row.valor_cents);
       const reais = extractNumber(row.valor);
-      paid.push({ externalId: String(id), amount: cents != null ? cents / 100 : reais });
+      paid.push({
+        externalId: String(id),
+        amount: cents != null ? cents / 100 : reais,
+        ...(row.renegociacao === true && { renegotiation: true }),
+      });
     }
     return paid;
   }

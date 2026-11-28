@@ -67,6 +67,18 @@ describe('ReleaseDeferredBoletosService', () => {
     expect(plansRepository.claimAwaitingRelease).not.toHaveBeenCalled();
   });
 
+  it('quitação com desconto retida antes da correção: libera sem termo', async () => {
+    negotiationsRepository.findById.mockResolvedValue({
+      ...negotiation, termStatus: 'PENDING', plannedInstallments: 1, originalAmount: 1000, proposedAmount: 600, discountAmount: 400,
+    });
+    plansRepository.findAllByNegotiationIdWithCharges.mockResolvedValue([boleto('p-q', { installments: 1 })]);
+
+    const { blocker } = await service.release('neg-1');
+
+    expect(blocker).toBeNull();
+    expect(plansRepository.claimAwaitingRelease).toHaveBeenCalledWith('p-q');
+  });
+
   it('entrada não paga: não gera', async () => {
     plansRepository.findAllByNegotiationIdWithCharges.mockResolvedValue([
       { ...entradaPaga, charges: [{ id: 'c-e', status: 'PENDING' }] },
