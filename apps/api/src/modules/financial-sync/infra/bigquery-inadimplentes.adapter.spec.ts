@@ -183,6 +183,24 @@ describe('BigQueryInadimplentesAdapter', () => {
       expect(sql).not.toMatch(/JOIN|inadimplentes`/);
     });
 
+    it('marca a linha anotada como renegociação, calculando no BigQuery (sem trazer o nome)', async () => {
+      const { query, adapter } = montar([
+        { id: 1, real_id: null, valor: 2094.44, valor_cents: 209444, renegociacao: true },
+        { id: 2, real_id: null, valor: 2963.8, valor_cents: 296380, renegociacao: false },
+      ]);
+
+      const result = await adapter.fetchPaidAtSource();
+
+      const sql: string = query.mock.calls[0][0].query;
+      expect(sql).toMatch(/REGEXP_CONTAINS\(.*renegocia/s);
+      // cliente/descricao só entram dentro da expressão; nenhum vira coluna.
+      expect(sql.replace(/REGEXP_CONTAINS\([^]*?\) AS renegociacao/, '')).not.toMatch(/\b(cliente|descricao)\b/);
+      expect(result).toEqual([
+        { externalId: '1', amount: 2094.44, renegotiation: true },
+        { externalId: '2', amount: 2963.8 },
+      ]);
+    });
+
     it('usa valor_cents quando há, senão valor; id cai para real_id; linha sem id é descartada', async () => {
       const { adapter } = montar([
         { id: 465313, real_id: 'x', valor: 498.11, valor_cents: 49811 },

@@ -187,10 +187,13 @@ export class GenerateNegotiationChargesUseCase {
 
     // Boletos futuros (os que não são entrada) só vão ao gateway com a entrada
     // paga e o termo de renegociação OK. A entrada deste pedido acabou de ser
-    // pedida, então ainda não está paga; sem entrada, só o termo decide.
+    // pedida, então ainda não está paga; sem entrada, só o termo decide — e na
+    // quitação com desconto (uma parcela só, sem entrada) nem ele: o boleto da
+    // quitação sai na hora. Todos os itens vão junto para essa conferência; a
+    // regra da entrada só olha os que são entrada.
     const releaseBlocker = boletoReleaseBlocker(
       negotiation as any,
-      items.filter((i) => i.isDownPayment).map(() => ({ isDownPayment: true, status: 'PENDING', charges: [] })),
+      items.map((i) => ({ isDownPayment: !!i.isDownPayment, installments: i.installments, status: 'PENDING', charges: [] })),
     );
 
     for (const item of withRepeatIndex(items)) {

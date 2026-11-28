@@ -144,4 +144,30 @@ describe('ManualApprovalNegotiationUseCase', () => {
 
     expect(completionSideEffects.handle).not.toHaveBeenCalled();
   });
+
+  it('ao concluir, avisa o billing para cancelar as cobranças em aberto (e só ao concluir)', async () => {
+    const events = { emitSettledManually: jest.fn().mockResolvedValue(undefined) };
+    const comEventos = new ManualApprovalNegotiationUseCase(
+      negotiationsRepository as NegotiationsRepository,
+      completionSideEffects as NegotiationCompletionSideEffectsService,
+      receiptsRepository as ReceiptsRepository,
+      events as any,
+    );
+    (negotiationsRepository.findById as jest.Mock).mockResolvedValue({ id: 'neg-1', status: 'PENDING', proposedAmount: 1000 });
+    (negotiationsRepository.registerRecoveryAndComplete as jest.Mock).mockResolvedValue({
+      negotiation: { id: 'neg-1', status: 'COMPLETED' },
+      justCompleted: true,
+    });
+
+    await comEventos.execute('neg-1');
+    expect(events.emitSettledManually).toHaveBeenCalledWith('neg-1');
+
+    events.emitSettledManually.mockClear();
+    (negotiationsRepository.registerRecoveryAndComplete as jest.Mock).mockResolvedValue({
+      negotiation: { id: 'neg-1', status: 'IN_PROGRESS' },
+      justCompleted: false,
+    });
+    await comEventos.execute('neg-1');
+    expect(events.emitSettledManually).not.toHaveBeenCalled();
+  });
 });

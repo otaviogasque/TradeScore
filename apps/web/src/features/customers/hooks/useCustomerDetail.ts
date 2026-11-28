@@ -35,6 +35,9 @@ interface LocalReceipt {
     uploadedBy: string;
     uploadedAt: string;
     notes?: string | null;
+    // pendente | validado | rejeitado. Só comprovante validado libera a
+    // aprovação manual (regra do backend, ManualApprovalNegotiationUseCase).
+    status?: string;
 }
 
 export function useCustomerDetail(
@@ -110,6 +113,7 @@ export function useCustomerDetail(
             uploadedBy: users.find(u => u.id === r.uploadedById)?.name ?? 'Usuário',
             uploadedAt: r.uploadedAt,
             notes: r.notes ?? null,
+            status: r.status,
         }));
         const apiIds = new Set(fromApi.map(r => r.id));
         const sessionOnly = sessionReceipts.filter(r => !apiIds.has(r.id));
@@ -248,6 +252,8 @@ export function useCustomerDetail(
             uploadedBy: currentUser.name,
             uploadedAt: new Date().toISOString(),
             notes: notes ?? null,
+            // Recém-enviado: ainda falta a liderança validar.
+            status: 'pendente',
         };
 
         try {

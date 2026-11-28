@@ -672,6 +672,42 @@ describe('GenerateNegotiationChargesUseCase', () => {
       );
     });
 
+    it('quitação com desconto em boleto único sai na hora, sem esperar o termo', async () => {
+      await gerarCom(
+        { termStatus: 'PENDING', plannedInstallments: 1, originalAmount: 1500, discountAmount: 300 },
+        [{ method: 'BOLETO', totalValue: 1200, installments: 1, firstDueDate: '2026-12-10' }],
+      );
+
+      expect(createBoletoChargeUseCase.execute).toHaveBeenCalledTimes(1);
+      expect(negotiationChargePlansRepository.create).not.toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'AWAITING_RELEASE' }),
+      );
+    });
+
+    it('renegociação parcelada com desconto continua guardando os boletos até o termo', async () => {
+      await gerarCom(
+        { termStatus: 'PENDING', plannedInstallments: 6, originalAmount: 1500, discountAmount: 300 },
+        [boletos],
+      );
+
+      expect(gateway.createBoletoInstallmentCharges).not.toHaveBeenCalled();
+      expect(negotiationChargePlansRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'AWAITING_RELEASE' }),
+      );
+    });
+
+    it('negociação salva como 1 parcela mas cobrada em várias não vira quitação', async () => {
+      await gerarCom(
+        { termStatus: 'PENDING', plannedInstallments: 1, originalAmount: 1500, discountAmount: 300 },
+        [boletos],
+      );
+
+      expect(gateway.createBoletoInstallmentCharges).not.toHaveBeenCalled();
+      expect(negotiationChargePlansRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'AWAITING_RELEASE' }),
+      );
+    });
+
     it('boleto de entrada nunca espera: é a entrada', async () => {
       await gerarCom({ termStatus: 'PENDING' }, [{ ...boletos, installments: 1, isDownPayment: true }]);
 

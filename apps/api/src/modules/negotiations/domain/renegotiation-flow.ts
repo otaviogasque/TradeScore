@@ -13,6 +13,10 @@
  *
  * Só boleto de gateway espera. PIX/cartão seguem como antes, e boleto "manual"
  * (gateway=MANUAL) não emite nada fora do sistema — não há o que segurar.
+ *
+ * Exceção (28/11/2026): quitação com desconto (ver isDiscountedSettlement) não
+ * tem termo — o boleto único da quitação sai na hora, e a negociação conclui
+ * quando o pagamento é confirmado (saldo zerado, NegotiationsRepository).
  */
 
 export const TERM_STATUS = { PENDING: 'PENDING', OK: 'OK' } as const;
@@ -25,7 +29,48 @@ export function isDeferrableBoleto(item: { method: string; gateway?: string | nu
 interface PlanWithCharges {
   isDownPayment: boolean;
   status: string;
+  installments?: number;
   charges: Array<{ status: string }>;
+}
+
+interface NegotiationForSettlement {
+  plannedInstallments?: number | null;
+  originalAmount?: unknown;
+  proposedAmount?: unknown;
+  discountAmount?: unknown;
+}
+
+// Planos que não emitiram nada (falha de gateway, forma sem gateway) não contam
+// no formato do acordo: uma nova tentativa grava planos novos ao lado deles.
+const PLANOS_SEM_EMISSAO = ['FAILED', 'SKIPPED'];
+
+/**
+ * Quitação com desconto: o aluno paga a dívida inteira com desconto, de uma vez
+ * — uma única parcela, sem linha de entrada. Não há boleto futuro nem acordo de
+ * parcelamento a formalizar, então o termo de renegociação não se aplica
+ * (pedido da Cobrança, 28/11/2026). Renegociação parcelada segue exigindo o termo.
+ *
+ * Com `plans` (planos de cobrança já gravados ou o pedido de geração), confere
+ * também o formato real do pagamento: a negociação pode ter sido salva com 1
+ * parcela e as cobranças digitadas de outro jeito na tela de cobranças.
+ */
+export function isDiscountedSettlement(
+  negotiation: NegotiationForSettlement,
+  plans?: Array<{ isDownPayment?: boolean; installments?: number; status?: string }>,
+): boolean {
+  if ((negotiation.plannedInstallments ?? 0) !== 1) return false;
+
+  const original = Number(negotiation.originalAmount ?? 0);
+  const proposed = Number(negotiation.proposedAmount ?? 0);
+  const desconto = Number(negotiation.discountAmount ?? 0);
+  const temDesconto = desconto > 0 || (proposed > 0 && proposed < original);
+  if (!temDesconto) return false;
+
+  if (!plans) return true;
+  const validos = plans.filter((p) => !p.status || !PLANOS_SEM_EMISSAO.includes(p.status));
+  if (validos.length === 0) return true;
+  if (validos.some((p) => p.isDownPayment)) return false;
+  return validos.reduce((soma, p) => soma + (p.installments ?? 1), 0) === 1;
 }
 
 /**
@@ -52,13 +97,15 @@ export function isDownPaymentPaid(plans: PlanWithCharges[], validatedReceipts = 
  * A mensagem vai para a tela como está, então diz o próximo passo.
  */
 export function boletoReleaseBlocker(
-  negotiation: { termStatus?: string | null },
+  negotiation: { termStatus?: string | null } & NegotiationForSettlement,
   plans: PlanWithCharges[],
   validatedReceipts = 0,
 ): string | null {
   if (!isDownPaymentPaid(plans, validatedReceipts)) {
     return 'Aguardando o pagamento da entrada (cobrança confirmada ou comprovante validado). Os boletos futuros são gerados depois disso, com o termo de renegociação OK.';
   }
+  // Quitação com desconto não tem termo: o boleto único sai na hora.
+  if (isDiscountedSettlement(negotiation, plans)) return null;
   if (negotiation.termStatus !== TERM_STATUS.OK) {
     return 'Aguardando o termo de renegociação assinado. Marque o termo como OK para gerar os boletos futuros.';
   }

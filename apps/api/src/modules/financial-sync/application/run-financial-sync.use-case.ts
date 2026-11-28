@@ -326,7 +326,7 @@ export class RunFinancialSyncUseCase {
       );
       if (promovidas) this.logger.log(`Parcelas futuras que venceram: ${promovidas}.`);
 
-      const pagas = await this.baixarPagasNaOrigem();
+      const pagas = await this.baixarPagasNaOrigem(syncRun.id);
       await this.reconciliarParcelasAVencer(pagas, rows, emAbertoNaOrigem);
 
       const finished = await this.syncRunsRepository.finish(syncRun.id, {
@@ -410,21 +410,29 @@ export class RunFinancialSyncUseCase {
           personNameKey(a.customerName).localeCompare(personNameKey(b.customerName)) ||
           String(a.dueDate ?? '').localeCompare(String(b.dueDate ?? '')),
       );
-    const lote = novas.slice(0, positiveEnv('FINANCIAL_SYNC_ACTIVE_STUDENTS_BATCH', DEFAULT_ACTIVE_STUDENTS_BATCH));
-
     const conhecidos: KnownStudent[] = [
       ...clientes.map((c) => ({ customerId: c.id, name: c.name, email: c.email, phone: c.phone, profile: c.tag })),
       ...vencidas
         .filter((row) => row.customerName)
         .map((row) => ({ customerId: null, name: row.customerName, email: row.email, phone: row.phone, profile: row.profile })),
     ];
-    const r = attachByStudentName(lote, conhecidos);
+    // Casa por nome a fila INTEIRA e só então corta o lote. Até 28/11/2026 o
+    // corte vinha antes: as parcelas de homônimos (descartadas, nunca importadas)
+    // ficavam para sempre no começo da fila alfabética e ocupavam vaga do lote em
+    // toda carga — medido: 220 das 500 vagas no dia, 350 na fila e crescendo, e
+    // parcelas de alunos sem problema nenhum esperando semanas. O casamento é
+    // em memória (sem consulta), então rodar sobre a fila toda custa pouco.
+    // A ordem (aluno, vencimento) se mantém: attachByStudentName preserva a
+    // ordem de entrada.
+    const r = attachByStudentName(novas, conhecidos);
+    const batch = positiveEnv('FINANCIAL_SYNC_ACTIVE_STUDENTS_BATCH', DEFAULT_ACTIVE_STUDENTS_BATCH);
+    const lote = r.attached.slice(0, batch);
     this.logger.log(
-      `Alunos ativos fora de inadimplentes: ${r.attached.length} parcelas nesta carga ` +
-        `(${r.matchedExisting} de alunos já cadastrados, ${r.newStudents} de alunos novos, ` +
-        `${r.ambiguous} de homônimos ficaram de fora); ${novas.length - lote.length} para as próximas.`,
+      `Alunos ativos fora de inadimplentes: ${lote.length} parcelas nesta carga; ` +
+        `${r.attached.length - lote.length} para as próximas; ` +
+        `${r.ambiguous} de homônimos ficaram de fora (nome igual a mais de um aluno).`,
     );
-    return { rows: r.attached, semContato };
+    return { rows: lote, semContato };
   }
 
   /**
@@ -439,7 +447,7 @@ export class RunFinancialSyncUseCase {
    * Falha aqui não derruba a carga: os vencidos novos já foram gravados, e o
    * que não baixou hoje baixa na próxima execução.
    */
-  private async baixarPagasNaOrigem(): Promise<PaidAtSource[] | null> {
+  private async baixarPagasNaOrigem(syncRunId: string): Promise<PaidAtSource[] | null> {
     let pagas: PaidAtSource[];
     try {
       pagas = await this.adapter.fetchPaidAtSource();
@@ -460,6 +468,23 @@ export class RunFinancialSyncUseCase {
       }
     } catch (error: any) {
       this.logger.warn(`Baixa das parcelas pagas na origem não executada: ${error?.message ?? error}`);
+    }
+    // Renegociação feita direto no Financeiro: a parcela antiga, cuja linha
+    // virou entrada do acordo, sai da dívida (ver
+    // SyncSourceRecordsRepository.cancelReplacedByRenegotiationAtSource). Mesmo
+    // teto da baixa, e falha aqui também não derruba a carga.
+    try {
+      const { cancelled } = await this.syncSourceRecordsRepository.cancelReplacedByRenegotiationAtSource(
+        BIGQUERY_INADIMPLENTES_SOURCE,
+        pagas,
+        syncRunId,
+        { limit: positiveEnv('FINANCIAL_SYNC_PAID_AT_SOURCE_BATCH', DEFAULT_PAID_AT_SOURCE_BATCH) },
+      );
+      if (cancelled) {
+        this.logger.log(`Renegociadas no Financeiro: ${cancelled} parcelas antigas canceladas (substituídas pelo acordo).`);
+      }
+    } catch (error: any) {
+      this.logger.warn(`Cancelamento das parcelas renegociadas no Financeiro não executado: ${error?.message ?? error}`);
     }
     return pagas;
   }

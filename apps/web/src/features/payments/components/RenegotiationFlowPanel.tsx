@@ -13,6 +13,8 @@ import { billingService } from '@/features/payments/services/billing.service';
 import { auditService } from '@/features/audit/services/audit.service';
 import { prepareReceiptFile, RECEIPT_ACCEPT, RECEIPT_SHRUNK_MESSAGE } from '@/features/receipts/utils/receipt-file';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
+import { isDiscountedSettlement } from '@/features/negotiations/utils/discounted-settlement';
+import { isPaypalRenegotiation } from '@/features/negotiations/utils/paypal-renegotiation';
 import { Charge, NegotiationChargePlanRecord } from '../types/charge.types';
 
 /**
@@ -77,14 +79,18 @@ export function RenegotiationFlowPanel({
     const pagaPelaCobranca = temEntrada && entradaCharges.length > 0 && entradaCharges.every((c) => c.status === 'CONFIRMED');
     // Mesma regra do backend (isDownPaymentPaid): comprovante validado também
     // prova a entrada — é o caso do aluno que pagou por fora.
+    // Quitação com desconto (uma parcela, sem entrada): sem termo nem boletos
+    // futuros, e a etapa 2 é o próprio pagamento.
+    const quitacao = isDiscountedSettlement(negotiation, chargePlans);
     const [comprovantesValidados, setComprovantesValidados] = useState(0);
+    const precisaContarComprovantes = (temEntrada && !pagaPelaCobranca) || (quitacao && negotiation.status !== 'concluido');
     useEffect(() => {
-        if (!temEntrada || pagaPelaCobranca) return;
+        if (!precisaContarComprovantes) return;
         receiptsService
             .list({ negotiationId: negotiation.id, status: 'validado', limit: '1' })
             .then((data) => setComprovantesValidados(data.length))
             .catch(() => setComprovantesValidados(0));
-    }, [negotiation.id, temEntrada, pagaPelaCobranca, receiptsVersion]);
+    }, [negotiation.id, precisaContarComprovantes, receiptsVersion]);
     const entradaPaga = pagaPelaCobranca || (temEntrada && comprovantesValidados > 0);
     const entrada: StepState = !temEntrada
         ? { label: 'Sem entrada', variant: 'default', detail: 'Esta negociação não tem linha de entrada.' }
@@ -95,17 +101,49 @@ export function RenegotiationFlowPanel({
                 : { label: 'Aguardando pagamento', variant: 'warning', detail: 'Cobrança da entrada ainda não confirmada. Se o aluno pagou por fora, envie o comprovante para a liderança validar.' };
 
     // ── Termo ──────────────────────────────────────────────────────────────
+    // Na quitação a etapa 2 é o próprio pagamento (não há entrada). Cobrança
+    // confirmada no gateway conclui sozinha (backend, saldo zerado). Pagamento por
+    // fora precisa de dois passos: a liderança VALIDA o comprovante e alguém com
+    // `mark_adimplente` CONFIRMA a quitação (POST manual-approval). Validar não
+    // conclui sozinho de propósito: o comprovante não guarda valor, e só quem
+    // confirma atesta que o pagamento cobre o acordo inteiro.
+    const cobrancasAtivas = charges.filter((c) => c.status !== 'CANCELLED');
+    const quitacaoPaga = negotiation.status === 'concluido'
+        || (cobrancasAtivas.length > 0 && cobrancasAtivas.every((c) => c.status === 'CONFIRMED'));
+    const podeConfirmarQuitacao = currentUser.effectivePermissions
+        ? !!currentUser.effectivePermissions.mark_adimplente
+        : ['admin', 'dev', 'gestor'].includes(currentUser.role);
+    const aguardandoConfirmacao = quitacao && !quitacaoPaga && !encerrada && comprovantesValidados > 0;
+    const pagamento: StepState = quitacaoPaga
+        ? { label: 'Pago', variant: 'success', detail: 'Pagamento da quitação confirmado.' }
+        : aguardandoConfirmacao
+            ? {
+                label: 'Falta confirmar',
+                variant: 'warning',
+                detail: podeConfirmarQuitacao
+                    ? 'Comprovante validado. Confirme a quitação para concluir a negociação e o aluno passar a Adimplente. Cobranças ainda em aberto serão canceladas.'
+                    : 'Comprovante validado. Falta a liderança de Cobrança confirmar a quitação.',
+            }
+            : { label: 'Aguardando pagamento', variant: 'warning', detail: 'Pago pela cobrança: conclui sozinho quando o pagamento é confirmado. Pago por fora: envie o comprovante, a liderança valida e confirma a quitação.' };
     const termoOk = negotiation.termStatus === 'OK';
-    const termo: StepState = termoOk
-        ? { label: 'OK', variant: 'success', detail: negotiation.termConfirmedAt ? `Confirmado em ${formatDate(negotiation.termConfirmedAt)}` : undefined }
-        : { label: 'Pendente', variant: 'warning', detail: negotiation.hasTermFile ? 'Termo anexado, falta marcar como OK.' : 'Anexe o termo assinado e marque como OK.' };
+    // Renegociação só com cobranças PayPal: aluno internacional, sem CPF, sem
+    // termo. A quitação tem precedência (mesma consequência, outro motivo).
+    const renegociacaoPaypal = !quitacao && isPaypalRenegotiation(charges);
+    const semTermo = quitacao || renegociacaoPaypal;
+    const termo: StepState = quitacao
+        ? { label: 'Não se aplica', variant: 'default', detail: 'Quitação com desconto: não precisa de termo de renegociação.' }
+        : renegociacaoPaypal
+            ? { label: 'Não se aplica', variant: 'default', detail: 'Renegociação via PayPal (aluno sem CPF): não precisa de termo de renegociação.' }
+            : termoOk
+            ? { label: 'OK', variant: 'success', detail: negotiation.termConfirmedAt ? `Confirmado em ${formatDate(negotiation.termConfirmedAt)}` : undefined }
+            : { label: 'Pendente', variant: 'warning', detail: negotiation.hasTermFile ? 'Termo anexado, falta marcar como OK.' : 'Anexe o termo assinado e marque como OK.' };
 
     // ── Boletos futuros ────────────────────────────────────────────────────
     const aguardando = chargePlans.filter((p) => p.status === 'AWAITING_RELEASE');
     const boletosLancados = charges.some(
         (c) => c.method === 'BOLETO' && !(c.negotiationChargePlanId && entradaPlanIds.has(c.negotiationChargePlanId)),
     );
-    const prontoParaLancar = (!temEntrada || entradaPaga) && termoOk;
+    const prontoParaLancar = (!temEntrada || entradaPaga) && (termoOk || semTermo);
     const boletos: StepState = aguardando.length > 0
         ? {
             label: `${aguardando.length} aguardando`,
@@ -114,12 +152,32 @@ export function RenegotiationFlowPanel({
                 ? 'Entrada paga e termo OK. Se os boletos não apareceram, gere agora.'
                 : 'Gerados automaticamente quando a entrada for paga e o termo estiver OK.',
         }
-        : boletosLancados
-            ? { label: 'Lançados', variant: 'success' }
-            : { label: 'Sem boletos futuros', variant: 'default' };
+        : quitacao
+            ? { label: 'Não se aplica', variant: 'default', detail: 'Quitação em parcela única: não há boletos futuros.' }
+            : boletosLancados
+                ? { label: 'Lançados', variant: 'success' }
+                : { label: 'Sem boletos futuros', variant: 'default' };
 
     const audit = (action: string, details: string) =>
         auditService.create({ action, module: 'negociações', entityId: negotiation.id, details });
+
+    const [confirmando, setConfirmando] = useState(false);
+    const handleConfirmarQuitacao = async () => {
+        setConfirmando(true);
+        try {
+            // Mesma baixa do "Aprovar Manualmente" da tela do aluno: parcelas
+            // cobertas viram pagas, título sai de "em negociação", negociação
+            // concluída (ManualApprovalNegotiationUseCase).
+            await negotiationsService.manualApprove(negotiation.id);
+            toast.success('Quitação confirmada. A negociação foi concluída e as cobranças em aberto foram canceladas.');
+            audit('Aprovação Manual', `Negociação #${negotiation.id.slice(0, 8)}: quitação confirmada com comprovante validado.`);
+            onChanged();
+        } catch (err) {
+            toast.error(err instanceof Error && err.message ? err.message : 'Não foi possível confirmar a quitação. Tente novamente.');
+        } finally {
+            setConfirmando(false);
+        }
+    };
 
     const salvarTermo = async (data: Parameters<typeof negotiationsService.updateTerm>[1], sucesso: string, acao: string) => {
         setSavingTerm(true);
@@ -197,26 +255,36 @@ export function RenegotiationFlowPanel({
 
     return (
         <section aria-label="Etapas da renegociação" className="p-6 border-b">
-            <h3 className="text-text-primary mb-1">Etapas da renegociação</h3>
+            <h3 className="text-text-primary mb-1">{quitacao ? 'Etapas da quitação' : 'Etapas da renegociação'}</h3>
             <p className="text-text-secondary text-body-md mb-4">
-                Negociação → Pagamento da entrada → Termo de renegociação → Lançamento dos boletos futuros.
+                {quitacao
+                    ? 'Quitação com desconto: negociação → pagamento. A negociação é concluída quando o pagamento é confirmado, sem termo de renegociação.'
+                    : renegociacaoPaypal
+                        ? 'Renegociação via PayPal: aluno sem CPF, sem termo de renegociação. As cobranças seguem pelo PayPal.'
+                        : 'Negociação → Pagamento da entrada → Termo de renegociação → Lançamento dos boletos futuros.'}
             </p>
 
             <ol className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                 <Step numero={1} titulo="Negociação" state={neg} />
 
-                <Step numero={2} titulo="Entrada" state={entrada}>
+                <Step numero={2} titulo={quitacao ? 'Pagamento' : 'Entrada'} state={quitacao ? pagamento : entrada}>
                     {/* Volta pós-aprovação: o comprovante da entrada se envia daqui,
                         qualquer que seja a forma de pagamento (antes só cobrança manual
                         tinha o botão). */}
                     {!encerrada && negotiation.discountApprovalStatus !== 'PENDING' && negotiation.discountApprovalStatus !== 'REJECTED' && (
                         <Button variant="outline" size="sm" icon={Receipt} onClick={onOpenReceipts}>
-                            Comprovante da entrada
+                            {quitacao ? 'Comprovante do pagamento' : 'Comprovante da entrada'}
+                        </Button>
+                    )}
+                    {aguardandoConfirmacao && podeConfirmarQuitacao && (
+                        <Button variant="primary" size="sm" icon={CheckCircle} disabled={confirmando} onClick={handleConfirmarQuitacao}>
+                            {confirmando ? 'Confirmando…' : 'Confirmar quitação'}
                         </Button>
                     )}
                 </Step>
 
                 <Step numero={3} titulo="Termo de renegociação" state={termo}>
+                    {!semTermo && (<>
                     <input ref={fileInputRef} type="file" accept={RECEIPT_ACCEPT} className="hidden" onChange={handleFile} aria-label="Arquivo do termo assinado" />
                     <div className="flex flex-wrap gap-2">
                         {podeAgir && (
@@ -252,6 +320,7 @@ export function RenegotiationFlowPanel({
                             </Button>
                         )}
                     </div>
+                    </>)}
                 </Step>
 
                 <Step numero={4} titulo="Boletos futuros" state={boletos}>
