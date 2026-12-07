@@ -41,7 +41,12 @@ const RECEIPT_BADGE: Record<string, { variant: BadgeVariant; label: string }> = 
 // traz o cronograma inteiro da dívida (parcelas_recebimento), não só o que já
 // atrasou. PENDING com vencimento passado (dívida manual sem atualizar) segue
 // "Pendente".
-function getStatusBadge(status: string, dueDate?: string | null) {
+function getStatusBadge(status: string, dueDate?: string | null, paymentInReview?: boolean) {
+    // Parcela coberta por negociação que é só o pagamento dela (1x, sem entrada):
+    // o aluno pagou, falta confirmar. "Renegociado" confundia (07/12/2026).
+    if (status === 'RENEGOTIATED' && paymentInReview) {
+        return <Badge variant="warning">Pagamento em análise</Badge>;
+    }
     if (status === 'PENDING' && isDueTodayOrLater(dueDate)) {
         return <Badge variant="info">A vencer</Badge>;
     }
@@ -193,7 +198,7 @@ export function CustomerInstallments({ installments, installmentStats, receiptAc
                             <tbody className="divide-y divide-light-400">
                                 {visiveis.map(installment => (
                                     <tr key={installment.id} className="hover:bg-light-200">
-                                        <td className="px-4 py-3">{getStatusBadge(installment.status, installment.dueDate)}</td>
+                                        <td className="px-4 py-3">{getStatusBadge(installment.status, installment.dueDate, installment.paymentInReview)}</td>
                                         <td className="px-4 py-3 text-text-primary">{formatDateOnly(installment.dueDate)}</td>
                                         <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber || '—'}</td>
                                         <td className="px-4 py-3 text-text-primary">{formatCurrency(installment.amount)}</td>

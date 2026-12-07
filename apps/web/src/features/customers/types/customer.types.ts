@@ -29,9 +29,13 @@ export interface Installment {
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
+    /** RENEGOTIATED só por negociação de pagamento único (1x, sem entrada): mostra "Pagamento em análise". */
+    paymentInReview?: boolean;
 }
 
 export interface FinancialTitle {
+    /** IN_NEGOTIATION só por pagamento de parcela em análise: mostra "Pagamento em análise". */
+    paymentInReview?: boolean;
     id: string;
     customerId: string;
     description: string | null;

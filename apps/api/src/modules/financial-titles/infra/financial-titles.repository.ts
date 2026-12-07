@@ -101,7 +101,26 @@ export class FinancialTitlesRepository {
   findByCustomer(customerId: string) {
     return this.prisma.financialTitle.findMany({
       where: { customerId, deletedAt: null },
-      include: { installments: { orderBy: { sequenceNumber: 'asc' } } },
+      include: {
+        installments: {
+          orderBy: { sequenceNumber: 'asc' },
+          // Negociação ativa que cobre a parcela: decide se o rótulo é
+          // "Renegociado" ou "Pagamento em análise" (toInstallmentResponse).
+          include: {
+            negotiationCoverage: {
+              where: { negotiation: { deletedAt: null, status: { in: ['PENDING', 'IN_PROGRESS', 'AGREED'] } } },
+              select: {
+                negotiation: {
+                  select: {
+                    plannedInstallments: true,
+                    chargePlans: { select: { isDownPayment: true, status: true, installments: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }

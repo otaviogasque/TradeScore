@@ -31,6 +31,7 @@ export class RenegotiationEventsService {
   private readonly chargeConfirmed: Listener[] = [];
   private readonly receiptValidated: Listener[] = [];
   private readonly settledManually: Listener[] = [];
+  private readonly downPaymentSettledManually: Listener[] = [];
 
   onTermConfirmed(listener: Listener): void {
     this.termConfirmed.push(listener);
@@ -55,6 +56,19 @@ export class RenegotiationEventsService {
 
   emitSettledManually(negotiationId: string): Promise<void> {
     return this.emit(this.settledManually, negotiationId, 'negociação aprovada manualmente');
+  }
+
+  /**
+   * Entrada de uma renegociação parcelada aprovada manualmente (07/12/2026): o
+   * billing cancela só as cobranças da ENTRADA que ficaram em aberto. As
+   * parcelas futuras continuam valendo.
+   */
+  onDownPaymentSettledManually(listener: Listener): void {
+    this.downPaymentSettledManually.push(listener);
+  }
+
+  emitDownPaymentSettledManually(negotiationId: string): Promise<void> {
+    return this.emit(this.downPaymentSettledManually, negotiationId, 'entrada aprovada manualmente');
   }
 
   emitTermConfirmed(negotiationId: string): Promise<void> {

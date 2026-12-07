@@ -297,11 +297,17 @@ export function useCustomerDetail(
         if (!previous) return;
 
         setApprovingIds(prev => new Set([...prev, negotiationId]));
-        setNegotiations(prev => prev.map(n => n.id === negotiationId ? { ...n, status: 'concluido' } : n));
+        // Sem atualização otimista para "concluído": em acordo parcelado a
+        // aprovação registra só a entrada e a negociação fica "acordado"
+        // (manualApprovalMode no backend, 07/12/2026). Quem diz o resultado é
+        // a resposta.
 
         try {
             const updated = await negotiationsService.manualApprove(negotiationId);
             setNegotiations(prev => prev.map(n => n.id === negotiationId ? updated : n));
+            toast.success(updated.status === 'concluido'
+                ? 'Negociação concluída. As cobranças em aberto dela foram canceladas.'
+                : 'Entrada registrada. O acordo segue em andamento e as demais parcelas são baixadas pelas próprias cobranças.');
             auditService.create({
                 action: 'Aprovação Manual',
                 module: 'negociações',
@@ -309,9 +315,6 @@ export function useCustomerDetail(
                 details: `Negociação aprovada manualmente para ${customer.name}`,
             });
         } catch (err) {
-            // Reverte a atualização otimista — sem isso a tela ficava mostrando
-            // "concluído" mesmo quando o backend rejeitou a aprovação.
-            setNegotiations(prev => prev.map(n => n.id === negotiationId ? previous : n));
             // E avisa: antes a reversão era silenciosa, então a linha piscava
             // "concluído", voltava ao estado anterior e nada explicava o motivo —
             // exatamente o que acontecia com o operador, que não tem essa permissão.

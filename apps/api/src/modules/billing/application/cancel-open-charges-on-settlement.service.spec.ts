@@ -3,7 +3,7 @@ import { RenegotiationEventsService } from '../../../shared/events/renegotiation
 import { CancelOpenChargesOnSettlementService } from './cancel-open-charges-on-settlement.service';
 
 describe('CancelOpenChargesOnSettlementService', () => {
-  const montar = (charges: Array<{ id: string; status: string }>) => {
+  const montar = (charges: Array<{ id: string; status: string; chargePlan?: { isDownPayment: boolean } }>) => {
     const chargesRepository = { findAllByNegotiationIdWithPayment: jest.fn().mockResolvedValue(charges) };
     const cancelCharge = { execute: jest.fn().mockResolvedValue({}) };
     const events = new RenegotiationEventsService();
@@ -51,5 +51,17 @@ describe('CancelOpenChargesOnSettlementService', () => {
     await events.emitSettledManually('neg-1');
 
     expect(cancelCharge.execute).toHaveBeenCalledWith('boleto');
+  });
+
+  it('entrada aprovada manualmente: cancela só a cobrança da entrada; parcelas futuras ficam', async () => {
+    const { cancelCharge, events } = montar([
+      { id: 'entrada', status: 'PENDING', chargePlan: { isDownPayment: true } },
+      { id: 'parcela-1', status: 'PENDING', chargePlan: { isDownPayment: false } },
+      { id: 'parcela-2', status: 'PENDING', chargePlan: { isDownPayment: false } },
+    ]);
+
+    await events.emitDownPaymentSettledManually('neg-1');
+
+    expect(cancelCharge.execute.mock.calls.map(([id]) => id)).toEqual(['entrada']);
   });
 });

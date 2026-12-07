@@ -1,5 +1,6 @@
 import { NegotiationStatus, CLOSEABLE_STATUSES, ARCHIVABLE_STATUSES } from './negotiation-status';
 import { InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
+import { DEFAULT_MAX_PROPOSED_PERCENT } from './discount-approval-config';
 
 export function canCloseNegotiation(currentStatus: NegotiationStatus): boolean {
   return CLOSEABLE_STATUSES.includes(currentStatus);
@@ -28,11 +29,18 @@ export function calculateDiscount(
   };
 }
 
-export function validateProposedAmount(originalAmount: number, proposedAmount: number): string[] {
+// maxPercent: teto configurável (resolveMaxProposedPercent, padrão 120%).
+// Compara em centavos para o próprio valor do teto, digitado na tela, passar.
+export function validateProposedAmount(
+  originalAmount: number,
+  proposedAmount: number,
+  maxPercent: number = DEFAULT_MAX_PROPOSED_PERCENT,
+): string[] {
   const errors: string[] = [];
   if (proposedAmount <= 0) errors.push('Valor proposto deve ser maior que zero');
-  if (proposedAmount > originalAmount * 1.1) {
-    errors.push('Valor proposto não pode exceder 110% do valor original');
+  const teto = Math.round(originalAmount * maxPercent) / 100;
+  if (Math.round(proposedAmount * 100) / 100 > teto) {
+    errors.push(`Valor proposto não pode exceder ${maxPercent}% do valor original`);
   }
   return errors;
 }

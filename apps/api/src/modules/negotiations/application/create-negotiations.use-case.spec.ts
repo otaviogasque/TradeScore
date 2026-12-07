@@ -235,11 +235,24 @@ describe('CreateNegotiationsUseCase', () => {
   });
 
   describe('validação de valor proposto e parcelas', () => {
-    it('lança BadRequestException quando proposedAmount excede 110% do originalAmount', async () => {
-      // originalAmount = 1500; 110% = 1650.
+    it('lança BadRequestException quando proposedAmount excede o teto padrão de 120% do originalAmount', async () => {
+      // originalAmount = 1500; 120% = 1800.
+      await expect(
+        useCase.execute({ ...baseDto, proposedAmount: 1800.01 } as any, 'usr-001', 'ADMIN'),
+      ).rejects.toThrow('120%');
+      expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
+    });
+
+    it('aceita acréscimo acima de 110% e até o teto padrão (caso da taxa do Asaas, 07/12/2026)', async () => {
+      await useCase.execute({ ...baseDto, proposedAmount: 1800 } as any, 'usr-001', 'ADMIN');
+      expect(mockRepo.createWithInstallments).toHaveBeenCalled();
+    });
+
+    it('usa o teto configurado em max_proposed_amount_percent', async () => {
+      (mockSettingsRepo.findAll as jest.Mock).mockResolvedValue([{ key: 'max_proposed_amount_percent', value: '110' }]);
       await expect(
         useCase.execute({ ...baseDto, proposedAmount: 1700 } as any, 'usr-001', 'ADMIN'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow('110%');
       expect(mockRepo.createWithInstallments).not.toHaveBeenCalled();
     });
 
@@ -381,7 +394,8 @@ describe('CreateNegotiationsUseCase', () => {
         expect.objectContaining({ discountApprovalStatus: undefined, campaignId: 'camp-001' }),
         expect.anything(),
       );
-      expect(mockSettingsRepo.findAll).not.toHaveBeenCalled();
+      // As configurações são lidas mesmo com campanha (teto do valor proposto),
+      // mas o teto de desconto que vale é o da campanha — conferido acima.
     });
 
     it('marca PENDING quando o desconto excede o teto da campanha (mais restritivo que o padrão)', async () => {

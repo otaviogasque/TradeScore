@@ -56,6 +56,7 @@ interface CreateNegotiationProps {
 // Limite padrão de aprovação automática (%), alinhado ao default do backend
 // (resolveMaxDiscountPercent). Sobrescrito pela config global max_discount_percent.
 const DEFAULT_AUTO_APPROVAL_LIMIT = 15;
+const DEFAULT_MAX_PROPOSED_PERCENT = 120;
 
 const OPEN_INSTALLMENT_STATUSES: Installment['status'][] = ['PENDING', 'OVERDUE'];
 
@@ -68,6 +69,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const isAdmin = currentUser.role === 'admin';
   // Limite de aprovação AUTOMÁTICA do desconto. Admin não passa por aprovação.
   const [autoApprovalLimit, setAutoApprovalLimit] = useState(isAdmin ? HARD_DISCOUNT_CAP : DEFAULT_AUTO_APPROVAL_LIMIT);
+  // Teto do valor proposto sobre a dívida (%), configurável em Configurações.
+  // Padrão alinhado ao backend (resolveMaxProposedPercent).
+  const [maxProposedPercent, setMaxProposedPercent] = useState(DEFAULT_MAX_PROPOSED_PERCENT);
 
   const [paymentSimulations, setPaymentSimulations] = useState<PaymentSimulation[]>([]);
   const [simulationErrors, setSimulationErrors] = useState<Record<string, NegotiationFormErrors>>({});
@@ -104,13 +108,14 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
     financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {});
     campaignsService.list(true).then(setCampaigns).catch(() => {});
-    if (!isAdmin) {
-      // Só o teto, não as configurações inteiras: o operador não tem acesso a
-      // GET /settings (VULN-008). O servidor já devolve o valor resolvido.
-      settingsService.getDiscountLimit().then(({ maxDiscountPercent }) => {
-        if (Number.isFinite(maxDiscountPercent) && maxDiscountPercent >= 0) setAutoApprovalLimit(maxDiscountPercent);
-      }).catch(() => {});
-    }
+    // Só os tetos, não as configurações inteiras: o operador não tem acesso a
+    // GET /settings (VULN-008). O servidor já devolve os valores resolvidos.
+    settingsService.getDiscountLimit().then(({ maxDiscountPercent, maxProposedPercent }) => {
+      if (!isAdmin && Number.isFinite(maxDiscountPercent) && maxDiscountPercent >= 0) setAutoApprovalLimit(maxDiscountPercent);
+      if (typeof maxProposedPercent === 'number' && Number.isFinite(maxProposedPercent) && maxProposedPercent >= 100) {
+        setMaxProposedPercent(maxProposedPercent);
+      }
+    }).catch(() => {});
   }, [customer.id]);
 
   // O teto da campanha vale para QUALQUER papel (o backend não faz exceção pra
@@ -177,7 +182,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const descontoPercentual = currentDebt > 0 ? (descontoAplicado / currentDebt) * 100 : 0;
 
   // Proposta ACIMA da dívida é legítima — é o caso de parcelamento com juros, e a
-  // regra de negócio permite até 110% do valor original (ver validateProposedAmount).
+  // regra de negócio permite até o teto configurado (padrão 120%) do valor original
+  // (ver validateProposedAmount).
   // Mas aí não existe desconto: existe acréscimo. Antes o front mandava o desconto
   // negativo e a requisição era recusada com o nome cru do campo em inglês
   // ("discountAmount não pode ser menor que 0"), deixando a proposta impossível de
@@ -531,13 +537,13 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           </div>
         </div>
 
-        {/* O teto de 110% é regra do sistema (validateProposedAmount), e antes o
+        {/* O teto (padrão 120%, em Configurações) é regra do sistema (validateProposedAmount), e antes o
             operador só descobria que passou dele ao tentar salvar. Avisar aqui, com
             o valor máximo em reais, evita a proposta refeita do zero. */}
         {temAcrescimo && (
           <p className="text-body-md text-status-orange mt-4">
             O valor proposto está acima da dívida — permitido, mas no máximo{' '}
-            <strong>{formatMoney(toDisplay(currentDebt * 1.1, summaryCurrency), summaryCurrency)}</strong> (110% da dívida).
+            <strong>{formatMoney(toDisplay(Math.round(currentDebt * maxProposedPercent) / 100, summaryCurrency), summaryCurrency)}</strong> ({maxProposedPercent}% da dívida).
           </p>
         )}
       </div>

@@ -268,7 +268,7 @@ export function CustomerNegotiations({
                                                 disabled={!hasValidatedReceipt}
                                                 title={
                                                     hasValidatedReceipt
-                                                        ? 'Confirma o recebimento e conclui a negociação (aluno passa a Adimplente)'
+                                                        ? 'Pagamento único: conclui a negociação. Acordo parcelado: registra só a entrada.'
                                                         : hasReceipt
                                                             ? 'O comprovante precisa ser validado pela liderança antes'
                                                             : 'Anexe o comprovante antes de aprovar manualmente'
@@ -280,13 +280,13 @@ export function CustomerNegotiations({
                                         {!isConcluded && canApproveManually && !hasValidatedReceipt && (
                                             <span className="text-text-secondary text-caption">
                                                 {hasReceipt
-                                                    ? 'Comprovante aguardando validação da liderança. Depois de validado, use "Aprovar Manualmente" para concluir.'
+                                                    ? 'Comprovante aguardando validação da liderança. Depois de validado, use "Aprovar Manualmente".'
                                                     : 'Anexe o comprovante para habilitar a aprovação manual'}
                                             </span>
                                         )}
                                         {!isConcluded && canApproveManually && hasValidatedReceipt && (
                                             <span className="text-text-secondary text-caption">
-                                                Comprovante validado. Clique em &quot;Aprovar Manualmente&quot; para concluir a negociação. Cobranças ainda em aberto dela (boleto, link) serão canceladas.
+                                                Comprovante validado. &quot;Aprovar Manualmente&quot; conclui a negociação se for pagamento único (cobranças em aberto são canceladas). Em acordo parcelado, registra só a entrada e cancela só a cobrança da entrada; as parcelas seguem pelas cobranças.
                                             </span>
                                         )}
                                         {canArchive && (

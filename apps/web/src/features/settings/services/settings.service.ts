@@ -6,7 +6,7 @@ export const settingsService = {
 
     // Teto de desconto sem aprovação — o único dado das configurações que a
     // operação precisa. Aberto a qualquer usuário autenticado.
-    getDiscountLimit: (): Promise<{ maxDiscountPercent: number }> => api.get('/settings/discount-limit'),
+    getDiscountLimit: (): Promise<{ maxDiscountPercent: number; maxProposedPercent?: number }> => api.get('/settings/discount-limit'),
 
     update: (key: string, value: string) => api.put(`/settings/${key}`, { value }),
 

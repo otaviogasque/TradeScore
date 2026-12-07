@@ -15,6 +15,7 @@ import { prepareReceiptFile, RECEIPT_ACCEPT, RECEIPT_SHRUNK_MESSAGE } from '@/fe
 import { receiptsService } from '@/features/receipts/services/receipts.service';
 import { isDiscountedSettlement } from '@/features/negotiations/utils/discounted-settlement';
 import { isPaypalRenegotiation } from '@/features/negotiations/utils/paypal-renegotiation';
+import { hasFutureBoleto } from '@/features/negotiations/utils/renegotiation-term';
 import { Charge, NegotiationChargePlanRecord } from '../types/charge.types';
 
 /**
@@ -129,11 +130,16 @@ export function RenegotiationFlowPanel({
     // Renegociação só com cobranças PayPal: aluno internacional, sem CPF, sem
     // termo. A quitação tem precedência (mesma consequência, outro motivo).
     const renegociacaoPaypal = !quitacao && isPaypalRenegotiation(charges);
-    const semTermo = quitacao || renegociacaoPaypal;
+    // Termo só em renegociação via boleto (ver hasFutureBoleto): cartão, PIX ou
+    // transferência não têm termo a assinar.
+    const semBoleto = !quitacao && !renegociacaoPaypal && !hasFutureBoleto(chargePlans);
+    const semTermo = quitacao || renegociacaoPaypal || semBoleto;
     const termo: StepState = quitacao
         ? { label: 'Não se aplica', variant: 'default', detail: 'Quitação com desconto: não precisa de termo de renegociação.' }
         : renegociacaoPaypal
             ? { label: 'Não se aplica', variant: 'default', detail: 'Renegociação via PayPal (aluno sem CPF): não precisa de termo de renegociação.' }
+            : semBoleto
+            ? { label: 'Não se aplica', variant: 'default', detail: 'Sem boletos: o termo de renegociação só é exigido em renegociação via boleto.' }
             : termoOk
             ? { label: 'OK', variant: 'success', detail: negotiation.termConfirmedAt ? `Confirmado em ${formatDate(negotiation.termConfirmedAt)}` : undefined }
             : { label: 'Pendente', variant: 'warning', detail: negotiation.hasTermFile ? 'Termo anexado, falta marcar como OK.' : 'Anexe o termo assinado e marque como OK.' };
@@ -261,6 +267,8 @@ export function RenegotiationFlowPanel({
                     ? 'Quitação com desconto: negociação → pagamento. A negociação é concluída quando o pagamento é confirmado, sem termo de renegociação.'
                     : renegociacaoPaypal
                         ? 'Renegociação via PayPal: aluno sem CPF, sem termo de renegociação. As cobranças seguem pelo PayPal.'
+                        : semBoleto
+                        ? 'Sem boletos: negociação → pagamento. Não há termo de renegociação nem boletos futuros.'
                         : 'Negociação → Pagamento da entrada → Termo de renegociação → Lançamento dos boletos futuros.'}
             </p>
 
