@@ -40,6 +40,13 @@ const OPEN_STATUSES = ['PENDING', 'OVERDUE'] as const;
  */
 const MAX_VANISHED_FRACTION = 0.1;
 
+/**
+ * Trava da reabertura de parcelas (reopenUnpaidAtSource): mais que isto de uma
+ * vez é carga quebrada da origem (coluna `pago` vindo vazia, por exemplo), não
+ * baixa desfeita pelo financeiro — nada é reaberto. Medido em 07/12/2026: 9.
+ */
+export const MAX_REOPEN_PER_RUN = 200;
+
 export interface UpcomingReconciliation {
   /** Parcelas a vencer que este sync acompanha (base da trava). */
   tracked: number;
@@ -324,6 +331,120 @@ export class SyncSourceRecordsRepository {
       cancelled += feitos;
     }
     return { cancelled };
+  }
+
+  /**
+   * Parcela que este sistema deu como PAGA só porque o Financeiro disse, e que o
+   * Financeiro voltou a dar como em aberto (a baixa foi desfeita lá depois).
+   * Até 07/12/2026 o sync só andava num sentido (aberta → paga) e a parcela
+   * ficava paga aqui para sempre. Medido em 07/12: 9 parcelas, R$ 10,7 mil.
+   *
+   * Reabre (PENDING, ou OVERDUE se já venceu), limpa paidAt/paidAmount e grava o
+   * motivo no ledger (UPDATED + errorMessage), como o cancelamento por
+   * renegociação faz.
+   *
+   * Só mexe no que a baixa veio da origem. Fica como está:
+   *  - parcela coberta por negociação do TradeScore (o acordo manda);
+   *  - parcela com comprovante de parcela validado aqui;
+   *  - valor diferente do da origem (pode ser outra coisa reaproveitando o id).
+   *
+   * Trava: mais que MAX_REOPEN_PER_RUN de uma vez é carga quebrada da origem,
+   * não baixa desfeita — nada é reaberto e o retorno avisa.
+   */
+  async reopenUnpaidAtSource(
+    sourceSystem: string,
+    open: OpenAtSource[],
+    syncRunId: string,
+    options: { today?: Date } = {},
+  ): Promise<{ reopened: number; candidates: number; amountMismatch: number; reopenSkipped: boolean }> {
+    const today = options.today ?? new Date();
+    const inicioDeHoje = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    const emAberto = new Map(open.map((o) => [o.externalId, o]));
+    if (emAberto.size === 0) return { reopened: 0, candidates: 0, amountMismatch: 0, reopenSkipped: true };
+
+    const alvo: Array<{ id: string; financialTitleId: string; externalId: string; dueDate: Date; amountAtSource: number }> = [];
+    const vistas = new Set<string>();
+    let amountMismatch = 0;
+    for (const lote of chunk([...emAberto.keys()], IN_CLAUSE_BATCH_SIZE)) {
+      const pagas = await this.prisma.syncSourceRecord.findMany({
+        where: {
+          sourceSystem,
+          externalId: { in: lote },
+          action: 'CREATED',
+          installment: {
+            status: 'PAID',
+            deletedAt: null,
+            negotiationCoverage: { none: {} },
+            receipts: { none: { status: 'VALIDATED', deletedAt: null } },
+            financialTitle: { deletedAt: null },
+          },
+        },
+        select: { externalId: true, installment: { select: { id: true, amount: true, dueDate: true, financialTitleId: true } } },
+      });
+      for (const { externalId, installment } of pagas) {
+        if (!installment || vistas.has(installment.id)) continue;
+        vistas.add(installment.id);
+        const naOrigem = emAberto.get(externalId)!;
+        if (!sameCents(naOrigem.amount, Number(installment.amount))) {
+          amountMismatch++;
+          continue;
+        }
+        alvo.push({
+          id: installment.id,
+          financialTitleId: installment.financialTitleId,
+          externalId,
+          dueDate: installment.dueDate,
+          amountAtSource: naOrigem.amount as number,
+        });
+      }
+    }
+
+    if (alvo.length > MAX_REOPEN_PER_RUN) {
+      return { reopened: 0, candidates: alvo.length, amountMismatch, reopenSkipped: true };
+    }
+
+    let reopened = 0;
+    for (const lote of chunk(alvo, MARK_PAID_TX_BATCH_SIZE)) {
+      reopened += await this.prisma.$transaction(async (tx) => {
+        const reabertas: typeof lote = [];
+        for (const item of lote) {
+          // Filtro de status e de cobertura no próprio UPDATE: negociação ou
+          // comprovante criados no meio do caminho vencem a corrida.
+          const { count } = await tx.installment.updateMany({
+            where: {
+              id: item.id,
+              status: 'PAID',
+              deletedAt: null,
+              negotiationCoverage: { none: {} },
+              receipts: { none: { status: 'VALIDATED', deletedAt: null } },
+            },
+            data: {
+              status: item.dueDate < inicioDeHoje ? 'OVERDUE' : 'PENDING',
+              paidAt: null,
+              paidAmount: null,
+            },
+          });
+          if (count) reabertas.push(item);
+        }
+        await syncFinancialTitleStatuses(tx, [...new Set(reabertas.map((r) => r.financialTitleId))]);
+        if (reabertas.length) {
+          await tx.syncSourceRecord.createMany({
+            data: reabertas.map((r) => ({
+              syncRunId,
+              sourceSystem,
+              externalId: r.externalId,
+              action: 'UPDATED' as SyncRecordAction,
+              financialTitleId: r.financialTitleId,
+              installmentId: r.id,
+              rawPayload: { externalId: r.externalId, amountAtSource: r.amountAtSource, paidAtSource: false },
+              errorMessage: 'Parcela reaberta: o Financeiro voltou a dar esta parcela como em aberto (baixa desfeita na origem).',
+            })),
+          });
+        }
+        return reabertas.length;
+      }, { timeout: 60_000 });
+    }
+    return { reopened, candidates: alvo.length, amountMismatch, reopenSkipped: false };
   }
 
   /**

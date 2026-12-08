@@ -1,4 +1,4 @@
-import { boletoReleaseBlocker, isDeferrableBoleto, isDiscountedSettlement, isDownPaymentPaid } from './renegotiation-flow';
+import { manualApprovalMode, boletoReleaseBlocker, isDeferrableBoleto, isDiscountedSettlement, isDownPaymentPaid } from './renegotiation-flow';
 
 const entrada = (...status: string[]) => ({
   isDownPayment: true,
@@ -110,6 +110,37 @@ describe('renegotiation-flow', () => {
           { isDownPayment: false, installments: 1, status: 'GENERATED' },
         ]),
       ).toBe(true);
+    });
+  });
+
+  describe('manualApprovalMode', () => {
+    const plano = (over: Record<string, unknown>) => ({ isDownPayment: false, status: 'GENERATED', installments: 1, totalValue: 100, ...over });
+
+    it('pagamento único (1 parcela, sem entrada) quita', () => {
+      expect(manualApprovalMode({ plannedInstallments: 1 }, [])).toEqual({ kind: 'FULL' });
+      expect(manualApprovalMode({ plannedInstallments: 1 }, [plano({ method: 'CREDIT_CARD' })])).toEqual({ kind: 'FULL' });
+    });
+
+    it('plano FAILED não conta no formato do acordo', () => {
+      expect(manualApprovalMode({ plannedInstallments: 1 }, [plano({ status: 'FAILED', installments: 6 })])).toEqual({ kind: 'FULL' });
+    });
+
+    it('parcelado com entrada: só o que falta da entrada', () => {
+      const plans = [plano({ isDownPayment: true, totalValue: 2547 }), plano({ installments: 11, totalValue: 10023.86 })];
+      expect(manualApprovalMode({ amountRecovered: 0 }, plans)).toEqual({ kind: 'DOWN_PAYMENT', amount: 2547 });
+      expect(manualApprovalMode({ amountRecovered: 547 }, plans)).toEqual({ kind: 'DOWN_PAYMENT', amount: 2000 });
+    });
+
+    it('entrada em moeda estrangeira usa o equivalente em reais', () => {
+      const plans = [plano({ isDownPayment: true, totalValue: 500, totalValueBrl: 3100 }), plano({ installments: 5 })];
+      expect(manualApprovalMode({}, plans)).toEqual({ kind: 'DOWN_PAYMENT', amount: 3100 });
+    });
+
+    it('entrada já registrada ou parcelado sem entrada: bloqueia', () => {
+      const comEntrada = [plano({ isDownPayment: true, totalValue: 2547 }), plano({ installments: 11 })];
+      expect(manualApprovalMode({ amountRecovered: 2547 }, comEntrada).kind).toBe('BLOCKED');
+      expect(manualApprovalMode({}, [plano({ installments: 12 })]).kind).toBe('BLOCKED');
+      expect(manualApprovalMode({ plannedInstallments: 24 }, []).kind).toBe('BLOCKED');
     });
   });
 });

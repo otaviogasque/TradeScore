@@ -373,6 +373,36 @@ export class NegotiationsRepository {
     });
   }
 
+  // Planos de cobrança da negociação, no formato que manualApprovalMode lê.
+  findChargePlansForApproval(negotiationId: string) {
+    return this.prisma.negotiationChargePlan.findMany({
+      where: { negotiationId },
+      select: { isDownPayment: true, status: true, installments: true, totalValue: true, totalValueBrl: true },
+    });
+  }
+
+  // Aprovação manual da ENTRADA de uma renegociação parcelada (ver
+  // manualApprovalMode): soma a entrada ao recebido e passa o acordo para
+  // AGREED. As parcelas originais só viram pagas se esse valor zerar o saldo —
+  // o mesmo critério de qualquer pagamento (registerRecoveryTx).
+  registerDownPaymentManually(negotiationId: string, amount: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const result = await this.registerRecoveryTx(tx, negotiationId, amount);
+      if (result.justCompleted) {
+        await completeCoveredInstallmentsTx(tx, negotiationId);
+        return { ...result, justAgreed: false };
+      }
+      const justAgreed = ['PENDING', 'IN_PROGRESS'].includes(result.negotiation.status);
+      if (!justAgreed) return { ...result, justAgreed };
+      const negotiation = await tx.negotiation.update({
+        where: { id: negotiationId },
+        data: { status: 'AGREED' },
+        include: { customer: { select: { name: true } } },
+      });
+      return { negotiation, justCompleted: false, justAgreed };
+    });
+  }
+
   findNotesByNegotiationId(negotiationId: string) {
     return this.prisma.negotiationNote.findMany({
       where: { negotiationId },

@@ -111,3 +111,84 @@ export function boletoReleaseBlocker(
   }
   return null;
 }
+
+/**
+ * O que a aprovação manual faz (decisão de 07/12/2026). Até então ela quitava a
+ * negociação inteira: numa renegociação parcelada, o comprovante da ENTRADA
+ * bastava para o acordo todo virar pago, as parcelas originais virarem "Pago"
+ * e as cobranças futuras serem canceladas.
+ *
+ *   - FULL: pagamento único (uma parcela, sem entrada). O comprovante validado
+ *     cobre o acordo inteiro: quita, como sempre foi.
+ *   - DOWN_PAYMENT: parcelado com entrada. Registra como recebido só o valor da
+ *     entrada que ainda não entrou (amountRecovered já conta o que foi pago), e
+ *     o acordo segue com as parcelas pelas cobranças. Uma segunda aprovação não
+ *     registra de novo: o recebido já cobre a entrada.
+ *   - BLOCKED: parcelado sem entrada, ou entrada já registrada. Não há o que o
+ *     comprovante prove sozinho; as parcelas baixam pelas próprias cobranças.
+ */
+export type ManualApprovalMode =
+  | { kind: 'FULL' }
+  | { kind: 'DOWN_PAYMENT'; amount: number }
+  | { kind: 'BLOCKED'; reason: string };
+
+interface PlanForApproval {
+  isDownPayment: boolean;
+  status: string;
+  installments?: number | null;
+  totalValue: unknown;
+  totalValueBrl?: unknown;
+}
+
+/**
+ * Pagamento único: o acordo é uma parcela só, sem entrada — o aluno pagando uma
+ * parcela (ou a dívida toda) de uma vez. Não é renegociação de cronograma.
+ * Planos FAILED/SKIPPED não contam; sem plano válido, vale o planejado.
+ *
+ * Usado na aprovação manual (quita) e no rótulo da parcela coberta, que mostra
+ * "Pagamento em análise" em vez de "Renegociado" (07/12/2026).
+ */
+export function isSinglePaymentAgreement(
+  negotiation: { plannedInstallments?: number | null },
+  plans: Array<{ isDownPayment: boolean; status: string; installments?: number | null }>,
+): boolean {
+  const validos = plans.filter((p) => !PLANOS_SEM_EMISSAO.includes(p.status));
+  const totalParcelas = validos.length > 0
+    ? validos.reduce((soma, p) => soma + (p.installments ?? 1), 0)
+    : negotiation.plannedInstallments ?? 1;
+  return totalParcelas <= 1;
+}
+
+export function manualApprovalMode(
+  negotiation: { plannedInstallments?: number | null; amountRecovered?: unknown },
+  plans: PlanForApproval[],
+): ManualApprovalMode {
+  if (isSinglePaymentAgreement(negotiation, plans)) return { kind: 'FULL' };
+
+  const validos = plans.filter((p) => !PLANOS_SEM_EMISSAO.includes(p.status));
+  const entradas = validos.filter((p) => p.isDownPayment);
+
+  if (entradas.length === 0) {
+    return {
+      kind: 'BLOCKED',
+      reason:
+        'Acordo parcelado sem entrada: a aprovação manual não se aplica. Cada parcela é baixada pela própria cobrança (pagamento confirmado ou confirmação manual com comprovante).',
+    };
+  }
+
+  // Valor da entrada em reais: entrada em moeda estrangeira guarda o equivalente.
+  const valorEntrada = entradas.reduce(
+    (soma, p) => soma + Number(p.totalValueBrl ?? p.totalValue ?? 0),
+    0,
+  );
+  const jaRecebido = Number(negotiation.amountRecovered ?? 0);
+  const falta = Math.round((valorEntrada - jaRecebido) * 100) / 100;
+  if (falta <= 0) {
+    return {
+      kind: 'BLOCKED',
+      reason:
+        'A entrada desta renegociação já foi registrada. As demais parcelas são baixadas pelas próprias cobranças.',
+    };
+  }
+  return { kind: 'DOWN_PAYMENT', amount: falta };
+}

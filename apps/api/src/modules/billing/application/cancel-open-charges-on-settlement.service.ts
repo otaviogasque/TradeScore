@@ -36,11 +36,22 @@ export class CancelOpenChargesOnSettlementService implements OnModuleInit {
 
   onModuleInit(): void {
     this.events.onSettledManually((negotiationId) => this.cancelOpenCharges(negotiationId));
+    // Entrada de renegociação parcelada aprovada manualmente: só as cobranças da
+    // entrada saem; as parcelas futuras continuam valendo (07/12/2026).
+    this.events.onDownPaymentSettledManually((negotiationId) =>
+      this.cancelOpenCharges(negotiationId, { onlyDownPayment: true }),
+    );
   }
 
-  async cancelOpenCharges(negotiationId: string): Promise<CancelOpenChargesResult> {
+  async cancelOpenCharges(
+    negotiationId: string,
+    options: { onlyDownPayment?: boolean } = {},
+  ): Promise<CancelOpenChargesResult> {
     const charges = await this.chargesRepository.findAllByNegotiationIdWithPayment(negotiationId);
-    const abertas = charges.filter((c: { status: ChargeStatus }) => OPEN_CHARGE_STATUSES.includes(c.status));
+    const abertas = charges.filter(
+      (c: { status: ChargeStatus; chargePlan?: { isDownPayment: boolean } | null }) =>
+        OPEN_CHARGE_STATUSES.includes(c.status) && (!options.onlyDownPayment || !!c.chargePlan?.isDownPayment),
+    );
 
     const result: CancelOpenChargesResult = { cancelled: 0, failed: [] };
     for (const charge of abertas) {
@@ -58,7 +69,7 @@ export class CancelOpenChargesOnSettlementService implements OnModuleInit {
 
     if (result.cancelled || result.failed.length) {
       this.logger.log(
-        `Negociação ${negotiationId} aprovada manualmente: ${result.cancelled} cobrança(s) em aberto cancelada(s), ${result.failed.length} com falha.`,
+        `Negociação ${negotiationId} aprovada manualmente${options.onlyDownPayment ? ' (entrada)' : ''}: ${result.cancelled} cobrança(s) em aberto cancelada(s), ${result.failed.length} com falha.`,
       );
     }
     for (const f of result.failed) {

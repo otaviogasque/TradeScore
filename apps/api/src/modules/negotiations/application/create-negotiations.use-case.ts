@@ -16,7 +16,7 @@ import {
   validateInstallments,
   validateProposedAmount,
 } from '../domain/negotiation-rules';
-import { resolveMaxDiscountPercent } from '../domain/discount-approval-config';
+import { resolveMaxDiscountPercent, resolveMaxProposedPercent } from '../domain/discount-approval-config';
 import { platformOfPaymentMethod } from '../../financial-titles/domain/collection-platform';
 import { notifyApprovers } from './negotiation-approval.service';
 
@@ -97,8 +97,10 @@ export class CreateNegotiationsUseCase {
     // Mesmas regras que a UI já aplica (NegotiationForm) — replicadas aqui porque
     // a API pode ser chamada diretamente, sem passar pela validação do front.
     const plannedInstallments = dto.plannedInstallments ?? 1;
+    // Lidas uma vez: teto do valor proposto e, sem campanha, teto do desconto.
+    const settingsMap = toSettingsMap(await this.settingsRepository.findAll());
     const validationErrors = [
-      ...validateProposedAmount(originalAmount, dto.proposedAmount),
+      ...validateProposedAmount(originalAmount, dto.proposedAmount, resolveMaxProposedPercent(settingsMap)),
       ...validateInstallments(plannedInstallments, dto.proposedAmount),
     ];
     if (validationErrors.length > 0) {
@@ -124,8 +126,7 @@ export class CreateNegotiationsUseCase {
       }
       maxDiscountPercent = Number(campaign.maxDiscountPercent);
     } else {
-      const settings = await this.settingsRepository.findAll();
-      maxDiscountPercent = resolveMaxDiscountPercent(toSettingsMap(settings));
+      maxDiscountPercent = resolveMaxDiscountPercent(settingsMap);
     }
     const discountNeedsApproval = discountPercent > maxDiscountPercent;
     // 24x ou mais pode ser salvo, mas passa pela mesma aprovação do desconto.
