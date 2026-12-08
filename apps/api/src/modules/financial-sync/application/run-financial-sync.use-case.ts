@@ -327,7 +327,7 @@ export class RunFinancialSyncUseCase {
       if (promovidas) this.logger.log(`Parcelas futuras que venceram: ${promovidas}.`);
 
       const pagas = await this.baixarPagasNaOrigem(syncRun.id);
-      await this.reconciliarParcelasAVencer(pagas, rows, emAbertoNaOrigem);
+      await this.reconciliarParcelasAVencer(pagas, rows, emAbertoNaOrigem, syncRun.id);
 
       const finished = await this.syncRunsRepository.finish(syncRun.id, {
         status: 'COMPLETED',
@@ -502,6 +502,7 @@ export class RunFinancialSyncUseCase {
     pagas: PaidAtSource[] | null,
     vencidas: InadimplenteSourceRow[],
     emAbertoNaOrigem: () => Promise<OpenAtSource[]>,
+    syncRunId?: string,
   ): Promise<void> {
     if (!pagas) {
       this.logger.warn('Parcelas a vencer não reconciliadas: a lista de pagas da origem não foi lida.');
@@ -534,6 +535,34 @@ export class RunFinancialSyncUseCase {
       }
     } catch (error: any) {
       this.logger.warn(`Parcelas a vencer não reconciliadas: ${error?.message ?? error}`);
+    }
+
+    // Baixa desfeita no Financeiro: parcela paga aqui só porque a origem dizia,
+    // e que a origem voltou a dar como em aberto, é reaberta (07/12/2026) — ver
+    // SyncSourceRecordsRepository.reopenUnpaidAtSource. Falha não derruba a carga.
+    if (!syncRunId) return;
+    try {
+      const r = await this.syncSourceRecordsRepository.reopenUnpaidAtSource(
+        BIGQUERY_INADIMPLENTES_SOURCE,
+        await emAbertoNaOrigem(),
+        syncRunId,
+      );
+      if (r.reopened || r.amountMismatch) {
+        this.logger.log(
+          `Baixa desfeita no Financeiro: ${r.reopened} parcelas reabertas; ` +
+            `${r.amountMismatch} pagas aqui e em aberto lá com outro valor (não reabertas).`,
+        );
+      }
+      if (r.reopenSkipped && r.candidates) {
+        this.notificar(
+          'WARNING',
+          'Parcelas pagas voltaram a aparecer em aberto na origem',
+          `${r.candidates} parcelas pagas aparecem em aberto em parcelas_recebimento de uma vez. ` +
+            `Parece falha na carga da origem, então nada foi reaberto.`,
+        );
+      }
+    } catch (error: any) {
+      this.logger.warn(`Reabertura de parcelas com baixa desfeita na origem não executada: ${error?.message ?? error}`);
     }
   }
 

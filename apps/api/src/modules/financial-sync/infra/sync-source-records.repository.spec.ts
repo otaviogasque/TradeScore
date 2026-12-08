@@ -1,4 +1,4 @@
-import { SyncSourceRecordsRepository, paidAtSourceSettles } from './sync-source-records.repository';
+import { SyncSourceRecordsRepository, paidAtSourceSettles, MAX_REOPEN_PER_RUN } from './sync-source-records.repository';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 describe('SyncSourceRecordsRepository', () => {
@@ -477,6 +477,80 @@ describe('SyncSourceRecordsRepository', () => {
           take: 10,
         }),
       );
+    });
+  });
+
+  describe('reopenUnpaidAtSource (baixa desfeita no Financeiro, 07/12/2026)', () => {
+    const hoje = new Date('2026-12-07T12:00:00Z');
+    function montar(pagas: Array<{ externalId: string; id: string; amount: number; dueDate: string }>) {
+      const updateMany = jest.fn(async () => ({ count: 1 }));
+      const createMany = jest.fn(async () => ({ count: 0 }));
+      const tx = {
+        installment: { updateMany, findMany: jest.fn().mockResolvedValue([]) },
+        financialTitle: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue(null) },
+        syncSourceRecord: { createMany },
+      };
+      const db = {
+        syncSourceRecord: {
+          findMany: jest.fn(async ({ where }: any) =>
+            pagas
+              .filter((a) => where.externalId.in.includes(a.externalId))
+              .map((a) => ({ externalId: a.externalId, installment: { id: a.id, amount: a.amount, dueDate: new Date(a.dueDate), financialTitleId: 'title-1' } })),
+          ),
+        },
+        $transaction: jest.fn(async (fn: any) => fn(tx)),
+      };
+      return { repo: new SyncSourceRecordsRepository(db as unknown as PrismaService), db, updateMany, createMany };
+    }
+
+    it('caso real (509379): paga aqui, em aberto lá com o mesmo valor → reabre como vencida e grava o motivo', async () => {
+      const { repo, db, updateMany, createMany } = montar([{ externalId: '509379', id: 'parcela', amount: 1031.84, dueDate: '2026-11-17' }]);
+
+      const r = await repo.reopenUnpaidAtSource('bigquery_inadimplentes', [{ externalId: '509379', amount: 1031.84, dueDate: '2026-11-17' }], 'run-1', { today: hoje });
+
+      expect(r).toEqual({ reopened: 1, candidates: 1, amountMismatch: 0, reopenSkipped: false });
+      // A consulta exclui parcela com negociação do TradeScore ou comprovante validado.
+      const [{ where }] = (db.syncSourceRecord.findMany.mock.calls[0] as any[]);
+      expect(where.installment).toEqual(expect.objectContaining({
+        status: 'PAID',
+        negotiationCoverage: { none: {} },
+        receipts: { none: { status: 'VALIDATED', deletedAt: null } },
+      }));
+      expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ id: 'parcela', status: 'PAID', negotiationCoverage: { none: {} } }),
+        data: { status: 'OVERDUE', paidAt: null, paidAmount: null },
+      }));
+      const [{ data }] = (createMany.mock.calls[0] as any[]);
+      expect(data[0]).toEqual(expect.objectContaining({ externalId: '509379', action: 'UPDATED', errorMessage: expect.stringContaining('baixa desfeita') }));
+    });
+
+    it('a vencer volta como PENDING', async () => {
+      const { repo, updateMany } = montar([{ externalId: 'a', id: 'i1', amount: 100, dueDate: '2027-01-25' }]);
+      await repo.reopenUnpaidAtSource('bigquery_inadimplentes', [{ externalId: 'a', amount: 100, dueDate: '2027-01-25' }], 'run-1', { today: hoje });
+      expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'PENDING', paidAt: null, paidAmount: null } }));
+    });
+
+    it('valor diferente na origem: não reabre, só conta', async () => {
+      const { repo, updateMany } = montar([{ externalId: 'a', id: 'i1', amount: 100, dueDate: '2026-11-01' }]);
+      const r = await repo.reopenUnpaidAtSource('bigquery_inadimplentes', [{ externalId: 'a', amount: 80, dueDate: '2026-11-01' }], 'run-1', { today: hoje });
+      expect(r).toEqual({ reopened: 0, candidates: 0, amountMismatch: 1, reopenSkipped: false });
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+
+    it(`trava: mais de ${MAX_REOPEN_PER_RUN} de uma vez é carga quebrada — nada é reaberto`, async () => {
+      const muitas = Array.from({ length: MAX_REOPEN_PER_RUN + 1 }, (_, i) => ({ externalId: `e${i}`, id: `i${i}`, amount: 10, dueDate: '2026-11-01' }));
+      const { repo, db, updateMany } = montar(muitas);
+      const r = await repo.reopenUnpaidAtSource('bigquery_inadimplentes', muitas.map((m) => ({ externalId: m.externalId, amount: 10, dueDate: m.dueDate })), 'run-1', { today: hoje });
+      expect(r.reopenSkipped).toBe(true);
+      expect(r.candidates).toBe(MAX_REOPEN_PER_RUN + 1);
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('origem sem nenhuma linha em aberto é falha de carga: nem consulta', async () => {
+      const { repo, db } = montar([]);
+      expect((await repo.reopenUnpaidAtSource('bigquery_inadimplentes', [], 'run-1')).reopenSkipped).toBe(true);
+      expect(db.syncSourceRecord.findMany).not.toHaveBeenCalled();
     });
   });
 });

@@ -75,6 +75,7 @@ describe('RunFinancialSyncUseCase', () => {
       reconcileUpcomingWithSource: jest
         .fn()
         .mockResolvedValue({ tracked: 0, updated: 0, cancelled: 0, vanished: 0, cancelSkipped: false }),
+      reopenUnpaidAtSource: jest.fn().mockResolvedValue({ reopened: 0, candidates: 0, amountMismatch: 0, reopenSkipped: false }),
     };
     syncLockRepository = {
       tryAcquire: jest.fn().mockResolvedValue(true),
@@ -604,6 +605,27 @@ describe('RunFinancialSyncUseCase', () => {
           { open: emAberto, paidIds: ['p9'], overdueIds: [vencida().id] },
           { limit: 500 },
         );
+      });
+
+      it('reabre as parcelas com baixa desfeita na origem, com a mesma lista de em aberto (07/12/2026)', async () => {
+        const emAberto = [{ externalId: '509379', amount: 1031.84, dueDate: '2026-11-17' }];
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+        (adapter.fetchPaidAtSource as jest.Mock).mockResolvedValue([{ externalId: 'p9', amount: 10 }]);
+        (adapter.fetchOpenAtSource as jest.Mock).mockResolvedValue(emAberto);
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncSourceRecordsRepository.reopenUnpaidAtSource).toHaveBeenCalledWith('bigquery_inadimplentes', emAberto, 'run-1');
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+      });
+
+      it('falha na reabertura não derruba a carga', async () => {
+        (adapter.fetchOpenAtSource as jest.Mock).mockResolvedValue([{ externalId: 'x', amount: 1, dueDate: '2026-12-10' }]);
+        (syncSourceRecordsRepository.reopenUnpaidAtSource as jest.Mock).mockRejectedValue(new Error('banco fora'));
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
       });
 
       it('sem a lista de pagas não reconcilia (não dá para separar o que sumiu do que foi pago)', async () => {
