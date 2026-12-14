@@ -23,6 +23,16 @@ import { SpotLookupResult } from './spot-user-lookup.service';
  * não pode ser lida como demissão.
  */
 
+/**
+ * Nome de exibição — a mesma regra do TradeCrew (`src/dominio/nome.js`): com
+ * `usa_nome_social` ligado, o nome social é o nome da pessoa em todo sistema, e
+ * o de registro não aparece. Vale para o login e para a sincronização.
+ */
+function nomeExibido(c: { nome?: string | null; nome_social?: string | null; usa_nome_social?: boolean | null }): string | null {
+  const social = c.nome_social?.trim();
+  return (c.usa_nome_social && social) || c.nome || null;
+}
+
 const LOOKUP_CACHE_TTL_MS = 2 * 60_000;
 const CATALOGO_CACHE_TTL_MS = 10 * 60_000;
 
@@ -68,7 +78,7 @@ export class RhUserLookupService {
 
     const { data, error } = await supabase
       .from('colaboradores')
-      .select('email, nome, status, area_id, setor_id, cargo_id');
+      .select('email, nome, nome_social, usa_nome_social, status, area_id, setor_id, cargo_id');
 
     if (error) {
       this.logger.error(`Falha ao listar colaboradores do RH: ${error.message}`);
@@ -79,7 +89,7 @@ export class RhUserLookupService {
       .filter((c: any) => (c.email ?? '').trim().length > 0)
       .map((c: any) => ({
         email: String(c.email).trim().toLowerCase(),
-        nome: c.nome,
+        nome: nomeExibido(c),
         status: c.status,
         area: cat.areaPorId.get(c.area_id) ?? null,
         setor: cat.setorPorId.get(c.setor_id) ?? null,
@@ -141,7 +151,7 @@ export class RhUserLookupService {
 
     const { data, error } = await supabase
       .from('colaboradores')
-      .select('email, nome, status, area_id, setor_id, cargo_id')
+      .select('email, nome, nome_social, usa_nome_social, status, area_id, setor_id, cargo_id')
       .ilike('email', email)
       .maybeSingle();
 
@@ -162,7 +172,7 @@ export class RhUserLookupService {
 
     const colaborador: RhColaborador = {
       email: data.email,
-      nome: data.nome,
+      nome: nomeExibido(data),
       status: data.status,
       area: cat.areaPorId.get(data.area_id) ?? null,
       setor: cat.setorPorId.get(data.setor_id) ?? null,
