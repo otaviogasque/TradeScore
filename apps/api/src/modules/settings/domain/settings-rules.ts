@@ -25,6 +25,9 @@ export function validateSettingValue(value: string): string[] {
 // só seria "validado" no momento de uso, já tarde demais.
 const PERCENT_RANGE_KEYS: Record<string, { min: number; max: number }> = {
   max_discount_percent: { min: 0, max: 100 },
+  // Teto do valor proposto sobre a dívida (resolveMaxProposedPercent): abaixo de
+  // 100% impediria cobrar a própria dívida.
+  max_proposed_amount_percent: { min: 100, max: 200 },
   late_payment_penalty_percent: { min: 0, max: 100 },
   late_payment_interest_rate_monthly: { min: 0, max: 100 },
 };

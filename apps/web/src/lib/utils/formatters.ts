@@ -107,6 +107,7 @@ export const getStatusVariant = (status: string): StatusVariant => {
     const variants: Record<string, StatusVariant> = {
         // Customer (derivado de FinancialTitle/Installment)
         ativo: 'danger',
+        em_dia: 'info',
         em_negociacao: 'warning',
         quitado: 'success',
         inativo: 'default',
@@ -131,6 +132,7 @@ export const getStatusLabel = (status: string): string => {
     const labels: Record<string, string> = {
         // Customer (derivado de FinancialTitle/Installment)
         ativo: 'Inadimplente',
+        em_dia: 'Em dia',
         em_negociacao: 'Em Negociação',
         quitado: 'Adimplente',
         inativo: 'Inativo',

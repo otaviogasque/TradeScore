@@ -110,6 +110,10 @@ describe('assertNoGeneratedPlan', () => {
     expect(() => assertNoGeneratedPlan([{ status: 'FAILED' }, { status: 'GENERATED' }])).toThrow();
   });
 
+  it('boleto futuro aguardando liberacao tambem recusa (ja esta combinado)', () => {
+    expect(() => assertNoGeneratedPlan([{ status: 'AWAITING_RELEASE' }])).toThrow();
+  });
+
   describe('PENDING = outra geração em andamento (OBS-002)', () => {
     const agora = new Date('2026-11-11T12:00:00Z');
     const ha = (min: number) => new Date(agora.getTime() - min * 60 * 1000);

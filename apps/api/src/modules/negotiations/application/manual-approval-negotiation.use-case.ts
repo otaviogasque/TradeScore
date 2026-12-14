@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { RenegotiationEventsService } from '../../../shared/events/renegotiation-events.service';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { ResourceNotFoundException, InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
 import { canManuallyApprove, assertDiscountApproved } from '../domain/negotiation-rules';
 import { NegotiationStatus } from '../domain/negotiation-status';
+import { manualApprovalMode } from '../domain/renegotiation-flow';
 import { toNegotiationResponse } from '../domain/negotiations.entity';
 import { NegotiationCompletionSideEffectsService } from './negotiation-completion-side-effects.service';
 import { ReceiptsRepository } from '../../receipts/infra/receipts.repository';
@@ -18,6 +20,8 @@ export class ManualApprovalNegotiationUseCase {
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly completionSideEffects: NegotiationCompletionSideEffectsService,
     private readonly receiptsRepository: ReceiptsRepository,
+    // Opcional só para os specs que constroem o caso de uso na mão.
+    @Optional() private readonly events?: RenegotiationEventsService,
   ) {}
 
   async execute(id: string) {
@@ -47,6 +51,25 @@ export class ManualApprovalNegotiationUseCase {
       );
     }
 
+    // Parcelado com entrada: só a entrada é baixada; sem entrada: bloqueia. Ver
+    // manualApprovalMode (07/12/2026).
+    const plans = await this.negotiationsRepository.findChargePlansForApproval(id);
+    const mode = manualApprovalMode(negotiation as any, plans as any);
+    if (mode.kind === 'BLOCKED') throw new InvalidOperationException(mode.reason);
+    if (mode.kind === 'DOWN_PAYMENT') {
+      const result = await this.negotiationsRepository.registerDownPaymentManually(id, mode.amount);
+      if (result.justCompleted) {
+        this.completionSideEffects.handle(result.negotiation, 'concluido').catch(() => {});
+        await this.events?.emitSettledManually(id);
+      } else {
+        if (result.justAgreed) {
+          this.completionSideEffects.handle(result.negotiation, 'acordado').catch(() => {});
+        }
+        await this.events?.emitDownPaymentSettledManually(id);
+      }
+      return toNegotiationResponse(result.negotiation);
+    }
+
     const remaining =
       (negotiation as any).remainingBalance != null
         ? Number((negotiation as any).remainingBalance)
@@ -59,6 +82,12 @@ export class ManualApprovalNegotiationUseCase {
 
     if (justCompleted) {
       this.completionSideEffects.handle(updated, 'concluido').catch(() => {});
+      // Dívida dada como quitada: as cobranças que ficaram em aberto (boleto da
+      // Asaas, link do PayPal...) são canceladas para o aluno não pagar de novo
+      // — ver CancelOpenChargesOnSettlementService. Espera terminar para a tela,
+      // que recarrega logo depois, já mostrar as cobranças canceladas; nunca
+      // rejeita (ver RenegotiationEventsService).
+      await this.events?.emitSettledManually(id);
     }
 
     return toNegotiationResponse(updated);

@@ -35,6 +35,7 @@ function nomeExibido(c: { nome?: string | null; nome_social?: string | null; usa
 
 const LOOKUP_CACHE_TTL_MS = 2 * 60_000;
 const CATALOGO_CACHE_TTL_MS = 10 * 60_000;
+const CATALOGO_CACHE_KEY = 'rh-catalogo';
 
 interface Catalogo {
   areaPorId: Map<string, string>;
@@ -48,10 +49,13 @@ export class RhUserLookupService {
 
   constructor(private readonly cache: TtlCacheService) {}
 
-  lookup(email: string): Promise<SpotLookupResult> {
-    return this.cache.getOrSet(`rh-user:${email.toLowerCase()}`, LOOKUP_CACHE_TTL_MS, () =>
-      this.lookupLive(email),
-    );
+  async lookup(email: string): Promise<SpotLookupResult> {
+    const chave = `rh-user:${email.toLowerCase()}`;
+    const resultado = await this.cache.getOrSet(chave, LOOKUP_CACHE_TTL_MS, () => this.lookupLive(email));
+    // Falha de infraestrutura não fica no cache: a próxima tentativa consulta o
+    // RH de novo, em vez de repetir "indisponível" por 2 minutos (14/12/2026).
+    if (!resultado.found && resultado.reason === 'unavailable') this.esquecer(chave);
+    return resultado;
   }
 
   /**
@@ -109,9 +113,25 @@ export class RhUserLookupService {
    * raramente — buscar as três a cada login seria três chamadas externas por
    * requisição. Cacheadas por 10min, contra 2min do colaborador, porque
    * mudança de organograma é mais lenta que mudança de pessoa.
+   *
+   * Até 14/12/2026 a falha ficava no cache por 10 minutos: uma oscilação do RH
+   * fazia toda sincronização e todo login que precisasse do catálogo falhar por
+   * 10 minutos, sem nem tentar o RH de novo. Medido em 14/12: 7 cliques em
+   * "Sincronizar agora" falharam em sequência (18:05 a 18:06). Agora só o
+   * catálogo lido com sucesso fica no cache.
    */
-  private catalogo(): Promise<Catalogo | null> {
-    return this.cache.getOrSet('rh-catalogo', CATALOGO_CACHE_TTL_MS, async () => {
+  private async catalogo(): Promise<Catalogo | null> {
+    const cat = await this.catalogoEmCache();
+    if (!cat) this.esquecer(CATALOGO_CACHE_KEY);
+    return cat;
+  }
+
+  private esquecer(chave: string): void {
+    this.cache.invalidate(chave);
+  }
+
+  private catalogoEmCache(): Promise<Catalogo | null> {
+    return this.cache.getOrSet(CATALOGO_CACHE_KEY, CATALOGO_CACHE_TTL_MS, async () => {
       const supabase = this.cliente();
       if (!supabase) return null;
 

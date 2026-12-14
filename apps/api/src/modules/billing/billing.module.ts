@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ChargesController } from './presentation/charges.controller';
 import { PaymentsController } from './presentation/payments.controller';
 import { NegotiationChargePlansController } from './presentation/negotiation-charge-plans.controller';
+import { NegotiationAdvanceController } from './presentation/negotiation-advance.controller';
+import { NegotiationAdvanceService } from './application/negotiation-advance.service';
 import { CheckoutLinkController } from './presentation/checkout-link.controller';
 import { PublicCheckoutController } from './presentation/public-checkout.controller';
 import { CieloChargesController } from './presentation/cielo-charges.controller';
@@ -34,6 +36,8 @@ import { CreateCardChargeUseCase } from './application/create-card-charge.use-ca
 import { RefreshChargeStatusUseCase } from './application/refresh-charge-status.use-case';
 import { GenerateNegotiationChargesUseCase } from './application/generate-negotiation-charges.use-case';
 import { FxRatesAdapter } from './infra/fx-rates.adapter';
+import { ReleaseDeferredBoletosService } from './application/release-deferred-boletos.service';
+import { CancelOpenChargesOnSettlementService } from './application/cancel-open-charges-on-settlement.service';
 import { ListNegotiationChargePlansUseCase } from './application/list-negotiation-charge-plans.use-case';
 import { PaymentsRepository } from './infra/payments.repository';
 import { ChargesRepository } from './infra/charges.repository';
@@ -55,6 +59,7 @@ import { CieloRecurringChargeScheduler } from './infra/cielo-recurring-charge.sc
     ChargesController,
     PaymentsController,
     NegotiationChargePlansController,
+    NegotiationAdvanceController,
     CheckoutLinkController,
     PublicCheckoutController,
     CieloChargesController,
@@ -88,6 +93,9 @@ import { CieloRecurringChargeScheduler } from './infra/cielo-recurring-charge.sc
     CreateCardChargeUseCase,
     RefreshChargeStatusUseCase,
     GenerateNegotiationChargesUseCase,
+    ReleaseDeferredBoletosService,
+    CancelOpenChargesOnSettlementService,
+    NegotiationAdvanceService,
     FxRatesAdapter,
     ListNegotiationChargePlansUseCase,
     ConfirmManualChargeUseCase,

@@ -54,6 +54,13 @@ enum DiscountApprovalStatus {
   REJECTED
 }
 
+// Termo de renegociação assinado pelo aluno. Marcação manual (o termo é assinado
+// fora do sistema); OK libera a geração dos boletos futuros da negociação.
+enum RenegotiationTermStatus {
+  PENDING
+  OK
+}
+
 enum PaymentLinkStatus {
   PENDING
   PAID
@@ -179,6 +186,7 @@ model User {
 
   negotiations              Negotiation[]
   discountApprovalsReviewed Negotiation[]          @relation("DiscountApprovedBy")
+  renegotiationTermsChecked Negotiation[]          @relation("TermConfirmedBy")
   activityLogs              ActivityLog[]
   notifications             Notification[]
   customersCreated          Customer[]             @relation("CustomerCreatedBy")
@@ -187,8 +195,8 @@ model User {
   receiptsUploaded          Receipt[]              @relation("ReceiptUploadedBy")
   userRoles                 UserRoleAssignment[]
   reports                   Report[]
-  commissions               Commission[]             @relation("CommissionNegotiator")
-  partnerCommissions        Commission[]             @relation("CommissionPartner")
+  commissions               Commission[]           @relation("CommissionNegotiator")
+  partnerCommissions        Commission[]           @relation("CommissionPartner")
   customerNotes             CustomerNote[]
   negotiationNotes          NegotiationNote[]
   syncRunsTriggered         SyncRun[]
@@ -456,9 +464,22 @@ model Negotiation {
   // de Settings na decisão de aprovação automática (ver CreateNegotiationsUseCase).
   campaignId String?
 
+  // Ordem da renegociação: negociação → pagamento da entrada → termo assinado →
+  // lançamento (boletos futuros gerados). Os boletos que não são entrada ficam
+  // AWAITING_RELEASE em NegotiationChargePlan até a entrada estar paga e o termo
+  // OK — ver ReleaseDeferredBoletosService. termFileUrl é a key no S3 (ou data URI
+  // sem S3, como nos comprovantes).
+  termStatus        RenegotiationTermStatus @default(PENDING)
+  termConfirmedAt   DateTime?
+  termConfirmedById String?
+  termFileUrl       String?
+  termFileName      String?
+  termMimeType      String?
+
   customer            Customer                 @relation(fields: [customerId], references: [id])
   createdBy           User                     @relation(fields: [createdById], references: [id])
   discountApprovedBy  User?                    @relation("DiscountApprovedBy", fields: [discountApprovedById], references: [id])
+  termConfirmedBy     User?                    @relation("TermConfirmedBy", fields: [termConfirmedById], references: [id])
   campaign            Campaign?                @relation(fields: [campaignId], references: [id])
   coveredInstallments NegotiationInstallment[]
   paymentPlan         PaymentPlanInstallment[]
@@ -575,7 +596,7 @@ model Payment {
   currency          String         @default("BRL")
   // Equivalente em R$ quando currency != BRL (PayPal em USD/EUR/GBP). É o que
   // entra no valor recuperado da negociação — totalAmount fica na moeda do link.
-  totalAmountBrl Decimal? @db.Decimal(12, 2)
+  totalAmountBrl    Decimal?       @db.Decimal(12, 2)
   gateway           PaymentGateway @default(MANUAL)
   externalPaymentId String?
   paidAt            DateTime?
@@ -673,6 +694,7 @@ enum NegotiationChargePlanStatus {
   GENERATED // cobrança(s) criada(s) com sucesso
   SKIPPED // método sem gateway (transferência bancária, outro) — nenhuma Charge criada
   FAILED // tentou gerar e o gateway retornou erro
+  AWAITING_RELEASE // boleto futuro: só é gerado com a entrada paga e o termo de renegociação OK
 }
 
 // Representa a regra financeira configurada na negociação (ex.: "boleto de
@@ -687,10 +709,13 @@ model NegotiationChargePlan {
   totalValue    Decimal                     @db.Decimal(12, 2)
   // totalValue está na moeda da cobrança; totalValueBrl é o equivalente em R$
   // informado na negociação (nulo para itens em reais).
-  currency      String   @default("BRL")
-  totalValueBrl Decimal? @db.Decimal(12, 2)
+  currency      String                      @default("BRL")
+  totalValueBrl Decimal?                    @db.Decimal(12, 2)
   installments  Int                         @default(1)
   firstDueDate  DateTime
+  // Linha criada pelo botão "+ Entrada". A entrada sempre é cobrada na hora; é o
+  // pagamento dela que (com o termo OK) libera os boletos futuros.
+  isDownPayment Boolean                     @default(false)
   status        NegotiationChargePlanStatus @default(PENDING)
   createdAt     DateTime                    @default(now())
   updatedAt     DateTime                    @updatedAt
@@ -1043,19 +1068,19 @@ model CommissionRule {
 }
 
 model Commission {
-  id            String   @id @default(uuid())
-  negotiationId String   @unique
-  userId        String
-  paymentMethod String?
-  amount        Decimal  @db.Decimal(12, 2)
-  rate          Decimal  @db.Decimal(5, 2)
+  id              String   @id @default(uuid())
+  negotiationId   String   @unique
+  userId          String
+  paymentMethod   String?
+  amount          Decimal  @db.Decimal(12, 2)
+  rate            Decimal  @db.Decimal(5, 2)
   // Fotografia da regra no fechamento do acordo (ver commission-policy.ts):
   // atraso que definiu a faixa e o split da dupla. Nulos nas comissões
   // lançadas antes da regra por atraso.
   daysOverdue     Int?
   partnerId       String?
   negotiatorShare Decimal? @db.Decimal(5, 2)
-  createdAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
 
   negotiation Negotiation @relation(fields: [negotiationId], references: [id])
   user        User        @relation("CommissionNegotiator", fields: [userId], references: [id])

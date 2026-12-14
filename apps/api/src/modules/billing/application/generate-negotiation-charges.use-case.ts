@@ -5,6 +5,7 @@ import { NegotiationsRepository } from '../../negotiations/infra/negotiations.re
 import { assertDiscountApproved, needsInstallmentsApproval } from '../../negotiations/domain/negotiation-rules';
 import { NegotiationApprovalService } from '../../negotiations/application/negotiation-approval.service';
 import { InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
+import { boletoReleaseBlocker, isDeferrableBoleto } from '../../negotiations/domain/renegotiation-flow';
 import { assertCustomerNotBlacklisted } from '../../customers/domain/blacklist-rules';
 import {
   assertChargesMatchProposedAmount,
@@ -59,6 +60,8 @@ interface NegotiationChargePlanItemInput {
   totalValueBrl?: number;
   // Calculado aqui (withRepeatIndex), nunca vindo do cliente.
   repeatIndex?: number;
+  // Linha de entrada ("+ Entrada"). Ver renegotiation-flow.ts.
+  isDownPayment?: boolean;
 }
 
 // A mesma forma pode entrar mais de uma vez na negociação (ex.: dois PIX de
@@ -180,12 +183,28 @@ export class GenerateNegotiationChargesUseCase {
       );
     }
 
+    // Boletos futuros (os que não são entrada) só vão ao gateway com a entrada
+    // paga e o termo de renegociação OK. A entrada deste pedido acabou de ser
+    // pedida, então ainda não está paga; sem entrada, só o termo decide — e na
+    // quitação com desconto (uma parcela só, sem entrada) nem ele: o boleto da
+    // quitação sai na hora. Todos os itens vão junto para essa conferência; a
+    // regra da entrada só olha os que são entrada.
+    const releaseBlocker = boletoReleaseBlocker(
+      negotiation as any,
+      items.map((i) => ({ isDownPayment: !!i.isDownPayment, installments: i.installments, status: 'PENDING', charges: [] })),
+    );
+
     // Item em moeda estrangeira (cartão PayPal ou forma manual internacional):
     // grava a moeda e o equivalente em R$ — o informado na tela ou, sem ele,
     // pela cotação já conferida acima. É o equivalente que abate da negociação.
     const itens = withRepeatIndex(items).map((item) => {
       const foreign = isForeignItem(item);
-      return { item, foreign, totalValueBrl: foreign ? brlEquivalent(item, rates) : undefined };
+      return {
+        item,
+        foreign,
+        totalValueBrl: foreign ? brlEquivalent(item, rates) : undefined,
+        deferred: releaseBlocker !== null && isDeferrableBoleto(item),
+      };
     });
 
     // Todos os planos nascem juntos, com a negociação travada e a regra
@@ -193,21 +212,28 @@ export class GenerateNegotiationChargesUseCase {
     // antes de mandar para aprovação). Ver createClaimingNegotiation (OBS-002).
     const planos = await this.negotiationChargePlansRepository.createClaimingNegotiation(
       negotiationId,
-      itens.map(({ item, foreign, totalValueBrl }) => ({
+      itens.map(({ item, foreign, totalValueBrl, deferred }) => ({
         negotiationId,
         method: item.method,
         totalValue: item.totalValue,
         installments: item.installments,
         firstDueDate: new Date(item.firstDueDate),
         ...(foreign && { currency: item.currency, totalValueBrl }),
+        ...(item.isDownPayment && { isDownPayment: true }),
+        ...(deferred && { status: 'AWAITING_RELEASE' as const }),
       })),
       (planosAtuais) => assertNoGeneratedPlan(planosAtuais),
     );
 
-    const results = [];
+    const results: Array<{ plan: any; charges: any[]; error?: string; deferred?: boolean }> = [];
 
-    for (const [indice, { item, totalValueBrl }] of itens.entries()) {
+    for (const [indice, { item, totalValueBrl, deferred }] of itens.entries()) {
       const plan = planos[indice];
+
+      if (deferred) {
+        results.push({ plan, charges: [], deferred: true });
+        continue;
+      }
 
       const isCieloCard = item.method === 'CREDIT_CARD' && item.gateway === 'CIELO';
       const isPaypalCard = item.method === 'CREDIT_CARD' && item.gateway === 'PAYPAL';
@@ -242,6 +268,43 @@ export class GenerateNegotiationChargesUseCase {
     }
 
     return results;
+  }
+
+  /**
+   * Gera no gateway um boleto futuro que estava AWAITING_RELEASE. Chamado por
+   * ReleaseDeferredBoletosService, que já conferiu entrada paga + termo OK e já
+   * "pegou" o plano (claimAwaitingRelease) — aqui só emite.
+   *
+   * repeatIndex é o mesmo que o item teria tido no pedido original, para a chave
+   * de idempotência ser a mesma de sempre.
+   */
+  async generateDeferredBoleto(
+    negotiation: {
+      id: string;
+      customerId: string;
+      customer: { id: string; name: string; cpfCnpj: string | null; email: string | null; phone: string | null };
+    },
+    plan: { id: string; totalValue: Prisma.Decimal | number; installments: number; firstDueDate: Date },
+    repeatIndex: number,
+  ): Promise<{ plan: any; charges: any[]; error?: string }> {
+    const item: NegotiationChargePlanItemInput = {
+      method: 'BOLETO',
+      totalValue: Number(plan.totalValue),
+      installments: plan.installments,
+      // Mesmo formato que a tela manda (AAAA-MM-DD) e que vai para a Asaas. O
+      // plano foi gravado com new Date('AAAA-MM-DD'), meia-noite UTC, então o
+      // corte devolve exatamente a data pedida.
+      firstDueDate: plan.firstDueDate.toISOString().slice(0, 10),
+      repeatIndex,
+    };
+    try {
+      return item.installments <= 1
+        ? await this.generateSingleCharge(negotiation.id, item, plan.id)
+        : await this.generateInstallmentCharges(negotiation, item, plan.id);
+    } catch (error) {
+      const failed = await this.negotiationChargePlansRepository.updateStatus(plan.id, 'FAILED');
+      return { plan: failed, charges: [], error: mapAsaasErrorToHttpException(error).message };
+    }
   }
 
   // Forma de pagamento "manual" no catálogo (ou método sem gateway automático,
@@ -290,7 +353,7 @@ export class GenerateNegotiationChargesUseCase {
 
     // Bic Angola e afins: a cobrança fica na moeda escolhida (valores acima já
     // nela) e o equivalente em R$ vai junto — é ele que abate da negociação na
-    // confirmação manual (ver recoveryAmountBrl).
+    // confirmação manual (ver paymentTotalBrl em domain/negotiation-advance.ts).
     const foreign = isForeignItem(item);
     const { charges } = await this.paymentsRepository.createWithCharges({
       customerId: negotiation.customerId,

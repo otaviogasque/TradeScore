@@ -1,4 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { TtlCacheService } from '../../../shared/cache/ttl-cache.service';
+import { SharedCacheService } from '../../../shared/cache/shared-cache.service';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { CommissionsRepository } from '../../commissions/infra/commissions.repository';
 import { snapshotFor, splitCommission } from '../../commissions/domain/commission-policy';
@@ -26,9 +28,20 @@ export class NegotiationCompletionSideEffectsService {
     private readonly commissionsRepository: CommissionsRepository,
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly enqueueBigQueryStatus: EnqueueNegotiationStatusUseCase,
+    // Opcionais só para os specs que constroem o serviço na mão.
+    @Optional() private readonly listCache?: TtlCacheService,
+    @Optional() private readonly sharedCache?: SharedCacheService,
   ) {}
 
   async handle(negotiation: any, event: CompletionEvent): Promise<void> {
+    // A negociação concluída muda o status derivado do aluno (as parcelas
+    // cobertas viram PAID e o título sai de IN_NEGOTIATION). Sem limpar o cache
+    // da lista, a Gestão de Inadimplentes seguia mostrando "Em Negociação" até o
+    // cache vencer — a mesma limpeza que criar/editar/excluir aluno já fazem.
+    this.listCache?.invalidate('customers-all');
+    this.listCache?.invalidate('customers-lite');
+    void this.sharedCache?.invalidate('dashboard-stats');
+
     // Devolve o resultado ao BigQuery. Só enfileira, não escreve lá agora.
     // O .catch é redundante com o try/catch interno do caso de uso — e fica
     // mesmo assim: notificação e comissão não podem depender de um colaborador

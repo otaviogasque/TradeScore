@@ -10,6 +10,7 @@ import { InstallmentStats } from '@/features/customers/hooks/useCustomerDetail';
 import { InstallmentReceipt } from '@/features/customers/hooks/useInstallmentReceipts';
 import { CustomerReceiptUploadModal } from '@/features/customers/components/CustomerReceiptUploadModal';
 import { ReceiptNote } from '@/features/receipts/components/ReceiptNote';
+import { openReceiptFile } from '@/features/receipts/utils/open-receipt-file';
 
 /**
  * Comprovante de parcela já paga por fora (ver useInstallmentReceipts). Opcional:
@@ -40,7 +41,12 @@ const RECEIPT_BADGE: Record<string, { variant: BadgeVariant; label: string }> = 
 // traz o cronograma inteiro da dívida (parcelas_recebimento), não só o que já
 // atrasou. PENDING com vencimento passado (dívida manual sem atualizar) segue
 // "Pendente".
-function getStatusBadge(status: string, dueDate?: string | null) {
+function getStatusBadge(status: string, dueDate?: string | null, paymentInReview?: boolean) {
+    // Parcela coberta por negociação que é só o pagamento dela (1x, sem entrada):
+    // o aluno pagou, falta confirmar. "Renegociado" confundia (07/12/2026).
+    if (status === 'RENEGOTIATED' && paymentInReview) {
+        return <Badge variant="warning">Pagamento em análise</Badge>;
+    }
     if (status === 'PENDING' && isDueTodayOrLater(dueDate)) {
         return <Badge variant="info">A vencer</Badge>;
     }
@@ -112,16 +118,15 @@ export function CustomerInstallments({ installments, installmentStats, receiptAc
             <div className="flex flex-wrap items-center gap-2">
                 {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
                 {receipt && (
-                    <a
-                        href={receipt.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={receipt.fileUrl.startsWith('data:') ? receipt.fileName : undefined}
+                    <button
+                        type="button"
+                        onClick={() => openReceiptFile(receipt.id)}
                         className="p-1.5 text-black hover:bg-light-200 rounded-sm"
                         title={`Ver comprovante (${receipt.fileName})`}
+                        aria-label={`Ver comprovante (${receipt.fileName})`}
                     >
                         <FileText className="w-4 h-4" />
-                    </a>
+                    </button>
                 )}
                 {receipt?.status === 'pendente' && receiptActions.canReview && isOpen && (
                     <>
@@ -193,7 +198,7 @@ export function CustomerInstallments({ installments, installmentStats, receiptAc
                             <tbody className="divide-y divide-light-400">
                                 {visiveis.map(installment => (
                                     <tr key={installment.id} className="hover:bg-light-200">
-                                        <td className="px-4 py-3">{getStatusBadge(installment.status, installment.dueDate)}</td>
+                                        <td className="px-4 py-3">{getStatusBadge(installment.status, installment.dueDate, installment.paymentInReview)}</td>
                                         <td className="px-4 py-3 text-text-primary">{formatDateOnly(installment.dueDate)}</td>
                                         <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber || '—'}</td>
                                         <td className="px-4 py-3 text-text-primary">{formatCurrency(installment.amount)}</td>

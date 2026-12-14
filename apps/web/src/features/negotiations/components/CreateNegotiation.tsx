@@ -27,6 +27,7 @@ import {
   removeSimulation,
   ENTRANCE_MODAL_HINT,
   GenerateChargesResult,
+  deferredBoletosNotice,
 } from '../utils/payment-simulation';
 import { useFxRates } from '../hooks/useFxRates';
 import { platformOfPaymentMethod } from '@/features/customers/utils/collection-platform';
@@ -43,18 +44,34 @@ interface CreateNegotiationProps {
   currentUser: User;
   onBack: () => void;
   onNavigateToLinks?: (negotiationId: string) => void;
+  /**
+   * 'antecipacao': aberto pelo botão "Adiantar Parcelas" da tela Antecipação.
+   * Mesmo fluxo de negociação (simulação, rascunho, links), mas a lista mostra só
+   * as parcelas A VENCER — é o aluno em dia pagando antes do vencimento. O
+   * backend já aceita parcela PENDING numa negociação (CreateNegotiationsUseCase).
+   */
+  mode?: 'renegociacao' | 'antecipacao';
 }
 
 // Limite padrão de aprovação automática (%), alinhado ao default do backend
 // (resolveMaxDiscountPercent). Sobrescrito pela config global max_discount_percent.
 const DEFAULT_AUTO_APPROVAL_LIMIT = 15;
+const DEFAULT_MAX_PROPOSED_PERCENT = 120;
 
 const OPEN_INSTALLMENT_STATUSES: Installment['status'][] = ['PENDING', 'OVERDUE'];
 
-export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToLinks }: CreateNegotiationProps) {
+// Checkbox de seleção de parcela: 20px (o padrão do navegador é ~13px, alvo
+// pequeno demais para marcar parcela por parcela numa lista longa).
+const CHECKBOX_PARCELA = 'w-5 h-5 align-middle accent-[#0066ff] cursor-pointer disabled:cursor-not-allowed';
+
+export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToLinks, mode = 'renegociacao' }: CreateNegotiationProps) {
+  const isAntecipacao = mode === 'antecipacao';
   const isAdmin = currentUser.role === 'admin';
   // Limite de aprovação AUTOMÁTICA do desconto. Admin não passa por aprovação.
   const [autoApprovalLimit, setAutoApprovalLimit] = useState(isAdmin ? HARD_DISCOUNT_CAP : DEFAULT_AUTO_APPROVAL_LIMIT);
+  // Teto do valor proposto sobre a dívida (%), configurável em Configurações.
+  // Padrão alinhado ao backend (resolveMaxProposedPercent).
+  const [maxProposedPercent, setMaxProposedPercent] = useState(DEFAULT_MAX_PROPOSED_PERCENT);
 
   const [paymentSimulations, setPaymentSimulations] = useState<PaymentSimulation[]>([]);
   const [simulationErrors, setSimulationErrors] = useState<Record<string, NegotiationFormErrors>>({});
@@ -91,13 +108,14 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
     paymentMethodsService.list(true).then((data: PaymentMethod[]) => setAllPaymentMethods(data)).catch(() => {});
     financialTitlesService.listByCustomer(customer.id).then((data: FinancialTitle[]) => setTitles(data)).catch(() => {});
     campaignsService.list(true).then(setCampaigns).catch(() => {});
-    if (!isAdmin) {
-      // Só o teto, não as configurações inteiras: o operador não tem acesso a
-      // GET /settings (VULN-008). O servidor já devolve o valor resolvido.
-      settingsService.getDiscountLimit().then(({ maxDiscountPercent }) => {
-        if (Number.isFinite(maxDiscountPercent) && maxDiscountPercent >= 0) setAutoApprovalLimit(maxDiscountPercent);
-      }).catch(() => {});
-    }
+    // Só os tetos, não as configurações inteiras: o operador não tem acesso a
+    // GET /settings (VULN-008). O servidor já devolve os valores resolvidos.
+    settingsService.getDiscountLimit().then(({ maxDiscountPercent, maxProposedPercent }) => {
+      if (!isAdmin && Number.isFinite(maxDiscountPercent) && maxDiscountPercent >= 0) setAutoApprovalLimit(maxDiscountPercent);
+      if (typeof maxProposedPercent === 'number' && Number.isFinite(maxProposedPercent) && maxProposedPercent >= 100) {
+        setMaxProposedPercent(maxProposedPercent);
+      }
+    }).catch(() => {});
   }, [customer.id]);
 
   // O teto da campanha vale para QUALQUER papel (o backend não faz exceção pra
@@ -116,8 +134,10 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   // a cobrança é da plataforma, e o servidor recusa (CreateNegotiationsUseCase).
   const openInstallments = useMemo(
     () => titles.flatMap(t => (t.installments ?? []).map(i => ({ ...i, plataforma: platformOfPaymentMethod(t.paymentMethod) })))
-      .filter(i => OPEN_INSTALLMENT_STATUSES.includes(i.status)),
-    [titles],
+      .filter(i => OPEN_INSTALLMENT_STATUSES.includes(i.status))
+      // Antecipação: só o que ainda não venceu.
+      .filter(i => !isAntecipacao || (i.status !== 'OVERDUE' && isDueTodayOrLater(i.dueDate))),
+    [titles, isAntecipacao],
   );
   const negotiableInstallments = useMemo(() => openInstallments.filter(i => !i.plataforma), [openInstallments]);
 
@@ -162,7 +182,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
   const descontoPercentual = currentDebt > 0 ? (descontoAplicado / currentDebt) * 100 : 0;
 
   // Proposta ACIMA da dívida é legítima — é o caso de parcelamento com juros, e a
-  // regra de negócio permite até 110% do valor original (ver validateProposedAmount).
+  // regra de negócio permite até o teto configurado (padrão 120%) do valor original
+  // (ver validateProposedAmount).
   // Mas aí não existe desconto: existe acréscimo. Antes o front mandava o desconto
   // negativo e a requisição era recusada com o nome cru do campo em inglês
   // ("discountAmount não pode ser menor que 0"), deixando a proposta impossível de
@@ -321,6 +342,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         toast.error(`Falha ao gerar cobrança (${r.plan.method}): ${r.error ?? 'motivo não informado pelo gateway'}`);
       });
       if (failed.length === 0) toast.success('Links de pagamento gerados com sucesso!');
+      const aviso = deferredBoletosNotice(results);
+      if (aviso) toast.info(aviso);
       // Navega para a tela de cobranças mesmo com falhas parciais (o usuário vê o
       // que foi gerado). Só não navega no erro "duro" tratado no catch abaixo.
       if (onNavigateToLinks) onNavigateToLinks(savedNegotiationId);
@@ -413,14 +436,14 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-black text-heading-xl">Criar Negociação</h1>
+            <h1 className="text-black text-heading-xl">{isAntecipacao ? 'Adiantar Parcelas' : 'Criar Negociação'}</h1>
             <p className="text-text-secondary text-title-md mt-1">Cliente: <span className="text-body-md-semi text-text-primary">{customer.name}</span></p>
           </div>
         </div>
       </div>
 
       <div className="bg-white rounded-sm border-2 border-light-400 p-6 mb-6">
-        <h2 className="text-text-primary mb-4">Parcelas a Negociar</h2>
+        <h2 className="text-text-primary mb-4">{isAntecipacao ? 'Parcelas a Adiantar' : 'Parcelas a Negociar'}</h2>
         {openInstallments.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-body-md">
@@ -432,6 +455,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                       checked={negotiableInstallments.length > 0 && selectedInstallmentIds.size === negotiableInstallments.length}
                       disabled={negotiableInstallments.length === 0}
                       onChange={toggleAllInstallments}
+                      aria-label="Selecionar todas as parcelas"
+                      className={CHECKBOX_PARCELA}
                     />
                   </th>
                   <th className="px-4 py-3 text-left text-text-secondary text-label-bold uppercase tracking-wider">Nº Parcela</th>
@@ -450,6 +475,8 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
                         disabled={!!installment.plataforma}
                         title={installment.plataforma ? `Cobrada pela ${installment.plataforma} — não é negociada pela TradeStars` : undefined}
                         onChange={() => toggleInstallment(installment.id)}
+                        aria-label={`Selecionar parcela ${installment.sequenceNumber}`}
+                        className={CHECKBOX_PARCELA}
                       />
                     </td>
                     <td className="px-4 py-3 text-text-primary">{installment.sequenceNumber}</td>
@@ -472,7 +499,9 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
             </table>
           </div>
         ) : (
-          <p className="text-text-secondary text-center py-8">Este cliente não tem parcelas em aberto para negociar.</p>
+          <p className="text-text-secondary text-center py-8">
+            {isAntecipacao ? 'Este aluno não tem parcelas a vencer para adiantar.' : 'Este cliente não tem parcelas em aberto para negociar.'}
+          </p>
         )}
       </div>
 
@@ -508,13 +537,13 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
           </div>
         </div>
 
-        {/* O teto de 110% é regra do sistema (validateProposedAmount), e antes o
+        {/* O teto (padrão 120%, em Configurações) é regra do sistema (validateProposedAmount), e antes o
             operador só descobria que passou dele ao tentar salvar. Avisar aqui, com
             o valor máximo em reais, evita a proposta refeita do zero. */}
         {temAcrescimo && (
           <p className="text-body-md text-status-orange mt-4">
             O valor proposto está acima da dívida — permitido, mas no máximo{' '}
-            <strong>{formatMoney(toDisplay(currentDebt * 1.1, summaryCurrency), summaryCurrency)}</strong> (110% da dívida).
+            <strong>{formatMoney(toDisplay(Math.round(currentDebt * maxProposedPercent) / 100, summaryCurrency), summaryCurrency)}</strong> ({maxProposedPercent}% da dívida).
           </p>
         )}
       </div>
@@ -642,11 +671,13 @@ export function CreateNegotiation({ customer, currentUser, onBack, onNavigateToL
         ) : (
           <p className="text-text-secondary text-body-md text-right mt-2">
             {openInstallments.length === 0
-              ? 'Este aluno não tem parcela em aberto, então não há o que negociar. Cadastre a dívida no perfil dele, em "Nova Dívida".'
+              ? isAntecipacao
+                ? 'Este aluno não tem parcela a vencer, então não há o que adiantar.'
+                : 'Este aluno não tem parcela em aberto, então não há o que negociar. Cadastre a dívida no perfil dele, em "Nova Dívida".'
               : negotiableInstallments.length === 0
                 ? 'As parcelas em aberto deste aluno são cobradas pela plataforma (Provi, TMB ou Hotmart) — não há dívida da TradeStars para negociar.'
               : selectedInstallmentIds.size === 0
-                ? 'Marque em "Parcelas a Negociar" quais parcelas entram neste acordo.'
+                ? `Marque em "${isAntecipacao ? 'Parcelas a Adiantar' : 'Parcelas a Negociar'}" quais parcelas entram neste acordo.`
                 : paymentSimulations.length === 0
                   ? 'Adicione ao menos uma forma de pagamento para continuar.'
                   : 'Salve o rascunho para habilitar a geração dos links de pagamento.'}

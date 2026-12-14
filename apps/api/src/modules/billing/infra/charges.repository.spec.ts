@@ -3,7 +3,7 @@ import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 describe('ChargesRepository', () => {
   let tx: {
-    charge: { update: jest.Mock; count: jest.Mock; findUnique: jest.Mock; findUniqueOrThrow: jest.Mock };
+    charge: { update: jest.Mock; count: jest.Mock; findUnique: jest.Mock; findUniqueOrThrow: jest.Mock; findMany: jest.Mock };
     payment: { update: jest.Mock; findUniqueOrThrow: jest.Mock };
     paymentEvent: { create: jest.Mock; createMany: jest.Mock };
     paymentAttempt: { count: jest.Mock; create: jest.Mock };
@@ -22,6 +22,9 @@ describe('ChargesRepository', () => {
         // Status ANTERIOR da charge (antes do update) — por padrão PENDING; os
         // testes de estorno sobrescrevem para CONFIRMED.
         findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'charge-1', status: 'PENDING' }),
+        // Cobranças do mesmo Payment (baixa por parcela). Vazio = Payment de uma
+        // cobrança só, que abate o Payment inteiro como sempre.
+        findMany: jest.fn().mockResolvedValue([]),
       },
       payment: {
         update: jest.fn(),
@@ -402,7 +405,7 @@ describe('ChargesRepository', () => {
 
   describe('estorno (REFUNDED) reverte amountRecovered e comissão', () => {
     it('reverte a negociação e a comissão quando uma Charge que ESTAVA CONFIRMED é estornada', async () => {
-      tx.charge.findUniqueOrThrow.mockResolvedValue({ id: 'charge-1', status: 'CONFIRMED' });
+      tx.charge.findUniqueOrThrow.mockResolvedValue({ id: 'charge-1', status: 'CONFIRMED', amount: 100, metadata: null });
       tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'REFUNDED' });
       tx.charge.count.mockResolvedValue(0);
       tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 100 });
@@ -412,7 +415,7 @@ describe('ChargesRepository', () => {
 
       await repository.applyStatusFromGateway('charge-1', 'REFUNDED', { raw: true });
 
-      expect(negotiationsRepository.reverseRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 100);
+      expect(negotiationsRepository.reverseRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 100, 100);
       expect(negotiationCompletionSideEffects.reverseForRefund).toHaveBeenCalledWith('negotiation-1', 400);
       expect(tx.payment.update).toHaveBeenCalledWith({ where: { id: 'payment-1' }, data: { status: 'REFUNDED' } });
       expect(tx.paymentEvent.createMany).toHaveBeenCalledWith({
@@ -442,7 +445,7 @@ describe('ChargesRepository', () => {
 
       await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
 
-      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 100);
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 100, 100);
     });
 
     it('pagamento em moeda estrangeira abate o equivalente em R$, não o valor do link', async () => {
@@ -453,7 +456,7 @@ describe('ChargesRepository', () => {
 
       await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
 
-      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 1050);
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 1050, 1050);
     });
 
     it('pagamento estrangeiro sem equivalente gravado (anterior à coluna) mantém o comportamento antigo', async () => {
@@ -464,10 +467,11 @@ describe('ChargesRepository', () => {
 
       await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
 
-      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 200);
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 200, 200);
     });
 
-    it('applyStatusFromGateway NÃO registra recuperação de novo quando o payment já estava CONFIRMED (webhook duplicado)', async () => {
+    it('applyStatusFromGateway NÃO registra recuperação de novo quando a charge já estava CONFIRMED (webhook duplicado)', async () => {
+      tx.charge.findUniqueOrThrow.mockResolvedValue({ id: 'charge-1', status: 'CONFIRMED' });
       tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
       tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 100 });
 
@@ -507,7 +511,7 @@ describe('ChargesRepository', () => {
 
       await repository.confirmManual('charge-1', 'user-1');
 
-      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 250);
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 250, 250);
     });
 
     it('registerAttempt também registra a recuperação quando a tentativa confirma o payment', async () => {
@@ -516,10 +520,11 @@ describe('ChargesRepository', () => {
 
       await repository.registerAttempt('charge-1', { attemptStatus: 'SUCCEEDED' });
 
-      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 80);
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 80, 80);
     });
 
-    it('registerAttempt NÃO registra recuperação quando o payment já estava CONFIRMED', async () => {
+    it('registerAttempt NÃO registra recuperação quando a charge já estava CONFIRMED', async () => {
+      tx.charge.findUniqueOrThrow.mockResolvedValue({ id: 'charge-1', status: 'CONFIRMED' });
       tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
       tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 80 });
 
@@ -527,6 +532,160 @@ describe('ChargesRepository', () => {
 
       expect(negotiationsRepository.registerRecoveryTx).not.toHaveBeenCalled();
       expect(tx.payment.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('baixa por parcela (Payment parcelado)', () => {
+    const parcela = (id: string, status: string, metadata: unknown = null) => ({
+      id, paymentId: 'payment-1', status, amount: 333.33, metadata,
+    });
+
+    it('a 1ª parcela paga de um boleto 3x abate só a própria fatia, não o Payment inteiro', async () => {
+      tx.charge.update.mockResolvedValue(parcela('c1', 'CONFIRMED'));
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 1000 });
+      tx.charge.findMany.mockResolvedValue([parcela('c1', 'CONFIRMED'), parcela('c2', 'PENDING'), parcela('c3', 'PENDING')]);
+
+      await repository.applyStatusFromGateway('c1', 'CONFIRMED', { raw: true });
+
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 333.33, 333.33);
+      expect(tx.charge.update).toHaveBeenCalledWith({ where: { id: 'c1' }, data: { metadata: { recoveredBrl: 333.33 } } });
+    });
+
+    it('parcela seguinte com o Payment já CONFIRMED também abate (antes não abatia nada)', async () => {
+      tx.charge.update.mockResolvedValue(parcela('c2', 'CONFIRMED'));
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 1000 });
+      tx.charge.findMany.mockResolvedValue([
+        parcela('c1', 'CONFIRMED', { recoveredBrl: 333.33 }), parcela('c2', 'CONFIRMED'), parcela('c3', 'PENDING'),
+      ]);
+
+      await repository.applyStatusFromGateway('c2', 'CONFIRMED', { raw: true });
+
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 333.33, 333.33);
+      expect(tx.payment.update).not.toHaveBeenCalled();
+    });
+
+    it('a última parcela fecha os centavos do arredondamento (1000 = 333,33 + 333,33 + 333,34)', async () => {
+      tx.charge.update.mockResolvedValue(parcela('c3', 'CONFIRMED'));
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 1000 });
+      tx.charge.findMany.mockResolvedValue([
+        parcela('c1', 'CONFIRMED', { recoveredBrl: 333.33 }),
+        parcela('c2', 'CONFIRMED', { recoveredBrl: 333.33 }),
+        parcela('c3', 'CONFIRMED'),
+      ]);
+
+      await repository.confirmManual('c3', 'user-1');
+
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 333.34, 333.34);
+    });
+
+    it('Payment confirmado antes da baixa por parcela (parcela paga sem recoveredBrl) não abate de novo', async () => {
+      tx.charge.update.mockResolvedValue(parcela('c2', 'CONFIRMED'));
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 1000 });
+      tx.charge.findMany.mockResolvedValue([parcela('c1', 'CONFIRMED'), parcela('c2', 'CONFIRMED'), parcela('c3', 'PENDING')]);
+
+      await repository.applyStatusFromGateway('c2', 'CONFIRMED', { raw: true });
+
+      expect(negotiationsRepository.registerRecoveryTx).not.toHaveBeenCalled();
+      expect(tx.charge.update).toHaveBeenCalledWith({ where: { id: 'c2' }, data: { metadata: { recoveredBrl: 0 } } });
+    });
+
+    it('estorno de uma parcela devolve só o que ela abateu', async () => {
+      tx.charge.findUniqueOrThrow.mockResolvedValue(parcela('c1', 'CONFIRMED', { recoveredBrl: 333.33 }));
+      tx.charge.update.mockResolvedValue(parcela('c1', 'REFUNDED'));
+      tx.charge.count.mockResolvedValue(2);
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 1000 });
+
+      await repository.applyStatusFromGateway('c1', 'REFUNDED', { raw: true });
+
+      expect(negotiationsRepository.reverseRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 333.33, 333.33);
+    });
+  });
+
+  describe('adiantamento de parcelas confirmado', () => {
+    const advance = {
+      id: 'adv-1', paymentId: 'payment-adv', status: 'CONFIRMED', amount: 950,
+      metadata: { advance: { chargeIds: ['c9', 'c10'], faceValueBrl: 1000, discountBrl: 50, discountPercent: 5 } },
+    };
+    const coberta = (id: string, status: string) => ({ id, paymentId: 'payment-boleto', status, amount: 500, metadata: null, dueDate: new Date() });
+
+    beforeEach(() => {
+      tx.charge.update.mockImplementation(({ where }: any) => Promise.resolve(where.id === 'adv-1' ? advance : { id: where.id }));
+      tx.payment.findUniqueOrThrow.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where.id === 'payment-adv'
+            ? { id: 'payment-adv', status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 950 }
+            : { id: 'payment-boleto', status: 'CONFIRMED', negotiationId: 'negotiation-1', totalAmount: 5000 },
+        ),
+      );
+    });
+
+    it('cancela as parcelas cobertas e amortiza o valor de face (1000), recuperando o que entrou (950)', async () => {
+      let c9 = coberta('c9', 'PENDING');
+      let c10 = coberta('c10', 'PENDING');
+      tx.charge.findMany.mockImplementation(({ where }: any) => {
+        if (where.id) return Promise.resolve([c9, c10]);
+        // irmãs do boleto 10x: 8 pagas (500 cada) + as duas cobertas, refletindo o cancelamento
+        const pagas = Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, paymentId: 'payment-boleto', status: 'CONFIRMED', amount: 500, metadata: { recoveredBrl: 500 } }));
+        return Promise.resolve([...pagas, c9, c10]);
+      });
+      tx.charge.update.mockImplementation(({ where, data }: any) => {
+        if (where.id === 'c9') c9 = { ...c9, ...data };
+        if (where.id === 'c10') c10 = { ...c10, ...data };
+        return Promise.resolve(where.id === 'adv-1' ? advance : { id: where.id });
+      });
+
+      await repository.applyStatusFromGateway('adv-1', 'CONFIRMED', { raw: true });
+
+      expect(tx.charge.update).toHaveBeenCalledWith({
+        where: { id: 'c9' },
+        data: { status: 'CANCELLED', metadata: { advancedBy: 'adv-1' } },
+      });
+      expect(tx.charge.update).toHaveBeenCalledWith({
+        where: { id: 'c10' },
+        data: { status: 'CANCELLED', metadata: { advancedBy: 'adv-1' } },
+      });
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 950, 1000);
+      expect(tx.charge.update).toHaveBeenCalledWith({
+        where: { id: 'adv-1' },
+        data: {
+          metadata: expect.objectContaining({
+            recoveredBrl: 950,
+            advanceSettlement: { cancelledChargeIds: ['c9', 'c10'], amortizedBrl: 1000 },
+          }),
+        },
+      });
+      // Payment do boleto tinha parcelas pagas: continua CONFIRMED.
+      expect(tx.payment.update).not.toHaveBeenCalledWith({ where: { id: 'payment-boleto' }, data: { status: 'CANCELLED' } });
+    });
+
+    it('parcela coberta que o cliente pagou por fora não é cancelada; amortiza só o resto + desconto proporcional', async () => {
+      const c9Paga = { ...coberta('c9', 'CONFIRMED'), metadata: { recoveredBrl: 500 } };
+      const pagas = Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, paymentId: 'payment-boleto', status: 'CONFIRMED', amount: 500, metadata: { recoveredBrl: 500 } }));
+      tx.charge.findMany.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where.id
+            ? [c9Paga, coberta('c10', 'PENDING')]
+            : [...pagas, c9Paga, { ...coberta('c10', 'CANCELLED'), metadata: { advancedBy: 'adv-1' } }],
+        ),
+      );
+
+      await repository.applyStatusFromGateway('adv-1', 'CONFIRMED', { raw: true });
+
+      expect(tx.charge.update).not.toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c9' } }));
+      // face coberta 500 + entrou 950 - preço da metade coberta (475) = 975 (= 950 + 25 de desconto)
+      expect(negotiationsRepository.registerRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 950, 975);
+    });
+
+    it('estorno do adiantamento devolve o recuperado (950) e volta o saldo pelo amortizado (1000)', async () => {
+      tx.charge.findUniqueOrThrow.mockResolvedValue({
+        ...advance,
+        metadata: { ...advance.metadata, recoveredBrl: 950, advanceSettlement: { cancelledChargeIds: ['c9', 'c10'], amortizedBrl: 1000 } },
+      });
+      tx.charge.update.mockResolvedValue({ ...advance, status: 'REFUNDED' });
+
+      await repository.applyStatusFromGateway('adv-1', 'REFUNDED', { raw: true });
+
+      expect(negotiationsRepository.reverseRecoveryTx).toHaveBeenCalledWith(tx, 'negotiation-1', 950, 1000);
     });
   });
 });

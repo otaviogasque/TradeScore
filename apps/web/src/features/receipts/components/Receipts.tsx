@@ -5,6 +5,7 @@ import { User } from '@/types';
 import { toast } from 'sonner';
 import { receiptsService } from '@/features/receipts/services/receipts.service';
 import { ReceiptNote } from '@/features/receipts/components/ReceiptNote';
+import { openReceiptFile } from '@/features/receipts/utils/open-receipt-file';
 import { formatDate } from '@/lib/utils/formatters';
 import { FileText, CheckCircle, XCircle, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -146,14 +147,13 @@ export function Receipts({ currentUser }: ReceiptsProps) {
                                     return (
                                         <tr key={receipt.id} className="hover:bg-light-200">
                                             <td className="px-4 py-3">
-                                                <a
-                                                    href={receipt.fileUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="text-brand hover:underline"
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openReceiptFile(receipt.id)}
+                                                    className="text-brand hover:underline text-left break-all"
                                                 >
                                                     {receipt.fileName}
-                                                </a>
+                                                </button>
                                                 <ReceiptNote notes={receipt.notes} className="mt-1 max-w-sm" />
                                             </td>
                                             <td className="px-4 py-3 text-text-secondary text-caption">

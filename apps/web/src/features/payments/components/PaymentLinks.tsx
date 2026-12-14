@@ -11,12 +11,14 @@ import { negotiationsService } from '@/features/negotiations/services/negotiatio
 import { formatCurrency, formatDate, formatDateOnly } from '@/lib/utils/formatters';
 import {
     ArrowLeft, Copy, MessageCircle, Link as LinkIcon, CheckCircle, Clock, XCircle,
-    ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck, LucideIcon,
+    ExternalLink, RefreshCw, Ban, Share2, FileText, BadgeCheck, LucideIcon, FastForward,
 } from 'lucide-react';
 import { Badge, BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ChargeStatusBadge } from './ChargeStatusBadge';
 import { GenerateChargesPanel } from './GenerateChargesPanel';
+import { AdvanceInstallmentsPanel } from './AdvanceInstallmentsPanel';
+import { RenegotiationFlowPanel } from './RenegotiationFlowPanel';
 import { ReceiptsModal } from '@/features/receipts/components/ReceiptsModal';
 import { requiresInstallmentsApproval } from '@/features/negotiations/utils/installments-approval';
 
@@ -90,7 +92,8 @@ function chargeGenerationState(
     currentUser: User,
 ): { pode: boolean; motivo?: string } {
     const { negotiation, links, charges, chargePlans } = section;
-    const temCobranca = charges.length > 0 || links.length > 0 || chargePlans.some((p) => p.status === 'GENERATED');
+    // AWAITING_RELEASE conta: o boleto futuro já está combinado e sai sozinho.
+    const temCobranca = charges.length > 0 || links.length > 0 || chargePlans.some((p) => p.status === 'GENERATED' || p.status === 'AWAITING_RELEASE');
     if (temCobranca) return { pode: false };
 
     if (negotiation.status === 'cancelado' || negotiation.status === 'concluido') return { pode: false };
@@ -117,6 +120,19 @@ function chargeGenerationState(
     if (currentUser.role === 'operador' && negotiation.createdById !== currentUser.id) return { pode: false };
 
     return { pode: true };
+}
+
+/**
+ * Se o botão "Adiantar parcelas" aparece: negociação viva, com alguma parcela
+ * pendente que não seja um adiantamento. Quais parcelas entram e o teto são do
+ * backend (NegotiationAdvanceService); aqui é só para não oferecer o botão à toa.
+ */
+function canAdvanceInstallments(section: NegotiationSection, customer: Customer, currentUser: User): boolean {
+    const { negotiation, charges } = section;
+    if (negotiation.status === 'cancelado' || negotiation.status === 'concluido') return false;
+    if (customer.blacklistedAt) return false;
+    if (currentUser.role === 'operador' && negotiation.createdById !== currentUser.id) return false;
+    return charges.some((c) => c.status === 'PENDING' && !c.metadata?.advance);
 }
 
 async function copyToClipboard(text: string): Promise<boolean> {
@@ -352,7 +368,9 @@ function NegotiationSectionCard({
 }) {
     const { negotiation, links, charges, chargePlans } = section;
     const [showGeneratePanel, setShowGeneratePanel] = useState(false);
+    const [showAdvancePanel, setShowAdvancePanel] = useState(false);
     const geracao = chargeGenerationState(section, customer, currentUser);
+    const podeAdiantar = canAdvanceInstallments(section, customer, currentUser);
 
     // Planos SKIPPED (método sem nenhum gateway automático nem confirmação manual
     // aplicável — config inconsistente no catálogo) ou FAILED (tentou gerar e o
@@ -361,8 +379,14 @@ function NegotiationSectionCard({
     // invisíveis, como se nunca tivessem existido. Formas "manuais" de verdade já
     // aparecem na lista de Charges normal (gateway=MANUAL, plano GENERATED).
     const invisiblePlans = chargePlans.filter((p) => p.status === 'SKIPPED' || p.status === 'FAILED');
+    // Boletos futuros guardados até a entrada estar paga e o termo OK — ainda sem
+    // Charge, mas fazem parte do acordo e precisam aparecer na tabela.
+    const awaitingPlans = chargePlans.filter((p) => p.status === 'AWAITING_RELEASE');
 
     const [receiptsModalOpen, setReceiptsModalOpen] = useState(false);
+    // Incrementa quando o modal de comprovantes fecha: o painel de etapas recarrega
+    // a contagem de comprovantes validados (entrada paga por fora).
+    const [receiptsVersion, setReceiptsVersion] = useState(0);
     const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
     // 'dev' entrou em 14/08/2026: POST /billing/charges/:id/confirm-manual sempre
@@ -550,13 +574,38 @@ function NegotiationSectionCard({
                         Gerar cobranças
                     </Button>
                 )}
+                {podeAdiantar && !showAdvancePanel && (
+                    <Button variant="outline" icon={FastForward} onClick={() => setShowAdvancePanel(true)}>
+                        Adiantar parcelas
+                    </Button>
+                )}
             </div>
+
+            {negotiation.status !== 'cancelado' && (
+                <RenegotiationFlowPanel
+                    negotiation={negotiation}
+                    chargePlans={chargePlans}
+                    charges={charges}
+                    currentUser={currentUser}
+                    receiptsVersion={receiptsVersion}
+                    onOpenReceipts={() => setReceiptsModalOpen(true)}
+                    onChanged={onChargesGenerated}
+                />
+            )}
 
             {geracao.pode && showGeneratePanel && (
                 <GenerateChargesPanel
                     negotiation={negotiation}
                     onCancel={() => setShowGeneratePanel(false)}
                     onGenerated={() => { setShowGeneratePanel(false); onChargesGenerated(); }}
+                />
+            )}
+
+            {podeAdiantar && showAdvancePanel && (
+                <AdvanceInstallmentsPanel
+                    negotiation={negotiation}
+                    onCancel={() => setShowAdvancePanel(false)}
+                    onCreated={() => { setShowAdvancePanel(false); onChargesGenerated(); }}
                 />
             )}
 
@@ -628,12 +677,30 @@ function NegotiationSectionCard({
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-light-400">
-                        {charges.length === 0 && invisiblePlans.length === 0 ? (
+                        {charges.length === 0 && invisiblePlans.length === 0 && awaitingPlans.length === 0 ? (
                             <tr>
                                 <td colSpan={8} className="px-6 py-8 text-center text-text-secondary">Nenhuma cobrança criada para esta negociação</td>
                             </tr>
                         ) : (
                             <>
+                            {awaitingPlans.map((plan) => (
+                                <tr key={plan.id} className="hover:bg-light-200">
+                                    <td className="px-6 py-4">
+                                        <Badge variant="warning" icon={Clock}>Aguardando</Badge>
+                                    </td>
+                                    <td className="px-6 py-4 text-text-primary">{methodLabel(plan.method)} · {plan.installments}x</td>
+                                    <td className="px-6 py-4 text-text-secondary">ASAAS</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatWithBrl(plan.totalValue, plan.currency, plan.totalValueBrl)}</td>
+                                    <td className="px-6 py-4 text-text-primary">{formatDateOnly(plan.firstDueDate)}</td>
+                                    <td className="px-6 py-4 text-text-secondary">—</td>
+                                    <td className="px-6 py-4">
+                                        <span className="text-status-orange text-caption">
+                                            Boleto futuro: gerado quando a entrada for paga e o termo estiver OK
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 text-center text-text-secondary">—</td>
+                                </tr>
+                            ))}
                             {invisiblePlans.map((plan) => (
                                 <tr key={plan.id} className="hover:bg-light-200">
                                     <td className="px-6 py-4">
@@ -666,6 +733,24 @@ function NegotiationSectionCard({
                                     <td className="px-6 py-4"><ChargeStatusBadge status={charge.status} /></td>
                                     <td className="px-6 py-4 text-text-primary">
                                         {methodLabel(charge.method)}
+                                        {charge.metadata?.advance && (
+                                            <Badge
+                                                variant="purple"
+                                                className="ml-2"
+                                                title={`Adiantamento de ${charge.metadata.advance.chargeIds.length} parcela(s): valor de face ${formatCurrency(charge.metadata.advance.faceValueBrl)}, desconto de ${charge.metadata.advance.discountPercent}% (${formatCurrency(charge.metadata.advance.discountBrl)}). Ao ser pago, cancela as parcelas cobertas.`}
+                                            >
+                                                Adiantamento
+                                            </Badge>
+                                        )}
+                                        {charge.metadata?.advancedBy && (
+                                            <Badge
+                                                variant="info"
+                                                className="ml-2"
+                                                title={`Parcela quitada pelo adiantamento #${charge.metadata.advancedBy.slice(0, 8)}.`}
+                                            >
+                                                Adiantada
+                                            </Badge>
+                                        )}
                                     </td>
                                     <td className="px-6 py-4 text-text-secondary">{charge.gateway}</td>
                                     <td className="px-6 py-4 text-text-primary">{formatWithBrl(charge.amount, charge.currency, charge.amountBrl)}</td>
@@ -831,7 +916,7 @@ function NegotiationSectionCard({
                     negotiationId={negotiation.id}
                     debtorName={customer.name}
                     currentUser={currentUser}
-                    onClose={() => setReceiptsModalOpen(false)}
+                    onClose={() => { setReceiptsModalOpen(false); setReceiptsVersion((v) => v + 1); onChargesGenerated(); }}
                 />
             )}
 

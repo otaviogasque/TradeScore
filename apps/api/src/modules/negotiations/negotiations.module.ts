@@ -17,6 +17,8 @@ import { ManualApprovalNegotiationUseCase } from './application/manual-approval-
 import { ReviewNegotiationDiscountApprovalUseCase } from './application/review-negotiation-discount-approval.use-case';
 import { NegotiationCompletionSideEffectsService } from './application/negotiation-completion-side-effects.service';
 import { NegotiationApprovalService } from './application/negotiation-approval.service';
+import { UpdateRenegotiationTermUseCase } from './application/update-renegotiation-term.use-case';
+import { GetRenegotiationTermFileUseCase } from './application/get-renegotiation-term-file.use-case';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CommissionsModule } from '../commissions/commissions.module';
 import { CustomersModule } from '../customers/customers.module';
@@ -48,6 +50,8 @@ import { BigQueryWritebackModule } from '../bigquery-writeback/bigquery-writebac
     NegotiationCompletionSideEffectsService,
     NegotiationApprovalService,
     NegotiationsRepository,
+    UpdateRenegotiationTermUseCase,
+    GetRenegotiationTermFileUseCase,
   ],
   exports: [NegotiationsRepository, NegotiationCompletionSideEffectsService, NegotiationApprovalService],
 })

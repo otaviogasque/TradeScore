@@ -26,7 +26,7 @@ export class CreateGatewayChargeDto {
   currency?: (typeof SUPPORTED_CURRENCIES)[number];
 
   // Equivalente em R$ de `amount` quando currency != BRL — é o que abate da
-  // negociação (ver recoveryAmountBrl em charges.repository.ts).
+  // negociação (ver paymentTotalBrl em domain/negotiation-advance.ts).
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

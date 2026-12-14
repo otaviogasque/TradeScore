@@ -118,8 +118,8 @@ export function CustomerFinancialTitles({
                                         <Badge variant="purple" className="mt-1">Cobrada pela {platformOfPaymentMethod(title.paymentMethod)}</Badge>
                                     )}
                                     <div className="flex items-center gap-2 mt-1">
-                                        <Badge variant={STATUS_VARIANTS[title.status] ?? 'default'}>
-                                            {STATUS_LABELS[title.status] ?? title.status}
+                                        <Badge variant={title.paymentInReview ? 'warning' : STATUS_VARIANTS[title.status] ?? 'default'}>
+                                            {title.paymentInReview ? 'Pagamento em análise' : STATUS_LABELS[title.status] ?? title.status}
                                         </Badge>
                                         <span className="text-text-secondary text-caption">{title.totalInstallments}x</span>
                                     </div>

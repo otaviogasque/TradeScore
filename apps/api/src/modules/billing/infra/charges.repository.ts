@@ -1,10 +1,21 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { ChargeStatus, PaymentAttemptStatus, PaymentEventType, Prisma } from '@prisma/client';
 import { chargeStatusForAttempt } from '../domain/charge-rules';
 import { NegotiationsRepository } from '../../negotiations/infra/negotiations.repository';
 import { NegotiationCompletionSideEffectsService } from '../../negotiations/application/negotiation-completion-side-effects.service';
 import { completeCoveredInstallmentsTx } from '../../negotiations/domain/negotiation-installments';
+import { RenegotiationEventsService } from '../../../shared/events/renegotiation-events.service';
+import {
+  advanceAmortizationBrl,
+  advanceMetadataOf,
+  advanceSettlementOf,
+  AdvanceMetadata,
+  chargeMetadata,
+  chargeRecoveryBrl,
+  chargeShareBrl,
+  recoveredBrlOf,
+} from '../domain/negotiation-advance';
 
 const TERMINAL_CHARGE_STATUSES: ChargeStatus[] = ['CONFIRMED', 'CANCELLED', 'FAILED', 'REFUNDED', 'EXPIRED'];
 const IDEMPOTENCY_ALLOWS_NEW_CHARGE_STATUSES: ChargeStatus[] = ['CANCELLED', 'EXPIRED', 'FAILED'];
@@ -19,22 +30,6 @@ interface RefundReversalResult {
   amountRecovered: number;
 }
 
-/**
- * Quanto o pagamento abate da negociação, em REAIS. O valor recuperado
- * (amountRecovered) é em R$ e alimenta comissão, dashboard, relatórios e o
- * BigQuery; em pagamento estrangeiro (PayPal em USD/EUR/GBP) totalAmount está na
- * moeda do link — somá-lo direto contava US$ 200 como R$ 200 e a negociação nunca
- * concluía. Sem o equivalente gravado (pagamentos anteriores a ele), mantém o
- * comportamento antigo.
- */
-export function recoveryAmountBrl(payment: {
-  totalAmount: Prisma.Decimal | number;
-  currency?: string | null;
-  totalAmountBrl?: Prisma.Decimal | number | null;
-}): Prisma.Decimal | number {
-  const estrangeiro = payment.currency && payment.currency !== 'BRL';
-  return estrangeiro && payment.totalAmountBrl != null ? payment.totalAmountBrl : payment.totalAmount;
-}
 
 @Injectable()
 export class ChargesRepository {
@@ -42,7 +37,16 @@ export class ChargesRepository {
     private readonly prisma: PrismaService,
     private readonly negotiationsRepository: NegotiationsRepository,
     private readonly negotiationCompletionSideEffects: NegotiationCompletionSideEffectsService,
+    // Opcional só para os specs que constroem o repositório na mão.
+    @Optional() private readonly renegotiationEvents?: RenegotiationEventsService,
   ) {}
+
+  // Cobrança confirmada pode ser a da entrada de uma renegociação — e a entrada
+  // paga (com o termo OK) libera os boletos futuros. Fora da transação e sem
+  // esperar: ver RenegotiationEventsService / ReleaseDeferredBoletosService.
+  private fireChargeConfirmed(charge: { id: string; status: string }): void {
+    if (charge.status === 'CONFIRMED') void this.renegotiationEvents?.emitChargeConfirmed(charge.id);
+  }
 
   // Chamado fora da transação de confirmação (é best-effort — notificação/comissão
   // não podem derrubar a confirmação do pagamento em si). A baixa de saldo devedor
@@ -69,11 +73,13 @@ export class ChargesRepository {
     tx: Prisma.TransactionClient,
     negotiationId: string,
     amount: Prisma.Decimal | number,
+    amortizedAmount?: number,
   ): Promise<PaymentConfirmationResult> {
     const { negotiation, justCompleted } = await this.negotiationsRepository.registerRecoveryTx(
       tx,
       negotiationId,
       Number(amount),
+      amortizedAmount ?? Number(amount),
     );
     if (justCompleted) {
       await completeCoveredInstallmentsTx(tx, negotiationId);
@@ -89,9 +95,106 @@ export class ChargesRepository {
     tx: Prisma.TransactionClient,
     negotiationId: string,
     amount: Prisma.Decimal | number,
+    amortizedAmount?: number,
   ): Promise<{ negotiationId: string; amountRecovered: number }> {
-    const { negotiation } = await this.negotiationsRepository.reverseRecoveryTx(tx, negotiationId, Number(amount));
+    const { negotiation } = await this.negotiationsRepository.reverseRecoveryTx(
+      tx,
+      negotiationId,
+      Number(amount),
+      amortizedAmount ?? Number(amount),
+    );
     return { negotiationId, amountRecovered: Number(negotiation.amountRecovered) };
+  }
+
+  // Baixa POR COBRANÇA (13/11/2026). Antes a 1ª cobrança confirmada de um Payment
+  // parcelado abatia o Payment inteiro (ver billing/domain/negotiation-advance.ts).
+  // Só roda quando a cobrança acabou de virar CONFIRMED (status anterior diferente
+  // de CONFIRMED), o que também segura webhook duplicado. Grava na cobrança quanto
+  // ela abateu (metadata.recoveredBrl): é o que o estorno devolve e o que a última
+  // parcela do Payment usa para fechar os centavos.
+  private async recoverConfirmedChargeTx(
+    tx: Prisma.TransactionClient,
+    charge: { id: string; paymentId: string; status: ChargeStatus; amount: Prisma.Decimal; metadata: Prisma.JsonValue },
+  ): Promise<PaymentConfirmationResult> {
+    const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
+    const advance = advanceMetadataOf(charge);
+    if (advance) return this.settleAdvanceTx(tx, charge, payment, advance);
+
+    const paymentCharges = await tx.charge.findMany({ where: { paymentId: charge.paymentId } });
+    const amount = chargeRecoveryBrl(charge, payment, paymentCharges);
+    await tx.charge.update({
+      where: { id: charge.id },
+      data: { metadata: { ...chargeMetadata(charge), recoveredBrl: amount } as Prisma.InputJsonValue },
+    });
+    if (amount <= 0) return { justCompleted: false };
+    return this.registerNegotiationRecoveryTx(tx, payment.negotiationId, amount);
+  }
+
+  // Adiantamento pago: cancela as cobranças que ele cobre (só as ainda PENDING;
+  // a que o cliente pagou por fora já abateu sozinha) e amortiza o saldo pelo
+  // valor de face delas, embora tenha entrado o valor com desconto. O cancelamento
+  // no gateway (boleto Asaas, Cielo) fica para depois do commit: ver
+  // NegotiationAdvanceService, que escuta a confirmação.
+  private async settleAdvanceTx(
+    tx: Prisma.TransactionClient,
+    charge: { id: string; status: ChargeStatus; amount: Prisma.Decimal; metadata: Prisma.JsonValue },
+    payment: { negotiationId: string; totalAmount: Prisma.Decimal; currency: string; totalAmountBrl: Prisma.Decimal | null },
+    advance: AdvanceMetadata,
+  ): Promise<PaymentConfirmationResult> {
+    const cashBrl = chargeRecoveryBrl(charge, payment, [charge]);
+    const covered = await tx.charge.findMany({ where: { id: { in: advance.chargeIds } }, orderBy: { dueDate: 'asc' } });
+
+    const cancelledChargeIds: string[] = [];
+    let cancelledFaceBrl = 0;
+    for (const target of covered) {
+      if (target.status !== 'PENDING') continue;
+      await tx.charge.update({
+        where: { id: target.id },
+        data: {
+          status: 'CANCELLED',
+          metadata: { ...chargeMetadata(target), advancedBy: charge.id } as Prisma.InputJsonValue,
+        },
+      });
+      await tx.paymentEvent.create({
+        data: { paymentId: target.paymentId, chargeId: target.id, type: 'CHARGE_CANCELLED', payload: { advancedBy: charge.id } },
+      });
+      // Valor de face com a mesma regra da baixa normal: se esta era a última
+      // aberta do Payment, leva os centavos do arredondamento. Calcula como se ela
+      // tivesse sido paga agora (as já canceladas por este adiantamento contam
+      // como quitadas).
+      const targetPayment = await tx.payment.findUniqueOrThrow({ where: { id: target.paymentId } });
+      const siblings = await tx.charge.findMany({ where: { paymentId: target.paymentId } });
+      const asPaid = { ...target, status: 'CONFIRMED' as ChargeStatus, metadata: {} };
+      cancelledFaceBrl += chargeRecoveryBrl(
+        asPaid,
+        targetPayment,
+        siblings.map((c) => (c.id === target.id ? asPaid : c)),
+      );
+      cancelledChargeIds.push(target.id);
+      await this.closePaymentIfNoOpenChargesTx(tx, target.paymentId);
+    }
+
+    const amortizedBrl = advanceAmortizationBrl(advance, cashBrl, Math.round(cancelledFaceBrl * 100) / 100);
+    await tx.charge.update({
+      where: { id: charge.id },
+      data: {
+        metadata: {
+          ...chargeMetadata(charge),
+          recoveredBrl: cashBrl,
+          advanceSettlement: { cancelledChargeIds, amortizedBrl },
+        } as Prisma.InputJsonValue,
+      },
+    });
+    return this.registerNegotiationRecoveryTx(tx, payment.negotiationId, cashBrl, amortizedBrl);
+  }
+
+  // Payment sem cobrança aberta: CANCELLED só se nenhuma foi paga. Um boleto 10x
+  // com 7 pagas e 3 adiantadas continua CONFIRMED.
+  private async closePaymentIfNoOpenChargesTx(tx: Prisma.TransactionClient, paymentId: string): Promise<void> {
+    const charges = await tx.charge.findMany({ where: { paymentId }, select: { status: true } });
+    if (charges.some((c) => !TERMINAL_CHARGE_STATUSES.includes(c.status))) return;
+    if (charges.some((c) => c.status === 'CONFIRMED')) return;
+    await tx.payment.update({ where: { id: paymentId }, data: { status: 'CANCELLED' } });
   }
 
   findById(id: string) {
@@ -202,6 +305,16 @@ export class ChargesRepository {
   // batchKey (hash sha256 de tamanho fixo, sem risco de colisão de prefixo)
   // localiza o lote inteiro já gerado, pra reexibir em vez de criar um segundo
   // lote duplicado (double-clique, retry de rede).
+  // Todas as cobranças da negociação, com o Payment (para a fatia em R$) e se o
+  // plano é a entrada — base do adiantamento de parcelas (NegotiationAdvanceService).
+  findAllByNegotiationIdWithPayment(negotiationId: string) {
+    return this.prisma.charge.findMany({
+      where: { payment: { negotiationId } },
+      include: { payment: true, chargePlan: { select: { isDownPayment: true } } },
+      orderBy: { dueDate: 'asc' },
+    });
+  }
+
   findAllActiveByBatchKey(batchKey: string) {
     return this.prisma.charge.findMany({
       where: {
@@ -218,6 +331,7 @@ export class ChargesRepository {
       .then(({ charge, refundReversal, ...result }) => {
         this.fireCompletionSideEffects(result);
         this.fireRefundReversalSideEffects(refundReversal);
+        this.fireChargeConfirmed(charge);
         return charge;
       });
   }
@@ -241,6 +355,7 @@ export class ChargesRepository {
       .then(({ charge, refundReversal, ...result }) => {
         this.fireCompletionSideEffects(result);
         this.fireRefundReversalSideEffects(refundReversal);
+        this.fireChargeConfirmed(charge);
         return charge;
       });
   }
@@ -268,7 +383,9 @@ export class ChargesRepository {
           data: { status: 'CONFIRMED', paidAt: new Date() },
         });
         events.push('PAYMENT_CONFIRMED');
-        confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, recoveryAmountBrl(payment));
+      }
+      if (previous.status !== 'CONFIRMED') {
+        confirmationResult = await this.recoverConfirmedChargeTx(tx, charge);
       }
     } else if (TERMINAL_CHARGE_STATUSES.includes(status)) {
       const remainingActive = await tx.charge.count({
@@ -292,7 +409,11 @@ export class ChargesRepository {
         // nada pra reverter).
         if (previous.status === 'CONFIRMED') {
           const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
-          refundReversal = await this.reverseNegotiationRecoveryTx(tx, payment.negotiationId, recoveryAmountBrl(payment));
+          // Devolve o que ESTA cobrança abateu. Confirmada antes da baixa por
+          // parcela (sem recoveredBrl): a fatia dela no Payment.
+          const recovered = recoveredBrlOf(previous) ?? chargeShareBrl(previous, payment);
+          const amortized = advanceSettlementOf(previous)?.amortizedBrl ?? recovered;
+          refundReversal = await this.reverseNegotiationRecoveryTx(tx, payment.negotiationId, recovered, amortized);
         }
       }
       else events.push('PAYMENT_ATTEMPT_FAILED');
@@ -311,13 +432,16 @@ export class ChargesRepository {
   confirmManual(chargeId: string, confirmedByUserId: string) {
     return this.prisma
       .$transaction(async (tx) => {
+        const previous = await tx.charge.findUniqueOrThrow({ where: { id: chargeId } });
         const charge = await tx.charge.update({ where: { id: chargeId }, data: { status: 'CONFIRMED' } });
 
         const payment = await tx.payment.findUniqueOrThrow({ where: { id: charge.paymentId } });
         let confirmationResult: PaymentConfirmationResult = { justCompleted: false };
         if (payment.status !== 'CONFIRMED') {
           await tx.payment.update({ where: { id: charge.paymentId }, data: { status: 'CONFIRMED', paidAt: new Date() } });
-          confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, recoveryAmountBrl(payment));
+        }
+        if (previous.status !== 'CONFIRMED') {
+          confirmationResult = await this.recoverConfirmedChargeTx(tx, charge);
         }
 
         await tx.paymentEvent.create({
@@ -333,6 +457,7 @@ export class ChargesRepository {
       })
       .then(({ charge, ...result }) => {
         this.fireCompletionSideEffects(result);
+        this.fireChargeConfirmed(charge);
         return charge;
       });
   }
@@ -499,6 +624,7 @@ export class ChargesRepository {
         });
 
         const newChargeStatus = chargeStatusForAttempt(input.attemptStatus);
+        const { status: previousStatus } = await tx.charge.findUniqueOrThrow({ where: { id: chargeId } });
         const charge = await tx.charge.update({
           where: { id: chargeId },
           data: { status: newChargeStatus },
@@ -515,7 +641,9 @@ export class ChargesRepository {
               data: { status: 'CONFIRMED', paidAt: new Date() },
             });
             events.push('PAYMENT_CONFIRMED');
-            confirmationResult = await this.registerNegotiationRecoveryTx(tx, payment.negotiationId, recoveryAmountBrl(payment));
+          }
+          if (previousStatus !== 'CONFIRMED') {
+            confirmationResult = await this.recoverConfirmedChargeTx(tx, charge);
           }
         } else if (newChargeStatus === 'FAILED') {
           const remainingActive = await tx.charge.count({
@@ -539,6 +667,7 @@ export class ChargesRepository {
       })
       .then(({ charge, attempt, ...result }) => {
         this.fireCompletionSideEffects(result);
+        this.fireChargeConfirmed(charge);
         return { charge, attempt };
       });
   }

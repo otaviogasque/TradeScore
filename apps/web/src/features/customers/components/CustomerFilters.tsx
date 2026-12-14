@@ -41,6 +41,7 @@ const PLATFORM_OPTIONS = [
 const STATUS_OPTIONS = [
     { value: 'ativo', label: 'Inadimplente' },
     { value: 'em_negociacao', label: 'Em Negociação' },
+    { value: 'em_dia', label: 'Em dia' },
     { value: 'quitado', label: 'Adimplente' },
 ];
 
@@ -80,6 +81,8 @@ interface CustomerFiltersProps {
     cityOptions: string[];
     stateOptions: string[];
     productOptions: string[];
+    /** Status que a tela oferece no filtro (padrão: todos). A Antecipação só lista Em dia e Em Negociação. */
+    statusValues?: string[];
 }
 
 export function CustomerFilters({
@@ -94,7 +97,9 @@ export function CustomerFilters({
     cityOptions,
     stateOptions,
     productOptions,
+    statusValues,
 }: CustomerFiltersProps) {
+    const statusOptions = statusValues ? STATUS_OPTIONS.filter(s => statusValues.includes(s.value)) : STATUS_OPTIONS;
     const setFilter = <K extends keyof AdvancedFilters>(key: K, value: AdvancedFilters[K]) => {
         onAdvancedFiltersChange({ ...advancedFilters, [key]: value });
     };
@@ -168,14 +173,14 @@ export function CustomerFilters({
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <MultiSelect
                                 label="Status"
-                                options={STATUS_OPTIONS.map(s => s.label)}
+                                options={statusOptions.map(s => s.label)}
                                 selectedValues={advancedFilters.status.map(s => {
-                                    const found = STATUS_OPTIONS.find(opt => opt.value === s);
+                                    const found = statusOptions.find(opt => opt.value === s);
                                     return found ? found.label : s;
                                 })}
                                 onChange={(values) => {
                                     const statusValues = values.map(v => {
-                                        const found = STATUS_OPTIONS.find(opt => opt.label === v);
+                                        const found = statusOptions.find(opt => opt.label === v);
                                         return found ? found.value : v;
                                     });
                                     setFilter('status', statusValues);

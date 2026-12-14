@@ -138,6 +138,31 @@ describe('BigQueryInadimplentesAdapter', () => {
     });
   });
 
+  describe('fetchOpenAtSource', () => {
+    it('traz toda parcela NÃO paga de parcelas_recebimento, com valor e vencimento', async () => {
+      const query = jest.fn().mockResolvedValue([
+        [
+          { id: 7, real_id: 'x', valor: 498.11, valor_cents: 49811, data_vencimento: { value: '2026-12-10' } },
+          { id: null, real_id: 'r2', valor: 10.5, valor_cents: null, data_vencimento: null },
+          { id: null, real_id: null, valor: 1, valor_cents: 100, data_vencimento: '2026-12-01' },
+        ],
+      ]);
+      const adapter = new BigQueryInadimplentesAdapter({
+        getClient: jest.fn().mockReturnValue({ query }),
+      } as unknown as BigQueryService);
+
+      const result = await adapter.fetchOpenAtSource();
+
+      const sql: string = query.mock.calls[0][0].query;
+      expect(sql).toContain('leads-ts.Financeiro.parcelas_recebimento');
+      expect(sql).toContain('WHERE NOT pago');
+      expect(result).toEqual([
+        { externalId: '7', amount: 498.11, dueDate: '2026-12-10' },
+        { externalId: 'r2', amount: 10.5, dueDate: null },
+      ]);
+    });
+  });
+
   describe('fetchPaidAtSource', () => {
     const montar = (linhas: any[]) => {
       const query = jest.fn().mockResolvedValue([linhas]);
@@ -156,6 +181,24 @@ describe('BigQueryInadimplentesAdapter', () => {
       expect(sql).toContain('leads-ts.Financeiro.parcelas_recebimento');
       expect(sql).toContain('WHERE pago');
       expect(sql).not.toMatch(/JOIN|inadimplentes`/);
+    });
+
+    it('marca a linha anotada como renegociação, calculando no BigQuery (sem trazer o nome)', async () => {
+      const { query, adapter } = montar([
+        { id: 1, real_id: null, valor: 2094.44, valor_cents: 209444, renegociacao: true },
+        { id: 2, real_id: null, valor: 2963.8, valor_cents: 296380, renegociacao: false },
+      ]);
+
+      const result = await adapter.fetchPaidAtSource();
+
+      const sql: string = query.mock.calls[0][0].query;
+      expect(sql).toMatch(/REGEXP_CONTAINS\(.*renegocia/s);
+      // cliente/descricao só entram dentro da expressão; nenhum vira coluna.
+      expect(sql.replace(/REGEXP_CONTAINS\([^]*?\) AS renegociacao/, '')).not.toMatch(/\b(cliente|descricao)\b/);
+      expect(result).toEqual([
+        { externalId: '1', amount: 2094.44, renegotiation: true },
+        { externalId: '2', amount: 2963.8 },
+      ]);
     });
 
     it('usa valor_cents quando há, senão valor; id cai para real_id; linha sem id é descartada', async () => {

@@ -63,4 +63,10 @@ describe('validateSettingValueForKey', () => {
       expect(validateSettingValueForKey('late_payment_interest_tiers', value)).not.toEqual([]);
     });
   });
+
+  it('max_proposed_amount_percent: entre 100 e 200', () => {
+    expect(validateSettingValueForKey('max_proposed_amount_percent', '120')).toEqual([]);
+    expect(validateSettingValueForKey('max_proposed_amount_percent', '99')).not.toEqual([]);
+    expect(validateSettingValueForKey('max_proposed_amount_percent', '250')).not.toEqual([]);
+  });
 });

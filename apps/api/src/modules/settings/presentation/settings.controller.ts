@@ -5,7 +5,7 @@ import { ListSettingsUseCase } from '../application/list-settings.use-case';
 import { UpsertSettingUseCase } from '../application/upsert-setting.use-case';
 import { UpsertSettingDto } from './upsert-setting.dto';
 import { BulkUpsertSettingsDto } from './bulk-upsert-settings.dto';
-import { resolveMaxDiscountPercent } from '../../negotiations/domain/discount-approval-config';
+import { resolveMaxDiscountPercent, resolveMaxProposedPercent } from '../../negotiations/domain/discount-approval-config';
 
 @UseGuards(JwtAuthGuard)
 @Controller('settings')
@@ -31,7 +31,13 @@ export class SettingsController {
   // com a mesma função, então o número exibido e o aplicado não divergem.
   @Get('discount-limit')
   async getDiscountLimit() {
-    return { maxDiscountPercent: resolveMaxDiscountPercent(await this.listSettingsUseCase.execute()) };
+    // maxProposedPercent: teto do valor proposto sobre a dívida, para a tela
+    // avisar antes de salvar (07/12/2026).
+    const settings = await this.listSettingsUseCase.execute();
+    return {
+      maxDiscountPercent: resolveMaxDiscountPercent(settings),
+      maxProposedPercent: resolveMaxProposedPercent(settings),
+    };
   }
 
   @Put(':key')

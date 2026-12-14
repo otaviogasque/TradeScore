@@ -1,5 +1,5 @@
 import { api } from '@/lib/api/client';
-import { Charge, NegotiationChargePlanItem, NegotiationChargePlanRecord } from '../types/charge.types';
+import { AdvancePreview, Charge, NegotiationChargePlanItem, NegotiationChargePlanRecord } from '../types/charge.types';
 import { PaymentLink } from '../types/payment.types';
 
 interface CreateGatewayChargeInput {
@@ -52,6 +52,33 @@ export const billingService = {
      */
     generateNegotiationCharges: (negotiationId: string, items: NegotiationChargePlanItem[]) =>
         api.post(`/billing/negotiations/${negotiationId}/charge-plans`, { items }),
+
+    /**
+     * Lançamento da renegociação: gera os boletos futuros que aguardavam entrada
+     * paga + termo OK. O backend já faz isso sozinho; o botão é a nova tentativa.
+     * `blocker` vem preenchido (200) quando ainda não dá para gerar.
+     */
+    releaseDeferredBoletos: (
+        negotiationId: string,
+    ): Promise<{ blocker: string | null; results: Array<{ plan: { method: string; status: string }; error?: string }> }> =>
+        api.post(`/billing/negotiations/${negotiationId}/charge-plans/release`, {}),
+
+    /**
+     * Adiantamento de parcelas: simula as N últimas parcelas pendentes com o
+     * desconto de antecipação. Sem `installments`, só o máximo e se já há um
+     * adiantamento aguardando pagamento.
+     */
+    getAdvancePreview: (negotiationId: string, installments?: number): Promise<AdvancePreview> =>
+        api.get(`/billing/negotiations/${negotiationId}/advance${installments ? `?installments=${installments}` : ''}`),
+
+    /**
+     * Gera a cobrança do adiantamento. As parcelas cobertas só são canceladas
+     * quando ela for paga — até lá continuam valendo.
+     */
+    createAdvance: (
+        negotiationId: string,
+        input: { installments: number; method: 'PIX' | 'BOLETO'; dueDate: string },
+    ): Promise<Charge> => api.post(`/billing/negotiations/${negotiationId}/advance`, input),
 
     /**
      * Link público (apps/checkout) para o cliente final concluir o pagamento de UMA

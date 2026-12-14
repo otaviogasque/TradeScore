@@ -75,10 +75,12 @@ describe('Leitura de configurações e regras de comissão por papel (VULN-008)'
     });
 
     // Minimização: o que a tela de negociação precisa, e nada além.
-    it('GET /settings/discount-limit → só o teto de desconto', async () => {
+    // Os dois tetos que a tela de negociação aplica: desconto sem aprovação e
+    // valor proposto máximo sobre a dívida (07/12/2026).
+    it('GET /settings/discount-limit → só os tetos da negociação', async () => {
       const res = await get('/settings/discount-limit', 'OPERATOR');
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ maxDiscountPercent: 15 });
+      expect(res.body).toEqual({ maxDiscountPercent: 15, maxProposedPercent: 120 });
     });
 
     it('continua vendo as próprias comissões (GET /commissions)', async () => {

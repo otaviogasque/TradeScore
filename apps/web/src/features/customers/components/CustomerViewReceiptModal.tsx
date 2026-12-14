@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { FileText, Download, X } from 'lucide-react';
+import { receiptsService } from '@/features/receipts/services/receipts.service';
 import { formatDate } from '@/lib/utils/formatters';
 import { Button } from '@/components/ui/Button';
 
@@ -22,7 +24,34 @@ interface CustomerViewReceiptModalProps {
 }
 
 export function CustomerViewReceiptModal({ isOpen, receipt, onClose }: CustomerViewReceiptModalProps) {
+    // URL do arquivo pedida na hora de abrir. A `fileData` que vem da listagem é
+    // uma URL do S3 que expira em 15 min; com a tela aberta há mais tempo a imagem
+    // não carregava e era preciso recarregar a página. Data URI (enviado nesta
+    // sessão, ou ambiente sem S3) não expira e é usado direto.
+    const receiptId = isOpen ? receipt?.id ?? null : null;
+    const storedData = receipt?.fileData ?? '';
+    const [fresh, setFresh] = useState<{ id: string; url: string; mimeType: string | null } | null>(null);
+    // Id do comprovante cuja URL falhou — amarrado ao id para não vazar o erro de
+    // um comprovante para o próximo aberto.
+    const [failedId, setFailedId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!receiptId || storedData.startsWith('data:')) return;
+        let cancelado = false;
+        receiptsService.getFile(receiptId)
+            .then(({ url, mimeType }) => { if (!cancelado) setFresh({ id: receiptId, url, mimeType }); })
+            .catch(() => { if (!cancelado) setFailedId(receiptId); });
+        return () => { cancelado = true; };
+    }, [receiptId, storedData]);
+
     if (!isOpen || !receipt) return null;
+
+    const isDataUri = receipt.fileData.startsWith('data:');
+    const freshForThis = fresh?.id === receipt.id ? fresh : null;
+    const loadError = !isDataUri && !freshForThis && failedId === receipt.id;
+    const fileUrl = isDataUri ? receipt.fileData : freshForThis?.url ?? '';
+    const fileType = receipt.fileType || freshForThis?.mimeType || '';
+    const loading = !isDataUri && !fileUrl && !loadError;
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -58,18 +87,24 @@ export function CustomerViewReceiptModal({ isOpen, receipt, onClose }: CustomerV
                         )}
                     </div>
 
-                    {receipt.fileData && (
+                    {(receipt.fileData || loadError) && (
                         <div className="mb-4">
                             <p className="text-text-primary text-body-md mb-2">Comprovante</p>
                             <div className="w-full bg-light-200 rounded-sm overflow-hidden flex items-center justify-center" style={{ minHeight: '500px' }}>
-                                {receipt.fileType && receipt.fileType.startsWith('image/') ? (
-                                    <img src={receipt.fileData} alt="Comprovante" className="max-w-full max-h-[500px] object-contain" />
+                                {loading ? (
+                                    <p className="text-text-secondary text-body-md" role="status">Carregando comprovante…</p>
+                                ) : loadError ? (
+                                    <p className="text-status-red text-body-md" role="alert">Não foi possível carregar o comprovante. Feche e abra de novo.</p>
+                                ) : fileType.startsWith('image/') ? (
+                                    <img src={fileUrl} alt="Comprovante" className="max-w-full max-h-[500px] object-contain" />
                                 ) : (
                                     <div className="text-center p-8">
                                         <FileText className="w-16 h-16 text-text-secondary mx-auto mb-4" />
                                         <p className="text-text-secondary mb-4">Arquivo PDF</p>
                                         <a
-                                            href={receipt.fileData}
+                                            href={fileUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
                                             download={receipt.fileName}
                                             className="inline-flex items-center gap-2 px-4 py-2 bg-[#0066ff] text-white rounded-sm hover:bg-[#0052cc] transition-colors"
                                         >
@@ -82,9 +117,11 @@ export function CustomerViewReceiptModal({ isOpen, receipt, onClose }: CustomerV
                     )}
 
                     <div className="flex gap-3 justify-end">
-                        {receipt.fileData && (
+                        {fileUrl && (
                             <a
-                                href={receipt.fileData}
+                                href={fileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 download={receipt.fileName}
                                 className="inline-flex items-center gap-2 px-4 py-2 border border-light-400 text-text-primary rounded-sm hover:bg-light-200 transition-colors"
                             >

@@ -34,6 +34,25 @@ describe('NegotiationCompletionSideEffectsService', () => {
     );
   });
 
+  it('limpa o cache da lista de alunos e do dashboard ao concluir', async () => {
+    const listCache = { invalidate: jest.fn() };
+    const sharedCache = { invalidate: jest.fn().mockResolvedValue(undefined) };
+    const comCache = new NegotiationCompletionSideEffectsService(
+      notificationsService as NotificationsService,
+      commissionsRepository as CommissionsRepository,
+      negotiationsRepository as NegotiationsRepository,
+      enqueueBigQueryStatus as EnqueueNegotiationStatusUseCase,
+      listCache as any,
+      sharedCache as any,
+    );
+
+    await comCache.handle({ id: 'neg-1', createdById: 'usr-1', proposedAmount: 1000, customer: { name: 'Fulano' } }, 'concluido');
+
+    expect(listCache.invalidate).toHaveBeenCalledWith('customers-all');
+    expect(listCache.invalidate).toHaveBeenCalledWith('customers-lite');
+    expect(sharedCache.invalidate).toHaveBeenCalledWith('dashboard-stats');
+  });
+
   it('enfileira a devolução do status para o BigQuery', async () => {
     await service.handle({ id: 'neg-1', createdById: 'usr-1', proposedAmount: 1000, customer: { name: 'Fulano' } }, 'acordado');
 

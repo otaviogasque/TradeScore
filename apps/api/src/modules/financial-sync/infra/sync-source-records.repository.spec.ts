@@ -1,4 +1,4 @@
-import { SyncSourceRecordsRepository } from './sync-source-records.repository';
+import { SyncSourceRecordsRepository, paidAtSourceSettles, MAX_REOPEN_PER_RUN } from './sync-source-records.repository';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 describe('SyncSourceRecordsRepository', () => {
@@ -147,7 +147,7 @@ describe('SyncSourceRecordsRepository', () => {
       expect(sql).not.toMatch(/UPDATE\s+installments/);
     });
 
-    it('valor ausente na origem nunca baixa; diferença de centavo também não', async () => {
+    it('valor ausente na origem nunca baixa; um centavo A MENOS também não', async () => {
       const { repo, queryRaw } = montar([
         { externalId: 'sem-valor', id: 'i1', amount: 100 },
         { externalId: 'centavo', id: 'i2', amount: 100 },
@@ -156,12 +156,27 @@ describe('SyncSourceRecordsRepository', () => {
 
       const result = await repo.markPaidAtSource('bigquery_inadimplentes', [
         { externalId: 'sem-valor', amount: null },
-        { externalId: 'centavo', amount: 100.01 },
+        { externalId: 'centavo', amount: 99.99 },
         { externalId: 'float', amount: 0.1 + 0.2 }, // 0.30000000000000004 — bate ao centavo
       ]);
 
       expect(result).toEqual({ paid: 1, amountMismatch: 2 });
       expect(idsBaixados(queryRaw)).toEqual(['i3']);
+    });
+
+    it('caso real (28/11/2026): parcela paga atrasada, com juros, baixa; entrada de acordo não', async () => {
+      const { repo, queryRaw } = montar([
+        { externalId: '488068', id: 'outubro', amount: 2900 }, // paga em boleto por R$ 2.963,80
+        { externalId: '488067', id: 'novembro', amount: 2900 }, // virou entrada de R$ 2.094,44
+      ]);
+
+      const result = await repo.markPaidAtSource('bigquery_inadimplentes', [
+        { externalId: '488068', amount: 2963.8 },
+        { externalId: '488067', amount: 2094.44, renegotiation: true },
+      ]);
+
+      expect(result).toEqual({ paid: 1, amountMismatch: 1 });
+      expect(idsBaixados(queryRaw)).toEqual(['outubro']);
     });
 
     it('respeita o teto por carga e quebra a baixa em transações de até 100 parcelas', async () => {
@@ -187,6 +202,252 @@ describe('SyncSourceRecordsRepository', () => {
 
       expect(result).toEqual({ paid: 0, amountMismatch: 0 });
       expect(db.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cancelReplacedByRenegotiationAtSource', () => {
+    function montar(abertas: Array<{ externalId: string; id: string; amount: number }>) {
+      const updateMany = jest.fn(async () => ({ count: 1 }));
+      const createMany = jest.fn(async () => ({ count: 0 }));
+      const tx = {
+        installment: { updateMany, aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }), findMany: jest.fn().mockResolvedValue([]) },
+        financialTitle: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue(null) },
+        syncSourceRecord: { createMany },
+      };
+      const db = {
+        syncSourceRecord: {
+          findMany: jest.fn(async ({ where }: any) =>
+            abertas
+              .filter((a) => where.externalId.in.includes(a.externalId))
+              .map((a) => ({ externalId: a.externalId, installment: { id: a.id, amount: a.amount, financialTitleId: 'title-1' } })),
+          ),
+        },
+        $transaction: jest.fn(async (fn: any) => fn(tx)),
+      };
+      return { repo: new SyncSourceRecordsRepository(db as unknown as PrismaService), db, updateMany, createMany };
+    }
+
+    it('caso real (28/11/2026): cancela a parcela que virou entrada do acordo e grava o motivo no ledger', async () => {
+      const { repo, updateMany, createMany } = montar([{ externalId: '488067', id: 'novembro', amount: 2900 }]);
+
+      const result = await repo.cancelReplacedByRenegotiationAtSource(
+        'bigquery_inadimplentes', [{ externalId: '488067', amount: 2094.44, renegotiation: true }], 'run-1',
+      );
+
+      expect(result).toEqual({ cancelled: 1 });
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { id: 'novembro', status: { in: ['PENDING', 'OVERDUE'] }, deletedAt: null },
+        data: { status: 'CANCELLED' },
+      });
+      const [{ data }] = (createMany.mock.calls[0] as any[]);
+      expect(data[0]).toEqual(expect.objectContaining({
+        syncRunId: 'run-1', externalId: '488067', installmentId: 'novembro', action: 'UPDATED',
+        errorMessage: expect.stringContaining('renegociação feita no Financeiro'),
+      }));
+    });
+
+    it('não toca linha sem marca de renegociação, nem a marcada com o mesmo valor (essa a baixa resolve)', async () => {
+      const { repo, db, updateMany } = montar([
+        { externalId: 'sem-marca', id: 'i1', amount: 100 },
+        { externalId: 'mesmo-valor', id: 'i2', amount: 100 },
+      ]);
+
+      const result = await repo.cancelReplacedByRenegotiationAtSource('bigquery_inadimplentes', [
+        { externalId: 'sem-marca', amount: 50 },
+        { externalId: 'mesmo-valor', amount: 100, renegotiation: true },
+      ], 'run-1');
+
+      expect(result).toEqual({ cancelled: 0 });
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('nada marcado como renegociação: nem consulta o banco', async () => {
+      const { repo, db } = montar([]);
+
+      expect(await repo.cancelReplacedByRenegotiationAtSource('bigquery_inadimplentes', [{ externalId: 'x', amount: 1 }], 'run-1'))
+        .toEqual({ cancelled: 0 });
+      expect(db.syncSourceRecord.findMany).not.toHaveBeenCalled();
+    });
+
+    it('respeita o teto por carga', async () => {
+      const abertas = Array.from({ length: 5 }, (_, i) => ({ externalId: `e${i}`, id: `i${i}`, amount: 100 }));
+      const { repo, updateMany } = montar(abertas);
+
+      const result = await repo.cancelReplacedByRenegotiationAtSource(
+        'bigquery_inadimplentes', abertas.map((a) => ({ externalId: a.externalId, amount: 60, renegotiation: true })), 'run-1', { limit: 2 },
+      );
+
+      expect(result).toEqual({ cancelled: 2 });
+      expect(updateMany).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('paidAtSourceSettles', () => {
+    it('mesmo valor quita, com ou sem marca de renegociação (regra de sempre)', () => {
+      expect(paidAtSourceSettles({ amount: 498.11 }, 498.11)).toBe(true);
+      expect(paidAtSourceSettles({ amount: 498.11, renegotiation: true }, 498.11)).toBe(true);
+    });
+
+    it('valor maior até 30% acima (multa e juros) quita', () => {
+      expect(paidAtSourceSettles({ amount: 2963.8 }, 2900)).toBe(true);
+      expect(paidAtSourceSettles({ amount: 130 }, 100)).toBe(true);
+    });
+
+    it('mais de 30% acima não quita: não tem cara de juros', () => {
+      expect(paidAtSourceSettles({ amount: 130.01 }, 100)).toBe(false);
+      expect(paidAtSourceSettles({ amount: 500 }, 100)).toBe(false);
+    });
+
+    it('linha marcada como renegociação só quita com o mesmo valor', () => {
+      expect(paidAtSourceSettles({ amount: 105, renegotiation: true }, 100)).toBe(false);
+    });
+
+    it('valor menor, ausente ou parcela zerada nunca quita', () => {
+      expect(paidAtSourceSettles({ amount: 298.8 }, 498.11)).toBe(false);
+      expect(paidAtSourceSettles({ amount: null }, 100)).toBe(false);
+      expect(paidAtSourceSettles({ amount: 10 }, 0)).toBe(false);
+    });
+  });
+
+  // 13/11/2026: upgrade/downsell reescreve o plano em parcelas_recebimento e as
+  // parcelas a vencer daqui ficavam com os valores antigos.
+  describe('reconcileUpcomingWithSource', () => {
+    const today = new Date('2026-11-13T12:00:00Z');
+    const futura = (externalId: string, amount: number, dueDate = '2026-12-10', financialTitleId = 'title-1') => ({
+      externalId,
+      installment: { id: `inst-${externalId}`, amount, dueDate: new Date(dueDate), financialTitleId },
+    });
+
+    function montar(acompanhadas: ReturnType<typeof futura>[]) {
+      const tx = {
+        installment: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 750 } }),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        financialTitle: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() },
+      };
+      const db = {
+        syncSourceRecord: { findMany: jest.fn().mockResolvedValue(acompanhadas) },
+        $transaction: jest.fn(async (fn: any) => fn(tx)),
+      };
+      return { repo: new SyncSourceRecordsRepository(db as unknown as PrismaService), db, tx };
+    }
+    const open = (externalId: string, amount: number | null, dueDate: string | null = '2026-12-10') => ({ externalId, amount, dueDate });
+
+    it('só olha parcela PENDING a vencer, sem negociação, em título aberto', async () => {
+      const { repo, db } = montar([]);
+
+      await repo.reconcileUpcomingWithSource('bigquery_inadimplentes', { open: [open('x', 1)], paidIds: [], overdueIds: [] }, { today });
+
+      const where = db.syncSourceRecord.findMany.mock.calls[0][0].where;
+      expect(where).toMatchObject({
+        sourceSystem: 'bigquery_inadimplentes',
+        action: 'CREATED',
+        installment: {
+          status: 'PENDING',
+          deletedAt: null,
+          dueDate: { gte: new Date('2026-11-13T00:00:00Z') },
+          negotiationCoverage: { none: {} },
+          financialTitle: { deletedAt: null, status: { in: ['OPEN', 'PARTIALLY_PAID'] } },
+        },
+      });
+    });
+
+    it('upgrade: valor e vencimento novos da origem; total do título recalculado', async () => {
+      const { repo, tx } = montar([futura('a', 500), futura('b', 500), futura('c', 500)]);
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        { open: [open('a', 750), open('b', 500, '2026-12-15'), open('c', 500)], paidIds: [], overdueIds: [] },
+        { today },
+      );
+
+      expect(r).toEqual({ tracked: 3, updated: 2, cancelled: 0, vanished: 0, cancelSkipped: false });
+      expect(tx.installment.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inst-a', status: 'PENDING', deletedAt: null },
+        data: { amount: 750, dueDate: new Date('2026-12-10') },
+      });
+      expect(tx.installment.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inst-b', status: 'PENDING', deletedAt: null },
+        data: { amount: 500, dueDate: new Date('2026-12-15') },
+      });
+      expect(tx.financialTitle.update).toHaveBeenCalledWith({ where: { id: 'title-1' }, data: { totalAmount: 750 } });
+    });
+
+    it('parcela que saiu da origem é cancelada; paga ou em inadimplentes não', async () => {
+      const acompanhadas = [futura('fica', 100), futura('sumiu', 100), futura('paga', 100), futura('vencida', 100)];
+      // Muitas acompanhadas para não acionar a trava de 10%.
+      for (let i = 0; i < 20; i++) acompanhadas.push(futura(`ok${i}`, 100));
+      const { repo, tx } = montar(acompanhadas);
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        {
+          open: [open('fica', 100), ...Array.from({ length: 20 }, (_, i) => open(`ok${i}`, 100))],
+          paidIds: ['paga'],
+          overdueIds: ['vencida'],
+        },
+        { today },
+      );
+
+      expect(r).toMatchObject({ cancelled: 1, vanished: 1, updated: 0, cancelSkipped: false });
+      expect(tx.installment.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.installment.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inst-sumiu', status: 'PENDING', deletedAt: null },
+        data: { status: 'CANCELLED' },
+      });
+    });
+
+    it('trava: se mais de 10% sumir de uma vez, é falha da origem e nada é cancelado', async () => {
+      const { repo, tx } = montar([futura('a', 100), futura('b', 100), futura('c', 100)]);
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        { open: [open('a', 100)], paidIds: [], overdueIds: [] },
+        { today },
+      );
+
+      expect(r).toMatchObject({ cancelled: 0, vanished: 2, cancelSkipped: true });
+      expect(tx.installment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('origem vazia: não consulta nem altera nada', async () => {
+      const { repo, db } = montar([futura('a', 100)]);
+
+      const r = await repo.reconcileUpcomingWithSource('bigquery_inadimplentes', { open: [], paidIds: [], overdueIds: [] }, { today });
+
+      expect(r.cancelSkipped).toBe(true);
+      expect(db.syncSourceRecord.findMany).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('valor ausente na origem não zera a parcela', async () => {
+      const { repo, db } = montar([futura('a', 100)]);
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        { open: [open('a', null)], paidIds: [], overdueIds: [] },
+        { today },
+      );
+
+      expect(r.updated).toBe(0);
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('parcela que mudou de status no meio do caminho (negociada) não conta como alterada', async () => {
+      const { repo, tx } = montar([futura('a', 100)]);
+      tx.installment.updateMany.mockResolvedValue({ count: 0 });
+
+      const r = await repo.reconcileUpcomingWithSource(
+        'bigquery_inadimplentes',
+        { open: [open('a', 200)], paidIds: [], overdueIds: [] },
+        { today },
+      );
+
+      expect(r.updated).toBe(0);
+      expect(tx.financialTitle.update).not.toHaveBeenCalled();
     });
   });
 
@@ -216,6 +477,80 @@ describe('SyncSourceRecordsRepository', () => {
           take: 10,
         }),
       );
+    });
+  });
+
+  describe('reopenUnpaidAtSource (baixa desfeita no Financeiro, 07/12/2026)', () => {
+    const hoje = new Date('2026-12-07T12:00:00Z');
+    function montar(pagas: Array<{ externalId: string; id: string; amount: number; dueDate: string }>) {
+      const updateMany = jest.fn(async () => ({ count: 1 }));
+      const createMany = jest.fn(async () => ({ count: 0 }));
+      const tx = {
+        installment: { updateMany, findMany: jest.fn().mockResolvedValue([]) },
+        financialTitle: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue(null) },
+        syncSourceRecord: { createMany },
+      };
+      const db = {
+        syncSourceRecord: {
+          findMany: jest.fn(async ({ where }: any) =>
+            pagas
+              .filter((a) => where.externalId.in.includes(a.externalId))
+              .map((a) => ({ externalId: a.externalId, installment: { id: a.id, amount: a.amount, dueDate: new Date(a.dueDate), financialTitleId: 'title-1' } })),
+          ),
+        },
+        $transaction: jest.fn(async (fn: any) => fn(tx)),
+      };
+      return { repo: new SyncSourceRecordsRepository(db as unknown as PrismaService), db, updateMany, createMany };
+    }
+
+    it('caso real (509379): paga aqui, em aberto lá com o mesmo valor → reabre como vencida e grava o motivo', async () => {
+      const { repo, db, updateMany, createMany } = montar([{ externalId: '509379', id: 'parcela', amount: 1031.84, dueDate: '2026-11-17' }]);
+
+      const r = await repo.reopenUnpaidAtSource('bigquery_inadimplentes', [{ externalId: '509379', amount: 1031.84, dueDate: '2026-11-17' }], 'run-1', { today: hoje });
+
+      expect(r).toEqual({ reopened: 1, candidates: 1, amountMismatch: 0, reopenSkipped: false });
+      // A consulta exclui parcela com negociação do TradeScore ou comprovante validado.
+      const [{ where }] = (db.syncSourceRecord.findMany.mock.calls[0] as any[]);
+      expect(where.installment).toEqual(expect.objectContaining({
+        status: 'PAID',
+        negotiationCoverage: { none: {} },
+        receipts: { none: { status: 'VALIDATED', deletedAt: null } },
+      }));
+      expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ id: 'parcela', status: 'PAID', negotiationCoverage: { none: {} } }),
+        data: { status: 'OVERDUE', paidAt: null, paidAmount: null },
+      }));
+      const [{ data }] = (createMany.mock.calls[0] as any[]);
+      expect(data[0]).toEqual(expect.objectContaining({ externalId: '509379', action: 'UPDATED', errorMessage: expect.stringContaining('baixa desfeita') }));
+    });
+
+    it('a vencer volta como PENDING', async () => {
+      const { repo, updateMany } = montar([{ externalId: 'a', id: 'i1', amount: 100, dueDate: '2027-01-25' }]);
+      await repo.reopenUnpaidAtSource('bigquery_inadimplentes', [{ externalId: 'a', amount: 100, dueDate: '2027-01-25' }], 'run-1', { today: hoje });
+      expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'PENDING', paidAt: null, paidAmount: null } }));
+    });
+
+    it('valor diferente na origem: não reabre, só conta', async () => {
+      const { repo, updateMany } = montar([{ externalId: 'a', id: 'i1', amount: 100, dueDate: '2026-11-01' }]);
+      const r = await repo.reopenUnpaidAtSource('bigquery_inadimplentes', [{ externalId: 'a', amount: 80, dueDate: '2026-11-01' }], 'run-1', { today: hoje });
+      expect(r).toEqual({ reopened: 0, candidates: 0, amountMismatch: 1, reopenSkipped: false });
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+
+    it(`trava: mais de ${MAX_REOPEN_PER_RUN} de uma vez é carga quebrada — nada é reaberto`, async () => {
+      const muitas = Array.from({ length: MAX_REOPEN_PER_RUN + 1 }, (_, i) => ({ externalId: `e${i}`, id: `i${i}`, amount: 10, dueDate: '2026-11-01' }));
+      const { repo, db, updateMany } = montar(muitas);
+      const r = await repo.reopenUnpaidAtSource('bigquery_inadimplentes', muitas.map((m) => ({ externalId: m.externalId, amount: 10, dueDate: m.dueDate })), 'run-1', { today: hoje });
+      expect(r.reopenSkipped).toBe(true);
+      expect(r.candidates).toBe(MAX_REOPEN_PER_RUN + 1);
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('origem sem nenhuma linha em aberto é falha de carga: nem consulta', async () => {
+      const { repo, db } = montar([]);
+      expect((await repo.reopenUnpaidAtSource('bigquery_inadimplentes', [], 'run-1')).reopenSkipped).toBe(true);
+      expect(db.syncSourceRecord.findMany).not.toHaveBeenCalled();
     });
   });
 });

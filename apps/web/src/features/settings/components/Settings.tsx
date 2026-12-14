@@ -57,6 +57,11 @@ const PREDEFINED_KEYS: { key: string; label: string; help?: string }[] = [
         label: 'Desconto Máximo Aprovado Automaticamente (%)',
         help: 'Descontos até este percentual são aprovados automaticamente. Acima dele, a negociação exige aprovação do líder do setor de Cobrança antes de gerar cobrança. Não é o teto do desconto (que pode chegar a 100%), e sim o limite da aprovação automática.',
     },
+    {
+        key: 'max_proposed_amount_percent',
+        label: 'Valor Proposto Máximo (% da dívida)',
+        help: 'Até quanto o valor proposto numa negociação pode passar da dívida, para cobrir juros e taxas do gateway (ex.: Asaas). Vazio = 120%. Aceita de 100 a 200.',
+    },
     // 'default_payment_days' saiu daqui em 14/08/2026: a chave não é lida em
     // nenhum ponto do sistema (as únicas chaves de Setting realmente consumidas
     // são max_discount_percent, late_payment_penalty_percent,

@@ -41,12 +41,16 @@ export function assertNegotiationAcceptsCharges(negotiation: { status?: string |
  * Cancelar as cobranças não reabre a geração: o plano continua GENERATED. Reemitir
  * sobre cobrança cancelada é outra decisão (o que fazer com o que já foi pago, se
  * algo foi), e fica fora desta regra de propósito.
+ *
+ * AWAITING_RELEASE conta como gerado: o boleto futuro já está combinado e sai
+ * sozinho quando a entrada for paga e o termo estiver OK. Gerar de novo criaria
+ * um segundo cronograma.
  */
 export function assertNoGeneratedPlan(
   plans: Array<{ status: string; createdAt?: Date | string | null }>,
   agora: Date = new Date(),
 ): void {
-  if (plans.some((p) => p.status === 'GENERATED')) {
+  if (plans.some((p) => p.status === 'GENERATED' || p.status === 'AWAITING_RELEASE')) {
     throw new ResourceConflictException('Esta negociação já tem cobranças geradas.');
   }
   if (plans.some((p) => p.status === 'PENDING' && !geracaoAbandonada(p, agora))) {

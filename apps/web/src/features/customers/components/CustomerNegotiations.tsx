@@ -18,6 +18,7 @@ interface LocalReceipt {
     uploadedBy: string;
     uploadedAt: string;
     notes?: string | null;
+    status?: string;
 }
 
 interface CustomerNegotiationsProps {
@@ -140,6 +141,13 @@ export function CustomerNegotiations({
                     {negotiations.map(negotiation => {
                         const receipt = localReceipts.find(r => r.negotiationId === negotiation.id);
                         const hasReceipt = !!receipt;
+                        // Anexar o comprovante não confirma o pagamento: a liderança
+                        // valida antes, e só então a aprovação manual dá a baixa
+                        // (o backend recusa sem comprovante validado). Antes o botão
+                        // abria com qualquer comprovante e a recusa vinha depois.
+                        const hasValidatedReceipt = localReceipts.some(
+                            r => r.negotiationId === negotiation.id && r.status === 'validado',
+                        );
                         const isConcluded = negotiation.status === 'concluido';
                         const canArchive = ARCHIVABLE_STATUSES.includes(negotiation.status);
                         const paymentPlan = negotiation.paymentPlan ?? [];
@@ -257,15 +265,28 @@ export function CustomerNegotiations({
                                             <button
                                                 className="inline-flex items-center gap-2 px-4 py-2 rounded-sm text-body-md text-black hover:bg-light-200 disabled:text-text-secondary disabled:hover:bg-transparent disabled:cursor-not-allowed"
                                                 onClick={() => onManualApproval(negotiation.id)}
-                                                disabled={!hasReceipt}
-                                                title={hasReceipt ? undefined : 'Anexe o comprovante antes de aprovar manualmente'}
+                                                disabled={!hasValidatedReceipt}
+                                                title={
+                                                    hasValidatedReceipt
+                                                        ? 'Pagamento único: conclui a negociação. Acordo parcelado: registra só a entrada.'
+                                                        : hasReceipt
+                                                            ? 'O comprovante precisa ser validado pela liderança antes'
+                                                            : 'Anexe o comprovante antes de aprovar manualmente'
+                                                }
                                             >
                                                 <CheckCircle className="w-4 h-4" /> Aprovar Manualmente
                                             </button>
                                         )}
-                                        {!isConcluded && !hasReceipt && canApproveManually && (
+                                        {!isConcluded && canApproveManually && !hasValidatedReceipt && (
                                             <span className="text-text-secondary text-caption">
-                                                Anexe o comprovante para habilitar a aprovação manual
+                                                {hasReceipt
+                                                    ? 'Comprovante aguardando validação da liderança. Depois de validado, use "Aprovar Manualmente".'
+                                                    : 'Anexe o comprovante para habilitar a aprovação manual'}
+                                            </span>
+                                        )}
+                                        {!isConcluded && canApproveManually && hasValidatedReceipt && (
+                                            <span className="text-text-secondary text-caption">
+                                                Comprovante validado. &quot;Aprovar Manualmente&quot; conclui a negociação se for pagamento único (cobranças em aberto são canceladas). Em acordo parcelado, registra só a entrada e cancela só a cobrança da entrada; as parcelas seguem pelas cobranças.
                                             </span>
                                         )}
                                         {canArchive && (

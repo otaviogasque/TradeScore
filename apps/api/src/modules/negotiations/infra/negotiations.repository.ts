@@ -6,6 +6,7 @@ import { NEGOTIATION_STATUS_TO_PRISMA } from '../domain/negotiations.entity';
 import { completeCoveredInstallmentsTx, revertCoveredInstallmentsTx, recoverInstallmentsTx } from '../domain/negotiation-installments';
 import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
 const OPEN_INSTALLMENT_STATUSES = ['PENDING', 'OVERDUE'];
 
 @Injectable()
@@ -289,18 +290,23 @@ export class NegotiationsRepository {
   // via gateway ou aprovação manual). Não abre transação própria — o chamador decide
   // se isso faz parte de uma transação maior (ex.: junto da confirmação da Charge)
   // ou de uma dedicada (ex.: aprovação manual, ver registerRecoveryAndComplete).
+  //
+  // amortizedAmount: quanto sai do saldo devedor, quando difere do que entrou. Só
+  // o adiantamento de parcelas usa (o cliente paga 95% e o saldo cai 100% do
+  // valor de face — ver billing/domain/negotiation-advance.ts).
   async registerRecoveryTx(
     tx: Prisma.TransactionClient,
     negotiationId: string,
     amount: number,
+    amortizedAmount: number = amount,
   ): Promise<{ negotiation: any; justCompleted: boolean }> {
     const negotiation = await tx.negotiation.findUniqueOrThrow({ where: { id: negotiationId } });
     const baseRemaining =
       negotiation.remainingBalance != null
         ? Number(negotiation.remainingBalance)
         : Number(negotiation.proposedAmount);
-    const amountRecovered = Number(negotiation.amountRecovered ?? 0) + amount;
-    const remainingBalance = Math.max(0, baseRemaining - amount);
+    const amountRecovered = round2(Number(negotiation.amountRecovered ?? 0) + amount);
+    const remainingBalance = Math.max(0, round2(baseRemaining - amortizedAmount));
     const justCompleted = remainingBalance <= 0 && negotiation.status !== 'COMPLETED';
 
     const updated = await tx.negotiation.update({
@@ -322,14 +328,24 @@ export class NegotiationsRepository {
   // sido completada por esse pagamento e reverter o valor faz o saldo devedor
   // voltar a ser positivo — sem isso, o estorno ficava só no Payment/Charge e a
   // negociação continuava "concluída"/contando o valor como recuperado pra sempre.
+  //
+  // O saldo volta pelo que tinha sido amortizado (amortizedAmount), não pelo
+  // recuperado: com adiantamento os dois diferem, e "proposto - recuperado"
+  // devolveria ao saldo o desconto que o cliente ganhou.
   async reverseRecoveryTx(
     tx: Prisma.TransactionClient,
     negotiationId: string,
     amount: number,
+    amortizedAmount: number = amount,
   ): Promise<{ negotiation: any }> {
     const negotiation = await tx.negotiation.findUniqueOrThrow({ where: { id: negotiationId } });
-    const amountRecovered = Math.max(0, Number(negotiation.amountRecovered ?? 0) - amount);
-    const remainingBalance = Math.max(0, Number(negotiation.proposedAmount) - amountRecovered);
+    const proposed = Number(negotiation.proposedAmount);
+    const amountRecovered = Math.max(0, round2(Number(negotiation.amountRecovered ?? 0) - amount));
+    const baseRemaining =
+      negotiation.remainingBalance != null
+        ? Number(negotiation.remainingBalance)
+        : Math.max(0, proposed - Number(negotiation.amountRecovered ?? 0));
+    const remainingBalance = Math.min(proposed, round2(baseRemaining + amortizedAmount));
     const reopens = negotiation.status === 'COMPLETED' && remainingBalance > 0;
 
     const updated = await tx.negotiation.update({
@@ -354,6 +370,36 @@ export class NegotiationsRepository {
         await completeCoveredInstallmentsTx(tx, negotiationId);
       }
       return result;
+    });
+  }
+
+  // Planos de cobrança da negociação, no formato que manualApprovalMode lê.
+  findChargePlansForApproval(negotiationId: string) {
+    return this.prisma.negotiationChargePlan.findMany({
+      where: { negotiationId },
+      select: { isDownPayment: true, status: true, installments: true, totalValue: true, totalValueBrl: true },
+    });
+  }
+
+  // Aprovação manual da ENTRADA de uma renegociação parcelada (ver
+  // manualApprovalMode): soma a entrada ao recebido e passa o acordo para
+  // AGREED. As parcelas originais só viram pagas se esse valor zerar o saldo —
+  // o mesmo critério de qualquer pagamento (registerRecoveryTx).
+  registerDownPaymentManually(negotiationId: string, amount: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const result = await this.registerRecoveryTx(tx, negotiationId, amount);
+      if (result.justCompleted) {
+        await completeCoveredInstallmentsTx(tx, negotiationId);
+        return { ...result, justAgreed: false };
+      }
+      const justAgreed = ['PENDING', 'IN_PROGRESS'].includes(result.negotiation.status);
+      if (!justAgreed) return { ...result, justAgreed };
+      const negotiation = await tx.negotiation.update({
+        where: { id: negotiationId },
+        data: { status: 'AGREED' },
+        include: { customer: { select: { name: true } } },
+      });
+      return { negotiation, justCompleted: false, justAgreed };
     });
   }
 
