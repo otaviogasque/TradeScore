@@ -119,23 +119,28 @@ describe('assertNoGeneratedPlan', () => {
     const ha = (min: number) => new Date(agora.getTime() - min * 60 * 1000);
 
     it('recente recusa', () => {
-      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: ha(1) }], agora)).toThrow(/sendo geradas/);
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', updatedAt: ha(1) }], agora)).toThrow(/sendo geradas/);
     });
 
     it('no limite de 10 min ainda recusa', () => {
-      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: ha(10) }], agora)).toThrow(/sendo geradas/);
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', updatedAt: ha(10) }], agora)).toThrow(/sendo geradas/);
     });
 
     it('passado do limite libera (função morreu no meio)', () => {
-      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: ha(11) }], agora)).not.toThrow();
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', updatedAt: ha(11) }], agora)).not.toThrow();
     });
 
-    it('aceita createdAt em string (vindo serializado)', () => {
-      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: ha(1).toISOString() }], agora)).toThrow();
+    it('boleto futuro recém-liberado (criado há dias, virou PENDING agora) recusa', () => {
+      const plano = { status: 'PENDING', createdAt: ha(3 * 24 * 60), updatedAt: ha(1) };
+      expect(() => assertNoGeneratedPlan([plano], agora)).toThrow(/sendo geradas/);
     });
 
-    it.each([undefined, null, 'data-invalida'])('sem data confiável (%s) recusa — lado seguro', (createdAt) => {
-      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', createdAt: createdAt as any }], agora)).toThrow();
+    it('aceita updatedAt em string (vindo serializado)', () => {
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', updatedAt: ha(1).toISOString() }], agora)).toThrow();
+    });
+
+    it.each([undefined, null, 'data-invalida'])('sem data confiável (%s) recusa — lado seguro', (updatedAt) => {
+      expect(() => assertNoGeneratedPlan([{ status: 'PENDING', updatedAt: updatedAt as any }], agora)).toThrow();
     });
   });
 });

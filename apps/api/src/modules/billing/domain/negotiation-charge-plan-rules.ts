@@ -47,7 +47,7 @@ export function assertNegotiationAcceptsCharges(negotiation: { status?: string |
  * um segundo cronograma.
  */
 export function assertNoGeneratedPlan(
-  plans: Array<{ status: string; createdAt?: Date | string | null }>,
+  plans: Array<{ status: string; updatedAt?: Date | string | null }>,
   agora: Date = new Date(),
 ): void {
   if (plans.some((p) => p.status === 'GENERATED' || p.status === 'AWAITING_RELEASE')) {
@@ -67,16 +67,21 @@ export function assertNoGeneratedPlan(
  * meio (timeout da Vercel, 300 s), o PENDING fica para sempre — passado este
  * prazo ele deixa de travar a negociação, senão nunca mais daria para gerar.
  *
+ * O prazo conta de updatedAt (quando o plano virou PENDING), não de createdAt:
+ * o boleto futuro nasce AWAITING_RELEASE e só vira PENDING na liberação
+ * (claimAwaitingRelease), às vezes dias depois. Contando da criação, esse
+ * PENDING já nasceria "abandonado" e não travaria uma geração em paralelo.
+ *
  * Sem data, trava: é o lado seguro (duplicar cobrança é pior que pedir para
  * tentar de novo).
  */
 export const GERACAO_PENDENTE_VALIDA_MS = 10 * 60 * 1000;
 
-function geracaoAbandonada(plan: { createdAt?: Date | string | null }, agora: Date): boolean {
-  if (!plan.createdAt) return false;
-  const criado = new Date(plan.createdAt).getTime();
-  if (Number.isNaN(criado)) return false;
-  return agora.getTime() - criado > GERACAO_PENDENTE_VALIDA_MS;
+function geracaoAbandonada(plan: { updatedAt?: Date | string | null }, agora: Date): boolean {
+  if (!plan.updatedAt) return false;
+  const viraPendente = new Date(plan.updatedAt).getTime();
+  if (Number.isNaN(viraPendente)) return false;
+  return agora.getTime() - viraPendente > GERACAO_PENDENTE_VALIDA_MS;
 }
 
 const emCentavos = (valor: number | string | { toString(): string }) =>
