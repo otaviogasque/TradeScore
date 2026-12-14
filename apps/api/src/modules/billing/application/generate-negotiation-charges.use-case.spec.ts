@@ -176,7 +176,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
     it('outra geração em andamento (plano PENDING recente) bloqueia', async () => {
       comNegociacao({});
       (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([
-        { status: 'PENDING', createdAt: new Date() },
+        { status: 'PENDING', updatedAt: new Date() },
       ]);
       await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/já estão sendo geradas/);
       expect(negotiationChargePlansRepository.create).not.toHaveBeenCalled();
@@ -189,7 +189,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
       // requisição já gravou os planos dela.
       (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock)
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ status: 'PENDING', createdAt: new Date() }]);
+        .mockResolvedValueOnce([{ status: 'PENDING', updatedAt: new Date() }]);
       await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/já estão sendo geradas/);
       expect(negotiationChargePlansRepository.create).not.toHaveBeenCalled();
       nenhumGatewayChamado();
@@ -198,7 +198,7 @@ describe('GenerateNegotiationChargesUseCase', () => {
     it('plano PENDING abandonado (função morreu no meio) não trava para sempre', async () => {
       comNegociacao({});
       (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([
-        { status: 'PENDING', createdAt: new Date(Date.now() - 11 * 60 * 1000) },
+        { status: 'PENDING', updatedAt: new Date(Date.now() - 11 * 60 * 1000) },
       ]);
       await expect(useCase.execute('neg-1', [pix])).resolves.toBeDefined();
       expect(negotiationChargePlansRepository.create).toHaveBeenCalledTimes(1);
