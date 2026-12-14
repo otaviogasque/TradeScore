@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
-import { ChargeMethod, NegotiationChargePlanStatus } from '@prisma/client';
+import { ChargeMethod, NegotiationChargePlan, NegotiationChargePlanStatus } from '@prisma/client';
+import { tabela } from '../../../infra/prisma/schema-qualificado';
+import { ResourceConflictException } from '../../../shared/exceptions/app.exceptions';
 
 interface CreateNegotiationChargePlanInput {
   negotiationId: string;
@@ -20,6 +22,47 @@ export class NegotiationChargePlansRepository {
 
   create(input: CreateNegotiationChargePlanInput) {
     return this.prisma.negotiationChargePlan.create({ data: input });
+  }
+
+  /**
+   * Cria os planos de uma geração inteira segurando a negociação (OBS-002 do
+   * relatório de segurança de 10/11/2026).
+   *
+   * Antes, a checagem "já tem plano gerado?" rodava fora de qualquer trava: duas
+   * requisições simultâneas com itens diferentes (duas abas, dois operadores)
+   * passavam as duas e emitiam dois conjuntos de cobrança. O índice único de
+   * idempotencyKey só barra pedido IGUAL — a chave inclui valor e vencimento.
+   *
+   * Aqui: trava a linha da negociação (FOR UPDATE), relê os planos, aplica a
+   * regra recebida e grava todos como PENDING antes de soltar. A segunda
+   * requisição espera a trava e, ao reler, encontra os PENDING da primeira —
+   * `assertLivre` recusa. As chamadas aos gateways ficam FORA da transação de
+   * propósito: segurar a trava (e uma conexão do pool) durante Asaas/PayPal
+   * estouraria o timeout de transação do Prisma.
+   */
+  createClaimingNegotiation(
+    negotiationId: string,
+    inputs: CreateNegotiationChargePlanInput[],
+    assertLivre: (planosAtuais: NegotiationChargePlan[]) => void,
+  ): Promise<NegotiationChargePlan[]> {
+    return this.prisma.$transaction(async (tx) => {
+      // tabela(...) e não "negotiations" solto: ver schema-qualificado.ts.
+      const travada = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM ${tabela('negotiations')} WHERE id = ${negotiationId} FOR UPDATE
+      `;
+      // Travou nada = não dá para afirmar que a geração é exclusiva; falhar alto.
+      if (travada.length !== 1) {
+        throw new ResourceConflictException('Não foi possível reservar a negociação para gerar as cobranças.');
+      }
+
+      assertLivre(await tx.negotiationChargePlan.findMany({ where: { negotiationId } }));
+
+      const criados: NegotiationChargePlan[] = [];
+      for (const data of inputs) {
+        criados.push(await tx.negotiationChargePlan.create({ data }));
+      }
+      return criados;
+    });
   }
 
   updateStatus(id: string, status: NegotiationChargePlanStatus) {

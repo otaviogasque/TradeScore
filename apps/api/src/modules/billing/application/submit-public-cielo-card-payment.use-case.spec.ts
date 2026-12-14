@@ -3,6 +3,8 @@ import { SubmitPublicCieloCardPaymentUseCase } from './submit-public-cielo-card-
 import { ChargesRepository } from '../infra/charges.repository';
 import { CieloAdapter } from '../infra/cielo.adapter';
 import { generateCheckoutLinkToken } from '../domain/checkout-link-token';
+import { PUBLIC_CARD_ATTEMPTS_MAX, PUBLIC_CARD_ATTEMPTS_WINDOW_MS } from '../domain/public-card-attempt-rules';
+import { CieloPermanentError } from '../../../infra/cielo/cielo-errors';
 
 describe('SubmitPublicCieloCardPaymentUseCase', () => {
   let chargesRepository: Partial<ChargesRepository>;
@@ -38,6 +40,8 @@ describe('SubmitPublicCieloCardPaymentUseCase', () => {
         amount: 500,
       }),
       linkCieloRecurringToken: jest.fn().mockResolvedValue(undefined),
+      reservePublicCardAttempt: jest.fn().mockResolvedValue('attempt-1'),
+      finishPublicCardAttempt: jest.fn().mockResolvedValue(undefined),
     };
     cielo = {
       createCardCharge: jest.fn().mockResolvedValue({
@@ -201,5 +205,62 @@ describe('SubmitPublicCieloCardPaymentUseCase', () => {
 
     await expect(useCase.execute('charge-1', token, card)).rejects.toThrow(ConflictException);
     expect(cielo.createCardCharge).not.toHaveBeenCalled();
+  });
+
+  describe('limite por cobrança no banco (OBS-003)', () => {
+    it('reserva a tentativa com o limite da regra antes de chamar a Cielo', async () => {
+      const { token } = generateCheckoutLinkToken('charge-1');
+      await useCase.execute('charge-1', token, card);
+
+      expect(chargesRepository.reservePublicCardAttempt).toHaveBeenCalledWith('charge-1', {
+        max: PUBLIC_CARD_ATTEMPTS_MAX,
+        windowMs: PUBLIC_CARD_ATTEMPTS_WINDOW_MS,
+        inProgressCode: 'PUBLIC_CARD_IN_PROGRESS',
+      });
+      expect((chargesRepository.reservePublicCardAttempt as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+        (cielo.createCardCharge as jest.Mock).mock.invocationCallOrder[0],
+      );
+      expect(chargesRepository.finishPublicCardAttempt).toHaveBeenCalledWith('attempt-1', { status: 'SUCCEEDED' });
+    });
+
+    it('cota esgotada: 429 e a Cielo não é chamada', async () => {
+      const { token } = generateCheckoutLinkToken('charge-1');
+      (chargesRepository.reservePublicCardAttempt as jest.Mock).mockResolvedValue(null);
+
+      await expect(useCase.execute('charge-1', token, card)).rejects.toMatchObject({ status: 429 });
+      expect(cielo.createCardCharge).not.toHaveBeenCalled();
+      expect(chargesRepository.resolveWithGatewayResult).not.toHaveBeenCalled();
+    });
+
+    it('token inválido ou cobrança fora de estado não gastam cota', async () => {
+      await expect(useCase.execute('charge-1', 'token-invalido', card)).rejects.toThrow(UnauthorizedException);
+      const { token } = generateCheckoutLinkToken('charge-1');
+      (chargesRepository.findByIdWithCustomer as jest.Mock).mockResolvedValue({ ...pendingCieloCharge, status: 'CONFIRMED' });
+      await expect(useCase.execute('charge-1', token, card)).rejects.toThrow();
+      expect(chargesRepository.reservePublicCardAttempt).not.toHaveBeenCalled();
+    });
+
+    it('cartão recusado pela Cielo vira tentativa REJECTED', async () => {
+      const { token } = generateCheckoutLinkToken('charge-1');
+      (cielo.createCardCharge as jest.Mock).mockResolvedValue({ externalChargeId: 'x', status: 'FAILED', raw: {} });
+      await useCase.execute('charge-1', token, card);
+      expect(chargesRepository.finishPublicCardAttempt).toHaveBeenCalledWith('attempt-1', { status: 'REJECTED' });
+    });
+
+    it('erro da Cielo: grava ERROR com a mensagem genérica (nunca dado de cartão) e devolve o mesmo erro', async () => {
+      const { token } = generateCheckoutLinkToken('charge-1');
+      (cielo.createCardCharge as jest.Mock).mockRejectedValue(new CieloPermanentError(400, { card: card.number }));
+
+      await expect(useCase.execute('charge-1', token, card)).rejects.toMatchObject({ status: 422 });
+      const [, gravado] = (chargesRepository.finishPublicCardAttempt as jest.Mock).mock.calls[0];
+      expect(gravado).toEqual({ status: 'ERROR', errorCode: '422', errorMessage: expect.any(String) });
+      expect(JSON.stringify(gravado)).not.toContain(card.number);
+    });
+
+    it('falha ao registrar o desfecho não troca a resposta ao cliente', async () => {
+      const { token } = generateCheckoutLinkToken('charge-1');
+      (chargesRepository.finishPublicCardAttempt as jest.Mock).mockRejectedValue(new Error('db fora'));
+      await expect(useCase.execute('charge-1', token, card)).resolves.toMatchObject({ status: 'CONFIRMED' });
+    });
   });
 });

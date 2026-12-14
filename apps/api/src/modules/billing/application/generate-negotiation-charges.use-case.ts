@@ -183,8 +183,6 @@ export class GenerateNegotiationChargesUseCase {
       );
     }
 
-    const results: Array<{ plan: any; charges: any[]; error?: string; deferred?: boolean }> = [];
-
     // Boletos futuros (os que não são entrada) só vão ao gateway com a entrada
     // paga e o termo de renegociação OK. A entrada deste pedido acabou de ser
     // pedida, então ainda não está paga; sem entrada, só o termo decide — e na
@@ -196,14 +194,25 @@ export class GenerateNegotiationChargesUseCase {
       items.map((i) => ({ isDownPayment: !!i.isDownPayment, installments: i.installments, status: 'PENDING', charges: [] })),
     );
 
-    for (const item of withRepeatIndex(items)) {
-      // Item em moeda estrangeira (cartão PayPal ou forma manual internacional):
-      // grava a moeda e o equivalente em R$ — o informado na tela ou, sem ele,
-      // pela cotação já conferida acima. É o equivalente que abate da negociação.
+    // Item em moeda estrangeira (cartão PayPal ou forma manual internacional):
+    // grava a moeda e o equivalente em R$ — o informado na tela ou, sem ele,
+    // pela cotação já conferida acima. É o equivalente que abate da negociação.
+    const itens = withRepeatIndex(items).map((item) => {
       const foreign = isForeignItem(item);
-      const totalValueBrl = foreign ? brlEquivalent(item, rates) : undefined;
-      const deferred = releaseBlocker !== null && isDeferrableBoleto(item);
-      const plan = await this.negotiationChargePlansRepository.create({
+      return {
+        item,
+        foreign,
+        totalValueBrl: foreign ? brlEquivalent(item, rates) : undefined,
+        deferred: releaseBlocker !== null && isDeferrableBoleto(item),
+      };
+    });
+
+    // Todos os planos nascem juntos, com a negociação travada e a regra
+    // reconferida lá dentro — a checagem lá em cima é só para recusar cedo (e
+    // antes de mandar para aprovação). Ver createClaimingNegotiation (OBS-002).
+    const planos = await this.negotiationChargePlansRepository.createClaimingNegotiation(
+      negotiationId,
+      itens.map(({ item, foreign, totalValueBrl, deferred }) => ({
         negotiationId,
         method: item.method,
         totalValue: item.totalValue,
@@ -212,7 +221,14 @@ export class GenerateNegotiationChargesUseCase {
         ...(foreign && { currency: item.currency, totalValueBrl }),
         ...(item.isDownPayment && { isDownPayment: true }),
         ...(deferred && { status: 'AWAITING_RELEASE' as const }),
-      });
+      })),
+      (planosAtuais) => assertNoGeneratedPlan(planosAtuais),
+    );
+
+    const results: Array<{ plan: any; charges: any[]; error?: string; deferred?: boolean }> = [];
+
+    for (const [indice, { item, totalValueBrl, deferred }] of itens.entries()) {
+      const plan = planos[indice];
 
       if (deferred) {
         results.push({ plan, charges: [], deferred: true });

@@ -50,6 +50,14 @@ describe('GenerateNegotiationChargesUseCase', () => {
       // Por padrão a negociação ainda não tem plano nenhum — é o caso normal.
       findAllByNegotiationId: jest.fn().mockResolvedValue([]),
     };
+    // Imita o repositório de verdade: relê os planos (aqui, os mesmos de
+    // findAllByNegotiationId), aplica a regra recebida e só então cria um a um.
+    negotiationChargePlansRepository.createClaimingNegotiation = jest.fn(async (negotiationId, inputs, assertLivre) => {
+      assertLivre(await (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock)(negotiationId));
+      const criados = [];
+      for (const data of inputs) criados.push(await (negotiationChargePlansRepository.create as jest.Mock)(data));
+      return criados;
+    }) as any;
     chargesRepository = {
       linkToPlan: jest.fn().mockResolvedValue(undefined),
       // Por padrão finge que não existe cobrança manual anterior — o teste de
@@ -161,6 +169,39 @@ describe('GenerateNegotiationChargesUseCase', () => {
       (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([{ status: 'GENERATED' }]);
       await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/já tem cobranças geradas/);
       nenhumGatewayChamado();
+    });
+
+    // OBS-002 (10/11/2026): duas requisições simultâneas com itens diferentes
+    // passavam pela checagem antes de qualquer uma gravar plano.
+    it('outra geração em andamento (plano PENDING recente) bloqueia', async () => {
+      comNegociacao({});
+      (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([
+        { status: 'PENDING', createdAt: new Date() },
+      ]);
+      await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/já estão sendo geradas/);
+      expect(negotiationChargePlansRepository.create).not.toHaveBeenCalled();
+      nenhumGatewayChamado();
+    });
+
+    it('a segunda requisição que perde a corrida é recusada dentro da trava, sem gateway', async () => {
+      comNegociacao({});
+      // Pré-checagem vê a negociação vazia; ao reler com a trava, a primeira
+      // requisição já gravou os planos dela.
+      (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ status: 'PENDING', createdAt: new Date() }]);
+      await expect(useCase.execute('neg-1', [pix])).rejects.toThrow(/já estão sendo geradas/);
+      expect(negotiationChargePlansRepository.create).not.toHaveBeenCalled();
+      nenhumGatewayChamado();
+    });
+
+    it('plano PENDING abandonado (função morreu no meio) não trava para sempre', async () => {
+      comNegociacao({});
+      (negotiationChargePlansRepository.findAllByNegotiationId as jest.Mock).mockResolvedValue([
+        { status: 'PENDING', createdAt: new Date(Date.now() - 11 * 60 * 1000) },
+      ]);
+      await expect(useCase.execute('neg-1', [pix])).resolves.toBeDefined();
+      expect(negotiationChargePlansRepository.create).toHaveBeenCalledTimes(1);
     });
 
     describe('parcelamento em 24x ou mais', () => {

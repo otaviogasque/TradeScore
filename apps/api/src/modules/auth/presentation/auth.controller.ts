@@ -10,7 +10,6 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { LogoutUseCase } from '../application/logout.use-case';
@@ -19,7 +18,6 @@ import { SamlAuthUseCase } from '../application/saml-auth.use-case';
 import { FirebaseAdminService } from '../infra/firebase-admin.service';
 import { RefreshTokenDto } from './refresh-token.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
-import { SamlConfigGuard } from '../infra/saml-config.guard';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { Public } from '../../../shared/decorators/public.decorator';
 import { clientIp, clientUserAgent } from '../../../shared/utils/request-context';
@@ -148,30 +146,5 @@ export class AuthController {
   @HttpCode(204)
   sessionLogout(@Res({ passthrough: true }) res: Response) {
     res.clearCookie('session', { path: '/' });
-  }
-
-  // ─── SAML direto (passport-saml, fallback sem Firebase) ─────────────────────
-
-  @Public()
-  @Get('saml/login')
-  @UseGuards(SamlConfigGuard, AuthGuard('saml'))
-  samlLogin() {}
-
-  @Public()
-  @Post('saml/callback')
-  @UseGuards(SamlConfigGuard, AuthGuard('saml'))
-  async samlCallback(@Req() req: any, @Res() res: any) {
-    const tokens = await this.samlAuthUseCase.execute(req.user, {
-      ipAddress: clientIp(req),
-      userAgent: clientUserAgent(req),
-    });
-    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:3000')
-      .split(',')[0]
-      .trim();
-    const opts = cookieOpts(process.env.NODE_ENV === 'production');
-    res.cookie('access_token', tokens.accessToken, { ...opts, maxAge: ACCESS_MAX_AGE_MS });
-    res.cookie('refresh_token', tokens.refreshToken, { ...opts, maxAge: REFRESH_MAX_AGE_MS });
-    const userParam = Buffer.from(JSON.stringify(tokens.user)).toString('base64');
-    return res.redirect(302, `${frontendUrl}/login?saml_user=${userParam}`);
   }
 }
