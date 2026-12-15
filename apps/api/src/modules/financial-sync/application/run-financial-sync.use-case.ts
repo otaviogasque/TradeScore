@@ -410,11 +410,30 @@ export class RunFinancialSyncUseCase {
           personNameKey(a.customerName).localeCompare(personNameKey(b.customerName)) ||
           String(a.dueDate ?? '').localeCompare(String(b.dueDate ?? '')),
       );
+    // A linha vencida leva o cadastro em que já foi importada. Sem isso, o
+    // cadastro sem contato que o sync criou a partir dela (chave `id:`) e a
+    // própria linha (chave `name:`) contavam como dois alunos de mesmo nome, e as
+    // parcelas a vencer dele nunca entravam (14/12/2026: 233 parcelas, 28
+    // alunos). Só consulta o ledger para os nomes que estão na fila: o filtro
+    // "nome repetido" pegava 95 mil das 95 mil vencidas (toda dívida tem várias
+    // parcelas), e a carga já roda perto do limite de 300 s.
+    const vencidasComNome = vencidas.filter((row) => row.customerName);
+    const nomesNaFila = new Set(novas.map((row) => personNameKey(row.customerName)).filter(Boolean));
+    const cadastroDaVencida = await this.syncSourceRecordsRepository.findCustomerIdsByExternalIds(
+      BIGQUERY_INADIMPLENTES_SOURCE,
+      vencidasComNome
+        .filter((row) => nomesNaFila.has(personNameKey(row.customerName)))
+        .map((row) => externalIdFor(row)),
+    );
     const conhecidos: KnownStudent[] = [
       ...clientes.map((c) => ({ customerId: c.id, name: c.name, email: c.email, phone: c.phone, profile: c.tag })),
-      ...vencidas
-        .filter((row) => row.customerName)
-        .map((row) => ({ customerId: null, name: row.customerName, email: row.email, phone: row.phone, profile: row.profile })),
+      ...vencidasComNome.map((row) => ({
+        customerId: cadastroDaVencida.get(externalIdFor(row)) ?? null,
+        name: row.customerName,
+        email: row.email,
+        phone: row.phone,
+        profile: row.profile,
+      })),
     ];
     // Casa por nome a fila INTEIRA e só então corta o lote. Até 28/11/2026 o
     // corte vinha antes: as parcelas de homônimos (descartadas, nunca importadas)

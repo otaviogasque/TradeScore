@@ -592,6 +592,29 @@ export class SyncSourceRecordsRepository {
     return result;
   }
 
+  /**
+   * Cadastro em que cada parcela da origem foi importada (externalId →
+   * customerId), pela importação mais recente. Parcela nunca importada fica fora
+   * do mapa. Usado para reconhecer, na fila de alunos ativos, que a linha de
+   * `inadimplentes` e o cadastro criado a partir dela são o mesmo aluno.
+   */
+  async findCustomerIdsByExternalIds(sourceSystem: string, externalIds: string[]): Promise<Map<string, string>> {
+    const map = new Map<string, string>();
+    if (externalIds.length === 0) return map;
+    for (const batch of chunk([...new Set(externalIds)], IN_CLAUSE_BATCH_SIZE)) {
+      const rows = await this.prisma.syncSourceRecord.findMany({
+        where: { sourceSystem, externalId: { in: batch }, action: 'CREATED', financialTitleId: { not: null } },
+        select: { externalId: true, financialTitle: { select: { customerId: true } } },
+        orderBy: { createdAt: 'desc' },
+      });
+      for (const row of rows) {
+        const customerId = row.financialTitle?.customerId;
+        if (customerId && !map.has(row.externalId)) map.set(row.externalId, customerId);
+      }
+    }
+    return map;
+  }
+
   /** Registros de uma run específica — base da consulta de quarentena (default: só os rejeitados). */
   async findByRun(
     syncRunId: string,

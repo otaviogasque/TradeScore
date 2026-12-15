@@ -215,6 +215,42 @@ function knownStudentKey(student: KnownStudent): string {
 }
 
 /**
+ * O que liga duas entradas ao mesmo aluno: a chave de contato de sempre
+ * (knownStudentKey) e, quando há, o cadastro (`customerId`).
+ *
+ * O cadastro entrou em 14/12/2026. A linha de `inadimplentes` sem e-mail nem
+ * telefone tinha chave `name:` e o cadastro que o sync criou A PARTIR DELA,
+ * também sem contato, tinha chave `id:` — o mesmo aluno contava como dois, e
+ * as parcelas a vencer dele ficavam de fora como "homônimos". Medido: 233
+ * parcelas a vencer (28 nomes), 77 delas de R$ 598,00. Com o `customerId` que a
+ * linha vencida recebeu no ledger (ver carregarAlunosAtivos), as duas se juntam.
+ */
+function knownStudentLinks(student: KnownStudent): string[] {
+  const chave = knownStudentKey(student);
+  return student.customerId && !chave.startsWith('id:') ? [chave, `id:${student.customerId}`] : [chave];
+}
+
+/** Junta as entradas que compartilham chave ou cadastro; cada grupo é um aluno. */
+function mergeKnownStudents(students: KnownStudent[]): KnownStudent[] {
+  let grupos: Array<{ links: Set<string>; aluno: KnownStudent }> = [];
+  for (const student of students) {
+    const novo = { links: new Set(knownStudentLinks(student)), aluno: student };
+    const separados: typeof grupos = [];
+    for (const g of grupos) {
+      if (![...novo.links].some((l) => g.links.has(l))) {
+        separados.push(g);
+        continue;
+      }
+      g.links.forEach((l) => novo.links.add(l));
+      // Mesmo aluno visto no banco e em `inadimplentes`: fica a versão com id.
+      if (g.aluno.customerId || !novo.aluno.customerId) novo.aluno = g.aluno;
+    }
+    grupos = [...separados, novo];
+  }
+  return grupos.map((g) => g.aluno);
+}
+
+/**
  * Parcelas a vencer de alunos que NÃO estão em `inadimplentes` (alunos em dia),
  * ou de outra dívida de um aluno que está lá — as que attachUpcomingInstallments
  * não encaixou por atributos da dívida.
@@ -240,17 +276,14 @@ export function attachByStudentName(
   rows: InadimplenteSourceRow[],
   known: KnownStudent[],
 ): AttachByNameResult {
-  const porNome = new Map<string, Map<string, KnownStudent>>();
+  const entradasPorNome = new Map<string, KnownStudent[]>();
   for (const student of known) {
     const nome = personNameKey(student.name);
     if (!nome) continue;
-    const alunos = porNome.get(nome) ?? new Map<string, KnownStudent>();
-    const chave = knownStudentKey(student);
-    const atual = alunos.get(chave);
-    // Mesmo aluno visto no banco e em `inadimplentes`: fica a versão com id.
-    if (!atual || (!atual.customerId && student.customerId)) alunos.set(chave, student);
-    porNome.set(nome, alunos);
+    entradasPorNome.set(nome, [...(entradasPorNome.get(nome) ?? []), student]);
   }
+  const porNome = new Map<string, KnownStudent[]>();
+  for (const [nome, entradas] of entradasPorNome) porNome.set(nome, mergeKnownStudents(entradas));
 
   const attached: InadimplenteSourceRow[] = [];
   let matchedExisting = 0;
