@@ -67,6 +67,7 @@ describe('RunFinancialSyncUseCase', () => {
     };
     syncSourceRecordsRepository = {
       findCreatedExternalIds: jest.fn().mockResolvedValue(new Set()),
+      findCustomerIdsByExternalIds: jest.fn().mockResolvedValue(new Map()),
       findFinancialTitleIdsByGroupKeys: jest.fn().mockResolvedValue(new Map()),
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       promotePendingToOverdue: jest.fn().mockResolvedValue(0),
@@ -788,6 +789,33 @@ describe('RunFinancialSyncUseCase', () => {
 
         const titulos = (financialTitlesRepository.create as jest.Mock).mock.calls.map(([arg]) => arg.customerId);
         expect(titulos).toEqual(['cst-r']);
+      });
+
+      it('linha vencida sem contato e o cadastro criado a partir dela não viram homônimos (14/12/2026)', async () => {
+        // Aluno sem e-mail nem telefone: a linha vencida já foi importada no
+        // cadastro cst-7. A parcela a vencer do acordo (R$ 598) ficava de fora.
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([
+          makeRow({ id: 'v1', customerName: 'Carla Nunes', email: null, phone: null, daysOverdue: 5 }),
+        ]);
+        (adapter.fetchAllUpcoming as jest.Mock).mockResolvedValue([
+          emDia({ id: 'n1', amount: 598, amountCents: 59800, description: 'Carla Nunes - acordo', totalInstallments: '10' }),
+        ]);
+        (customersRepository.findAllIdentities as jest.Mock).mockResolvedValue([
+          { id: 'cst-7', name: 'Carla Nunes', email: null, phone: null, tag: 'beto', country: 'BR' },
+        ]);
+        (syncSourceRecordsRepository.findCreatedExternalIds as jest.Mock).mockImplementation(
+          async (_s: string, ids: string[]) => new Set(ids.filter((id) => id === 'v1')),
+        );
+        (syncSourceRecordsRepository.findCustomerIdsByExternalIds as jest.Mock).mockImplementation(
+          async (_s: string, ids: string[]) => new Map(ids.filter((id) => id === 'v1').map((id) => [id, 'cst-7'])),
+        );
+
+        await useCase.execute('MANUAL' as any);
+
+        const criadas = (financialTitlesRepository.create as jest.Mock).mock.calls
+          .filter(([arg]) => arg.customerId === 'cst-7')
+          .flatMap(([arg]) => arg.installments);
+        expect(criadas.map((i: any) => Number(i.amount))).toContain(598);
       });
 
       it('falha ao buscar os alunos ativos não derruba a carga', async () => {

@@ -190,6 +190,55 @@ describe('attachByStudentName', () => {
     expect(r.attached[0].customerId).toBe('cst-9');
   });
 
+  // 14/12/2026: cadastro sem contato criado pelo sync a partir da linha vencida
+  // sem contato. Eram contados como dois alunos e a parcela a vencer ficava de fora.
+  it('linha vencida e o cadastro criado a partir dela (ambos sem contato) são o mesmo aluno', () => {
+    const r = attachByStudentName(
+      [emDia({ amount: 598 })],
+      [
+        { customerId: 'cst-1', name: 'Carla Nunes', email: null, phone: null },
+        { customerId: 'cst-1', name: 'CARLA NUNES', email: null, phone: null },
+      ],
+    );
+    expect(r).toMatchObject({ ambiguous: 0, matchedExisting: 1 });
+    expect(r.attached[0].customerId).toBe('cst-1');
+  });
+
+  it('linha vencida com e-mail importada num cadastro sem contato: mesmo aluno, fica o cadastro', () => {
+    const r = attachByStudentName(
+      [emDia()],
+      [
+        { customerId: 'cst-1', name: 'Carla Nunes', email: null, phone: null },
+        { customerId: 'cst-1', name: 'Carla Nunes', email: 'carla@ex.com', phone: null },
+      ],
+    );
+    expect(r.ambiguous).toBe(0);
+    expect(r.attached[0].customerId).toBe('cst-1');
+  });
+
+  it('linha vencida ainda sem cadastro e um cadastro sem contato: continua homônimo', () => {
+    const r = attachByStudentName(
+      [emDia()],
+      [
+        { customerId: 'cst-1', name: 'Carla Nunes', email: null, phone: null },
+        { customerId: null, name: 'Carla Nunes', email: null, phone: null },
+      ],
+    );
+    expect(r).toMatchObject({ attached: [], ambiguous: 1 });
+  });
+
+  it('dois cadastros sem contato com o mesmo nome continuam homônimos, mesmo com linha vencida de um deles', () => {
+    const r = attachByStudentName(
+      [emDia()],
+      [
+        { customerId: 'cst-1', name: 'Carla Nunes', email: null, phone: null },
+        { customerId: 'cst-2', name: 'Carla Nunes', email: null, phone: null },
+        { customerId: 'cst-1', name: 'Carla Nunes', email: null, phone: null },
+      ],
+    );
+    expect(r).toMatchObject({ attached: [], ambiguous: 1 });
+  });
+
   it('aluno novo: entra só com o nome limpo, e as dívidas dele caem no mesmo cadastro', () => {
     const r = attachByStudentName(
       [emDia(), emDia({ id: 'e2', customerName: 'Carla Nunes (Aldeia)', costCenter: 'Outro curso' })],
