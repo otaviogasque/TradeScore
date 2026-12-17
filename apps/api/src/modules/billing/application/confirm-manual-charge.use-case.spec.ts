@@ -21,6 +21,7 @@ describe('ConfirmManualChargeUseCase', () => {
     chargesRepository = {
       findById: jest.fn().mockResolvedValue(pendingManualCharge),
       confirmManual: jest.fn().mockResolvedValue({ ...pendingManualCharge, status: 'CONFIRMED' }),
+      findAllByNegotiationIdWithPayment: jest.fn().mockResolvedValue([pendingManualCharge]),
     };
     negotiationChargePlansRepository = {
       findById: jest.fn().mockResolvedValue({ id: 'plan-1', negotiationId: 'neg-1' }),
@@ -91,5 +92,31 @@ describe('ConfirmManualChargeUseCase', () => {
     expect(receiptsRepository.findAll).toHaveBeenCalledWith('neg-1', 'validado', 1, 1);
     expect(chargesRepository.confirmManual).toHaveBeenCalledWith('charge-1', 'user-1');
     expect(result.status).toBe('CONFIRMED');
+  });
+
+  describe('um comprovante validado por parcela', () => {
+    const confirmada = { id: 'charge-0', gateway: 'MANUAL', status: 'CONFIRMED', metadata: null };
+
+    it('recusa a 2ª parcela quando o único comprovante validado já confirmou a 1ª', async () => {
+      (chargesRepository.findAllByNegotiationIdWithPayment as jest.Mock).mockResolvedValue([confirmada, pendingManualCharge]);
+      await expect(useCase.execute('charge-1', 'user-1')).rejects.toThrow(ConflictException);
+      expect(chargesRepository.confirmManual).not.toHaveBeenCalled();
+    });
+
+    it('confirma a 2ª parcela quando há um 2º comprovante validado', async () => {
+      (chargesRepository.findAllByNegotiationIdWithPayment as jest.Mock).mockResolvedValue([confirmada, pendingManualCharge]);
+      (receiptsRepository.findAll as jest.Mock).mockResolvedValue({ data: [], total: 2 });
+      await useCase.execute('charge-1', 'user-1');
+      expect(chargesRepository.confirmManual).toHaveBeenCalledWith('charge-1', 'user-1');
+    });
+
+    it('cobrança de gateway confirmada (Asaas) não consome comprovante', async () => {
+      (chargesRepository.findAllByNegotiationIdWithPayment as jest.Mock).mockResolvedValue([
+        { id: 'charge-asaas', gateway: 'ASAAS', status: 'CONFIRMED', metadata: null },
+        pendingManualCharge,
+      ]);
+      await useCase.execute('charge-1', 'user-1');
+      expect(chargesRepository.confirmManual).toHaveBeenCalledWith('charge-1', 'user-1');
+    });
   });
 });
