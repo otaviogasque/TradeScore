@@ -4,7 +4,7 @@ import { BigQueryInadimplentesAdapter, OpenAtSource, PaidAtSource } from '../inf
 import { SyncRunsRepository } from '../infra/sync-runs.repository';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { SyncLockRepository } from '../infra/sync-lock.repository';
-import { SyncSourceRecordInput, SyncSourceRecordsRepository, TrackedOverdue } from '../infra/sync-source-records.repository';
+import { SyncSourceRecordInput, SyncSourceRecordsRepository, TrackedInstallment } from '../infra/sync-source-records.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
 import {
@@ -202,9 +202,13 @@ export class RunFinancialSyncUseCase {
       // Também antecipada (17/12/2026): em sequência eram mais ~8 s no fim.
       const pagasNaOrigem = emParalelo(this.adapter.fetchPaidAtSource());
       // No banco, mas pelo mesmo motivo: leva de 4 a 65 s, e aqui ele está ocioso.
-      const vencidasAcompanhadas = emParalelo(
-        this.syncSourceRecordsRepository.findTrackedOverdue(BIGQUERY_INADIMPLENTES_SOURCE),
-      );
+      // Falhou? As etapas que sabem consultar sozinhas consultam (undefined).
+      const lerAcompanhadas = emParalelo(this.syncSourceRecordsRepository.findTracked(BIGQUERY_INADIMPLENTES_SOURCE));
+      const acompanhadas = () =>
+        lerAcompanhadas().catch((error: any) => {
+          this.logger.warn(`Parcelas acompanhadas não lidas no começo da carga: ${error?.message ?? error}`);
+          return undefined;
+        });
 
       const rows = await this.adapter.fetchAll();
 
@@ -336,13 +340,14 @@ export class RunFinancialSyncUseCase {
       const promovidas = await this.syncSourceRecordsRepository.promotePendingToOverdue(
         BIGQUERY_INADIMPLENTES_SOURCE,
         rows.map((row) => externalIdFor(row)),
+        await acompanhadas(),
       );
       if (promovidas) this.logger.log(`Parcelas futuras que venceram: ${promovidas}.`);
 
       const pagas = await this.baixarPagasNaOrigem(pagasNaOrigem, syncRun.id);
-      await this.reconciliarParcelasAVencer(pagas, rows, emAbertoNaOrigem, syncRun.id);
+      await this.reconciliarParcelasAVencer(pagas, rows, emAbertoNaOrigem, syncRun.id, await acompanhadas());
       if (pagas) {
-        await this.reconciliarVencidas(pagas, rows, emAbertoNaOrigem, vencidasAcompanhadas, syncRun.id);
+        await this.reconciliarVencidas(pagas, rows, emAbertoNaOrigem, await acompanhadas(), syncRun.id);
       }
 
       const finished = await this.syncRunsRepository.finish(syncRun.id, {
@@ -541,6 +546,7 @@ export class RunFinancialSyncUseCase {
     vencidas: InadimplenteSourceRow[],
     emAbertoNaOrigem: () => Promise<OpenAtSource[]>,
     syncRunId?: string,
+    acompanhadas?: TrackedInstallment[],
   ): Promise<void> {
     if (!pagas) {
       this.logger.warn('Parcelas a vencer não reconciliadas: a lista de pagas da origem não foi lida.');
@@ -584,6 +590,7 @@ export class RunFinancialSyncUseCase {
         BIGQUERY_INADIMPLENTES_SOURCE,
         await emAbertoNaOrigem(),
         syncRunId,
+        { tracked: acompanhadas },
       );
       if (r.reopened || r.amountMismatch) {
         this.logger.log(
@@ -607,20 +614,21 @@ export class RunFinancialSyncUseCase {
   /**
    * Parcelas vencidas que sumiram ou mudaram de data no Financeiro — ver
    * SyncSourceRecordsRepository.reconcileOverdueWithSource. Como a lista de
-   * vencidas é lida no começo da carga, parcela reaberta ou vencida NESTA carga
+   * parcelas é lida no começo da carga, parcela reaberta ou vencida NESTA carga
    * só é revista na próxima. Falha aqui não derruba a carga.
    */
   private async reconciliarVencidas(
     pagas: PaidAtSource[],
     vencidas: InadimplenteSourceRow[],
     emAbertoNaOrigem: () => Promise<OpenAtSource[]>,
-    vencidasAcompanhadas: () => Promise<TrackedOverdue[]>,
+    acompanhadas: TrackedInstallment[] | undefined,
     syncRunId: string,
   ): Promise<void> {
+    if (!acompanhadas) return;
     try {
       const r = await this.syncSourceRecordsRepository.reconcileOverdueWithSource(
         BIGQUERY_INADIMPLENTES_SOURCE,
-        await vencidasAcompanhadas(),
+        acompanhadas,
         {
           open: await emAbertoNaOrigem(),
           paidIds: pagas.map((p) => p.externalId),
