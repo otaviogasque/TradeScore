@@ -115,6 +115,7 @@ async function main() {
     { name: 'PIX Santander',                                type: 'manual',     method: 'pix',                    isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
     { name: 'PIX GetNet Maquineta',                         type: 'manual',     method: 'pix',                    isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
     { name: 'PIX Rede Maquineta',                           type: 'manual',     method: 'pix',                    isInstantPayment: true,  maxInstallments: 1,  minInstallmentValue: 1  },
+    { name: 'PIX Parcelado',                                type: 'manual',     method: 'pix',                    isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
     // Boleto
     { name: 'Boleto',                                       type: 'manual',     method: 'boleto',                 isInstantPayment: false, maxInstallments: 12, minInstallmentValue: 50 },
     { name: 'Boleto Entrada a Pagar',                       type: 'manual',     method: 'boleto',                 isInstantPayment: false, maxInstallments: 1,  minInstallmentValue: 1  },
