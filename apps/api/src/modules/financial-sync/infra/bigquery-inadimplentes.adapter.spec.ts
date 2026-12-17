@@ -194,11 +194,30 @@ describe('BigQueryInadimplentesAdapter', () => {
       const sql: string = query.mock.calls[0][0].query;
       expect(sql).toMatch(/REGEXP_CONTAINS\(.*renegocia/s);
       // cliente/descricao só entram dentro da expressão; nenhum vira coluna.
-      expect(sql.replace(/REGEXP_CONTAINS\([^]*?\) AS renegociacao/, '')).not.toMatch(/\b(cliente|descricao)\b/);
+      expect(sql.replace(/REGEXP_CONTAINS\([^]*?\) AS agrupado/, '')).not.toMatch(/\b(cliente|descricao)\b/);
       expect(result).toEqual([
         { externalId: '1', amount: 2094.44, renegotiation: true },
         { externalId: '2', amount: 2963.8 },
       ]);
+    });
+
+    it('marca o pagamento agrupado, sem confundir com distrato ou renegociação (17/12/2026)', async () => {
+      const { query, adapter } = montar([{ id: 1, real_id: null, valor: 1196, valor_cents: 119600, renegociacao: false, agrupado: true }]);
+
+      expect(await adapter.fetchPaidAtSource()).toEqual([{ externalId: '1', amount: 1196, groupedPayment: true }]);
+
+      const sql: string = query.mock.calls[0][0].query;
+      expect(sql).toContain("r'renegocia|distrato') AS agrupado");
+      const padrao = new RegExp(sql.match(/LOWER\(IFNULL\(cliente, ''\)\), r'([^']+)'/)![1]);
+      for (const sim of [
+        'fulano - pgto parcelas 10/11/2026 e 10/12/2026',
+        'fulano - pgto parcela 11/10 e 11/11/2026',
+        'fulano - parcela de 25/10/26 25/12/26 e 25/01/26',
+        'fulano - quitacao parcela 06/02/2023 ate 06/11/2026',
+      ]) expect(sim).toMatch(padrao);
+      for (const nao of ['fulano', 'fulano - pgto parcela 03/12/2026', 'fulano - pgto parcela 17/11/2026 - cartao final 7939']) {
+        expect(nao).not.toMatch(padrao);
+      }
     });
 
     it('usa valor_cents quando há, senão valor; id cai para real_id; linha sem id é descartada', async () => {

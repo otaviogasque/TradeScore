@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
-import { SyncRecordAction } from '@prisma/client';
+import { Prisma, SyncRecordAction } from '@prisma/client';
 import { syncFinancialTitleStatuses } from '../../negotiations/domain/negotiation-installments';
 import { tabela } from '../../../infra/prisma/schema-qualificado';
 import type { OpenAtSource, PaidAtSource } from './bigquery-inadimplentes.adapter';
@@ -47,6 +47,38 @@ const MAX_VANISHED_FRACTION = 0.1;
  */
 export const MAX_REOPEN_PER_RUN = 200;
 
+/**
+ * A mesma trava para as VENCIDAS (reconcileOverdueWithSource), mais apertada:
+ * aqui cancelar tira dívida que está sendo cobrada. Medido em 17/12/2026: 1.387
+ * de ~97 mil (1,4%), com o acumulado de meses; o normal do dia é bem menos.
+ */
+export const MAX_VANISHED_OVERDUE_FRACTION = 0.05;
+
+/** Parcela vencida acompanhada pelo sync — ver findTrackedOverdue. */
+export interface TrackedOverdue {
+  externalId: string;
+  id: string;
+  financialTitleId: string;
+  customerId: string;
+  amount: number;
+  dueDate: Date;
+}
+
+export interface OverdueReconciliation {
+  /** Parcelas vencidas que este sync acompanha (base da trava). */
+  tracked: number;
+  /** Vencimento (e valor) trocados para os da origem. */
+  rescheduled: number;
+  /** Sumiram das duas tabelas da origem e foram canceladas. */
+  cancelled: number;
+  /** Quantas sumiram da origem (canceladas ou não). */
+  vanished: number;
+  /** Das que sumiram, as de aluno sem mais nenhuma parcela na origem: não são canceladas. */
+  withoutTrace: number;
+  /** true quando a trava impediu o cancelamento. */
+  cancelSkipped: boolean;
+}
+
 export interface UpcomingReconciliation {
   /** Parcelas a vencer que este sync acompanha (base da trava). */
   tracked: number;
@@ -87,12 +119,16 @@ export const MAX_LATE_PAYMENT_SURCHARGE = 0.3;
  *    atrasada, com multa e juros — desde que a linha não esteja marcada como
  *    renegociação (aí é entrada de acordo reaproveitando o id, que pode ter
  *    qualquer valor);
+ *  - valor MAIOR, qualquer que seja, quando a linha é um pagamento agrupado
+ *    ("pgto parcelas X e Y", ver PaidAtSource.groupedPayment): sim, o valor é a
+ *    soma das parcelas quitadas. As outras somem da origem e saem por
+ *    reconcileOverdueWithSource / reconcileUpcomingWithSource;
  *  - valor MENOR: nunca. É o caso da entrada de acordo (parcela de R$ 498,11
  *    que virou "renegociação" de R$ 298,80): baixar tiraria do acordo uma
  *    dívida que existe.
  */
 export function paidAtSourceSettles(
-  paid: { amount: number | null | undefined; renegotiation?: boolean },
+  paid: { amount: number | null | undefined; renegotiation?: boolean; groupedPayment?: boolean },
   installmentAmount: number,
 ): boolean {
   if (sameCents(paid.amount, installmentAmount)) return true;
@@ -101,6 +137,7 @@ export function paidAtSourceSettles(
   const pagoCentavos = Math.round(paid.amount * 100);
   const aquiCentavos = Math.round(installmentAmount * 100);
   if (aquiCentavos <= 0 || pagoCentavos < aquiCentavos) return false;
+  if (paid.groupedPayment) return true;
   return pagoCentavos <= Math.round(aquiCentavos * (1 + MAX_LATE_PAYMENT_SURCHARGE));
 }
 
@@ -577,6 +614,221 @@ export class SyncSourceRecordsRepository {
     }
 
     return { tracked: vistas.size, updated, cancelled, vanished: cancelar.length, cancelSkipped };
+  }
+
+  /**
+   * Parcelas vencidas criadas pelo sync que podem ser corrigidas pela origem —
+   * entrada de reconcileOverdueWithSource. Fora: coberta por negociação daqui,
+   * com comprovante validado, ou em título baixado/em negociação.
+   *
+   * Separada da correção para rodar no COMEÇO da carga, enquanto ela espera o
+   * BigQuery: são ~96 mil linhas cruzadas com o ledger, e o disco do banco leva
+   * de 4 a 65 s nisso (medido em 17/12/2026). No fim, estouraria os 300 s.
+   */
+  async findTrackedOverdue(sourceSystem: string): Promise<TrackedOverdue[]> {
+    const linhas = await this.prisma.$queryRaw<Array<Omit<TrackedOverdue, 'amount'> & { amount: unknown }>>`
+      SELECT r."externalId", i.id, i."financialTitleId", f."customerId", i.amount, i."dueDate"
+        FROM ${tabela('installments')} i
+        JOIN ${tabela('financial_titles')} f ON f.id = i."financialTitleId"
+        JOIN ${tabela('sync_source_records')} r ON r."installmentId" = i.id
+       WHERE i.status = 'OVERDUE' AND i."deletedAt" IS NULL
+         AND f."deletedAt" IS NULL AND f.status IN ('OPEN', 'PARTIALLY_PAID')
+         AND r."sourceSystem" = ${sourceSystem} AND r.action = 'CREATED'
+         AND NOT EXISTS (SELECT 1 FROM ${tabela('negotiation_installments')} n WHERE n."installmentId" = i.id)
+         AND NOT EXISTS (SELECT 1 FROM ${tabela('receipts')} c
+                          WHERE c."installmentId" = i.id AND c.status = 'VALIDATED' AND c."deletedAt" IS NULL)
+    `;
+    return linhas
+      .map((l) => ({ ...l, amount: Number(l.amount) }))
+      .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime() || a.id.localeCompare(b.id));
+  }
+
+  /**
+   * Alinha as parcelas VENCIDAS (OVERDUE) criadas pelo sync com a origem — a
+   * metade que reconcileUpcomingWithSource não cobre. Até 17/12/2026 a parcela
+   * que já tinha vencido aqui nunca mais era revista, e ficava vencida para
+   * sempre quando o financeiro:
+   *
+   *  - renegociava, trocava o plano ou somava várias parcelas num pagamento só:
+   *    as antigas são apagadas da origem → CANCELLED aqui;
+   *  - passava a parcela para outra data (ex.: "pgto parcela 17/11 - cartao",
+   *    que cai no mês seguinte) → vencimento e valor de lá, e volta a PENDING se
+   *    a data nova ainda não chegou.
+   *
+   * "Sumiu" exige ausência nas DUAS tabelas: em 17/12/2026, 15.731 vencidas
+   * estavam em `inadimplentes` e não em `parcelas_recebimento`, e são dívida.
+   *
+   * Aluno que sumiu INTEIRO da origem (nenhuma outra parcela dele lá, nem paga)
+   * não é cancelado: não há acordo nem pagamento que explique, e pode ser
+   * cadastro refeito. Só conta em `withoutTrace` (17/12/2026: 85 alunos).
+   *
+   * `acompanhadas` vem de findTrackedOverdue, lida minutos antes: por isso cada
+   * UPDATE confere de novo status, negociação e comprovante. Só o valor mudou, com a mesma data: fica
+   * como está. Paga na origem é assunto de markPaidAtSource.
+   *
+   * Tudo vai para o ledger (UPDATED + errorMessage) com os valores anteriores,
+   * para auditar e desfazer.
+   */
+  async reconcileOverdueWithSource(
+    sourceSystem: string,
+    acompanhadas: TrackedOverdue[],
+    source: { open: OpenAtSource[]; paidIds: Iterable<string>; overdueIds: Iterable<string> },
+    syncRunId: string,
+    options: { today?: Date; limit?: number } = {},
+  ): Promise<OverdueReconciliation> {
+    const today = options.today ?? new Date();
+    const inicioDeHoje = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    const teto = options.limit != null && Number.isFinite(options.limit) ? options.limit : undefined;
+
+    const emAberto = new Map(source.open.map((o) => [o.externalId, o]));
+    const pagas = new Set(source.paidIds);
+    const vencidasLa = new Set(source.overdueIds);
+    // Qualquer uma das listas vazia é falha de carga: sem ela não dá para
+    // afirmar que uma parcela sumiu.
+    if (emAberto.size === 0 || pagas.size === 0 || vencidasLa.size === 0) {
+      return { tracked: 0, rescheduled: 0, cancelled: 0, vanished: 0, withoutTrace: 0, cancelSkipped: true };
+    }
+
+    const porParcela = new Map<string, TrackedOverdue[]>();
+    for (const item of acompanhadas) {
+      const lista = porParcela.get(item.id);
+      if (lista) lista.push(item);
+      else porParcela.set(item.id, [item]);
+    }
+
+    const existe = (id: string) => emAberto.has(id) || pagas.has(id) || vencidasLa.has(id);
+    const sumidas: TrackedOverdue[] = [];
+    const reagendar: Array<TrackedOverdue & { novoValor: number; novoVencimento: Date }> = [];
+    for (const itens of porParcela.values()) {
+      // Parcela com mais de um registro de origem só "sumiu" se todos sumiram.
+      if (itens.every((i) => !existe(i.externalId))) {
+        sumidas.push(itens[0]);
+        continue;
+      }
+      if (itens.length > 1) continue;
+      const [item] = itens;
+      const naOrigem = emAberto.get(item.externalId);
+      if (!naOrigem?.dueDate || naOrigem.dueDate === dateKey(item.dueDate)) continue;
+      reagendar.push({
+        ...item,
+        novoValor: naOrigem.amount != null && Number.isFinite(naOrigem.amount) ? naOrigem.amount : item.amount,
+        novoVencimento: new Date(naOrigem.dueDate),
+      });
+    }
+
+    const tracked = porParcela.size;
+    const cancelSkipped = sumidas.length > tracked * MAX_VANISHED_OVERDUE_FRACTION;
+
+    let cancelar: TrackedOverdue[] = [];
+    if (sumidas.length && !cancelSkipped) {
+      const alunos = [...new Set(sumidas.map((i) => i.customerId))];
+      const parcelas = await this.prisma.$queryRaw<{ customerId: string; externalId: string }[]>`
+        SELECT f."customerId", r."externalId"
+          FROM ${tabela('financial_titles')} f
+          JOIN ${tabela('sync_source_records')} r ON r."financialTitleId" = f.id
+         WHERE f."customerId" = ANY(${alunos})
+           AND r."sourceSystem" = ${sourceSystem} AND r.action = 'CREATED'
+      `;
+      const comRastro = new Set(parcelas.filter((x) => existe(x.externalId)).map((x) => x.customerId));
+      cancelar = sumidas.filter((i) => comRastro.has(i.customerId));
+    }
+
+    let rescheduled = 0;
+    for (const lote of chunk(reagendar.slice(0, teto), MARK_PAID_TX_BATCH_SIZE)) {
+      rescheduled += await this.prisma.$transaction(async (tx) => {
+        const feitos: typeof lote = [];
+        for (const item of lote) {
+          const { count } = await tx.installment.updateMany({
+            where: {
+              id: item.id,
+              status: 'OVERDUE',
+              deletedAt: null,
+              negotiationCoverage: { none: {} },
+              receipts: { none: { status: 'VALIDATED', deletedAt: null } },
+            },
+            data: {
+              amount: item.novoValor,
+              dueDate: item.novoVencimento,
+              status: item.novoVencimento < inicioDeHoje ? 'OVERDUE' : 'PENDING',
+            },
+          });
+          if (count) feitos.push(item);
+        }
+        await this.fecharCorrecaoDeVencidas(tx, sourceSystem, syncRunId, feitos, (i) => ({
+          payload: { amountAtSource: i.novoValor, dueDateAtSource: dateKey(i.novoVencimento) },
+          motivo: 'Parcela vencida reagendada: o vencimento mudou no Financeiro.',
+        }));
+        return feitos.length;
+      }, { timeout: 60_000 });
+    }
+
+    let cancelled = 0;
+    for (const lote of chunk(cancelar.slice(0, teto), MARK_PAID_TX_BATCH_SIZE)) {
+      cancelled += await this.prisma.$transaction(async (tx) => {
+        const ids = lote.map((i) => i.id);
+        // Status e cobertura de novo no próprio UPDATE: negociação ou baixa
+        // feita no meio do caminho vence a corrida.
+        const feitas = await tx.$queryRaw<{ id: string }[]>`
+          UPDATE ${tabela('installments')} i
+             SET status = 'CANCELLED', "updatedAt" = now()
+           WHERE i.id = ANY(${ids}) AND i.status = 'OVERDUE' AND i."deletedAt" IS NULL
+             AND NOT EXISTS (SELECT 1 FROM ${tabela('negotiation_installments')} n WHERE n."installmentId" = i.id)
+             AND NOT EXISTS (SELECT 1 FROM ${tabela('receipts')} c
+                              WHERE c."installmentId" = i.id AND c.status = 'VALIDATED' AND c."deletedAt" IS NULL)
+          RETURNING i.id
+        `;
+        const ok = new Set(feitas.map((f) => f.id));
+        await this.fecharCorrecaoDeVencidas(tx, sourceSystem, syncRunId, lote.filter((i) => ok.has(i.id)), () => ({
+          payload: { missingAtSource: true },
+          motivo: 'Parcela vencida cancelada: saiu do Financeiro (renegociada, plano trocado ou quitada em pagamento agrupado).',
+        }));
+        return ok.size;
+      }, { timeout: 60_000 });
+    }
+
+    return {
+      tracked,
+      rescheduled,
+      cancelled,
+      vanished: sumidas.length,
+      withoutTrace: cancelSkipped ? 0 : sumidas.length - cancelar.length,
+      cancelSkipped,
+    };
+  }
+
+  /** Total e status dos títulos afetados, e o registro de auditoria de cada parcela. */
+  private async fecharCorrecaoDeVencidas<T extends TrackedOverdue>(
+    tx: Prisma.TransactionClient,
+    sourceSystem: string,
+    syncRunId: string,
+    itens: T[],
+    descrever: (item: T) => { payload: Record<string, string | number | boolean>; motivo: string },
+  ): Promise<void> {
+    if (itens.length === 0) return;
+    const titulos = [...new Set(itens.map((i) => i.financialTitleId))];
+    for (const financialTitleId of titulos) {
+      const soma = await tx.installment.aggregate({
+        where: { financialTitleId, deletedAt: null, status: { not: 'CANCELLED' } },
+        _sum: { amount: true },
+      });
+      await tx.financialTitle.update({ where: { id: financialTitleId }, data: { totalAmount: soma._sum.amount ?? 0 } });
+    }
+    await syncFinancialTitleStatuses(tx, titulos);
+    await tx.syncSourceRecord.createMany({
+      data: itens.map((i) => {
+        const { payload, motivo } = descrever(i);
+        return {
+          syncRunId,
+          sourceSystem,
+          externalId: i.externalId,
+          action: 'UPDATED' as SyncRecordAction,
+          financialTitleId: i.financialTitleId,
+          installmentId: i.id,
+          rawPayload: { externalId: i.externalId, previousAmount: i.amount, previousDueDate: dateKey(i.dueDate), ...payload },
+          errorMessage: motivo,
+        };
+      }),
+    });
   }
 
   async findCreatedExternalIds(sourceSystem: string, externalIds: string[]): Promise<Set<string>> {

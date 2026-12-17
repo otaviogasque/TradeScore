@@ -77,6 +77,10 @@ describe('RunFinancialSyncUseCase', () => {
         .fn()
         .mockResolvedValue({ tracked: 0, updated: 0, cancelled: 0, vanished: 0, cancelSkipped: false }),
       reopenUnpaidAtSource: jest.fn().mockResolvedValue({ reopened: 0, candidates: 0, amountMismatch: 0, reopenSkipped: false }),
+      findTrackedOverdue: jest.fn().mockResolvedValue([]),
+      reconcileOverdueWithSource: jest
+        .fn()
+        .mockResolvedValue({ tracked: 0, rescheduled: 0, cancelled: 0, vanished: 0, withoutTrace: 0, cancelSkipped: false }),
     };
     syncLockRepository = {
       tryAcquire: jest.fn().mockResolvedValue(true),
@@ -667,6 +671,46 @@ describe('RunFinancialSyncUseCase', () => {
         await useCase.execute('MANUAL' as any);
 
         expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+      });
+
+      it('vencidas: lê a lista antes de fetchAll e corrige com as três listas da origem, teto 500 (17/12/2026)', async () => {
+        const emAberto = [{ externalId: 'p1', amount: 750, dueDate: '2027-01-02' }];
+        (adapter.fetchAll as jest.Mock).mockResolvedValue([vencida()]);
+        (adapter.fetchPaidAtSource as jest.Mock).mockResolvedValue([{ externalId: 'p9', amount: 10 }]);
+        (adapter.fetchOpenAtSource as jest.Mock).mockResolvedValue(emAberto);
+        const acompanhadas = [{ externalId: 'p1', id: 'i1' }];
+        (syncSourceRecordsRepository.findTrackedOverdue as jest.Mock).mockResolvedValue(acompanhadas);
+
+        await useCase.execute('MANUAL' as any);
+
+        const reconciliar = syncSourceRecordsRepository.reconcileOverdueWithSource as jest.Mock;
+        expect(reconciliar).toHaveBeenCalledWith(
+          'bigquery_inadimplentes',
+          acompanhadas,
+          { open: emAberto, paidIds: ['p9'], overdueIds: [vencida().id] },
+          'run-1',
+          { limit: 500 },
+        );
+        expect((syncSourceRecordsRepository.findTrackedOverdue as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+          (adapter.fetchAll as jest.Mock).mock.invocationCallOrder[0],
+        );
+      });
+
+      it('vencidas: sem a lista de pagas não roda; falha não derruba a carga; trava avisa', async () => {
+        const reconciliar = syncSourceRecordsRepository.reconcileOverdueWithSource as jest.Mock;
+        (adapter.fetchPaidAtSource as jest.Mock).mockRejectedValueOnce(new Error('fora'));
+        await useCase.execute('MANUAL' as any);
+        expect(reconciliar).not.toHaveBeenCalled();
+
+        reconciliar.mockRejectedValueOnce(new Error('banco fora'));
+        await useCase.execute('MANUAL' as any);
+        expect(syncRunsRepository.finish).toHaveBeenLastCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
+
+        reconciliar.mockResolvedValueOnce({ tracked: 100, rescheduled: 0, cancelled: 0, vanished: 40, withoutTrace: 0, cancelSkipped: true });
+        await useCase.execute('MANUAL' as any);
+        expect(notifications.notifyManagers).toHaveBeenCalledWith(
+          'WARNING', 'Parcelas vencidas sumiram da origem', expect.stringContaining('40 de 100'), ['ADMIN', 'DEV'], '/settings',
+        );
       });
 
       it('trava acionada: avisa os administradores', async () => {
