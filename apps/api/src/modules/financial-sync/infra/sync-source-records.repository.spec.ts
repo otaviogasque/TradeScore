@@ -299,6 +299,12 @@ describe('SyncSourceRecordsRepository', () => {
       expect(paidAtSourceSettles({ amount: 500 }, 100)).toBe(false);
     });
 
+    it('pagamento agrupado quita com qualquer valor maior, nunca com menor nem em renegociação (17/12/2026)', () => {
+      expect(paidAtSourceSettles({ amount: 1863, groupedPayment: true }, 690)).toBe(true);
+      expect(paidAtSourceSettles({ amount: 600, groupedPayment: true }, 690)).toBe(false);
+      expect(paidAtSourceSettles({ amount: 1863, groupedPayment: true, renegotiation: true }, 690)).toBe(false);
+    });
+
     it('linha marcada como renegociação só quita com o mesmo valor', () => {
       expect(paidAtSourceSettles({ amount: 105, renegotiation: true }, 100)).toBe(false);
     });
@@ -448,6 +454,106 @@ describe('SyncSourceRecordsRepository', () => {
 
       expect(r.updated).toBe(0);
       expect(tx.financialTitle.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reconcileOverdueWithSource (vencida que some ou muda no Financeiro, 17/12/2026)', () => {
+    const today = new Date('2026-12-17T12:00:00Z');
+    const venc = (externalId: string, dueDate = '2026-11-17', id = `inst-${externalId}`) => ({
+      externalId, id, financialTitleId: 'title-1', customerId: 'aluno-1', amount: 598, dueDate: new Date(dueDate),
+    });
+    // Vencidas que continuam iguais, para o "sumiu" não passar da trava de 5%.
+    const base = Array.from({ length: 40 }, (_, i) => venc(`ok${i}`));
+    function montar(linhas: any[], cobertasNoMeio: string[] = [], rastro = [{ customerId: 'aluno-1', externalId: 'ok0' }]) {
+      const tx = {
+        installment: {
+          updateMany: jest.fn(async ({ where }: any) => ({ count: cobertasNoMeio.includes(where.id) ? 0 : 1 })),
+          aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 100 } }),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        financialTitle: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue(null) },
+        syncSourceRecord: { createMany: jest.fn() },
+        $queryRaw: jest.fn(async (_s: any, ...v: any[]) =>
+          (v.find(Array.isArray) as string[]).filter((id) => !cobertasNoMeio.includes(id)).map((id) => ({ id })),
+        ),
+      };
+      const db = { $queryRaw: jest.fn().mockResolvedValue(rastro), $transaction: jest.fn(async (fn: any) => fn(tx)) };
+      const real = new SyncSourceRecordsRepository(db as unknown as PrismaService);
+      // Todas as chamadas abaixo usam a mesma lista de acompanhadas.
+      const repo = {
+        reconcileOverdueWithSource: (s: string, origemAtual: any, run: string, o: any) =>
+          real.reconcileOverdueWithSource(s, [...base, ...linhas], origemAtual, run, o),
+      };
+      return { repo, db, tx };
+    }
+    const origem = (o: any = {}) => ({
+      open: [{ externalId: 'x', amount: 1, dueDate: '2027-01-01' }, ...(o.open ?? [])],
+      paidIds: ['y', ...(o.paidIds ?? [])],
+      overdueIds: [...base.map((b) => b.externalId), ...(o.overdueIds ?? [])],
+    });
+
+    it('sumiu das duas tabelas: cancela e guarda os valores anteriores no ledger', async () => {
+      const { repo, tx } = montar([venc('sumiu'), venc('paga'), venc('soEmInadimplentes')]);
+      const r = await repo.reconcileOverdueWithSource('bq', origem({ paidIds: ['paga'], overdueIds: ['soEmInadimplentes'] }), 'run-1', { today });
+
+      expect(r).toEqual({ tracked: 43, rescheduled: 0, cancelled: 1, vanished: 1, withoutTrace: 0, cancelSkipped: false });
+      expect(tx.$queryRaw.mock.calls[0]).toContainEqual(['inst-sumiu']);
+      expect(tx.syncSourceRecord.createMany.mock.calls[0][0].data).toEqual([
+        expect.objectContaining({
+          externalId: 'sumiu', action: 'UPDATED', errorMessage: expect.stringContaining('saiu do Financeiro'),
+          rawPayload: expect.objectContaining({ previousAmount: 598, previousDueDate: '2026-11-17' }),
+        }),
+      ]);
+    });
+
+    it('caso real (509379): vencimento foi para a frente → volta a PENDING; para outra data passada → segue OVERDUE', async () => {
+      const { repo, tx } = montar([venc('cartao'), venc('passada')]);
+      const r = await repo.reconcileOverdueWithSource('bq', origem({ open: [
+        { externalId: 'cartao', amount: 598, dueDate: '2027-01-02' },
+        { externalId: 'passada', amount: 700, dueDate: '2026-12-01' },
+      ] }), 'run-1', { today });
+
+      expect(r).toMatchObject({ rescheduled: 2, cancelled: 0 });
+      const dados = tx.installment.updateMany.mock.calls.map(([c]: any) => [c.where.id, c.data]);
+      expect(dados).toEqual([
+        ['inst-cartao', { amount: 598, dueDate: new Date('2027-01-02'), status: 'PENDING' }],
+        ['inst-passada', { amount: 700, dueDate: new Date('2026-12-01'), status: 'OVERDUE' }],
+      ]);
+    });
+
+    it('mesma data com outro valor: não mexe', async () => {
+      const { repo, db } = montar([venc('a')]);
+      await repo.reconcileOverdueWithSource('bq', origem({ open: [{ externalId: 'a', amount: 900, dueDate: '2026-11-17' }] }), 'run-1', { today });
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('parcela com dois registros de origem só sumiu se os dois sumiram', async () => {
+      const { repo } = montar([venc('a', '2026-11-17', 'dupla'), venc('b', '2026-11-17', 'dupla')]);
+      expect(await repo.reconcileOverdueWithSource('bq', origem({ paidIds: ['b'] }), 'run-1', { today })).toMatchObject({ vanished: 0 });
+    });
+
+    it('aluno sem mais nenhuma parcela na origem: não cancela, só conta', async () => {
+      const { repo, db } = montar([venc('sumiu')], [], [{ customerId: 'aluno-1', externalId: 'sumiu' }]);
+      expect(await repo.reconcileOverdueWithSource('bq', origem(), 'run-1', { today })).toMatchObject({ vanished: 1, withoutTrace: 1, cancelled: 0 });
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('trava: mais de 5% sumindo de uma vez não cancela nada', async () => {
+      const { repo, db } = montar([venc('a'), venc('b'), venc('c')]);
+      expect(await repo.reconcileOverdueWithSource('bq', origem(), 'run-1', { today })).toMatchObject({ vanished: 3, cancelled: 0, cancelSkipped: true });
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it.each(['open', 'paidIds', 'overdueIds'])('lista %s vazia é falha de carga: nem consulta', async (lista) => {
+      const { repo, db } = montar([venc('a')]);
+      expect((await repo.reconcileOverdueWithSource('bq', { ...origem(), [lista]: [] }, 'run-1', { today })).cancelSkipped).toBe(true);
+      expect(db.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    it('negociação criada no meio do caminho vence: não conta nem vai para o ledger', async () => {
+      const { repo, tx } = montar([venc('sumiu')], ['inst-sumiu']);
+      expect(await repo.reconcileOverdueWithSource('bq', origem(), 'run-1', { today })).toMatchObject({ vanished: 1, cancelled: 0 });
+      expect(tx.syncSourceRecord.createMany).not.toHaveBeenCalled();
     });
   });
 

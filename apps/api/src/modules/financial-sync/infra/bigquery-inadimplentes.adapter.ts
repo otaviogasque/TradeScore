@@ -21,7 +21,18 @@ export interface PaidAtSource {
    * dela. Só presente quando true.
    */
   renegotiation?: boolean;
+  /**
+   * Um pagamento só que quitou VÁRIAS parcelas: o financeiro soma tudo numa
+   * linha, anota ("<aluno> - pgto parcelas 10/11/2026 e 10/12/2026") e apaga as
+   * outras. O valor da linha é o total pago, não o da parcela. Nunca vem em
+   * linha de distrato ou renegociação. Só presente quando true.
+   */
+  groupedPayment?: boolean;
 }
+
+// "parcelas" (plural) ou "parcela <data> e/a/até <data>". Só sobre `cliente`:
+// `descricao` repete o mesmo texto, e juntar as duas faria uma data só parecer duas.
+const PAGAMENTO_AGRUPADO = String.raw`parcelas|parcela\D+\d{1,2}/\d{1,2}[^a-z]*\s(e|a|ate|até)\s+\d{1,2}/\d{1,2}`;
 
 /** Parcela que a origem dá como NÃO paga: id, valor e vencimento que constam lá. */
 export interface OpenAtSource {
@@ -195,7 +206,9 @@ export class BigQueryInadimplentesAdapter {
       // como entrada de acordo (ver markPaidAtSource). Calculada aqui para não
       // trazer nome de aluno para fora do BigQuery.
       query: `SELECT id, real_id, valor, valor_cents,
-                     REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(cliente, ''), ' ', IFNULL(descricao, ''))), r'renegocia') AS renegociacao
+                     REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(cliente, ''), ' ', IFNULL(descricao, ''))), r'renegocia') AS renegociacao,
+                     REGEXP_CONTAINS(LOWER(IFNULL(cliente, '')), r'${PAGAMENTO_AGRUPADO}')
+                       AND NOT REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(cliente, ''), ' ', IFNULL(descricao, ''))), r'renegocia|distrato') AS agrupado
               FROM \`${PARCELAS_TABLE}\` WHERE pago`,
     });
     const paid: PaidAtSource[] = [];
@@ -208,6 +221,7 @@ export class BigQueryInadimplentesAdapter {
         externalId: String(id),
         amount: cents != null ? cents / 100 : reais,
         ...(row.renegociacao === true && { renegotiation: true }),
+        ...(row.agrupado === true && { groupedPayment: true }),
       });
     }
     return paid;

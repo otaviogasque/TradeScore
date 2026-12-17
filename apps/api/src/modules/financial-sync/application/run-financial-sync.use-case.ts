@@ -4,7 +4,7 @@ import { BigQueryInadimplentesAdapter, OpenAtSource, PaidAtSource } from '../inf
 import { SyncRunsRepository } from '../infra/sync-runs.repository';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { SyncLockRepository } from '../infra/sync-lock.repository';
-import { SyncSourceRecordInput, SyncSourceRecordsRepository } from '../infra/sync-source-records.repository';
+import { SyncSourceRecordInput, SyncSourceRecordsRepository, TrackedOverdue } from '../infra/sync-source-records.repository';
 import { CustomersRepository } from '../../customers/infra/customers.repository';
 import { FinancialTitlesRepository } from '../../financial-titles/infra/financial-titles.repository';
 import {
@@ -40,6 +40,13 @@ const DEFAULT_PAID_AT_SOURCE_BATCH = 500;
  * 32 com valor ou vencimento novo): cabem numa carga só.
  */
 const DEFAULT_RECONCILE_BATCH = 500;
+
+/**
+ * Teto de parcelas VENCIDAS corrigidas por carga (reagendadas, e canceladas) —
+ * ver FINANCIAL_SYNC_RECONCILE_OVERDUE_BATCH. Em 17/12/2026 havia ~1.071
+ * a cancelar: 500 por carga esgota em 3 dias sem arriscar o limite de 300 s.
+ */
+const DEFAULT_RECONCILE_OVERDUE_BATCH = 500;
 
 /**
  * Teto de parcelas de alunos ativos fora de `inadimplentes` por carga — ver
@@ -192,6 +199,12 @@ export class RunFinancialSyncUseCase {
       // as em aberto, 7 s as a vencer) a uma carga que já chegava a 266 s de 300 s.
       const aVencerNaOrigem = emParalelo(this.adapter.fetchAllUpcoming());
       const emAbertoNaOrigem = emParalelo(this.adapter.fetchOpenAtSource());
+      // Também antecipada (17/12/2026): em sequência eram mais ~8 s no fim.
+      const pagasNaOrigem = emParalelo(this.adapter.fetchPaidAtSource());
+      // No banco, mas pelo mesmo motivo: leva de 4 a 65 s, e aqui ele está ocioso.
+      const vencidasAcompanhadas = emParalelo(
+        this.syncSourceRecordsRepository.findTrackedOverdue(BIGQUERY_INADIMPLENTES_SOURCE),
+      );
 
       const rows = await this.adapter.fetchAll();
 
@@ -326,8 +339,11 @@ export class RunFinancialSyncUseCase {
       );
       if (promovidas) this.logger.log(`Parcelas futuras que venceram: ${promovidas}.`);
 
-      const pagas = await this.baixarPagasNaOrigem(syncRun.id);
+      const pagas = await this.baixarPagasNaOrigem(pagasNaOrigem, syncRun.id);
       await this.reconciliarParcelasAVencer(pagas, rows, emAbertoNaOrigem, syncRun.id);
+      if (pagas) {
+        await this.reconciliarVencidas(pagas, rows, emAbertoNaOrigem, vencidasAcompanhadas, syncRun.id);
+      }
 
       const finished = await this.syncRunsRepository.finish(syncRun.id, {
         status: 'COMPLETED',
@@ -466,10 +482,13 @@ export class RunFinancialSyncUseCase {
    * Falha aqui não derruba a carga: os vencidos novos já foram gravados, e o
    * que não baixou hoje baixa na próxima execução.
    */
-  private async baixarPagasNaOrigem(syncRunId: string): Promise<PaidAtSource[] | null> {
+  private async baixarPagasNaOrigem(
+    pagasNaOrigem: () => Promise<PaidAtSource[]>,
+    syncRunId: string,
+  ): Promise<PaidAtSource[] | null> {
     let pagas: PaidAtSource[];
     try {
-      pagas = await this.adapter.fetchPaidAtSource();
+      pagas = await pagasNaOrigem();
     } catch (error: any) {
       this.logger.warn(`Baixa das parcelas pagas na origem não executada: ${error?.message ?? error}`);
       return null;
@@ -582,6 +601,51 @@ export class RunFinancialSyncUseCase {
       }
     } catch (error: any) {
       this.logger.warn(`Reabertura de parcelas com baixa desfeita na origem não executada: ${error?.message ?? error}`);
+    }
+  }
+
+  /**
+   * Parcelas vencidas que sumiram ou mudaram de data no Financeiro — ver
+   * SyncSourceRecordsRepository.reconcileOverdueWithSource. Como a lista de
+   * vencidas é lida no começo da carga, parcela reaberta ou vencida NESTA carga
+   * só é revista na próxima. Falha aqui não derruba a carga.
+   */
+  private async reconciliarVencidas(
+    pagas: PaidAtSource[],
+    vencidas: InadimplenteSourceRow[],
+    emAbertoNaOrigem: () => Promise<OpenAtSource[]>,
+    vencidasAcompanhadas: () => Promise<TrackedOverdue[]>,
+    syncRunId: string,
+  ): Promise<void> {
+    try {
+      const r = await this.syncSourceRecordsRepository.reconcileOverdueWithSource(
+        BIGQUERY_INADIMPLENTES_SOURCE,
+        await vencidasAcompanhadas(),
+        {
+          open: await emAbertoNaOrigem(),
+          paidIds: pagas.map((p) => p.externalId),
+          overdueIds: vencidas.map((row) => externalIdFor(row)),
+        },
+        syncRunId,
+        { limit: positiveEnv('FINANCIAL_SYNC_RECONCILE_OVERDUE_BATCH', DEFAULT_RECONCILE_OVERDUE_BATCH) },
+      );
+      if (r.rescheduled || r.cancelled || r.vanished) {
+        this.logger.log(
+          `Vencidas corrigidas pela origem: ${r.rescheduled} reagendadas, ` +
+            `${r.cancelled} canceladas de ${r.vanished} que saíram da origem (${r.tracked} acompanhadas); ` +
+            `${r.withoutTrace} mantidas por o aluno não ter mais nada na origem.`,
+        );
+      }
+      if (r.cancelSkipped && r.vanished) {
+        this.notificar(
+          'WARNING',
+          'Parcelas vencidas sumiram da origem',
+          `${r.vanished} de ${r.tracked} parcelas vencidas sumiram do Financeiro de uma vez. ` +
+            `Parece falha na carga da origem, então nada foi cancelado.`,
+        );
+      }
+    } catch (error: any) {
+      this.logger.warn(`Parcelas vencidas não reconciliadas com a origem: ${error?.message ?? error}`);
     }
   }
 
