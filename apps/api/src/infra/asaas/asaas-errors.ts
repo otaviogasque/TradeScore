@@ -28,6 +28,16 @@ export function classifyAsaasStatus(
   return 'permanent';
 }
 
+// Corpo de erro do Asaas: { errors: [{ code, description }] }.
+function asaasErrorDescriptions(body: unknown): string {
+  const errors = (body as { errors?: Array<{ description?: unknown }> } | undefined)?.errors;
+  if (!Array.isArray(errors)) return '';
+  return errors
+    .map((e) => (typeof e?.description === 'string' ? e.description.trim() : ''))
+    .filter(Boolean)
+    .join(' ');
+}
+
 export function mapAsaasErrorToHttpException(error: unknown): Error {
   if (error instanceof AsaasTransientError) {
     return new ServiceUnavailableException(
@@ -35,8 +45,13 @@ export function mapAsaasErrorToHttpException(error: unknown): Error {
     );
   }
   if (error instanceof AsaasPermanentError) {
+    // O motivo do Asaas (ex.: "O celular informado é inválido.") vai junto: sem
+    // ele a Cobrança não sabia o que corrigir no cadastro do aluno.
+    const motivos = asaasErrorDescriptions(error.body);
     return new UnprocessableEntityException(
-      'Gateway de pagamentos rejeitou a solicitação.',
+      motivos
+        ? `Gateway de pagamentos rejeitou a solicitação: ${motivos}`
+        : 'Gateway de pagamentos rejeitou a solicitação.',
     );
   }
   return error instanceof Error ? error : new Error(String(error));
