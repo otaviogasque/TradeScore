@@ -89,3 +89,20 @@ node ./scripts/listar-negociacoes-quitadas-indevidamente.js [AAAA-MM-DD]
 ```
 
 O argumento é a data mínima de criação (padrão `2026-11-01`).
+
+## corrigir-negociacoes-quitadas-indevidamente.js
+
+Corrige as negociações listadas pelo script acima, levando cada uma ao estado
+que a regra de 07/12/2026 produziria: com entrada → `AGREED` com só a entrada
+como recebida; sem entrada → `IN_PROGRESS`, recebido 0 (marcada REVISAR). As
+parcelas originais que o bug pagou voltam a `RENEGOTIATED` e o título é
+recalculado. **Simulação por padrão.**
+
+```
+node ./scripts/corrigir-negociacoes-quitadas-indevidamente.js            # simula
+node ./scripts/corrigir-negociacoes-quitadas-indevidamente.js --aplicar --backup=antes.json
+```
+
+Não recria cobranças canceladas no gateway (a saída avisa quais negociações
+ficaram sem cobrança ativa) nem mexe em comprovantes, comissão ou BigQuery.
+Cada negociação roda em transação própria e é reconferida antes de gravar.
