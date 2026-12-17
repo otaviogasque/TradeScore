@@ -9,6 +9,8 @@
 //   --desde=AAAA-MM-DD  data mínima de criação (padrão 2026-11-01)
 //   --aplicar           grava (exige --backup)
 //   --backup=<arquivo>  JSON com o estado ANTES, gravado antes de qualquer alteração
+//   --entrada=<id>:<valor>  entrada paga por fora (R$) de negociação SEM linha de
+//                       entrada, informada pela Cobrança (repetível)
 //
 // O que faz, por negociação (o estado que a regra nova de 07/12 produziria):
 //   - COM linha de entrada: recebido = valor da entrada; saldo = proposto - entrada;
@@ -35,6 +37,16 @@ const flag = (nome) => args.find((a) => a.startsWith(`--${nome}=`))?.split('=').
 const aplicar = args.includes('--aplicar');
 const backup = flag('backup');
 const ids = args.filter((a) => a.startsWith('--negociacao=')).map((a) => a.split('=')[1]);
+const entradasInformadas = new Map(
+  args.filter((a) => a.startsWith('--entrada=')).map((a) => {
+    const [id, valor] = a.slice('--entrada='.length).split(':');
+    return [id, Number(String(valor).replace(',', '.'))];
+  }),
+);
+if ([...entradasInformadas.values()].some((v) => !(v > 0))) {
+  console.log('Valor inválido em --entrada. Use --entrada=<id>:<valor>, ex.: --entrada=46f4...:506.33');
+  process.exit(1);
+}
 const desde = new Date((flag('desde') || '2026-11-01') + 'T00:00:00-03:00');
 
 if (Number.isNaN(desde.getTime())) {
@@ -91,6 +103,11 @@ function planejar(n) {
   if (cancelados > 0 && pendentes === 0) avisos.push(`${cancelados} cobrança(s) cancelada(s) no gateway e nenhuma ativa: gerar novas cobranças`);
   if (cancelados === 0 && pendentes === 0) avisos.push('nenhuma cobrança ativa: gerar as cobranças do acordo');
 
+  if (entradas.length === 0 && entradasInformadas.has(n.id)) {
+    const informada = round2(entradasInformadas.get(n.id));
+    if (informada >= proposto) return { alvo: null, parcelas, avisos, revisar: 'entrada informada cobre o valor proposto: não alterar' };
+    return { alvo: { status: 'AGREED', amountRecovered: informada, remainingBalance: round2(proposto - informada) }, parcelas, avisos, revisar: null };
+  }
   if (entradas.length === 0) {
     return { alvo: { status: 'IN_PROGRESS', amountRecovered: 0, remainingBalance: proposto }, parcelas, avisos, revisar: 'sem linha de entrada: confirmar com a Cobrança o que o comprovante provou' };
   }
