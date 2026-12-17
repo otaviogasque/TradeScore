@@ -299,7 +299,7 @@ export class NegotiationsRepository {
     negotiationId: string,
     amount: number,
     amortizedAmount: number = amount,
-  ): Promise<{ negotiation: any; justCompleted: boolean }> {
+  ): Promise<{ negotiation: any; justCompleted: boolean; justAgreed: boolean }> {
     const negotiation = await tx.negotiation.findUniqueOrThrow({ where: { id: negotiationId } });
     const baseRemaining =
       negotiation.remainingBalance != null
@@ -308,18 +308,22 @@ export class NegotiationsRepository {
     const amountRecovered = round2(Number(negotiation.amountRecovered ?? 0) + amount);
     const remainingBalance = Math.max(0, round2(baseRemaining - amortizedAmount));
     const justCompleted = remainingBalance <= 0 && negotiation.status !== 'COMPLETED';
+    // Primeiro pagamento sem quitar (entrada ou 1ª parcela): o acordo está fechado
+    // e em curso — "Acordado", não "Pendente" (17/12/2026). Antes, só a aprovação
+    // manual fazia isso; pago pelo gateway, ficava PENDING até a última parcela.
+    const justAgreed = !justCompleted && amount > 0 && ['PENDING', 'IN_PROGRESS'].includes(negotiation.status);
 
     const updated = await tx.negotiation.update({
       where: { id: negotiationId },
       data: {
         amountRecovered,
         remainingBalance,
-        ...(justCompleted ? { status: 'COMPLETED' } : {}),
+        ...(justCompleted ? { status: 'COMPLETED' } : justAgreed ? { status: 'AGREED' } : {}),
       },
       include: { customer: { select: { name: true } } },
     });
 
-    return { negotiation: updated, justCompleted };
+    return { negotiation: updated, justCompleted, justAgreed };
   }
 
   // Inverso de registerRecoveryTx — usado quando um pagamento CONFIRMED é
@@ -387,19 +391,12 @@ export class NegotiationsRepository {
   // o mesmo critério de qualquer pagamento (registerRecoveryTx).
   registerDownPaymentManually(negotiationId: string, amount: number) {
     return this.prisma.$transaction(async (tx) => {
+      // registerRecoveryTx já passa para AGREED quando o valor não quita.
       const result = await this.registerRecoveryTx(tx, negotiationId, amount);
       if (result.justCompleted) {
         await completeCoveredInstallmentsTx(tx, negotiationId);
-        return { ...result, justAgreed: false };
       }
-      const justAgreed = ['PENDING', 'IN_PROGRESS'].includes(result.negotiation.status);
-      if (!justAgreed) return { ...result, justAgreed };
-      const negotiation = await tx.negotiation.update({
-        where: { id: negotiationId },
-        data: { status: 'AGREED' },
-        include: { customer: { select: { name: true } } },
-      });
-      return { negotiation, justCompleted: false, justAgreed };
+      return result;
     });
   }
 

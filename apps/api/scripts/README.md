@@ -77,3 +77,32 @@ node ./scripts/diagnosticar-banco.js
 Sintoma que ele esclarece: um `DELETE` que parece pendurado normalmente está
 ativo e lento (falta de índice), não bloqueado — os dois casos se distinguem
 pela coluna de locks não concedidos.
+
+## listar-negociacoes-quitadas-indevidamente.js
+
+Somente leitura. Lista as negociações parceladas que a aprovação manual
+concluiu indevidamente antes da correção de 07/12/2026 (status `COMPLETED`,
+mais de 1 parcela ou linha de entrada, nenhuma cobrança `CONFIRMED`).
+
+```
+node ./scripts/listar-negociacoes-quitadas-indevidamente.js [AAAA-MM-DD]
+```
+
+O argumento é a data mínima de criação (padrão `2026-11-01`).
+
+## corrigir-negociacoes-quitadas-indevidamente.js
+
+Corrige as negociações listadas pelo script acima, levando cada uma ao estado
+que a regra de 07/12/2026 produziria: com entrada → `AGREED` com só a entrada
+como recebida; sem entrada → `IN_PROGRESS`, recebido 0 (marcada REVISAR). As
+parcelas originais que o bug pagou voltam a `RENEGOTIATED` e o título é
+recalculado. **Simulação por padrão.**
+
+```
+node ./scripts/corrigir-negociacoes-quitadas-indevidamente.js            # simula
+node ./scripts/corrigir-negociacoes-quitadas-indevidamente.js --aplicar --backup=antes.json
+```
+
+Não recria cobranças canceladas no gateway (a saída avisa quais negociações
+ficaram sem cobrança ativa) nem mexe em comprovantes, comissão ou BigQuery.
+Cada negociação roda em transação própria e é reconferida antes de gravar.

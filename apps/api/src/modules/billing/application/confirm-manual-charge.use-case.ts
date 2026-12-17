@@ -38,12 +38,25 @@ export class ConfirmManualChargeUseCase {
       throw new ConflictException('Plano de negociação associado a esta cobrança não foi encontrado.');
     }
 
-    // findAll agora é paginado ({ data, total }); aqui só interessa se existe
-    // ao menos um comprovante validado — o total resolve isso sem baixar linhas.
+    // findAll agora é paginado ({ data, total }); só o total interessa.
     const { total: validatedCount } = await this.receiptsRepository.findAll(plan.negotiationId, 'validado', 1, 1);
     if (validatedCount === 0) {
       throw new ConflictException(
         'É necessário validar ao menos um comprovante desta negociação antes de confirmar o recebimento manual.',
+      );
+    }
+
+    // Um comprovante validado confirma uma parcela (17/12/2026). Antes, um único
+    // comprovante bastava para confirmar todas as parcelas manuais da negociação.
+    // shortcut: conta comprovantes da negociação, sem vínculo comprovante→parcela;
+    // se precisar saber qual comprovante pagou qual parcela, vincular no schema.
+    const charges = await this.chargesRepository.findAllByNegotiationIdWithPayment(plan.negotiationId);
+    const manualConfirmed = charges.filter(
+      (c: { status: string }) => c.status === 'CONFIRMED' && isManuallyConfirmableCharge(c as any),
+    ).length;
+    if (validatedCount <= manualConfirmed) {
+      throw new ConflictException(
+        `Cada parcela manual precisa do seu comprovante validado: há ${validatedCount} comprovante(s) validado(s) e ${manualConfirmed} parcela(s) já confirmada(s). Anexe e valide o comprovante desta parcela.`,
       );
     }
 

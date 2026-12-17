@@ -12,6 +12,7 @@ import { Type } from 'class-transformer';
  * Nenhuma tela usava esses campos.
  *
  * Status e valores mudam só pelos caminhos que têm a regra:
+ *   acordado        ← primeiro pagamento que não quita (registerRecoveryTx)
  *   concluído       ← pagamento confirmado (registerRecoveryTx) ou aprovação
  *                     manual com comprovante validado (POST :id/manual-approval)
  *   cancelado       ← PUT :id/close

@@ -22,6 +22,7 @@ const IDEMPOTENCY_ALLOWS_NEW_CHARGE_STATUSES: ChargeStatus[] = ['CANCELLED', 'EX
 
 interface PaymentConfirmationResult {
   justCompleted: boolean;
+  justAgreed?: boolean;
   negotiation?: any;
 }
 
@@ -53,8 +54,13 @@ export class ChargesRepository {
   // em si (registerRecoveryTx + completeCoveredInstallmentsTx) já rodou dentro da
   // mesma transação da Charge/Payment — só o efeito colateral fica de fora.
   private fireCompletionSideEffects(result: PaymentConfirmationResult): void {
-    if (result.justCompleted && result.negotiation) {
+    if (!result.negotiation) return;
+    if (result.justCompleted) {
       this.negotiationCompletionSideEffects.handle(result.negotiation, 'concluido').catch(() => {});
+    } else if (result.justAgreed) {
+      // Primeiro pagamento pelo gateway fechou o acordo: mesmos efeitos da
+      // aprovação manual da entrada (notificação, fotografia da comissão, BigQuery).
+      this.negotiationCompletionSideEffects.handle(result.negotiation, 'acordado').catch(() => {});
     }
   }
 
@@ -75,7 +81,7 @@ export class ChargesRepository {
     amount: Prisma.Decimal | number,
     amortizedAmount?: number,
   ): Promise<PaymentConfirmationResult> {
-    const { negotiation, justCompleted } = await this.negotiationsRepository.registerRecoveryTx(
+    const { negotiation, justCompleted, justAgreed } = await this.negotiationsRepository.registerRecoveryTx(
       tx,
       negotiationId,
       Number(amount),
@@ -84,7 +90,7 @@ export class ChargesRepository {
     if (justCompleted) {
       await completeCoveredInstallmentsTx(tx, negotiationId);
     }
-    return { justCompleted, negotiation };
+    return { justCompleted, justAgreed, negotiation };
   }
 
   // Inverso do acima — roda na MESMA transação quando um pagamento CONFIRMED é

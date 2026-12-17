@@ -36,7 +36,7 @@ describe('NegotiationsRepository', () => {
   });
 
   describe('registerRecoveryTx', () => {
-    it('incrementa amountRecovered e decrementa remainingBalance sem completar a negociação', async () => {
+    it('incrementa amountRecovered, decrementa remainingBalance e passa para AGREED sem completar', async () => {
       tx.negotiation.findUniqueOrThrow.mockResolvedValue({
         id: 'neg-1',
         proposedAmount: 1000,
@@ -50,10 +50,36 @@ describe('NegotiationsRepository', () => {
 
       expect(tx.negotiation.update).toHaveBeenCalledWith({
         where: { id: 'neg-1' },
-        data: { amountRecovered: 500, remainingBalance: 500 },
+        data: { amountRecovered: 500, remainingBalance: 500, status: 'AGREED' },
         include: { customer: { select: { name: true } } },
       });
       expect(result.justCompleted).toBe(false);
+      expect(result.justAgreed).toBe(true);
+    });
+
+    it('não regrava status nem repete justAgreed quando já está AGREED', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1', proposedAmount: 1000, amountRecovered: 500, remainingBalance: 500, status: 'AGREED',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1' });
+
+      const result = await repository.registerRecoveryTx(tx as any, 'neg-1', 100);
+
+      expect(tx.negotiation.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { amountRecovered: 600, remainingBalance: 400 } }),
+      );
+      expect(result.justAgreed).toBe(false);
+    });
+
+    it('valor zero não fecha o acordo', async () => {
+      tx.negotiation.findUniqueOrThrow.mockResolvedValue({
+        id: 'neg-1', proposedAmount: 1000, amountRecovered: null, remainingBalance: null, status: 'PENDING',
+      });
+      tx.negotiation.update.mockResolvedValue({ id: 'neg-1' });
+
+      const result = await repository.registerRecoveryTx(tx as any, 'neg-1', 0);
+
+      expect(result.justAgreed).toBe(false);
     });
 
     it('inicializa remainingBalance a partir de proposedAmount quando ainda é null', async () => {
@@ -70,7 +96,7 @@ describe('NegotiationsRepository', () => {
 
       expect(tx.negotiation.update).toHaveBeenCalledWith({
         where: { id: 'neg-1' },
-        data: { amountRecovered: 400, remainingBalance: 600 },
+        data: { amountRecovered: 400, remainingBalance: 600, status: 'AGREED' },
         include: { customer: { select: { name: true } } },
       });
     });

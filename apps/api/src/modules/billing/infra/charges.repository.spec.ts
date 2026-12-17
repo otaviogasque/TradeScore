@@ -505,6 +505,23 @@ describe('ChargesRepository', () => {
       expect(negotiationCompletionSideEffects.handle).not.toHaveBeenCalled();
     });
 
+    it('dispara os efeitos de "acordado" quando o primeiro pagamento fecha o acordo sem quitar', async () => {
+      tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
+      tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 100 });
+      negotiationsRepository.registerRecoveryTx.mockResolvedValue({
+        negotiation: { id: 'negotiation-1', status: 'AGREED' },
+        justCompleted: false,
+        justAgreed: true,
+      });
+
+      await repository.applyStatusFromGateway('charge-1', 'CONFIRMED', { raw: true });
+
+      expect(negotiationCompletionSideEffects.handle).toHaveBeenCalledWith(
+        { id: 'negotiation-1', status: 'AGREED' },
+        'acordado',
+      );
+    });
+
     it('confirmManual também registra a recuperação na negociação', async () => {
       tx.charge.update.mockResolvedValue({ id: 'charge-1', paymentId: 'payment-1', status: 'CONFIRMED' });
       tx.payment.findUniqueOrThrow.mockResolvedValue({ status: 'PENDING', negotiationId: 'negotiation-1', totalAmount: 250 });
