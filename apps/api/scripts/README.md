@@ -77,3 +77,15 @@ node ./scripts/diagnosticar-banco.js
 Sintoma que ele esclarece: um `DELETE` que parece pendurado normalmente está
 ativo e lento (falta de índice), não bloqueado — os dois casos se distinguem
 pela coluna de locks não concedidos.
+
+## listar-negociacoes-quitadas-indevidamente.js
+
+Somente leitura. Lista as negociações parceladas que a aprovação manual
+concluiu indevidamente antes da correção de 07/12/2026 (status `COMPLETED`,
+mais de 1 parcela ou linha de entrada, nenhuma cobrança `CONFIRMED`).
+
+```
+node ./scripts/listar-negociacoes-quitadas-indevidamente.js [AAAA-MM-DD]
+```
+
+O argumento é a data mínima de criação (padrão `2026-11-01`).
