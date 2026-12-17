@@ -9,6 +9,14 @@
       "schedule": "0 6 * * *"
     },
     {
+      "path": "/api/financial-sync/cron",
+      "schedule": "30 15 * * *"
+    },
+    {
+      "path": "/api/financial-sync/cron",
+      "schedule": "30 20 * * *"
+    },
+    {
       "path": "/api/bigquery-writeback/flush",
       "schedule": "30 6 * * *"
     },

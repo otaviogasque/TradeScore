@@ -74,6 +74,20 @@ describe('SyncSourceRecordsRepository', () => {
     });
   });
 
+  it('promotePendingToOverdue com a lista do começo da carga: só as pendentes, sem voltar ao ledger', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const repo = new SyncSourceRecordsRepository({ ...prisma, installment: { updateMany } } as unknown as PrismaService);
+    const base = { financialTitleId: 't', customerId: 'c', amount: 1, dueDate: new Date(), titleStatus: 'OPEN', locked: false };
+    const n = await repo.promotePendingToOverdue('bq', ['a', 'b'], [
+      { ...base, externalId: 'a', id: 'i-a', status: 'PENDING' },
+      { ...base, externalId: 'b', id: 'i-b', status: 'PAID' },
+      { ...base, externalId: 'c', id: 'i-c', status: 'PENDING' },
+    ]);
+    expect(n).toBe(1);
+    expect(prisma.syncSourceRecord.findMany).not.toHaveBeenCalled();
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ['i-a'] }, status: 'PENDING', deletedAt: null } }));
+  });
+
   describe('markPaidAtSource', () => {
     // Banco de mentira: ledger (externalId -> parcela aberta) e o UPDATE cru, que
     // devolve as linhas de fato baixadas.
@@ -461,6 +475,7 @@ describe('SyncSourceRecordsRepository', () => {
     const today = new Date('2026-12-17T12:00:00Z');
     const venc = (externalId: string, dueDate = '2026-11-17', id = `inst-${externalId}`) => ({
       externalId, id, financialTitleId: 'title-1', customerId: 'aluno-1', amount: 598, dueDate: new Date(dueDate),
+      status: 'OVERDUE', titleStatus: 'OPEN', locked: false,
     });
     // Vencidas que continuam iguais, para o "sumiu" não passar da trava de 5%.
     const base = Array.from({ length: 40 }, (_, i) => venc(`ok${i}`));
@@ -530,6 +545,12 @@ describe('SyncSourceRecordsRepository', () => {
     it('parcela com dois registros de origem só sumiu se os dois sumiram', async () => {
       const { repo } = montar([venc('a', '2026-11-17', 'dupla'), venc('b', '2026-11-17', 'dupla')]);
       expect(await repo.reconcileOverdueWithSource('bq', origem({ paidIds: ['b'] }), 'run-1', { today })).toMatchObject({ vanished: 0 });
+    });
+
+    it('só olha vencida livre, em título aberto', async () => {
+      const fora = [{ status: 'PENDING' }, { status: 'PAID' }, { locked: true }, { titleStatus: 'IN_NEGOTIATION' }, { titleStatus: 'WRITTEN_OFF' }];
+      const { repo } = montar(fora.map((o, i) => ({ ...venc(`fora${i}`), ...o })));
+      expect(await repo.reconcileOverdueWithSource('bq', origem(), 'run-1', { today })).toMatchObject({ tracked: 40, vanished: 0 });
     });
 
     it('aluno sem mais nenhuma parcela na origem: não cancela, só conta', async () => {
@@ -628,6 +649,21 @@ describe('SyncSourceRecordsRepository', () => {
       }));
       const [{ data }] = (createMany.mock.calls[0] as any[]);
       expect(data[0]).toEqual(expect.objectContaining({ externalId: '509379', action: 'UPDATED', errorMessage: expect.stringContaining('baixa desfeita') }));
+    });
+
+    it('com a lista do começo da carga: não volta ao ledger e só considera paga e livre', async () => {
+      const { repo, db, updateMany } = montar([]);
+      const base = { financialTitleId: 't', customerId: 'c', amount: 100, dueDate: new Date('2026-11-01'), status: 'PAID', titleStatus: 'PAID', locked: false };
+      const tracked = [
+        { ...base, externalId: 'a', id: 'reabre' },
+        { ...base, externalId: 'b', id: 'coberta', locked: true },
+        { ...base, externalId: 'c', id: 'vencida', status: 'OVERDUE' },
+        { ...base, externalId: 'd', id: 'paga-la' },
+      ];
+      const r = await repo.reopenUnpaidAtSource('bq', ['a', 'b', 'c'].map((externalId) => ({ externalId, amount: 100, dueDate: '2026-11-01' })), 'run-1', { today: hoje, tracked });
+      expect(r).toMatchObject({ reopened: 1, candidates: 1 });
+      expect(db.syncSourceRecord.findMany).not.toHaveBeenCalled();
+      expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: 'reabre', status: 'PAID' }) }));
     });
 
     it('a vencer volta como PENDING', async () => {

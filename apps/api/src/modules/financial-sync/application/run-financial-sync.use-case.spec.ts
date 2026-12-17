@@ -77,7 +77,7 @@ describe('RunFinancialSyncUseCase', () => {
         .fn()
         .mockResolvedValue({ tracked: 0, updated: 0, cancelled: 0, vanished: 0, cancelSkipped: false }),
       reopenUnpaidAtSource: jest.fn().mockResolvedValue({ reopened: 0, candidates: 0, amountMismatch: 0, reopenSkipped: false }),
-      findTrackedOverdue: jest.fn().mockResolvedValue([]),
+      findTracked: jest.fn().mockResolvedValue([]),
       reconcileOverdueWithSource: jest
         .fn()
         .mockResolvedValue({ tracked: 0, rescheduled: 0, cancelled: 0, vanished: 0, withoutTrace: 0, cancelSkipped: false }),
@@ -521,7 +521,7 @@ describe('RunFinancialSyncUseCase', () => {
 
       await useCase.execute('MANUAL' as any);
 
-      expect(syncSourceRecordsRepository.promotePendingToOverdue).toHaveBeenCalledWith('bigquery_inadimplentes', ['r1']);
+      expect(syncSourceRecordsRepository.promotePendingToOverdue).toHaveBeenCalledWith('bigquery_inadimplentes', ['r1'], []);
     });
 
     // 09/11/2026: parcela paga na origem continuava OVERDUE e aparecia para
@@ -620,7 +620,7 @@ describe('RunFinancialSyncUseCase', () => {
 
         await useCase.execute('MANUAL' as any);
 
-        expect(syncSourceRecordsRepository.reopenUnpaidAtSource).toHaveBeenCalledWith('bigquery_inadimplentes', emAberto, 'run-1');
+        expect(syncSourceRecordsRepository.reopenUnpaidAtSource).toHaveBeenCalledWith('bigquery_inadimplentes', emAberto, 'run-1', { tracked: [] });
         expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
       });
 
@@ -679,7 +679,7 @@ describe('RunFinancialSyncUseCase', () => {
         (adapter.fetchPaidAtSource as jest.Mock).mockResolvedValue([{ externalId: 'p9', amount: 10 }]);
         (adapter.fetchOpenAtSource as jest.Mock).mockResolvedValue(emAberto);
         const acompanhadas = [{ externalId: 'p1', id: 'i1' }];
-        (syncSourceRecordsRepository.findTrackedOverdue as jest.Mock).mockResolvedValue(acompanhadas);
+        (syncSourceRecordsRepository.findTracked as jest.Mock).mockResolvedValue(acompanhadas);
 
         await useCase.execute('MANUAL' as any);
 
@@ -691,9 +691,21 @@ describe('RunFinancialSyncUseCase', () => {
           'run-1',
           { limit: 500 },
         );
-        expect((syncSourceRecordsRepository.findTrackedOverdue as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+        expect((syncSourceRecordsRepository.findTracked as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
           (adapter.fetchAll as jest.Mock).mock.invocationCallOrder[0],
         );
+      });
+
+      it('leitura antecipada falhou: promoção e reabertura consultam sozinhas, vencidas ficam para a próxima', async () => {
+        (adapter.fetchPaidAtSource as jest.Mock).mockResolvedValue([{ externalId: 'p9', amount: 10 }]);
+        (syncSourceRecordsRepository.findTracked as jest.Mock).mockRejectedValue(new Error('banco lento'));
+
+        await useCase.execute('MANUAL' as any);
+
+        expect(syncSourceRecordsRepository.promotePendingToOverdue).toHaveBeenCalledWith('bigquery_inadimplentes', [], undefined);
+        expect(syncSourceRecordsRepository.reopenUnpaidAtSource).toHaveBeenCalledWith('bigquery_inadimplentes', [], 'run-1', { tracked: undefined });
+        expect(syncSourceRecordsRepository.reconcileOverdueWithSource).not.toHaveBeenCalled();
+        expect(syncRunsRepository.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'COMPLETED' }));
       });
 
       it('vencidas: sem a lista de pagas não roda; falha não derruba a carga; trava avisa', async () => {

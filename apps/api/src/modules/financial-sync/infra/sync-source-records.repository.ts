@@ -54,14 +54,18 @@ export const MAX_REOPEN_PER_RUN = 200;
  */
 export const MAX_VANISHED_OVERDUE_FRACTION = 0.05;
 
-/** Parcela vencida acompanhada pelo sync — ver findTrackedOverdue. */
-export interface TrackedOverdue {
+/** Parcela criada pelo sync, com o estado dela aqui — ver findTracked. */
+export interface TrackedInstallment {
   externalId: string;
   id: string;
   financialTitleId: string;
   customerId: string;
   amount: number;
   dueDate: Date;
+  status: string;
+  titleStatus: string;
+  /** Coberta por negociação daqui ou com comprovante validado: a origem não manda nela. */
+  locked: boolean;
 }
 
 export interface OverdueReconciliation {
@@ -183,8 +187,20 @@ export class SyncSourceRecordsRepository {
    * sem isto ela ficaria PENDING para sempre, fora do valor vencido do aluno.
    * Só mexe em PENDING: parcela renegociada, paga ou cancelada fica como está.
    */
-  async promotePendingToOverdue(sourceSystem: string, externalIds: string[]): Promise<number> {
-    const installmentIds = await this.installmentIdsFor(sourceSystem, externalIds);
+  async promotePendingToOverdue(
+    sourceSystem: string,
+    externalIds: string[],
+    tracked?: TrackedInstallment[],
+  ): Promise<number> {
+    // Com a lista do começo da carga (findTracked), não volta ao ledger: eram
+    // ~50 s procurando 95 mil ids para achar ~300 pendentes (17/12/2026).
+    let installmentIds: string[];
+    if (tracked) {
+      const vencidas = new Set(externalIds);
+      installmentIds = tracked.filter((t) => t.status === 'PENDING' && vencidas.has(t.externalId)).map((t) => t.id);
+    } else {
+      installmentIds = await this.installmentIdsFor(sourceSystem, externalIds);
+    }
     let total = 0;
     for (const lote of chunk(installmentIds, IN_CLAUSE_BATCH_SIZE)) {
       const { count } = await this.prisma.installment.updateMany({
@@ -392,7 +408,7 @@ export class SyncSourceRecordsRepository {
     sourceSystem: string,
     open: OpenAtSource[],
     syncRunId: string,
-    options: { today?: Date } = {},
+    options: { today?: Date; tracked?: TrackedInstallment[] } = {},
   ): Promise<{ reopened: number; candidates: number; amountMismatch: number; reopenSkipped: boolean }> {
     const today = options.today ?? new Date();
     const inicioDeHoje = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
@@ -402,7 +418,32 @@ export class SyncSourceRecordsRepository {
     const alvo: Array<{ id: string; financialTitleId: string; externalId: string; dueDate: Date; amountAtSource: number }> = [];
     const vistas = new Set<string>();
     let amountMismatch = 0;
-    for (const lote of chunk([...emAberto.keys()], IN_CLAUSE_BATCH_SIZE)) {
+    const conferir = (
+      externalId: string,
+      installment: { id: string; financialTitleId: string; amount: unknown; dueDate: Date } | null,
+    ) => {
+      if (!installment || vistas.has(installment.id)) return;
+      vistas.add(installment.id);
+      const naOrigem = emAberto.get(externalId)!;
+      if (!sameCents(naOrigem.amount, Number(installment.amount))) {
+        amountMismatch++;
+        return;
+      }
+      alvo.push({
+        id: installment.id,
+        financialTitleId: installment.financialTitleId,
+        externalId,
+        dueDate: installment.dueDate,
+        amountAtSource: naOrigem.amount as number,
+      });
+    };
+
+    // Com a lista do começo da carga (findTracked), não volta ao ledger (~40 s).
+    // O UPDATE abaixo confere status, negociação e comprovante de novo.
+    for (const t of options.tracked ?? []) {
+      if (t.status === 'PAID' && !t.locked && emAberto.has(t.externalId)) conferir(t.externalId, t);
+    }
+    for (const lote of options.tracked ? [] : chunk([...emAberto.keys()], IN_CLAUSE_BATCH_SIZE)) {
       const pagas = await this.prisma.syncSourceRecord.findMany({
         where: {
           sourceSystem,
@@ -418,22 +459,7 @@ export class SyncSourceRecordsRepository {
         },
         select: { externalId: true, installment: { select: { id: true, amount: true, dueDate: true, financialTitleId: true } } },
       });
-      for (const { externalId, installment } of pagas) {
-        if (!installment || vistas.has(installment.id)) continue;
-        vistas.add(installment.id);
-        const naOrigem = emAberto.get(externalId)!;
-        if (!sameCents(naOrigem.amount, Number(installment.amount))) {
-          amountMismatch++;
-          continue;
-        }
-        alvo.push({
-          id: installment.id,
-          financialTitleId: installment.financialTitleId,
-          externalId,
-          dueDate: installment.dueDate,
-          amountAtSource: naOrigem.amount as number,
-        });
-      }
+      for (const { externalId, installment } of pagas) conferir(externalId, installment);
     }
 
     if (alvo.length > MAX_REOPEN_PER_RUN) {
@@ -617,26 +643,27 @@ export class SyncSourceRecordsRepository {
   }
 
   /**
-   * Parcelas vencidas criadas pelo sync que podem ser corrigidas pela origem —
-   * entrada de reconcileOverdueWithSource. Fora: coberta por negociação daqui,
-   * com comprovante validado, ou em título baixado/em negociação.
+   * Parcelas criadas pelo sync que ainda podem mudar pela origem (vencidas, a
+   * vencer e pagas), com o estado delas aqui. Uma leitura só, usada por
+   * promotePendingToOverdue, reopenUnpaidAtSource e reconcileOverdueWithSource.
    *
-   * Separada da correção para rodar no COMEÇO da carga, enquanto ela espera o
-   * BigQuery: são ~96 mil linhas cruzadas com o ledger, e o disco do banco leva
-   * de 4 a 65 s nisso (medido em 17/12/2026). No fim, estouraria os 300 s.
+   * Roda no COMEÇO da carga, enquanto ela espera o BigQuery: são ~150 mil linhas
+   * cruzadas com o ledger, e o disco do banco leva de 4 a 65 s nisso (medido em
+   * 17/12/2026). Cada etapa fazer a sua estourava os 300 s da função. Como a foto
+   * tem minutos, todo UPDATE que a usa confere o estado de novo.
    */
-  async findTrackedOverdue(sourceSystem: string): Promise<TrackedOverdue[]> {
-    const linhas = await this.prisma.$queryRaw<Array<Omit<TrackedOverdue, 'amount'> & { amount: unknown }>>`
-      SELECT r."externalId", i.id, i."financialTitleId", f."customerId", i.amount, i."dueDate"
+  async findTracked(sourceSystem: string): Promise<TrackedInstallment[]> {
+    const linhas = await this.prisma.$queryRaw<Array<Omit<TrackedInstallment, 'amount'> & { amount: unknown }>>`
+      SELECT r."externalId", i.id, i."financialTitleId", f."customerId", i.amount, i."dueDate",
+             i.status::text AS status, f.status::text AS "titleStatus",
+             (EXISTS (SELECT 1 FROM ${tabela('negotiation_installments')} n WHERE n."installmentId" = i.id)
+              OR EXISTS (SELECT 1 FROM ${tabela('receipts')} c
+                          WHERE c."installmentId" = i.id AND c.status = 'VALIDATED' AND c."deletedAt" IS NULL)) AS locked
         FROM ${tabela('installments')} i
         JOIN ${tabela('financial_titles')} f ON f.id = i."financialTitleId"
         JOIN ${tabela('sync_source_records')} r ON r."installmentId" = i.id
-       WHERE i.status = 'OVERDUE' AND i."deletedAt" IS NULL
-         AND f."deletedAt" IS NULL AND f.status IN ('OPEN', 'PARTIALLY_PAID')
+       WHERE i.status IN ('OVERDUE', 'PENDING', 'PAID') AND i."deletedAt" IS NULL AND f."deletedAt" IS NULL
          AND r."sourceSystem" = ${sourceSystem} AND r.action = 'CREATED'
-         AND NOT EXISTS (SELECT 1 FROM ${tabela('negotiation_installments')} n WHERE n."installmentId" = i.id)
-         AND NOT EXISTS (SELECT 1 FROM ${tabela('receipts')} c
-                          WHERE c."installmentId" = i.id AND c.status = 'VALIDATED' AND c."deletedAt" IS NULL)
     `;
     return linhas
       .map((l) => ({ ...l, amount: Number(l.amount) }))
@@ -662,7 +689,7 @@ export class SyncSourceRecordsRepository {
    * não é cancelado: não há acordo nem pagamento que explique, e pode ser
    * cadastro refeito. Só conta em `withoutTrace` (17/12/2026: 85 alunos).
    *
-   * `acompanhadas` vem de findTrackedOverdue, lida minutos antes: por isso cada
+   * `tracked` vem de findTracked, lida minutos antes: por isso cada
    * UPDATE confere de novo status, negociação e comprovante. Só o valor mudou, com a mesma data: fica
    * como está. Paga na origem é assunto de markPaidAtSource.
    *
@@ -671,7 +698,7 @@ export class SyncSourceRecordsRepository {
    */
   async reconcileOverdueWithSource(
     sourceSystem: string,
-    acompanhadas: TrackedOverdue[],
+    tracked: TrackedInstallment[],
     source: { open: OpenAtSource[]; paidIds: Iterable<string>; overdueIds: Iterable<string> },
     syncRunId: string,
     options: { today?: Date; limit?: number } = {},
@@ -689,16 +716,18 @@ export class SyncSourceRecordsRepository {
       return { tracked: 0, rescheduled: 0, cancelled: 0, vanished: 0, withoutTrace: 0, cancelSkipped: true };
     }
 
-    const porParcela = new Map<string, TrackedOverdue[]>();
-    for (const item of acompanhadas) {
+    const porParcela = new Map<string, TrackedInstallment[]>();
+    for (const item of tracked) {
+      if (item.status !== 'OVERDUE' || item.locked) continue;
+      if (item.titleStatus !== 'OPEN' && item.titleStatus !== 'PARTIALLY_PAID') continue;
       const lista = porParcela.get(item.id);
       if (lista) lista.push(item);
       else porParcela.set(item.id, [item]);
     }
 
     const existe = (id: string) => emAberto.has(id) || pagas.has(id) || vencidasLa.has(id);
-    const sumidas: TrackedOverdue[] = [];
-    const reagendar: Array<TrackedOverdue & { novoValor: number; novoVencimento: Date }> = [];
+    const sumidas: TrackedInstallment[] = [];
+    const reagendar: Array<TrackedInstallment & { novoValor: number; novoVencimento: Date }> = [];
     for (const itens of porParcela.values()) {
       // Parcela com mais de um registro de origem só "sumiu" se todos sumiram.
       if (itens.every((i) => !existe(i.externalId))) {
@@ -716,10 +745,10 @@ export class SyncSourceRecordsRepository {
       });
     }
 
-    const tracked = porParcela.size;
-    const cancelSkipped = sumidas.length > tracked * MAX_VANISHED_OVERDUE_FRACTION;
+    const acompanhadas = porParcela.size;
+    const cancelSkipped = sumidas.length > acompanhadas * MAX_VANISHED_OVERDUE_FRACTION;
 
-    let cancelar: TrackedOverdue[] = [];
+    let cancelar: TrackedInstallment[] = [];
     if (sumidas.length && !cancelSkipped) {
       const alunos = [...new Set(sumidas.map((i) => i.customerId))];
       const parcelas = await this.prisma.$queryRaw<{ customerId: string; externalId: string }[]>`
@@ -787,7 +816,7 @@ export class SyncSourceRecordsRepository {
     }
 
     return {
-      tracked,
+      tracked: acompanhadas,
       rescheduled,
       cancelled,
       vanished: sumidas.length,
@@ -797,7 +826,7 @@ export class SyncSourceRecordsRepository {
   }
 
   /** Total e status dos títulos afetados, e o registro de auditoria de cada parcela. */
-  private async fecharCorrecaoDeVencidas<T extends TrackedOverdue>(
+  private async fecharCorrecaoDeVencidas<T extends TrackedInstallment>(
     tx: Prisma.TransactionClient,
     sourceSystem: string,
     syncRunId: string,
