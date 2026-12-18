@@ -17,8 +17,6 @@ export const SUPORTE_OK_POR_FUNIL: Record<number, number> = {
   118: 1014, // Membros 4.0 - 3 Anos
 };
 
-export type RenegotiationPipedriveEvent = 'acordado' | 'concluido';
-
 interface Deal {
   id: number;
   pipeline_id: number;
@@ -26,7 +24,7 @@ interface Deal {
   add_time: string;
 }
 
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const NOTE_PREFIX = '[TradeScore] Renegociado';
 
 // Quando a renegociação recebe o primeiro pagamento, anota no deal do aluno no
 // Pipedrive e move o deal para "Suporte Ok". Best-effort: sem PIPEDRIVE_API_TOKEN
@@ -37,21 +35,21 @@ export class PipedriveRenegotiationService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async onFirstPayment(negotiationId: string, event: RenegotiationPipedriveEvent): Promise<void> {
+  async onFirstPayment(negotiationId: string): Promise<void> {
     const token = process.env.PIPEDRIVE_API_TOKEN;
     if (!token) return;
 
     try {
-      await this.sync(token, negotiationId, event);
+      await this.sync(token, negotiationId);
     } catch (error: any) {
       this.logger.error(`Pipedrive: falha na negociação ${negotiationId}: ${error?.message ?? error}`);
     }
   }
 
-  private async sync(token: string, negotiationId: string, event: RenegotiationPipedriveEvent): Promise<void> {
+  private async sync(token: string, negotiationId: string): Promise<void> {
     const negotiation = await this.prisma.negotiation.findUnique({
       where: { id: negotiationId },
-      select: { amountRecovered: true, proposedAmount: true, customer: { select: { email: true } } },
+      select: { createdAt: true, customer: { select: { email: true } } },
     });
     const email = negotiation?.customer.email?.trim().toLowerCase();
     if (!negotiation || !email) {
@@ -89,10 +87,19 @@ export class PipedriveRenegotiationService {
       return;
     }
 
-    // Idempotente: a nota leva o id da negociação, e se já existe não repete nada.
-    const marker = `Negociação ${negotiationId}`;
-    const notes = await call<{ data?: { content?: string }[] | null }>('GET', `/v1/notes?limit=100&deal_id=${deal.id}`);
-    if ((notes.data ?? []).some((n) => String(n.content ?? '').includes(marker))) return;
+    // Idempotente sem expor a negociação: nota nossa criada depois do início desta
+    // negociação = já feito. Renegociação futura do mesmo aluno gera nota nova.
+    const desde = negotiation.createdAt.getTime();
+    const notes = await call<{ data?: { content?: string; add_time?: string }[] | null }>(
+      'GET',
+      `/v1/notes?limit=100&deal_id=${deal.id}`,
+    );
+    const jaAnotado = (notes.data ?? []).some(
+      (n) =>
+        String(n.content ?? '').startsWith(NOTE_PREFIX) &&
+        Date.parse(`${String(n.add_time ?? '').replace(' ', 'T')}Z`) >= desde,
+    );
+    if (jaAnotado) return;
 
     // Move antes de anotar: se a nota falhar, a próxima tentativa ainda move e anota.
     const destino = SUPORTE_OK_POR_FUNIL[deal.pipeline_id];
@@ -100,13 +107,8 @@ export class PipedriveRenegotiationService {
       await call('PATCH', `/api/v2/deals/${deal.id}`, { stage_id: destino });
     }
 
-    const recebido = brl(Number(negotiation.amountRecovered ?? 0));
-    const total = brl(Number(negotiation.proposedAmount));
+    // Sem valores nem dados da negociação: a nota é visível a todo o comercial.
     const data = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-    const titulo = event === 'acordado' ? 'Renegociado, primeira parcela paga' : 'Renegociado e quitado';
-    await call('POST', '/v1/notes', {
-      deal_id: deal.id,
-      content: `[TradeScore] ${titulo} em ${data}: ${recebido} recebido de ${total}. ${marker}.`,
-    });
+    await call('POST', '/v1/notes', { deal_id: deal.id, content: `${NOTE_PREFIX}, primeira parcela paga em ${data}.` });
   }
 }

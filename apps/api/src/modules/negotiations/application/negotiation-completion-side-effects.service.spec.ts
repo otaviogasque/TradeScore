@@ -53,7 +53,7 @@ describe('NegotiationCompletionSideEffectsService', () => {
     expect(sharedCache.invalidate).toHaveBeenCalledWith('dashboard-stats');
   });
 
-  it('avisa o Pipedrive com o id e o evento da negociação', async () => {
+  it('avisa o Pipedrive com o id da negociação', async () => {
     const pipedrive = { onFirstPayment: jest.fn().mockResolvedValue(undefined) };
     const comPipedrive = new NegotiationCompletionSideEffectsService(
       notificationsService as NotificationsService,
@@ -67,7 +67,7 @@ describe('NegotiationCompletionSideEffectsService', () => {
 
     await comPipedrive.handle({ id: 'neg-1', createdById: 'usr-1', proposedAmount: 1000, customer: { name: 'Fulano' } }, 'acordado');
 
-    expect(pipedrive.onFirstPayment).toHaveBeenCalledWith('neg-1', 'acordado');
+    expect(pipedrive.onFirstPayment).toHaveBeenCalledWith('neg-1');
   });
 
   it('enfileira a devolução do status para o BigQuery', async () => {

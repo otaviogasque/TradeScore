@@ -2,12 +2,12 @@ import { PipedriveRenegotiationService } from './pipedrive-renegotiation.service
 
 const NEG_ID = 'neg-1';
 
+// Negociação criada em 10/12/2026 12:00 UTC.
 function makePrisma(email: string | null = ' Aluno@Exemplo.com ') {
   return {
     negotiation: {
       findUnique: jest.fn().mockResolvedValue({
-        amountRecovered: 506.33,
-        proposedAmount: 12151.92,
+        createdAt: new Date('2026-12-10T12:00:00Z'),
         customer: { email },
       }),
     },
@@ -47,7 +47,7 @@ describe('PipedriveRenegotiationService', () => {
     delete process.env.PIPEDRIVE_API_TOKEN;
     const { fetchMock } = mockPipedrive({});
     const prisma = makePrisma();
-    await new PipedriveRenegotiationService(prisma).onFirstPayment(NEG_ID, 'acordado');
+    await new PipedriveRenegotiationService(prisma).onFirstPayment(NEG_ID);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(prisma.negotiation.findUnique).not.toHaveBeenCalled();
   });
@@ -60,7 +60,7 @@ describe('PipedriveRenegotiationService', () => {
         { id: 3, pipeline_id: 999, stage_id: 1, add_time: '2026-12-01T00:00:00Z' }, // funil fora do mapa
       ],
     });
-    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID, 'acordado');
+    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID);
 
     expect(calls[0].path).toContain('term=aluno%40exemplo.com');
     expect(fetchMock.mock.calls[0][1].headers['x-api-token']).toBe('tok');
@@ -68,45 +68,53 @@ describe('PipedriveRenegotiationService', () => {
     expect(calls).toContainEqual({ method: 'PATCH', path: '/api/v2/deals/2', body: { stage_id: 738 } });
     const note = calls.find((c) => c.method === 'POST');
     expect(note?.body.deal_id).toBe(2);
-    expect(note?.body.content).toMatch(/^\[TradeScore\] Renegociado, primeira parcela paga em .*: R\$\s506,33 recebido de R\$\s12\.151,92\. Negociação neg-1\.$/);
-  });
-
-  it('pagamento à vista (concluído) usa o texto de quitado', async () => {
-    const { calls } = mockPipedrive({ deals: [{ id: 2, pipeline_id: 90, stage_id: 798, add_time: 'x' }] });
-    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID, 'concluido');
-    expect(calls.find((c) => c.method === 'POST')?.body.content).toContain('[TradeScore] Renegociado e quitado em');
+    // Sem valores nem id da negociação.
+    expect(note?.body.content).toMatch(/^\[TradeScore\] Renegociado, primeira parcela paga em \d{2}\/\d{2}\/\d{4}\.$/);
   });
 
   it('deal já em Suporte Ok: só anota, não move', async () => {
     const { calls } = mockPipedrive({ deals: [{ id: 2, pipeline_id: 90, stage_id: 738, add_time: 'x' }] });
-    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID, 'acordado');
+    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID);
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
     expect(calls.some((c) => c.method === 'POST')).toBe(true);
   });
 
-  it('nota desta negociação já existe: não move nem anota de novo', async () => {
+  it('nota nossa criada depois do início da negociação: não move nem anota de novo', async () => {
     const { calls } = mockPipedrive({
       deals: [{ id: 2, pipeline_id: 90, stage_id: 798, add_time: 'x' }],
-      notes: [{ content: '[TradeScore] Renegociado, primeira parcela paga em 01/12/2026. Negociação neg-1.' }],
+      notes: [{ content: '[TradeScore] Renegociado, primeira parcela paga em 11/12/2026.', add_time: '2026-12-11 09:00:00' }],
     });
-    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID, 'concluido');
+    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID);
     expect(calls.some((c) => c.method !== 'GET')).toBe(false);
+  });
+
+  it('nota de uma renegociação ANTERIOR não impede a nova', async () => {
+    const { calls } = mockPipedrive({
+      deals: [{ id: 2, pipeline_id: 90, stage_id: 798, add_time: 'x' }],
+      notes: [
+        { content: '[TradeScore] Renegociado, primeira parcela paga em 01/03/2026.', add_time: '2026-03-01 10:00:00' },
+        { content: 'nota manual do comercial', add_time: '2026-12-11 09:00:00' },
+      ],
+    });
+    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID);
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(true);
+    expect(calls.some((c) => c.method === 'POST')).toBe(true);
   });
 
   it('sem e-mail ou sem deal nos funis mapeados: não escreve nada', async () => {
     const semEmail = mockPipedrive({});
-    await new PipedriveRenegotiationService(makePrisma(null)).onFirstPayment(NEG_ID, 'acordado');
+    await new PipedriveRenegotiationService(makePrisma(null)).onFirstPayment(NEG_ID);
     expect(semEmail.fetchMock).not.toHaveBeenCalled();
 
     const semDeal = mockPipedrive({ deals: [{ id: 3, pipeline_id: 999, stage_id: 1, add_time: 'x' }] });
-    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID, 'acordado');
+    await new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID);
     expect(semDeal.calls.some((c) => c.method !== 'GET')).toBe(false);
   });
 
   it('erro do Pipedrive não propaga (best-effort)', async () => {
     const { calls } = mockPipedrive({ deals: [{ id: 2, pipeline_id: 90, stage_id: 798, add_time: 'x' }], failOn: '/api/v2/deals/2' });
     await expect(
-      new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID, 'acordado'),
+      new PipedriveRenegotiationService(makePrisma()).onFirstPayment(NEG_ID),
     ).resolves.toBeUndefined();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });

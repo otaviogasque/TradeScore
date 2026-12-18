@@ -57,7 +57,7 @@ export class NegotiationCompletionSideEffectsService {
 
     // Primeiro pagamento: nota no deal do aluno e deal para "Suporte Ok". Na
     // conclusão de um parcelado a nota do acordo já existe e nada se repete.
-    void this.pipedrive?.onFirstPayment(negotiation.id, event);
+    void this.pipedrive?.onFirstPayment(negotiation.id);
 
     const copy = EVENT_COPY[event];
     this.notificationsService.notifyManagers(
