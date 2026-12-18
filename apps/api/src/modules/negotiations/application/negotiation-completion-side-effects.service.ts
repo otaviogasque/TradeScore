@@ -6,6 +6,7 @@ import { CommissionsRepository } from '../../commissions/infra/commissions.repos
 import { snapshotFor, splitCommission } from '../../commissions/domain/commission-policy';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { EnqueueNegotiationStatusUseCase } from '../../bigquery-writeback/application/enqueue-negotiation-status.use-case';
+import { PipedriveRenegotiationService } from '../../../infra/pipedrive/pipedrive-renegotiation.service';
 
 type CompletionEvent = 'acordado' | 'concluido';
 
@@ -31,6 +32,7 @@ export class NegotiationCompletionSideEffectsService {
     // Opcionais só para os specs que constroem o serviço na mão.
     @Optional() private readonly listCache?: TtlCacheService,
     @Optional() private readonly sharedCache?: SharedCacheService,
+    @Optional() private readonly pipedrive?: PipedriveRenegotiationService,
   ) {}
 
   async handle(negotiation: any, event: CompletionEvent): Promise<void> {
@@ -52,6 +54,10 @@ export class NegotiationCompletionSideEffectsService {
         `Falha ao enfileirar devolução ao BigQuery da negociação ${negotiation.id}: ${error?.message}`,
       ),
     );
+
+    // Primeiro pagamento: nota no deal do aluno e deal para "Suporte Ok". Na
+    // conclusão de um parcelado a nota do acordo já existe e nada se repete.
+    void this.pipedrive?.onFirstPayment(negotiation.id, event);
 
     const copy = EVENT_COPY[event];
     this.notificationsService.notifyManagers(
