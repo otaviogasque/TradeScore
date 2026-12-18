@@ -90,6 +90,25 @@ export class NegotiationsRepository {
 
   // Só para o fluxo de restaurar — precisa encontrar a negociação MESMO já
   // descartada (findById normal filtra deletedAt: null e nunca a encontraria).
+  // Negociações do aluno que ainda esperam o termo assinado (webhook da Clicksign).
+  // Pelo e-mail; sem ninguém pelo e-mail, pelo nome exato (há aluno sem e-mail).
+  async findAwaitingTermIds(email: string | null, name: string | null): Promise<string[]> {
+    const base = { deletedAt: null, termStatus: 'PENDING' as const, status: { not: 'CANCELLED' as const } };
+    if (email) {
+      const porEmail = await this.prisma.negotiation.findMany({
+        where: { ...base, customer: { email: { equals: email, mode: 'insensitive' }, deletedAt: null } },
+        select: { id: true },
+      });
+      if (porEmail.length) return porEmail.map((n) => n.id);
+    }
+    if (!name) return [];
+    const porNome = await this.prisma.negotiation.findMany({
+      where: { ...base, customer: { name: { equals: name, mode: 'insensitive' }, deletedAt: null } },
+      select: { id: true },
+    });
+    return porNome.map((n) => n.id);
+  }
+
   findByIdIncludingDeleted(id: string) {
     return this.prisma.negotiation.findFirst({
       where: { id },

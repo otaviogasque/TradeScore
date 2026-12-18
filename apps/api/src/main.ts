@@ -126,7 +126,15 @@ async function createApp() {
   // upload de comprovantes (base64, até ~10MB, ver CreateReceiptDto) precisa.
   // Sem isso, qualquer comprovante real (imagem/PDF) falha com 413 antes de
   // chegar na validação do DTO.
-  app.use(json({ limit: '11mb' }));
+  app.use(
+    json({
+      limit: '11mb',
+      // Webhook da Clicksign confere HMAC sobre o corpo bruto (não o JSON reparseado).
+      verify: (req: any, _res, buf) => {
+        if (req.url?.includes('/webhooks/clicksign')) req.rawBody = buf;
+      },
+    }),
+  );
   app.use(urlencoded({ extended: true, limit: '11mb' }));
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
