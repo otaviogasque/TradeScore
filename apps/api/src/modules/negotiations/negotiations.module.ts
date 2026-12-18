@@ -16,6 +16,7 @@ import { NegotiationsRepository } from './infra/negotiations.repository';
 import { ManualApprovalNegotiationUseCase } from './application/manual-approval-negotiation.use-case';
 import { ReviewNegotiationDiscountApprovalUseCase } from './application/review-negotiation-discount-approval.use-case';
 import { NegotiationCompletionSideEffectsService } from './application/negotiation-completion-side-effects.service';
+import { PipedriveRenegotiationService } from '../../infra/pipedrive/pipedrive-renegotiation.service';
 import { NegotiationApprovalService } from './application/negotiation-approval.service';
 import { UpdateRenegotiationTermUseCase } from './application/update-renegotiation-term.use-case';
 import { HandleClicksignWebhookUseCase } from './application/handle-clicksign-webhook.use-case';
@@ -50,6 +51,7 @@ import { BigQueryWritebackModule } from '../bigquery-writeback/bigquery-writebac
     ManualApprovalNegotiationUseCase,
     ReviewNegotiationDiscountApprovalUseCase,
     NegotiationCompletionSideEffectsService,
+    PipedriveRenegotiationService,
     NegotiationApprovalService,
     NegotiationsRepository,
     UpdateRenegotiationTermUseCase,
