@@ -37,7 +37,8 @@ export class UpdateRenegotiationTermUseCase {
     private readonly events: RenegotiationEventsService,
   ) {}
 
-  async execute(negotiationId: string, input: UpdateRenegotiationTermInput, userId: string) {
+  // userId null = confirmação automática (webhook da Clicksign).
+  async execute(negotiationId: string, input: UpdateRenegotiationTermInput, userId: string | null) {
     const negotiation = await this.negotiationsRepository.findById(negotiationId);
     if (!negotiation) throw new ResourceNotFoundException('Negociação', negotiationId);
     if (STATUS_SEM_TERMO.includes(negotiation.status)) {

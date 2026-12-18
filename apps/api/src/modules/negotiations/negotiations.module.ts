@@ -18,6 +18,8 @@ import { ReviewNegotiationDiscountApprovalUseCase } from './application/review-n
 import { NegotiationCompletionSideEffectsService } from './application/negotiation-completion-side-effects.service';
 import { NegotiationApprovalService } from './application/negotiation-approval.service';
 import { UpdateRenegotiationTermUseCase } from './application/update-renegotiation-term.use-case';
+import { HandleClicksignWebhookUseCase } from './application/handle-clicksign-webhook.use-case';
+import { ClicksignWebhookController } from './presentation/clicksign-webhook.controller';
 import { GetRenegotiationTermFileUseCase } from './application/get-renegotiation-term-file.use-case';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CommissionsModule } from '../commissions/commissions.module';
@@ -31,7 +33,7 @@ import { BigQueryWritebackModule } from '../bigquery-writeback/bigquery-writebac
 
 @Module({
   imports: [NotificationsModule, CommissionsModule, CustomersModule, FinancialTitlesModule, UsersModule, SettingsModule, ReceiptsModule, CampaignsModule, BigQueryWritebackModule],
-  controllers: [NegotiationsController],
+  controllers: [NegotiationsController, ClicksignWebhookController],
   providers: [
     CreateNegotiationsUseCase,
     ListNegotiationsUseCase,
@@ -51,6 +53,7 @@ import { BigQueryWritebackModule } from '../bigquery-writeback/bigquery-writebac
     NegotiationApprovalService,
     NegotiationsRepository,
     UpdateRenegotiationTermUseCase,
+    HandleClicksignWebhookUseCase,
     GetRenegotiationTermFileUseCase,
   ],
   exports: [NegotiationsRepository, NegotiationCompletionSideEffectsService, NegotiationApprovalService],
