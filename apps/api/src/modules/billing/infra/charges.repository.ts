@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { runInBackground } from '../../../shared/utils/run-in-background';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { ChargeStatus, PaymentAttemptStatus, PaymentEventType, Prisma } from '@prisma/client';
 import { chargeStatusForAttempt } from '../domain/charge-rules';
@@ -56,11 +57,11 @@ export class ChargesRepository {
   private fireCompletionSideEffects(result: PaymentConfirmationResult): void {
     if (!result.negotiation) return;
     if (result.justCompleted) {
-      this.negotiationCompletionSideEffects.handle(result.negotiation, 'concluido').catch(() => {});
+      runInBackground(this.negotiationCompletionSideEffects.handle(result.negotiation, 'concluido'));
     } else if (result.justAgreed) {
       // Primeiro pagamento pelo gateway fechou o acordo: mesmos efeitos da
       // aprovação manual da entrada (notificação, fotografia da comissão, BigQuery).
-      this.negotiationCompletionSideEffects.handle(result.negotiation, 'acordado').catch(() => {});
+      runInBackground(this.negotiationCompletionSideEffects.handle(result.negotiation, 'acordado'));
     }
   }
 
@@ -68,9 +69,9 @@ export class ChargesRepository {
   // reduz a comissão já lançada — best-effort, fora da transação do estorno em si.
   private fireRefundReversalSideEffects(refundReversal?: RefundReversalResult): void {
     if (!refundReversal) return;
-    this.negotiationCompletionSideEffects
-      .reverseForRefund(refundReversal.negotiationId, refundReversal.amountRecovered)
-      .catch(() => {});
+    runInBackground(
+      this.negotiationCompletionSideEffects.reverseForRefund(refundReversal.negotiationId, refundReversal.amountRecovered),
+    );
   }
 
   // Roda dentro da MESMA transação da Charge/Payment: nunca existe um estado onde

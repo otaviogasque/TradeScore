@@ -57,10 +57,10 @@ export class NegotiationCompletionSideEffectsService {
 
     // Primeiro pagamento: nota no deal do aluno e deal para "Suporte Ok". Na
     // conclusão de um parcelado a nota do acordo já existe e nada se repete.
-    void this.pipedrive?.onFirstPayment(negotiation.id);
+    const pipedrive = this.pipedrive?.onFirstPayment(negotiation.id);
 
     const copy = EVENT_COPY[event];
-    this.notificationsService.notifyManagers(
+    const aviso = this.notificationsService.notifyManagers(
       'SUCCESS',
       copy.title,
       `Negociação com ${negotiation.customer?.name ?? 'cliente'} ${copy.verb}.`,
@@ -68,6 +68,17 @@ export class NegotiationCompletionSideEffectsService {
       '/negotiations',
     ).catch(() => {});
 
+    // Pipedrive e aviso correm junto com a comissão, mas handle só termina com
+    // tudo pronto: quem chama roda handle via runInBackground (waitUntil), e o
+    // que ficasse solto aqui a Vercel cortaria ao congelar a função.
+    try {
+      await this.launchCommission(negotiation);
+    } finally {
+      await Promise.all([pipedrive, aviso]);
+    }
+  }
+
+  private async launchCommission(negotiation: any): Promise<void> {
     const userId = negotiation.createdById;
     if (!userId) return;
 
@@ -97,7 +108,7 @@ export class NegotiationCompletionSideEffectsService {
         );
     const recovered = Number(negotiation.amountRecovered ?? 0);
 
-    this.commissionsRepository.createCommission({
+    await this.commissionsRepository.createCommission({
       negotiationId: negotiation.id,
       userId,
       paymentMethod,
