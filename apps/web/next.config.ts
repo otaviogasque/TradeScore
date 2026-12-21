@@ -31,6 +31,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Sem "X-Powered-By: Next.js" — não anunciar a tecnologia (medido em produção
+  // na auditoria de 21/12/2026).
+  poweredByHeader: false,
   // bfcache: nenhum destes headers deve incluir Cache-Control: no-store/no-cache —
   // isso desabilita o back/forward cache do navegador pra todas as páginas.
   // Não adicionar 'unload'/'beforeunload' listeners, WebSocket/EventSource persistente,

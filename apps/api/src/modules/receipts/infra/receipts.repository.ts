@@ -73,8 +73,15 @@ export class ReceiptsRepository {
   findInstallment(installmentId: string) {
     return this.prisma.installment.findFirst({
       where: { id: installmentId, deletedAt: null },
-      select: { id: true, status: true },
+      select: { id: true, status: true, financialTitle: { select: { customerId: true } } },
     });
+  }
+
+  // Aluno dono da parcela, para escopar comprovante de parcela ao que o OPERATOR
+  // enxerga (ver receipt-scope.ts).
+  async findInstallmentCustomerId(installmentId: string): Promise<string | null> {
+    const installment = await this.findInstallment(installmentId);
+    return installment?.financialTitle?.customerId ?? null;
   }
 
   /**
