@@ -161,7 +161,7 @@ describe('SyncSourceRecordsRepository', () => {
       expect(sql).not.toMatch(/UPDATE\s+installments/);
     });
 
-    it('valor ausente na origem nunca baixa; um centavo A MENOS também não', async () => {
+    it('valor ausente na origem nunca baixa; 11 centavos a menos, além do arredondamento aceito (10), também não', async () => {
       const { repo, queryRaw } = montar([
         { externalId: 'sem-valor', id: 'i1', amount: 100 },
         { externalId: 'centavo', id: 'i2', amount: 100 },
@@ -170,7 +170,7 @@ describe('SyncSourceRecordsRepository', () => {
 
       const result = await repo.markPaidAtSource('bigquery_inadimplentes', [
         { externalId: 'sem-valor', amount: null },
-        { externalId: 'centavo', amount: 99.99 },
+        { externalId: 'centavo', amount: 99.89 },
         { externalId: 'float', amount: 0.1 + 0.2 }, // 0.30000000000000004 — bate ao centavo
       ]);
 
@@ -321,6 +321,16 @@ describe('SyncSourceRecordsRepository', () => {
 
     it('linha marcada como renegociação só quita com o mesmo valor', () => {
       expect(paidAtSourceSettles({ amount: 105, renegotiation: true }, 100)).toBe(false);
+    });
+
+    it('valor menor só por arredondamento do Financeiro quita (casos reais de 18/12/2026)', () => {
+      expect(paidAtSourceSettles({ amount: 498.0 }, 498.11)).toBe(true);
+      expect(paidAtSourceSettles({ amount: 30.41 }, 30.43)).toBe(true);
+      expect(paidAtSourceSettles({ amount: 2723.63 }, 2723.64)).toBe(true);
+      expect(paidAtSourceSettles({ amount: 497.6 }, 498.11)).toBe(false);
+      expect(paidAtSourceSettles({ amount: 30.39 }, 30.43)).toBe(false);
+      expect(paidAtSourceSettles({ amount: 4998.9 }, 5000)).toBe(false);
+      expect(paidAtSourceSettles({ amount: 498.0, renegotiation: true }, 498.11)).toBe(false);
     });
 
     it('valor menor, ausente ou parcela zerada nunca quita', () => {
@@ -548,9 +558,24 @@ describe('SyncSourceRecordsRepository', () => {
     });
 
     it('só olha vencida livre, em título aberto', async () => {
-      const fora = [{ status: 'PENDING' }, { status: 'PAID' }, { locked: true }, { titleStatus: 'IN_NEGOTIATION' }, { titleStatus: 'WRITTEN_OFF' }];
+      const fora = [{ status: 'PENDING', dueDate: new Date('2026-12-17') }, { status: 'PAID' }, { locked: true }, { titleStatus: 'IN_NEGOTIATION' }, { titleStatus: 'WRITTEN_OFF' }];
       const { repo } = montar(fora.map((o, i) => ({ ...venc(`fora${i}`), ...o })));
       expect(await repo.reconcileOverdueWithSource('bq', origem(), 'run-1', { today })).toMatchObject({ tracked: 40, vanished: 0 });
+    });
+
+    it('a vencer com a data já passada que sumiu da origem também é cancelada (18/12/2026)', async () => {
+      const { repo, tx } = montar([{ ...venc('presa'), status: 'PENDING' }]);
+      expect(await repo.reconcileOverdueWithSource('bq', origem(), 'run-1', { today })).toMatchObject({ vanished: 1, cancelled: 1 });
+      expect(tx.$queryRaw.mock.calls[0]).toContainEqual(['inst-presa']);
+    });
+
+    it('a vencer com a data já passada que mudou de data na origem: reagenda conferindo o status que tinha', async () => {
+      const { repo, tx } = montar([{ ...venc('presa'), status: 'PENDING' }]);
+      await repo.reconcileOverdueWithSource('bq', origem({ open: [{ externalId: 'presa', amount: 598, dueDate: '2027-01-10' }] }), 'run-1', { today });
+      expect(tx.installment.updateMany.mock.calls[0][0]).toMatchObject({
+        where: { id: 'inst-presa', status: 'PENDING' },
+        data: { status: 'PENDING', dueDate: new Date('2027-01-10') },
+      });
     });
 
     it('aluno sem mais nenhuma parcela na origem: não cancela, só conta', async () => {
