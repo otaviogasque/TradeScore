@@ -127,7 +127,8 @@ export const MAX_LATE_PAYMENT_SURCHARGE = 0.3;
  *    ("pgto parcelas X e Y", ver PaidAtSource.groupedPayment): sim, o valor é a
  *    soma das parcelas quitadas. As outras somem da origem e saem por
  *    reconcileOverdueWithSource / reconcileUpcomingWithSource;
- *  - valor MENOR: nunca. É o caso da entrada de acordo (parcela de R$ 498,11
+ *  - valor MENOR só por arredondamento (arredondamentoAceito): sim;
+ *  - valor MENOR além disso: nunca. É o caso da entrada de acordo (parcela de R$ 498,11
  *    que virou "renegociação" de R$ 298,80): baixar tiraria do acordo uma
  *    dívida que existe.
  */
@@ -140,9 +141,22 @@ export function paidAtSourceSettles(
   if (paid.amount == null || !Number.isFinite(paid.amount) || !Number.isFinite(installmentAmount)) return false;
   const pagoCentavos = Math.round(paid.amount * 100);
   const aquiCentavos = Math.round(installmentAmount * 100);
-  if (aquiCentavos <= 0 || pagoCentavos < aquiCentavos) return false;
+  if (aquiCentavos <= 0) return false;
+  if (pagoCentavos < aquiCentavos) return aquiCentavos - pagoCentavos <= arredondamentoAceito(aquiCentavos);
   if (paid.groupedPayment) return true;
   return pagoCentavos <= Math.round(aquiCentavos * (1 + MAX_LATE_PAYMENT_SURCHARGE));
+}
+
+/**
+ * Diferença de arredondamento aceita quando a origem dá a parcela como paga por
+ * POUCO menos: o Financeiro divide o total do plano e arredonda as parcelas de
+ * outro jeito (ex.: R$ 498,00 lá, R$ 498,11 aqui; R$ 30,41 lá, R$ 30,43 aqui).
+ * Em 18/12/2026, 11 vencidas pagas lá ficavam em aberto aqui por 1 a 11
+ * centavos. Até 0,1% da parcela (mínimo 2 centavos, máximo R$ 1,00) — longe da
+ * entrada de acordo, que fica dezenas de % abaixo.
+ */
+function arredondamentoAceito(aquiCentavos: number): number {
+  return Math.min(100, Math.max(2, Math.round(aquiCentavos * 0.001)));
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -718,7 +732,12 @@ export class SyncSourceRecordsRepository {
 
     const porParcela = new Map<string, TrackedInstallment[]>();
     for (const item of tracked) {
-      if (item.status !== 'OVERDUE' || item.locked) continue;
+      // PENDING com a data já passada também é "vencida" para este fim: ela só
+      // vira OVERDUE quando aparece em `inadimplentes`, e se sumiu da origem antes
+      // disso nunca aparece — reconcileUpcomingWithSource só olha de hoje em
+      // diante. Em 18/12/2026 eram 40 parcelas presas assim.
+      const vencida = item.status === 'OVERDUE' || (item.status === 'PENDING' && item.dueDate < inicioDeHoje);
+      if (!vencida || item.locked) continue;
       if (item.titleStatus !== 'OPEN' && item.titleStatus !== 'PARTIALLY_PAID') continue;
       const lista = porParcela.get(item.id);
       if (lista) lista.push(item);
@@ -770,7 +789,7 @@ export class SyncSourceRecordsRepository {
           const { count } = await tx.installment.updateMany({
             where: {
               id: item.id,
-              status: 'OVERDUE',
+              status: item.status as 'OVERDUE' | 'PENDING',
               deletedAt: null,
               negotiationCoverage: { none: {} },
               receipts: { none: { status: 'VALIDATED', deletedAt: null } },
@@ -800,7 +819,7 @@ export class SyncSourceRecordsRepository {
         const feitas = await tx.$queryRaw<{ id: string }[]>`
           UPDATE ${tabela('installments')} i
              SET status = 'CANCELLED', "updatedAt" = now()
-           WHERE i.id = ANY(${ids}) AND i.status = 'OVERDUE' AND i."deletedAt" IS NULL
+           WHERE i.id = ANY(${ids}) AND i.status IN ('OVERDUE', 'PENDING') AND i."deletedAt" IS NULL
              AND NOT EXISTS (SELECT 1 FROM ${tabela('negotiation_installments')} n WHERE n."installmentId" = i.id)
              AND NOT EXISTS (SELECT 1 FROM ${tabela('receipts')} c
                               WHERE c."installmentId" = i.id AND c.status = 'VALIDATED' AND c."deletedAt" IS NULL)
