@@ -70,6 +70,31 @@ describe('NegotiationCompletionSideEffectsService', () => {
     expect(pipedrive.onFirstPayment).toHaveBeenCalledWith('neg-1');
   });
 
+  it('só termina depois do Pipedrive (quem chama roda handle via waitUntil)', async () => {
+    let liberar!: () => void;
+    const pipedrive = { onFirstPayment: jest.fn(() => new Promise<void>((r) => (liberar = r))) };
+    const comPipedrive = new NegotiationCompletionSideEffectsService(
+      notificationsService as NotificationsService,
+      commissionsRepository as CommissionsRepository,
+      negotiationsRepository as NegotiationsRepository,
+      enqueueBigQueryStatus as EnqueueNegotiationStatusUseCase,
+      undefined,
+      undefined,
+      pipedrive as any,
+    );
+
+    let terminou = false;
+    const p = comPipedrive
+      .handle({ id: 'neg-1', createdById: 'usr-1', proposedAmount: 1000, customer: { name: 'Fulano' } }, 'acordado')
+      .then(() => (terminou = true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(commissionsRepository.createCommission).toHaveBeenCalled();
+    expect(terminou).toBe(false);
+    liberar();
+    await p;
+    expect(terminou).toBe(true);
+  });
+
   it('enfileira a devolução do status para o BigQuery', async () => {
     await service.handle({ id: 'neg-1', createdById: 'usr-1', proposedAmount: 1000, customer: { name: 'Fulano' } }, 'acordado');
 

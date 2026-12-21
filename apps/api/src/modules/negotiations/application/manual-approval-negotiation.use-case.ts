@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { runInBackground } from '../../../shared/utils/run-in-background';
 import { RenegotiationEventsService } from '../../../shared/events/renegotiation-events.service';
 import { NegotiationsRepository } from '../infra/negotiations.repository';
 import { ResourceNotFoundException, InvalidOperationException } from '../../../shared/exceptions/app.exceptions';
@@ -59,11 +60,11 @@ export class ManualApprovalNegotiationUseCase {
     if (mode.kind === 'DOWN_PAYMENT') {
       const result = await this.negotiationsRepository.registerDownPaymentManually(id, mode.amount);
       if (result.justCompleted) {
-        this.completionSideEffects.handle(result.negotiation, 'concluido').catch(() => {});
+        runInBackground(this.completionSideEffects.handle(result.negotiation, 'concluido'));
         await this.events?.emitSettledManually(id);
       } else {
         if (result.justAgreed) {
-          this.completionSideEffects.handle(result.negotiation, 'acordado').catch(() => {});
+          runInBackground(this.completionSideEffects.handle(result.negotiation, 'acordado'));
         }
         await this.events?.emitDownPaymentSettledManually(id);
       }
@@ -81,7 +82,7 @@ export class ManualApprovalNegotiationUseCase {
     );
 
     if (justCompleted) {
-      this.completionSideEffects.handle(updated, 'concluido').catch(() => {});
+      runInBackground(this.completionSideEffects.handle(updated, 'concluido'));
       // Dívida dada como quitada: as cobranças que ficaram em aberto (boleto da
       // Asaas, link do PayPal...) são canceladas para o aluno não pagar de novo
       // — ver CancelOpenChargesOnSettlementService. Espera terminar para a tela,
