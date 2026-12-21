@@ -54,6 +54,15 @@ export class UpdateUserUseCase {
       }
     }
 
+    // Promover a DEV é só de DEV (o DTO já dizia isso, mas nada checava — achado
+    // da auditoria de 21/12/2026): um ADMIN conseguia se dar o papel DEV. Só a
+    // promoção conta: o formulário reenvia o papel atual, então ADMIN editando
+    // nome/telefone de quem já é DEV continua passando.
+    const isPromotionToDev = dto.role === 'dev' && existing.role !== 'DEV';
+    if (canManage && isPromotionToDev && requester?.role !== 'DEV') {
+      throw new ForbiddenException('Apenas DEV pode atribuir o papel DEV');
+    }
+
     const data: any = {};
     // Na exceção TEI (canManage=false), SÓ o papel pode ser alterado — mesmo que
     // o formulário reenvie os demais campos (department/ddi/phone/isActive/email)

@@ -48,26 +48,6 @@ function warnAboutMissingWebhookSecrets(): void {
   }
 }
 
-// Diagnóstico temporário — loga só host/porta/usuário/nome do banco (nunca a
-// senha) das duas connection strings que o processo realmente enxerga em
-// runtime. Existe só pra confirmar se a Vercel está de fato injetando o valor
-// esperado; remover depois de resolvido o problema de conexão do ambiente dev.
-function logRedactedDbTarget(varName: string): void {
-  const raw = process.env[varName];
-  if (!raw) {
-    logger.warn(`[DIAG] ${varName} não está definida`);
-    return;
-  }
-  try {
-    const url = new URL(raw);
-    logger.warn(
-      `[DIAG] ${varName} -> host=${url.hostname} port=${url.port} user=${url.username} db=${url.pathname} passwordLength=${url.password.length}`,
-    );
-  } catch (err) {
-    logger.warn(`[DIAG] ${varName} não é uma URL parseável: ${(err as Error).message}`);
-  }
-}
-
 // A Vercel executa esta aplicação como função serverless: cada request entra por
 // um handler exportado, não por um processo que fica escutando numa porta. Sem o
 // export abaixo o runtime derruba a instância logo depois do boot do Nest
@@ -81,8 +61,6 @@ const isServerless = Boolean(process.env.VERCEL);
 const expressApp = express();
 
 async function createApp() {
-  logRedactedDbTarget('DATABASE_URL_SANDBOX');
-  logRedactedDbTarget('DIRECT_URL_SANDBOX');
   warnAboutMissingWebhookSecrets();
   const app = await NestFactory.create(AppModule, new ExpressAdapter(expressApp), {
     logger,

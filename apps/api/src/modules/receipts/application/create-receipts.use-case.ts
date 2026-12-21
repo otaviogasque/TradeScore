@@ -5,17 +5,34 @@ import { S3StorageProvider } from '../infra/s3-storage.provider';
 import { CreateReceiptDto } from '../presentation/create-receipt.dto';
 import { toReceiptResponse } from '../domain/receipts.entity';
 import { validateReceiptFile } from '../domain/receipt-file-rules';
+import { CustomersRepository } from '../../customers/infra/customers.repository';
+import { assertInstallmentVisible, assertNegotiationOwner } from './receipt-scope';
 
 @Injectable()
 export class CreateReceiptsUseCase {
   constructor(
     private readonly receiptsRepository: ReceiptsRepository,
     private readonly s3: S3StorageProvider,
+    private readonly customersRepository: CustomersRepository,
   ) {}
 
-  async execute(dto: CreateReceiptDto, uploadedById?: string) {
+  // scopeToCreatedById: preenchido só para OPERATOR (ver ReceiptsController) —
+  // o mesmo escopo da listagem, para ninguém anexar comprovante em negociação
+  // ou parcela de outra carteira (ver receipt-scope.ts).
+  async execute(dto: CreateReceiptDto, uploadedById?: string, scopeToCreatedById?: string) {
     if (!dto.negotiationId === !dto.installmentId) {
       throw new BadRequestException('Informe a negociação OU a parcela do comprovante (exatamente uma).');
+    }
+    if (dto.negotiationId) {
+      await assertNegotiationOwner(this.receiptsRepository, dto.negotiationId, scopeToCreatedById);
+    }
+    if (dto.installmentId) {
+      await assertInstallmentVisible(
+        this.receiptsRepository,
+        this.customersRepository,
+        dto.installmentId,
+        scopeToCreatedById,
+      );
     }
     // Comprovante de parcela serve para dar baixa em parcela ainda em aberto. Paga,
     // renegociada ou cancelada já tem quem responda por ela.

@@ -1,7 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CreateReceiptsUseCase } from './create-receipts.use-case';
 import { ReceiptsRepository } from '../infra/receipts.repository';
 import { S3StorageProvider } from '../infra/s3-storage.provider';
+import { CustomersRepository } from '../../customers/infra/customers.repository';
 
 // Arquivos mínimos com a estrutura que receipt-file-rules.ts exige — não só os
 // primeiros bytes. Os fixtures antigos eram só a assinatura (9 bytes), e era
@@ -32,6 +33,12 @@ const mockCreatedReceipt = {
 const mockRepo: Partial<ReceiptsRepository> = {
   create: jest.fn().mockResolvedValue(mockCreatedReceipt),
   findInstallment: jest.fn().mockResolvedValue({ id: 'inst-1', status: 'OVERDUE' }),
+  findNegotiationOwnerId: jest.fn(),
+  findInstallmentCustomerId: jest.fn(),
+};
+
+const mockCustomers: Partial<CustomersRepository> = {
+  findByIdScoped: jest.fn(),
 };
 
 const mockS3: Partial<S3StorageProvider> = {
@@ -45,7 +52,11 @@ describe('CreateReceiptsUseCase', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (mockS3.isConfigured as jest.Mock).mockReturnValue(false);
-    useCase = new CreateReceiptsUseCase(mockRepo as ReceiptsRepository, mockS3 as S3StorageProvider);
+    useCase = new CreateReceiptsUseCase(
+      mockRepo as ReceiptsRepository,
+      mockS3 as S3StorageProvider,
+      mockCustomers as CustomersRepository,
+    );
   });
 
   // ─── Tipos válidos ───────────────────────────────────────────────────────────
@@ -228,6 +239,56 @@ describe('CreateReceiptsUseCase', () => {
         useCase.execute({ negotiationId: 'neg-001', installmentId: 'inst-1', ...arquivo } as any),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepo.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── Escopo do OPERATOR (auditoria de segurança 21/12/2026) ─────────────────
+
+  describe('escopo do operador', () => {
+    const arquivo = { fileUrl: toDataUri('application/pdf', MAGIC.pdf), fileName: 'comprovante.pdf' };
+
+    it('aceita comprovante na negociação do próprio operador', async () => {
+      (mockRepo.findNegotiationOwnerId as jest.Mock).mockResolvedValueOnce('op-1');
+
+      await useCase.execute({ negotiationId: 'neg-001', ...arquivo } as any, 'op-1', 'op-1');
+
+      expect(mockRepo.create).toHaveBeenCalled();
+    });
+
+    it('recusa comprovante na negociação de outro operador, sem gravar nada', async () => {
+      (mockRepo.findNegotiationOwnerId as jest.Mock).mockResolvedValueOnce('op-2');
+
+      await expect(
+        useCase.execute({ negotiationId: 'neg-001', ...arquivo } as any, 'op-1', 'op-1'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('recusa comprovante em parcela de aluno fora do escopo, sem gravar nada', async () => {
+      (mockRepo.findInstallmentCustomerId as jest.Mock).mockResolvedValueOnce('cus-1');
+      (mockCustomers.findByIdScoped as jest.Mock).mockResolvedValueOnce(null);
+
+      await expect(
+        useCase.execute({ installmentId: 'inst-1', ...arquivo } as any, 'op-1', 'op-1'),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockCustomers.findByIdScoped).toHaveBeenCalledWith('cus-1', 'op-1');
+      expect(mockRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('aceita comprovante em parcela de aluno que o operador enxerga', async () => {
+      (mockRepo.findInstallmentCustomerId as jest.Mock).mockResolvedValueOnce('cus-1');
+      (mockCustomers.findByIdScoped as jest.Mock).mockResolvedValueOnce({ id: 'cus-1' });
+
+      await useCase.execute({ installmentId: 'inst-1', ...arquivo } as any, 'op-1', 'op-1');
+
+      expect(mockRepo.create).toHaveBeenCalled();
+    });
+
+    it('não escopa ADMIN/DEV/MANAGER (chamam sem scopeToCreatedById)', async () => {
+      await useCase.execute({ negotiationId: 'neg-001', ...arquivo } as any, 'adm-1');
+
+      expect(mockRepo.findNegotiationOwnerId).not.toHaveBeenCalled();
+      expect(mockRepo.create).toHaveBeenCalled();
     });
   });
 });

@@ -57,6 +57,29 @@ describe('UpdateUserUseCase', () => {
     expect(mockRepo.update).toHaveBeenCalledWith('usr-001', expect.objectContaining({ name: 'Carlos Atualizado' }));
   });
 
+  it('ADMIN não promove ninguém a DEV — nem a si mesmo', async () => {
+    (mockRepo.findById as jest.Mock).mockResolvedValue({ ...mockExisting, role: 'ADMIN' });
+
+    await expect(useCase.execute('usr-999', { role: 'dev' }, ADMIN_REQUESTER)).rejects.toThrow(ForbiddenException);
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('ADMIN edita quem já é DEV mesmo com o formulário reenviando role "dev"', async () => {
+    (mockRepo.findById as jest.Mock).mockResolvedValue({ ...mockExisting, role: 'DEV' });
+
+    await useCase.execute('usr-001', { role: 'dev', name: 'Novo Nome' }, ADMIN_REQUESTER);
+
+    expect(mockRepo.update).toHaveBeenCalledWith('usr-001', expect.objectContaining({ name: 'Novo Nome' }));
+  });
+
+  it('DEV promove outro usuário a DEV', async () => {
+    (mockRepo.findById as jest.Mock).mockResolvedValue({ ...mockExisting, role: 'OPERATOR' });
+
+    await useCase.execute('usr-001', { role: 'dev' }, DEV_REQUESTER);
+
+    expect(mockRepo.update).toHaveBeenCalledWith('usr-001', expect.objectContaining({ role: 'DEV' }));
+  });
+
   it('lança NotFoundException quando usuário não existe', async () => {
     (mockRepo.findById as jest.Mock).mockResolvedValue(null);
 

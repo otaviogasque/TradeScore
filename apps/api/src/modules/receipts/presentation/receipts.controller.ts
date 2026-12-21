@@ -36,8 +36,9 @@ export class ReceiptsController {
   // comprovantes dela com a URL do arquivo resolvida.
   //
   // customerId/installmentId (comprovantes de PARCELA, mostrados no histórico de
-  // parcelas do aluno) seguem a mesma lógica do negotiationId: abertos a quem já
-  // enxerga o aluno, porque alimentam a tela dele.
+  // parcelas do aluno): abertos a quem já enxerga o aluno, porque alimentam a
+  // tela dele — e o OPERATOR só a aluno que ele enxerga (ver receipt-scope.ts;
+  // até 21/12/2026 essa checagem não existia, só o comentário).
   @Get()
   list(
     @CurrentUser() user: { id: string; role: string },
@@ -69,9 +70,12 @@ export class ReceiptsController {
     return this.getReceiptFileUseCase.execute(id, scopeToCreatedById);
   }
 
+  // Mesmo escopo da listagem: o OPERATOR só envia comprovante para negociação
+  // que criou ou parcela de aluno que enxerga.
   @Post()
-  create(@Body() dto: CreateReceiptDto, @CurrentUser() user: { id: string }) {
-    return this.createReceiptsUseCase.execute(dto, user?.id);
+  create(@Body() dto: CreateReceiptDto, @CurrentUser() user: { id: string; role: string }) {
+    const scopeToCreatedById = user.role === 'OPERATOR' ? user.id : undefined;
+    return this.createReceiptsUseCase.execute(dto, user.id, scopeToCreatedById);
   }
 
   @Patch(':id/status')

@@ -2,10 +2,16 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ListReceiptsUseCase } from './list-receipts.use-case';
 import { ReceiptsRepository } from '../infra/receipts.repository';
 import { S3StorageProvider } from '../infra/s3-storage.provider';
+import { CustomersRepository } from '../../customers/infra/customers.repository';
 
 const mockRepo: Partial<ReceiptsRepository> = {
   findAll: jest.fn(),
   findNegotiationOwnerId: jest.fn(),
+  findInstallmentCustomerId: jest.fn(),
+};
+
+const mockCustomers: Partial<CustomersRepository> = {
+  findByIdScoped: jest.fn(),
 };
 
 const mockS3: Partial<S3StorageProvider> = {
@@ -20,7 +26,11 @@ describe('ListReceiptsUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new ListReceiptsUseCase(mockRepo as ReceiptsRepository, mockS3 as S3StorageProvider);
+    useCase = new ListReceiptsUseCase(
+      mockRepo as ReceiptsRepository,
+      mockS3 as S3StorageProvider,
+      mockCustomers as CustomersRepository,
+    );
   });
 
   it('mantém um data URI legado como está, sem tentar assinar', async () => {
@@ -134,6 +144,47 @@ describe('ListReceiptsUseCase', () => {
 
       expect(mockRepo.findNegotiationOwnerId).not.toHaveBeenCalled();
       expect(mockRepo.findAll).toHaveBeenCalledWith('neg-1', undefined, 1, 25);
+    });
+  });
+
+  // Auditoria de segurança 21/12/2026: comprovantes de parcela/aluno não tinham
+  // escopo — qualquer operador listava os de qualquer aluno, com URL do arquivo.
+  describe('escopo do operador por aluno/parcela', () => {
+    it('recusa listar comprovantes de aluno fora do escopo, sem consultar comprovantes', async () => {
+      (mockCustomers.findByIdScoped as jest.Mock).mockResolvedValueOnce(null);
+
+      await expect(
+        useCase.execute(undefined, undefined, 1, 25, 'op-1', { customerId: 'cus-1' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockCustomers.findByIdScoped).toHaveBeenCalledWith('cus-1', 'op-1');
+      expect(mockRepo.findAll).not.toHaveBeenCalled();
+    });
+
+    it('recusa listar comprovantes de parcela de aluno fora do escopo', async () => {
+      (mockRepo.findInstallmentCustomerId as jest.Mock).mockResolvedValueOnce('cus-2');
+      (mockCustomers.findByIdScoped as jest.Mock).mockResolvedValueOnce(null);
+
+      await expect(
+        useCase.execute(undefined, undefined, 1, 25, 'op-1', { installmentId: 'inst-1' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockRepo.findAll).not.toHaveBeenCalled();
+    });
+
+    it('lista comprovantes de aluno que o operador enxerga', async () => {
+      (mockCustomers.findByIdScoped as jest.Mock).mockResolvedValueOnce({ id: 'cus-1' });
+      (mockRepo.findAll as jest.Mock).mockResolvedValue(paged([]));
+
+      await useCase.execute(undefined, undefined, 1, 25, 'op-1', { customerId: 'cus-1' });
+
+      expect(mockRepo.findAll).toHaveBeenCalledWith(undefined, undefined, 1, 25, { customerId: 'cus-1' });
+    });
+
+    it('não escopa ADMIN/DEV/MANAGER por aluno', async () => {
+      (mockRepo.findAll as jest.Mock).mockResolvedValue(paged([]));
+
+      await useCase.execute(undefined, undefined, 1, 25, undefined, { customerId: 'cus-1' });
+
+      expect(mockCustomers.findByIdScoped).not.toHaveBeenCalled();
     });
   });
 });

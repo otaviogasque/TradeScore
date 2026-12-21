@@ -17,6 +17,7 @@ import { RefreshTokenUseCase } from '../application/refresh-token.use-case';
 import { SamlAuthUseCase } from '../application/saml-auth.use-case';
 import { FirebaseAdminService } from '../infra/firebase-admin.service';
 import { RefreshTokenDto } from './refresh-token.dto';
+import { SessionLoginDto } from './session-login.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../shared/decorators/current-user.decorator';
 import { Public } from '../../../shared/decorators/public.decorator';
@@ -28,11 +29,17 @@ const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const ACCESS_MAX_AGE_MS = 30 * 60 * 1000;
 const REFRESH_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// SameSite=Lax também em produção (era None até a auditoria de 21/12/2026). O
+// navegador nunca fala com a API cross-site: o front chama `/api` na própria
+// origem e o rewrite do Next (apps/web/next.config.ts) repassa — o cookie é
+// first-party do domínio do front. None só serviria para mandar o cookie em
+// request vinda de outro site, que é justamente o cenário de CSRF. O dev local
+// já rodava com Lax pelo mesmo rewrite. O CsrfMiddleware (Origin) continua.
 function cookieOpts(isProduction: boolean) {
   return {
     httpOnly: true,
     secure: isProduction,
-    sameSite: (isProduction ? 'none' : 'lax') as 'none' | 'lax',
+    sameSite: 'lax' as const,
     path: '/',
   };
 }
@@ -101,7 +108,7 @@ export class AuthController {
   @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('session-login')
   async sessionLogin(
-    @Body() body: { idToken: string },
+    @Body() body: SessionLoginDto,
     @Req() req: any,
     @Res({ passthrough: true }) res: Response,
   ) {

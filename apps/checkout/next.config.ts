@@ -20,24 +20,18 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=(), payment=()",
   },
+  // HSTS explícito e igual ao do front e da API (antes dependia do padrão da Vercel).
   {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      `script-src 'self' 'unsafe-inline' ${isDev ? "'unsafe-eval'" : ""}`,
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "img-src 'self' data: https:",
-      "font-src 'self' data: https://fonts.gstatic.com",
-      `connect-src 'self' http://localhost:3001 ${apiOrigin}`,
-      "frame-ancestors 'none'",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; "),
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
   },
+  // A Content-Security-Policy NÃO fica aqui: precisa de um nonce novo por
+  // requisição, então é montada no proxy.ts (ver src/lib/security/csp.ts).
 ];
 
 const nextConfig: NextConfig = {
+  // Sem "X-Powered-By: Next.js" — não anunciar a tecnologia (auditoria 21/12/2026).
+  poweredByHeader: false,
   async headers() {
     return [
       {

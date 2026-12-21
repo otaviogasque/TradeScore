@@ -1,13 +1,16 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ReceiptsRepository } from '../infra/receipts.repository';
 import { S3StorageProvider } from '../infra/s3-storage.provider';
 import { toReceiptResponse } from '../domain/receipts.entity';
+import { CustomersRepository } from '../../customers/infra/customers.repository';
+import { assertCustomerVisible, assertInstallmentVisible, assertNegotiationOwner } from './receipt-scope';
 
 @Injectable()
 export class ListReceiptsUseCase {
   constructor(
     private readonly receiptsRepository: ReceiptsRepository,
     private readonly s3: S3StorageProvider,
+    private readonly customersRepository: CustomersRepository,
   ) {}
 
   // scopeToCreatedById: preenchido só para OPERATOR (ver ReceiptsController) —
@@ -22,14 +25,20 @@ export class ListReceiptsUseCase {
     scopeToCreatedById?: string,
     filters: { installmentId?: string; customerId?: string } = {},
   ) {
-    if (negotiationId && scopeToCreatedById) {
-      const ownerId = await this.receiptsRepository.findNegotiationOwnerId(negotiationId);
-      if (!ownerId) {
-        throw new NotFoundException(`Negociação com ID ${negotiationId} não encontrada`);
-      }
-      if (ownerId !== scopeToCreatedById) {
-        throw new ForbiddenException('Acesso negado: negociação de outro operador');
-      }
+    // Cada filtro informado passa pelo escopo — ver receipt-scope.ts.
+    if (negotiationId) {
+      await assertNegotiationOwner(this.receiptsRepository, negotiationId, scopeToCreatedById);
+    }
+    if (filters.customerId) {
+      await assertCustomerVisible(this.customersRepository, filters.customerId, scopeToCreatedById);
+    }
+    if (filters.installmentId) {
+      await assertInstallmentVisible(
+        this.receiptsRepository,
+        this.customersRepository,
+        filters.installmentId,
+        scopeToCreatedById,
+      );
     }
     const { data: receipts, total } = filters.installmentId || filters.customerId
       ? await this.receiptsRepository.findAll(negotiationId, status, page, limit, filters)
